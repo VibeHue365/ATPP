@@ -52,3 +52,4 @@ export const NotificationCampaignSchema =
   SchemaFactory.createForClass(NotificationCampaign);
 
 NotificationCampaignSchema.index({ createdAt: -1 });
+NotificationCampaignSchema.index({ sentAt: -1 });

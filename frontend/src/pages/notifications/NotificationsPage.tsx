@@ -472,7 +472,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             (n) => n.type === "DISPUTE" || n.metadata?.tab === "disputes",
           ).length,
         },
-        { id: "system", label: "Hệ thống", count: campaignCount },
+        {
+          id: "system",
+          label: "Hệ thống",
+          count: notifications.filter(
+            (n) => n.type === "SYSTEM" || n.metadata?.tab === "reported-reviews",
+          ).length,
+        },
+        { id: "sent", label: "Đã gửi", count: campaignCount },
       ];
     }
     if (variant === "provider") {
@@ -915,13 +922,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             borderRadius: "16px",
             border: "1px solid #E8E2D5",
             overflow:
-              variant === "admin" && activeTab === "system"
+              variant === "admin" && activeTab === "sent"
                 ? "visible"
                 : "hidden",
             boxShadow: "0 4px 20px rgba(0,0,0,0.03)",
           }}
         >
-          {variant === "admin" && activeTab === "system" ? (
+          {variant === "admin" && activeTab === "sent" ? (
             <AdminSentNotificationsPanel
               refreshKey={campaignRefreshKey}
               searchQuery={searchQuery}
@@ -1152,7 +1159,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           )}
 
           {/* Pagination Controls */}
-          {!(variant === "admin" && activeTab === "system") &&
+          {!(variant === "admin" && activeTab === "sent") &&
             filteredNotifications.length > 0 &&
             totalPages > 1 && (
               <div

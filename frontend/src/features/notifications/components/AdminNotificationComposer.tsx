@@ -64,20 +64,29 @@ const audienceOptions: Array<{
   },
 ];
 
-export const AdminNotificationComposer: React.FC<Props> = ({
-  onSent,
+interface DialogProps {
+  editingCampaign: AdminNotificationCampaign | null;
+  onClose: () => void;
+  onSent?: () => void | Promise<void>;
+}
+
+const AdminNotificationDialog: React.FC<DialogProps> = ({
   editingCampaign,
-  onEditingComplete,
+  onClose,
+  onSent,
 }) => {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [audience, setAudience] = useState<AdminCampaignAudience>("ALL");
-  const [segments, setSegments] = useState<string[]>([]);
+  const [title, setTitle] = useState(() => editingCampaign?.title ?? "");
+  const [content, setContent] = useState(() => editingCampaign?.content ?? "");
+  const [audience, setAudience] = useState<AdminCampaignAudience>(
+    () => editingCampaign?.audience ?? "ALL",
+  );
+  const [segments, setSegments] = useState<string[]>(
+    () => editingCampaign?.segments ?? [],
+  );
   const [selectedUsers, setSelectedUsers] = useState<
     AdminNotificationRecipient[]
-  >([]);
+  >(() => editingCampaign?.recipients ?? []);
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<
     AdminNotificationRecipient[]
@@ -86,57 +95,53 @@ export const AdminNotificationComposer: React.FC<Props> = ({
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (!open || audience !== "USERS") return;
+    if (audience !== "USERS") return;
+    let cancelled = false;
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
+      if (cancelled) return;
       setSearching(true);
       try {
         const params = new URLSearchParams({ limit: "20" });
         if (search.trim()) params.set("keyword", search.trim());
         const data = await httpClient.get<AdminNotificationRecipient[]>(
           `/notifications/admin/recipients?${params}`,
+          { signal: controller.signal },
         );
-        setSearchResults(Array.isArray(data) ? data : []);
-      } catch {
+        if (!cancelled) {
+          setSearchResults(Array.isArray(data) ? data : []);
+        }
+      } catch (error: unknown) {
+        const isAborted =
+          error instanceof DOMException
+            ? error.name === "AbortError"
+            : typeof error === "object" &&
+              error !== null &&
+              "name" in error &&
+              (error.name === "AbortError" || error.name === "CanceledError");
+        if (cancelled || isAborted) return;
         setSearchResults([]);
       } finally {
-        setSearching(false);
+        if (!cancelled) {
+          setSearching(false);
+        }
       }
     }, 300);
-    return () => window.clearTimeout(timer);
-  }, [open, audience, search]);
-
-  useEffect(() => {
-    if (!editingCampaign) return;
-    setTitle(editingCampaign.title);
-    setContent(editingCampaign.content);
-    setAudience(editingCampaign.audience);
-    setSegments(editingCampaign.segments ?? []);
-    setSelectedUsers(editingCampaign.recipients ?? []);
-    setSearch("");
-    setSearchResults([]);
-    setOpen(true);
-  }, [editingCampaign]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [audience, search]);
 
   const selectedIds = useMemo(
     () => new Set(selectedUsers.map((user) => user.id)),
     [selectedUsers],
   );
 
-  const reset = () => {
-    setTitle("");
-    setContent("");
-    setAudience("ALL");
-    setSegments([]);
-    setSelectedUsers([]);
-    setSearch("");
-    setSearchResults([]);
-  };
-
   const close = () => {
     if (sending) return;
-    setOpen(false);
-    reset();
-    onEditingComplete?.();
+    onClose();
   };
 
   const toggleSegment = (segment: string) => {
@@ -196,29 +201,20 @@ export const AdminNotificationComposer: React.FC<Props> = ({
           ? `Đã cập nhật và gửi lại cho ${result.sentCount} người dùng`
           : `Đã gửi thông báo đến ${result.sentCount} người dùng`,
       );
-      setOpen(false);
-      reset();
-      onEditingComplete?.();
+      onClose();
       await onSent?.();
-    } catch (error: any) {
-      toast.error(error?.message || "Không thể gửi thông báo");
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Không thể gửi thông báo",
+      );
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <>
-      <button
-        type="button"
-        className="admin-notification-compose-button"
-        onClick={() => setOpen(true)}
-      >
-        <BellPlus size={15} />
-        Tạo thông báo
-      </button>
-
-      {open && (
         <div
           className="admin-notification-modal-backdrop"
           role="presentation"
@@ -285,7 +281,10 @@ export const AdminNotificationComposer: React.FC<Props> = ({
                       type="button"
                       key={option.value}
                       className={audience === option.value ? "is-active" : ""}
-                      onClick={() => setAudience(option.value)}
+                      onClick={() => {
+                        setAudience(option.value);
+                        if (option.value !== "USERS") setSearching(false);
+                      }}
                     >
                       <Users size={17} />
                       <span>
@@ -363,7 +362,9 @@ export const AdminNotificationComposer: React.FC<Props> = ({
                                 ? "Shop áo dài"
                                 : user.providerSegment === "PROVIDER_BOTH"
                                   ? "Both"
-                                  : "Khách hàng"}
+                                  : user.roles?.includes("PROVIDER")
+                                    ? "Nhà cung cấp"
+                                    : "Khách hàng"}
                           </em>
                           {selectedIds.has(user.id) && <Check size={16} />}
                         </button>
@@ -398,6 +399,40 @@ export const AdminNotificationComposer: React.FC<Props> = ({
             </form>
           </section>
         </div>
+  );
+};
+
+export const AdminNotificationComposer: React.FC<Props> = ({
+  onSent,
+  editingCampaign,
+  onEditingComplete,
+}) => {
+  const [open, setOpen] = useState(false);
+  const isOpen = open || Boolean(editingCampaign);
+
+  const handleClose = () => {
+    setOpen(false);
+    onEditingComplete?.();
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="admin-notification-compose-button"
+        onClick={() => setOpen(true)}
+      >
+        <BellPlus size={15} />
+        Tạo thông báo
+      </button>
+
+      {isOpen && (
+        <AdminNotificationDialog
+          key={editingCampaign?.id ?? "create"}
+          editingCampaign={editingCampaign ?? null}
+          onClose={handleClose}
+          onSent={onSent}
+        />
       )}
     </>
   );

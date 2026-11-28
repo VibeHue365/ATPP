@@ -13,6 +13,7 @@ import {
   NotificationCampaign,
   NotificationCampaignSchema,
 } from './schemas/notification-campaign.schema';
+import { Provider, ProviderSchema } from '../providers/schemas/provider.schema';
 
 export const notificationModels = MongooseModule.forFeature([
   { name: Notification.name, schema: NotificationSchema },
@@ -22,6 +23,7 @@ export const notificationModels = MongooseModule.forFeature([
 @Module({
   imports: [
     notificationModels,
+    MongooseModule.forFeature([{ name: Provider.name, schema: ProviderSchema }]),
     UsersModule,
     AuthModule,
     forwardRef(() => ChatModule),

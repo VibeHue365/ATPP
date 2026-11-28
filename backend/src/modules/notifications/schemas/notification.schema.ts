@@ -51,3 +51,11 @@ NotificationSchema.index(
     partialFilterExpression: { 'metadata.dedupeKey': { $type: 'string' } },
   },
 );
+NotificationSchema.index(
+  { 'metadata.channel': 1, 'metadata.campaignId': 1 },
+  {
+    partialFilterExpression: {
+      'metadata.channel': 'ADMIN_BROADCAST',
+    },
+  },
+);

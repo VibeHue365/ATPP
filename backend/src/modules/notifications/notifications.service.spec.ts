@@ -1,16 +1,20 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { NotificationType } from './schemas/notification.schema';
 import { NotificationsService } from './notifications.service';
 import {
   AdminNotificationAudience,
   AdminNotificationSegment,
-  AdminSendNotificationDto,
 } from './dto/admin-send-notification.dto';
 
 describe('NotificationsService', () => {
   const userId = new Types.ObjectId();
   const notificationId = new Types.ObjectId();
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   function executable<T>(result: T) {
     return {
@@ -42,20 +46,21 @@ describe('NotificationsService', () => {
         findOne: jest.fn(),
         findOneAndUpdate: jest.fn(),
         updateMany: jest.fn(),
-        deleteMany: jest.fn(),
+        deleteMany: jest.fn().mockReturnValue(executable({ deletedCount: 1 })),
         insertMany: jest.fn(),
+        aggregate: jest.fn().mockReturnValue(executable([])),
       },
     );
     const providerModel = { find: jest.fn() };
     const campaignModel = {
       create: jest.fn().mockResolvedValue({ _id: new Types.ObjectId() }),
-      find: jest.fn(),
+      find: jest.fn().mockReturnValue(selectable([])),
       findById: jest.fn(),
-      deleteOne: jest.fn(),
+      insertMany: jest.fn().mockResolvedValue([]),
+      deleteOne: jest.fn().mockReturnValue(executable({ deletedCount: 1 })),
     };
     const userModel = {
-      db: { model: jest.fn().mockReturnValue(providerModel) },
-      find: jest.fn(),
+      find: jest.fn().mockReturnValue(selectable([])),
       findById: jest.fn().mockResolvedValue(
         options.email || options.pushToken
           ? {
@@ -84,6 +89,7 @@ describe('NotificationsService', () => {
         notificationModel as never,
         campaignModel as never,
         userModel as never,
+        providerModel as never,
         mailService as never,
         chatGateway as never,
       ),
@@ -261,7 +267,7 @@ describe('NotificationsService', () => {
         content: 'The service will be unavailable for ten minutes.',
         audience: AdminNotificationAudience.Segments,
         segments: [AdminNotificationSegment.ProviderBoth],
-      } as AdminSendNotificationDto),
+      }),
     ).resolves.toEqual({ id: expect.any(String), sentCount: 2 });
 
     expect(userModel.find).toHaveBeenCalledWith(
@@ -294,6 +300,7 @@ describe('NotificationsService', () => {
     );
     expect(campaignModel.create).toHaveBeenCalledWith(
       expect.objectContaining({
+        _id: expect.any(Types.ObjectId),
         title: 'System maintenance',
         audience: AdminNotificationAudience.Segments,
         segments: [AdminNotificationSegment.ProviderBoth],
@@ -303,6 +310,183 @@ describe('NotificationsService', () => {
     expect(to).toHaveBeenCalledWith(`user:${recipients[0]._id.toString()}`);
     expect(to).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledWith('new_notification', saved[0]);
+  });
+
+  it('sends Expo push to eligible admin broadcast recipients and tolerates delivery failures', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ data: [{ status: 'ok', id: 'ticket-1' }] }),
+          { status: 200 },
+        ),
+      )
+      .mockRejectedValueOnce(new Error('Expo push unreachable'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation();
+
+    const { service, notificationModel, userModel, chatGateway } = create();
+    const recipients = [
+      {
+        _id: new Types.ObjectId(),
+        notificationPreferences: { appPush: true },
+        pushTokens: [{ token: 'ExpoPushToken[user-1]', platform: 'android' }],
+      },
+      {
+        _id: new Types.ObjectId(),
+        notificationPreferences: { appPush: false },
+        pushTokens: [{ token: 'ExpoPushToken[user-2]', platform: 'ios' }],
+      },
+      {
+        _id: new Types.ObjectId(),
+        notificationPreferences: { appPush: true },
+        pushTokens: [{ token: 'ExpoPushToken[user-3]', platform: 'android' }],
+      },
+    ];
+    userModel.find.mockReturnValue(selectable(recipients));
+    notificationModel.insertMany.mockResolvedValue(
+      recipients.map((recipient) => ({
+        _id: new Types.ObjectId(),
+        userId: recipient._id,
+        title: 'Promo',
+      })),
+    );
+    chatGateway.server.to.mockImplementation(() => {
+      throw new Error('socket down');
+    });
+
+    await expect(
+      service.sendAdminNotification(userId.toString(), {
+        title: 'Promo',
+        content: 'Big weekend event.',
+        audience: AdminNotificationAudience.All,
+      }),
+    ).resolves.toEqual({ id: expect.any(String), sentCount: 3 });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://exp.host/--/api/v2/push/send',
+      expect.objectContaining({
+        body: expect.stringContaining('ExpoPushToken[user-1]'),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://exp.host/--/api/v2/push/send',
+      expect.objectContaining({
+        body: expect.stringContaining('ExpoPushToken[user-3]'),
+      }),
+    );
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('rejects segment broadcasts when no segment is selected', async () => {
+    const { service, notificationModel } = create();
+
+    await expect(
+      service.sendAdminNotification(userId.toString(), {
+        title: 'Notice',
+        content: 'Content',
+        audience: AdminNotificationAudience.Segments,
+        segments: [],
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(notificationModel.insertMany).not.toHaveBeenCalled();
+  });
+
+  it('cleans up inserted notifications when campaign creation fails', async () => {
+    const { service, notificationModel, campaignModel, userModel } = create();
+    const recipient = {
+      _id: new Types.ObjectId(),
+      notificationPreferences: { appPush: true },
+    };
+    userModel.find.mockReturnValue(selectable([recipient]));
+    notificationModel.insertMany.mockResolvedValue([
+      { _id: new Types.ObjectId(), userId: recipient._id },
+    ]);
+    campaignModel.create.mockRejectedValue(new Error('DB write error'));
+
+    await expect(
+      service.sendAdminNotification(userId.toString(), {
+        title: 'Notice',
+        content: 'Content',
+        audience: AdminNotificationAudience.All,
+      }),
+    ).rejects.toThrow('DB write error');
+
+    expect(notificationModel.deleteMany).toHaveBeenCalledWith({
+      'metadata.campaignId': expect.any(String),
+    });
+  });
+
+  it('runs legacy campaign backfill once across repeated calls and ignores E11000 duplicates', async () => {
+    const { service, notificationModel, campaignModel } = create();
+    const legacyId = new Types.ObjectId().toString();
+    notificationModel.aggregate.mockReturnValue(
+      executable([
+        {
+          _id: legacyId,
+          title: 'Legacy Notice',
+          content: 'Legacy body',
+          audience: AdminNotificationAudience.All,
+          segments: [],
+          roles: [],
+          createdBy: userId.toString(),
+          recipientCount: 4,
+          recipientIds: [new Types.ObjectId()],
+          sentAt: new Date('2026-11-20T00:00:00.000Z'),
+        },
+      ]),
+    );
+    campaignModel.insertMany.mockRejectedValueOnce({ code: 11000 });
+
+    await expect(service.findAdminCampaigns()).resolves.toEqual([]);
+    await expect(service.findAdminCampaigns()).resolves.toEqual([]);
+
+    expect(notificationModel.aggregate).toHaveBeenCalledTimes(1);
+    expect(campaignModel.insertMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates and deletes an existing admin campaign and throws NotFoundException when missing', async () => {
+    const { service, notificationModel, campaignModel, userModel } = create();
+    const existingId = new Types.ObjectId();
+    const recipient = {
+      _id: new Types.ObjectId(),
+      notificationPreferences: { appPush: false },
+    };
+
+    campaignModel.findById.mockReturnValueOnce(
+      selectable({ _id: existingId, title: 'Old' }),
+    );
+    userModel.find.mockReturnValueOnce(selectable([recipient]));
+    notificationModel.insertMany.mockResolvedValueOnce([
+      { _id: new Types.ObjectId(), userId: recipient._id },
+    ]);
+
+    await expect(
+      service.updateAdminCampaign(existingId.toString(), userId.toString(), {
+        title: 'Updated',
+        content: 'Updated content',
+        audience: AdminNotificationAudience.All,
+      }),
+    ).resolves.toEqual({ id: expect.any(String), sentCount: 1 });
+    expect(notificationModel.deleteMany).toHaveBeenCalledWith({
+      'metadata.campaignId': existingId.toString(),
+    });
+    expect(campaignModel.deleteOne).toHaveBeenCalledWith({ _id: existingId });
+
+    campaignModel.findById.mockReturnValueOnce(selectable({ _id: existingId }));
+    await expect(
+      service.deleteAdminCampaign(existingId.toString()),
+    ).resolves.toEqual({ deleted: true });
+
+    await expect(service.deleteAdminCampaign('invalid-id')).rejects.toThrow(
+      NotFoundException,
+    );
+    campaignModel.findById.mockReturnValueOnce(selectable(null));
+    await expect(
+      service.deleteAdminCampaign(new Types.ObjectId().toString()),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('rejects an admin notification when no active recipient matches', async () => {
@@ -315,7 +499,7 @@ describe('NotificationsService', () => {
         content: 'Content',
         audience: AdminNotificationAudience.Users,
         userIds: [new Types.ObjectId().toString()],
-      } as AdminSendNotificationDto),
+      }),
     ).rejects.toThrow('Không tìm thấy người nhận phù hợp');
     expect(notificationModel.insertMany).not.toHaveBeenCalled();
   });

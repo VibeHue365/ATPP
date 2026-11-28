@@ -23,6 +23,7 @@ import {
 import {
   Provider,
   ProviderCapability,
+  ProviderDocument,
 } from '../providers/schemas/provider.schema';
 import {
   NotificationCampaign,
@@ -31,6 +32,9 @@ import {
 
 @Injectable()
 export class NotificationsService {
+  private legacyCampaignsBackfilled = false;
+  private legacyBackfillPromise: Promise<void> | null = null;
+
   constructor(
     @InjectModel(Notification.name)
     private readonly notificationModel: Model<NotificationDocument>,
@@ -38,6 +42,8 @@ export class NotificationsService {
     private readonly campaignModel: Model<NotificationCampaignDocument>,
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+    @InjectModel(Provider.name)
+    private readonly providerModel: Model<ProviderDocument>,
     private readonly mailService: MailService,
     @Inject(forwardRef(() => ChatGateway))
     private readonly chatGateway: ChatGateway,
@@ -84,8 +90,7 @@ export class NotificationsService {
       .filter((user) => user.roles?.includes('PROVIDER'))
       .map((user) => user._id);
     const providers = providerUserIds.length
-      ? await this.userModel.db
-          .model<Provider>(Provider.name)
+      ? await this.providerModel
           .find({ userId: { $in: providerUserIds } })
           .select('userId capabilities')
           .lean()
@@ -162,8 +167,7 @@ export class NotificationsService {
       }
 
       if (providerCapabilityFilters.length > 0) {
-        const providers = await this.userModel.db
-          .model<Provider>(Provider.name)
+        const providers = await this.providerModel
           .find({ $or: providerCapabilityFilters })
           .select('userId')
           .lean()
@@ -172,6 +176,10 @@ export class NotificationsService {
           _id: { $in: providers.map((provider) => provider.userId) },
           roles: { $in: ['PROVIDER'], $nin: ['ADMIN'] },
         });
+      }
+
+      if (audienceFilters.length === 0) {
+        throw new BadRequestException('Vui lòng chọn ít nhất một nhóm người nhận');
       }
 
       recipientFilter.$or = audienceFilters;
@@ -189,7 +197,7 @@ export class NotificationsService {
 
     const recipients = await this.userModel
       .find(recipientFilter)
-      .select('_id notificationPreferences.appPush')
+      .select('_id notificationPreferences.appPush pushTokens')
       .lean()
       .exec();
 
@@ -198,17 +206,8 @@ export class NotificationsService {
     }
 
     const now = new Date();
-    const campaign = await this.campaignModel.create({
-      title: dto.title,
-      content: dto.content,
-      audience: dto.audience,
-      segments: dto.segments ?? [],
-      userIds: (dto.userIds ?? []).map((id) => new Types.ObjectId(id)),
-      createdBy: new Types.ObjectId(actorId),
-      recipientCount: recipients.length,
-      sentAt: now,
-    });
-    const campaignId = campaign._id.toString();
+    const campaignObjectId = new Types.ObjectId();
+    const campaignId = campaignObjectId.toString();
     const metadata = {
       channel: 'ADMIN_BROADCAST',
       campaignId,
@@ -230,14 +229,69 @@ export class NotificationsService {
 
     const saved = await this.notificationModel.insertMany(notifications);
 
-    if (this.chatGateway?.server) {
-      saved.forEach((notification, index) => {
-        if (recipients[index]?.notificationPreferences?.appPush !== false) {
-          this.chatGateway.server
-            .to(`user:${notification.userId.toString()}`)
-            .emit('new_notification', notification);
-        }
+    try {
+      await this.campaignModel.create({
+        _id: campaignObjectId,
+        title: dto.title,
+        content: dto.content,
+        audience: dto.audience,
+        segments: dto.segments ?? [],
+        userIds: (dto.userIds ?? []).map((id) => new Types.ObjectId(id)),
+        createdBy: new Types.ObjectId(actorId),
+        recipientCount: saved.length,
+        sentAt: now,
       });
+    } catch (error) {
+      await this.notificationModel
+        .deleteMany({ 'metadata.campaignId': campaignId })
+        .exec()
+        .catch(() => undefined);
+      throw error;
+    }
+
+    const recipientsById = new Map(
+      recipients.map((recipient) => [recipient._id.toString(), recipient]),
+    );
+
+    try {
+      if (this.chatGateway?.server) {
+        saved.forEach((notification) => {
+          const recipient = recipientsById.get(notification.userId.toString());
+          if (recipient?.notificationPreferences?.appPush !== false) {
+            this.chatGateway.server
+              .to(`user:${notification.userId.toString()}`)
+              .emit('new_notification', notification);
+          }
+        });
+      }
+    } catch (wsError) {
+      console.warn('Realtime admin notification delivery failed:', wsError);
+    }
+
+    try {
+      const pushRecipients = recipients.filter(
+        (recipient) =>
+          recipient.notificationPreferences?.appPush !== false &&
+          (recipient.pushTokens?.length ?? 0) > 0,
+      );
+      for (let offset = 0; offset < pushRecipients.length; offset += 20) {
+        const batch = pushRecipients.slice(offset, offset + 20);
+        const results = await Promise.allSettled(
+          batch.map((recipient) =>
+            this.sendExpoPush(recipient, dto.title, dto.content, metadata),
+          ),
+        );
+        results.forEach((result) => {
+          if (result.status === 'rejected') {
+            console.warn(
+              'Push admin notification delivery failed:',
+              result.reason,
+            );
+          }
+        });
+      }
+    } catch (pushError) {
+      console.warn('Push admin notification delivery failed:', pushError);
     }
 
     return { id: campaignId, sentCount: saved.length };
@@ -348,6 +402,22 @@ export class NotificationsService {
   }
 
   private async backfillLegacyCampaigns(): Promise<void> {
+    if (this.legacyCampaignsBackfilled) return;
+    if (this.legacyBackfillPromise) return this.legacyBackfillPromise;
+
+    this.legacyBackfillPromise = (async () => {
+      try {
+        await this.runBackfillLegacyCampaigns();
+        this.legacyCampaignsBackfilled = true;
+      } finally {
+        this.legacyBackfillPromise = null;
+      }
+    })();
+
+    return this.legacyBackfillPromise;
+  }
+
+  private async runBackfillLegacyCampaigns(): Promise<void> {
     const legacy = await this.notificationModel
       .aggregate<{
         _id: string;
@@ -404,42 +474,56 @@ export class NotificationsService {
     const missing = valid.filter((item) => !existingIds.has(item._id));
     if (missing.length === 0) return;
 
-    await this.campaignModel.insertMany(
-      missing.map((item) => ({
-        _id: new Types.ObjectId(item._id),
-        title: item.title,
-        content: item.content,
-        audience:
-          item.audience === 'ROLES'
-            ? AdminNotificationAudience.Segments
-            : item.audience,
-        segments:
-          item.audience === 'ROLES'
-            ? [
-                ...(item.roles?.includes('CUSTOMER')
-                  ? [AdminNotificationSegment.Customer]
-                  : []),
-                ...(item.roles?.includes('PROVIDER')
-                  ? [
-                      AdminNotificationSegment.ProviderPhotography,
-                      AdminNotificationSegment.ProviderAoDai,
-                      AdminNotificationSegment.ProviderBoth,
-                    ]
-                  : []),
-              ]
-            : (item.segments ?? []),
-        userIds:
-          item.audience === AdminNotificationAudience.Users
-            ? item.recipientIds
-            : [],
-        createdBy: new Types.ObjectId(item.createdBy),
-        recipientCount: item.recipientCount,
-        sentAt: item.sentAt,
-        createdAt: item.sentAt,
-        updatedAt: item.sentAt,
-      })),
-      { ordered: false },
-    );
+    try {
+      await this.campaignModel.insertMany(
+        missing.map((item) => ({
+          _id: new Types.ObjectId(item._id),
+          title: item.title,
+          content: item.content,
+          audience:
+            item.audience === 'ROLES'
+              ? AdminNotificationAudience.Segments
+              : item.audience,
+          segments:
+            item.audience === 'ROLES'
+              ? [
+                  ...(item.roles?.includes('CUSTOMER')
+                    ? [AdminNotificationSegment.Customer]
+                    : []),
+                  ...(item.roles?.includes('PROVIDER')
+                    ? [
+                        AdminNotificationSegment.ProviderPhotography,
+                        AdminNotificationSegment.ProviderAoDai,
+                        AdminNotificationSegment.ProviderBoth,
+                      ]
+                    : []),
+                ]
+              : (item.segments ?? []),
+          userIds:
+            item.audience === AdminNotificationAudience.Users
+              ? item.recipientIds
+              : [],
+          createdBy: new Types.ObjectId(item.createdBy),
+          recipientCount: item.recipientCount,
+          sentAt: item.sentAt,
+          createdAt: item.sentAt,
+          updatedAt: item.sentAt,
+        })),
+        { ordered: false },
+      );
+    } catch (error: unknown) {
+      const mongoError = error as {
+        code?: number;
+        writeErrors?: Array<{ code?: number }>;
+      };
+      const isDuplicateOnly =
+        mongoError?.code === 11000 ||
+        (Array.isArray(mongoError?.writeErrors) &&
+          mongoError.writeErrors.every((item) => item.code === 11000));
+      if (!isDuplicateOnly) {
+        throw error;
+      }
+    }
   }
 
   private getProviderSegment(
@@ -522,7 +606,7 @@ export class NotificationsService {
   }
 
   private async sendExpoPush(
-    recipient: UserDocument,
+    recipient: Pick<User, 'pushTokens'> & { _id: Types.ObjectId },
     title: string,
     content: string,
     metadata: Record<string, any>,
@@ -675,8 +759,8 @@ export class NotificationsService {
         ...metadata,
         dedupeKey,
       });
-    } catch (error: any) {
-      if (error?.code !== 11000) throw error;
+    } catch (error: unknown) {
+      if ((error as { code?: number })?.code !== 11000) throw error;
       const winner = await this.notificationModel.findOne(lookup).exec();
       if (!winner) throw error;
       return winner;

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Edit3, Inbox, MoreHorizontal, Send, Trash2, Users } from "lucide-react";
 import { useToast } from "../../../components/feedback/Toast";
 import { httpClient } from "../../../services/httpClient";
@@ -22,7 +22,7 @@ const segmentLabels: Record<string, string> = {
 const getAudienceLabel = (campaign: AdminNotificationCampaign) => {
   if (campaign.audience === "ALL") return "Tất cả người dùng";
   if (campaign.audience === "USERS") {
-    return `${campaign.recipientCount} tài khoản cụ thể`;
+    return "Tài khoản cụ thể";
   }
   return campaign.segments
     .map((item) => segmentLabels[item] ?? item)
@@ -37,29 +37,46 @@ export const AdminSentNotificationsPanel: React.FC<Props> = ({
 }) => {
   const toast = useToast();
   const [campaigns, setCampaigns] = useState<AdminNotificationCampaign[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await httpClient.get<AdminNotificationCampaign[]>(
-        "/notifications/admin/campaigns",
-      );
-      const next = Array.isArray(data) ? data : [];
-      setCampaigns(next);
-      onCountChange(next.length);
-    } catch (error: any) {
-      toast.error(error?.message || "Không thể tải lịch sử thông báo đã gửi");
-    } finally {
-      setLoading(false);
-    }
-  }, [onCountChange, toast]);
+  const loading = loadedKey !== refreshKey;
+  const hasLoaded = loadedKey !== null;
 
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await httpClient.get<AdminNotificationCampaign[]>(
+          "/notifications/admin/campaigns",
+        );
+        if (!cancelled) {
+          setCampaigns(Array.isArray(data) ? data : []);
+        }
+      } catch (error: unknown) {
+        if (!cancelled) {
+          toast.error(
+            error instanceof Error && error.message
+              ? error.message
+              : "Không thể tải lịch sử thông báo đã gửi",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadedKey(refreshKey);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey, toast]);
+
+  useEffect(() => {
+    if (hasLoaded) {
+      onCountChange(campaigns.length);
+    }
+  }, [hasLoaded, campaigns.length, onCountChange]);
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -103,12 +120,16 @@ export const AdminSentNotificationsPanel: React.FC<Props> = ({
     setDeletingId(campaign.id);
     try {
       await httpClient.delete(`/notifications/admin/campaigns/${campaign.id}`);
-      const next = campaigns.filter((item) => item.id !== campaign.id);
-      setCampaigns(next);
-      onCountChange(next.length);
+      setCampaigns((current) =>
+        current.filter((item) => item.id !== campaign.id),
+      );
       toast.success("Đã xóa thông báo");
-    } catch (error: any) {
-      toast.error(error?.message || "Không thể xóa thông báo");
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Không thể xóa thông báo",
+      );
     } finally {
       setDeletingId(null);
     }

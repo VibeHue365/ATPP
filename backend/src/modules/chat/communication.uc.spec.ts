@@ -262,6 +262,7 @@ function createNotifications(
     NotificationModel,
     {} as any,
     userModel as any,
+    {} as any,
     mailService as any,
     chatGateway as any,
   );
