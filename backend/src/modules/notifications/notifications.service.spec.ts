@@ -2,6 +2,11 @@
 import { Types } from 'mongoose';
 import { NotificationType } from './schemas/notification.schema';
 import { NotificationsService } from './notifications.service';
+import {
+  AdminNotificationAudience,
+  AdminNotificationSegment,
+  AdminSendNotificationDto,
+} from './dto/admin-send-notification.dto';
 
 describe('NotificationsService', () => {
   const userId = new Types.ObjectId();
@@ -10,6 +15,16 @@ describe('NotificationsService', () => {
   function executable<T>(result: T) {
     return {
       sort: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(result),
+    };
+  }
+
+  function selectable<T>(result: T) {
+    return {
+      select: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue(result),
     };
   }
@@ -27,9 +42,20 @@ describe('NotificationsService', () => {
         findOne: jest.fn(),
         findOneAndUpdate: jest.fn(),
         updateMany: jest.fn(),
+        deleteMany: jest.fn(),
+        insertMany: jest.fn(),
       },
     );
+    const providerModel = { find: jest.fn() };
+    const campaignModel = {
+      create: jest.fn().mockResolvedValue({ _id: new Types.ObjectId() }),
+      find: jest.fn(),
+      findById: jest.fn(),
+      deleteOne: jest.fn(),
+    };
     const userModel = {
+      db: { model: jest.fn().mockReturnValue(providerModel) },
+      find: jest.fn(),
       findById: jest.fn().mockResolvedValue(
         options.email || options.pushToken
           ? {
@@ -56,12 +82,15 @@ describe('NotificationsService', () => {
     return {
       service: new NotificationsService(
         notificationModel as never,
+        campaignModel as never,
         userModel as never,
         mailService as never,
         chatGateway as never,
       ),
       notificationModel,
+      campaignModel,
       userModel,
+      providerModel,
       mailService,
       chatGateway,
       emit,
@@ -177,7 +206,10 @@ describe('NotificationsService', () => {
 
   it('does not create a duplicate business notification for the same key', async () => {
     const { service, notificationModel } = create();
-    const existing = { _id: notificationId, metadata: { dedupeKey: 'price:1:5' } };
+    const existing = {
+      _id: notificationId,
+      metadata: { dedupeKey: 'price:1:5' },
+    };
     notificationModel.findOne.mockReturnValue(executable(existing));
 
     await expect(
@@ -190,6 +222,102 @@ describe('NotificationsService', () => {
       ),
     ).resolves.toBe(existing);
     expect(notificationModel).not.toHaveBeenCalled();
+  });
+
+  it('sends an admin notification to every matching both-capability provider', async () => {
+    const {
+      service,
+      notificationModel,
+      campaignModel,
+      userModel,
+      providerModel,
+      to,
+      emit,
+    } = create();
+    const recipients = [
+      {
+        _id: new Types.ObjectId(),
+        notificationPreferences: { appPush: true },
+      },
+      {
+        _id: new Types.ObjectId(),
+        notificationPreferences: { appPush: false },
+      },
+    ];
+    providerModel.find.mockReturnValue(
+      selectable(recipients.map((recipient) => ({ userId: recipient._id }))),
+    );
+    userModel.find.mockReturnValue(selectable(recipients));
+    const saved = recipients.map((recipient, index) => ({
+      _id: new Types.ObjectId(),
+      userId: recipient._id,
+      title: `Notice ${index}`,
+    }));
+    notificationModel.insertMany.mockResolvedValue(saved);
+
+    await expect(
+      service.sendAdminNotification(userId.toString(), {
+        title: 'System maintenance',
+        content: 'The service will be unavailable for ten minutes.',
+        audience: AdminNotificationAudience.Segments,
+        segments: [AdminNotificationSegment.ProviderBoth],
+      } as AdminSendNotificationDto),
+    ).resolves.toEqual({ id: expect.any(String), sentCount: 2 });
+
+    expect(userModel.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountStatus: 'ACTIVE',
+        $or: [
+          expect.objectContaining({
+            roles: { $in: ['PROVIDER'], $nin: ['ADMIN'] },
+          }),
+        ],
+      }),
+    );
+    expect(providerModel.find).toHaveBeenCalledWith({
+      $or: [
+        {
+          capabilities: {
+            $all: ['PHOTOGRAPHY', 'AODAI_RENTAL'],
+          },
+        },
+      ],
+    });
+    expect(notificationModel.insertMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'System maintenance',
+          type: NotificationType.System,
+          isRead: false,
+        }),
+      ]),
+    );
+    expect(campaignModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'System maintenance',
+        audience: AdminNotificationAudience.Segments,
+        segments: [AdminNotificationSegment.ProviderBoth],
+        recipientCount: 2,
+      }),
+    );
+    expect(to).toHaveBeenCalledWith(`user:${recipients[0]._id.toString()}`);
+    expect(to).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith('new_notification', saved[0]);
+  });
+
+  it('rejects an admin notification when no active recipient matches', async () => {
+    const { service, notificationModel, userModel } = create();
+    userModel.find.mockReturnValue(selectable([]));
+
+    await expect(
+      service.sendAdminNotification(userId.toString(), {
+        title: 'Notice',
+        content: 'Content',
+        audience: AdminNotificationAudience.Users,
+        userIds: [new Types.ObjectId().toString()],
+      } as AdminSendNotificationDto),
+    ).rejects.toThrow('Không tìm thấy người nhận phù hợp');
+    expect(notificationModel.insertMany).not.toHaveBeenCalled();
   });
 
   it('does not fail persistence when email and websocket delivery fail', async () => {

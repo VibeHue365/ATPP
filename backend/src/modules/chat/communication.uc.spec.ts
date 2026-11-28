@@ -260,6 +260,7 @@ function createNotifications(
   };
   const service = new NotificationsService(
     NotificationModel,
+    {} as any,
     userModel as any,
     mailService as any,
     chatGateway as any,

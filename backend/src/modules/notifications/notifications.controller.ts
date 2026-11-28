@@ -6,10 +6,13 @@ import {
   Patch,
   Post,
   Param,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { NotificationsService } from './notifications.service';
@@ -18,6 +21,10 @@ import {
   RegisterPushTokenDto,
   UnregisterPushTokenDto,
 } from './dto/push-token.dto';
+import {
+  AdminNotificationRecipientsQueryDto,
+  AdminSendNotificationDto,
+} from './dto/admin-send-notification.dto';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
@@ -32,6 +39,53 @@ export class NotificationsController {
     @CurrentUser() user: AuthUser,
   ): Promise<Notification[]> {
     return this.notificationsService.findAll(user.sub);
+  }
+
+  @Get('admin/recipients')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async findAdminRecipients(
+    @Query() query: AdminNotificationRecipientsQueryDto,
+  ) {
+    return this.notificationsService.findAdminRecipients(
+      query.keyword,
+      query.limit,
+    );
+  }
+
+  @Post('admin/send')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async sendAdminNotification(
+    @Body() dto: AdminSendNotificationDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.notificationsService.sendAdminNotification(user.sub, dto);
+  }
+
+  @Get('admin/campaigns')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async getAdminCampaigns() {
+    return this.notificationsService.findAdminCampaigns();
+  }
+
+  @Patch('admin/campaigns/:id')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async updateAdminCampaign(
+    @Param('id') id: string,
+    @Body() dto: AdminSendNotificationDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.notificationsService.updateAdminCampaign(id, user.sub, dto);
+  }
+
+  @Delete('admin/campaigns/:id')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async deleteAdminCampaign(@Param('id') id: string) {
+    return this.notificationsService.deleteAdminCampaign(id);
   }
 
   @Post('devices')

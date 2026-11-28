@@ -9,9 +9,14 @@ import { NotificationsController } from './notifications.controller';
 import { UsersModule } from '../users/users.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChatModule } from '../chat/chat.module';
+import {
+  NotificationCampaign,
+  NotificationCampaignSchema,
+} from './schemas/notification-campaign.schema';
 
 export const notificationModels = MongooseModule.forFeature([
   { name: Notification.name, schema: NotificationSchema },
+  { name: NotificationCampaign.name, schema: NotificationCampaignSchema },
 ]);
 
 @Module({

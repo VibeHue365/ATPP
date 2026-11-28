@@ -1,4 +1,10 @@
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Inject,
+  forwardRef,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
@@ -6,15 +12,30 @@ import {
   NotificationDocument,
   NotificationType,
 } from './schemas/notification.schema';
-import { User, UserDocument } from '../users/schemas/user.schema';
+import { User, UserDocument, UserStatus } from '../users/schemas/user.schema';
 import { MailService } from '../auth/services/mail.service';
 import { ChatGateway } from '../chat/chat.gateway';
+import {
+  AdminNotificationAudience,
+  AdminNotificationSegment,
+  AdminSendNotificationDto,
+} from './dto/admin-send-notification.dto';
+import {
+  Provider,
+  ProviderCapability,
+} from '../providers/schemas/provider.schema';
+import {
+  NotificationCampaign,
+  NotificationCampaignDocument,
+} from './schemas/notification-campaign.schema';
 
 @Injectable()
 export class NotificationsService {
   constructor(
     @InjectModel(Notification.name)
     private readonly notificationModel: Model<NotificationDocument>,
+    @InjectModel(NotificationCampaign.name)
+    private readonly campaignModel: Model<NotificationCampaignDocument>,
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
     private readonly mailService: MailService,
@@ -27,6 +48,412 @@ export class NotificationsService {
       .find({ userId: new Types.ObjectId(userId) })
       .sort({ createdAt: -1 })
       .exec();
+  }
+
+  async findAdminRecipients(keyword = '', limit = 20) {
+    const normalizedKeyword = keyword.trim();
+    const escapedKeyword = normalizedKeyword.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      '\\$&',
+    );
+    const matcher = new RegExp(escapedKeyword, 'i');
+    const query: Record<string, unknown> = {
+      accountStatus: UserStatus.Active,
+      deletedAt: null,
+      roles: { $in: ['CUSTOMER', 'PROVIDER'], $nin: ['ADMIN'] },
+    };
+
+    if (normalizedKeyword) {
+      query.$or = [
+        { 'profile.fullName': matcher },
+        { 'auth.email': matcher },
+        { 'auth.phone': matcher },
+        { userCode: matcher },
+      ];
+    }
+
+    const users = await this.userModel
+      .find(query)
+      .select('_id profile.fullName auth.email auth.phone roles userCode')
+      .sort({ 'profile.fullName': 1 })
+      .limit(Math.min(Math.max(limit, 1), 50))
+      .lean()
+      .exec();
+
+    const providerUserIds = users
+      .filter((user) => user.roles?.includes('PROVIDER'))
+      .map((user) => user._id);
+    const providers = providerUserIds.length
+      ? await this.userModel.db
+          .model<Provider>(Provider.name)
+          .find({ userId: { $in: providerUserIds } })
+          .select('userId capabilities')
+          .lean()
+          .exec()
+      : [];
+    const providerTypes = new Map(
+      providers.map((provider) => [
+        provider.userId.toString(),
+        this.getProviderSegment(provider.capabilities ?? []),
+      ]),
+    );
+
+    return users.map((user) => ({
+      id: user._id.toString(),
+      userCode: user.userCode ?? null,
+      fullName: user.profile?.fullName ?? 'Người dùng',
+      email: user.auth?.email ?? '',
+      phone: user.auth?.phone ?? null,
+      roles: user.roles ?? [],
+      providerSegment: providerTypes.get(user._id.toString()) ?? null,
+    }));
+  }
+
+  async sendAdminNotification(
+    actorId: string,
+    dto: AdminSendNotificationDto,
+  ): Promise<{ id: string; sentCount: number }> {
+    const recipientFilter: Record<string, unknown> = {
+      accountStatus: UserStatus.Active,
+      deletedAt: null,
+    };
+
+    if (dto.audience === AdminNotificationAudience.All) {
+      recipientFilter.roles = {
+        $in: ['CUSTOMER', 'PROVIDER'],
+        $nin: ['ADMIN'],
+      };
+    } else if (dto.audience === AdminNotificationAudience.Segments) {
+      const segments = new Set(dto.segments ?? []);
+      const audienceFilters: Record<string, unknown>[] = [];
+
+      if (segments.has(AdminNotificationSegment.Customer)) {
+        audienceFilters.push({
+          roles: { $in: ['CUSTOMER'], $nin: ['PROVIDER', 'ADMIN'] },
+        });
+      }
+
+      const providerCapabilityFilters: Record<string, unknown>[] = [];
+      if (segments.has(AdminNotificationSegment.ProviderPhotography)) {
+        providerCapabilityFilters.push({
+          capabilities: {
+            $all: [ProviderCapability.Photography],
+            $nin: [ProviderCapability.AoDaiRental],
+          },
+        });
+      }
+      if (segments.has(AdminNotificationSegment.ProviderAoDai)) {
+        providerCapabilityFilters.push({
+          capabilities: {
+            $all: [ProviderCapability.AoDaiRental],
+            $nin: [ProviderCapability.Photography],
+          },
+        });
+      }
+      if (segments.has(AdminNotificationSegment.ProviderBoth)) {
+        providerCapabilityFilters.push({
+          capabilities: {
+            $all: [
+              ProviderCapability.Photography,
+              ProviderCapability.AoDaiRental,
+            ],
+          },
+        });
+      }
+
+      if (providerCapabilityFilters.length > 0) {
+        const providers = await this.userModel.db
+          .model<Provider>(Provider.name)
+          .find({ $or: providerCapabilityFilters })
+          .select('userId')
+          .lean()
+          .exec();
+        audienceFilters.push({
+          _id: { $in: providers.map((provider) => provider.userId) },
+          roles: { $in: ['PROVIDER'], $nin: ['ADMIN'] },
+        });
+      }
+
+      recipientFilter.$or = audienceFilters;
+    } else {
+      recipientFilter._id = {
+        $in: [...new Set(dto.userIds ?? [])].map(
+          (id) => new Types.ObjectId(id),
+        ),
+      };
+      recipientFilter.roles = {
+        $in: ['CUSTOMER', 'PROVIDER'],
+        $nin: ['ADMIN'],
+      };
+    }
+
+    const recipients = await this.userModel
+      .find(recipientFilter)
+      .select('_id notificationPreferences.appPush')
+      .lean()
+      .exec();
+
+    if (recipients.length === 0) {
+      throw new BadRequestException('Không tìm thấy người nhận phù hợp');
+    }
+
+    const now = new Date();
+    const campaign = await this.campaignModel.create({
+      title: dto.title,
+      content: dto.content,
+      audience: dto.audience,
+      segments: dto.segments ?? [],
+      userIds: (dto.userIds ?? []).map((id) => new Types.ObjectId(id)),
+      createdBy: new Types.ObjectId(actorId),
+      recipientCount: recipients.length,
+      sentAt: now,
+    });
+    const campaignId = campaign._id.toString();
+    const metadata = {
+      channel: 'ADMIN_BROADCAST',
+      campaignId,
+      createdBy: actorId,
+      audience: dto.audience,
+      segments: dto.segments ?? [],
+    };
+    const notifications = recipients.map((recipient) => ({
+      userId: recipient._id,
+      title: dto.title,
+      content: dto.content,
+      type: NotificationType.System,
+      isRead: false,
+      readAt: null,
+      metadata,
+      createdAt: now,
+      updatedAt: now,
+    }));
+
+    const saved = await this.notificationModel.insertMany(notifications);
+
+    if (this.chatGateway?.server) {
+      saved.forEach((notification, index) => {
+        if (recipients[index]?.notificationPreferences?.appPush !== false) {
+          this.chatGateway.server
+            .to(`user:${notification.userId.toString()}`)
+            .emit('new_notification', notification);
+        }
+      });
+    }
+
+    return { id: campaignId, sentCount: saved.length };
+  }
+
+  async findAdminCampaigns() {
+    await this.backfillLegacyCampaigns();
+    const campaigns = await this.campaignModel
+      .find()
+      .sort({ sentAt: -1 })
+      .limit(100)
+      .lean()
+      .exec();
+    const specificUserIds = [
+      ...new Set(
+        campaigns.flatMap((campaign) =>
+          (campaign.userIds ?? []).map((id) => id.toString()),
+        ),
+      ),
+    ];
+    const users = specificUserIds.length
+      ? await this.userModel
+          .find({
+            _id: {
+              $in: specificUserIds.map((id) => new Types.ObjectId(id)),
+            },
+          })
+          .select('_id profile.fullName auth.email roles')
+          .lean()
+          .exec()
+      : [];
+    const usersById = new Map(
+      users.map((user) => [
+        user._id.toString(),
+        {
+          id: user._id.toString(),
+          fullName: user.profile?.fullName ?? 'Người dùng',
+          email: user.auth?.email ?? '',
+          roles: user.roles ?? [],
+        },
+      ]),
+    );
+
+    return campaigns.map((campaign) => ({
+      id: campaign._id.toString(),
+      title: campaign.title,
+      content: campaign.content,
+      audience: campaign.audience,
+      segments: campaign.segments ?? [],
+      userIds: (campaign.userIds ?? []).map((id) => id.toString()),
+      recipients: (campaign.userIds ?? [])
+        .map((id) => usersById.get(id.toString()))
+        .filter(Boolean),
+      recipientCount: campaign.recipientCount,
+      sentAt: campaign.sentAt,
+      createdAt: campaign.createdAt,
+      updatedAt: campaign.updatedAt,
+    }));
+  }
+
+  async updateAdminCampaign(
+    campaignId: string,
+    actorId: string,
+    dto: AdminSendNotificationDto,
+  ): Promise<{ id: string; sentCount: number }> {
+    const campaignObjectId = this.toCampaignObjectId(campaignId);
+    const existing = await this.campaignModel
+      .findById(campaignObjectId)
+      .lean()
+      .exec();
+    if (!existing) {
+      throw new NotFoundException('Không tìm thấy thông báo đã gửi');
+    }
+
+    const resent = await this.sendAdminNotification(actorId, dto);
+    await Promise.all([
+      this.notificationModel
+        .deleteMany({ 'metadata.campaignId': campaignId })
+        .exec(),
+      this.campaignModel.deleteOne({ _id: campaignObjectId }).exec(),
+    ]);
+    return resent;
+  }
+
+  async deleteAdminCampaign(campaignId: string): Promise<{ deleted: true }> {
+    const campaignObjectId = this.toCampaignObjectId(campaignId);
+    const existing = await this.campaignModel
+      .findById(campaignObjectId)
+      .lean()
+      .exec();
+    if (!existing) {
+      throw new NotFoundException('Không tìm thấy thông báo đã gửi');
+    }
+    await Promise.all([
+      this.notificationModel
+        .deleteMany({ 'metadata.campaignId': campaignId })
+        .exec(),
+      this.campaignModel.deleteOne({ _id: campaignObjectId }).exec(),
+    ]);
+    return { deleted: true };
+  }
+
+  private toCampaignObjectId(id: string): Types.ObjectId {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new NotFoundException('Không tìm thấy thông báo đã gửi');
+    }
+    return new Types.ObjectId(id);
+  }
+
+  private async backfillLegacyCampaigns(): Promise<void> {
+    const legacy = await this.notificationModel
+      .aggregate<{
+        _id: string;
+        title: string;
+        content: string;
+        audience: AdminNotificationAudience | 'ROLES';
+        segments: AdminNotificationSegment[];
+        roles: string[];
+        createdBy: string;
+        recipientCount: number;
+        recipientIds: Types.ObjectId[];
+        sentAt: Date;
+      }>([
+        {
+          $match: {
+            'metadata.channel': 'ADMIN_BROADCAST',
+            'metadata.campaignId': { $type: 'string' },
+          },
+        },
+        {
+          $group: {
+            _id: '$metadata.campaignId',
+            title: { $first: '$title' },
+            content: { $first: '$content' },
+            audience: { $first: '$metadata.audience' },
+            segments: { $first: '$metadata.segments' },
+            roles: { $first: '$metadata.roles' },
+            createdBy: { $first: '$metadata.createdBy' },
+            recipientCount: { $sum: 1 },
+            recipientIds: { $addToSet: '$userId' },
+            sentAt: { $max: '$createdAt' },
+          },
+        },
+      ])
+      .exec();
+    const valid = legacy.filter(
+      (item) =>
+        Types.ObjectId.isValid(item._id) &&
+        Types.ObjectId.isValid(item.createdBy) &&
+        [...Object.values(AdminNotificationAudience), 'ROLES'].includes(
+          item.audience,
+        ),
+    );
+    if (valid.length === 0) return;
+
+    const existing = await this.campaignModel
+      .find({
+        _id: { $in: valid.map((item) => new Types.ObjectId(item._id)) },
+      })
+      .select('_id')
+      .lean()
+      .exec();
+    const existingIds = new Set(existing.map((item) => item._id.toString()));
+    const missing = valid.filter((item) => !existingIds.has(item._id));
+    if (missing.length === 0) return;
+
+    await this.campaignModel.insertMany(
+      missing.map((item) => ({
+        _id: new Types.ObjectId(item._id),
+        title: item.title,
+        content: item.content,
+        audience:
+          item.audience === 'ROLES'
+            ? AdminNotificationAudience.Segments
+            : item.audience,
+        segments:
+          item.audience === 'ROLES'
+            ? [
+                ...(item.roles?.includes('CUSTOMER')
+                  ? [AdminNotificationSegment.Customer]
+                  : []),
+                ...(item.roles?.includes('PROVIDER')
+                  ? [
+                      AdminNotificationSegment.ProviderPhotography,
+                      AdminNotificationSegment.ProviderAoDai,
+                      AdminNotificationSegment.ProviderBoth,
+                    ]
+                  : []),
+              ]
+            : (item.segments ?? []),
+        userIds:
+          item.audience === AdminNotificationAudience.Users
+            ? item.recipientIds
+            : [],
+        createdBy: new Types.ObjectId(item.createdBy),
+        recipientCount: item.recipientCount,
+        sentAt: item.sentAt,
+        createdAt: item.sentAt,
+        updatedAt: item.sentAt,
+      })),
+      { ordered: false },
+    );
+  }
+
+  private getProviderSegment(
+    capabilities: ProviderCapability[],
+  ): AdminNotificationSegment | null {
+    const hasPhotography = capabilities.includes(
+      ProviderCapability.Photography,
+    );
+    const hasAoDai = capabilities.includes(ProviderCapability.AoDaiRental);
+    if (hasPhotography && hasAoDai)
+      return AdminNotificationSegment.ProviderBoth;
+    if (hasPhotography) return AdminNotificationSegment.ProviderPhotography;
+    if (hasAoDai) return AdminNotificationSegment.ProviderAoDai;
+    return null;
   }
 
   async markAsRead(
