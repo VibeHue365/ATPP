@@ -599,6 +599,7 @@ export default function AdminDashboard() {
               />
             ) : (
               <div
+                className="admin-header-overview-range"
                 style={{
                   width: "36px",
                   height: "36px",

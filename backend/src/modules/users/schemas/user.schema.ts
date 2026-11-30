@@ -271,6 +271,15 @@ export class User {
   })
   pushTokens: UserPushToken[];
 
+  /**
+   * Read receipts for inbox entries assembled from admin workflow APIs
+   * (verification, dispute and reported-review records). Those entries do not
+   * live in the notifications collection, so their stable source IDs are kept
+   * on the admin account instead.
+   */
+  @Prop({ type: [String], default: [] })
+  derivedNotificationReadIds: string[];
+
   @Prop({
     type: [
       {

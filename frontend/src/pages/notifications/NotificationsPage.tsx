@@ -54,6 +54,29 @@ interface NotificationItem {
   createdAt: string;
 }
 
+interface DerivedNotificationReadState {
+  ids: string[];
+}
+
+const isAdminDerivedNotification = (id: string) =>
+  id.startsWith("verif-") ||
+  id.startsWith("dispute-") ||
+  id.startsWith("review-");
+
+const isActionableDispute = (item: any) => {
+  const status = String(item?.status ?? "").toUpperCase();
+  return (
+    !["RESOLVED", "CANCELLED", "ACCEPTED"].includes(status) &&
+    !item?.resolvedAt &&
+    !item?.adminDecision
+  );
+};
+
+const isActionableReportedReview = (item: any) => {
+  const status = String(item?.reportStatus ?? "PENDING").toUpperCase();
+  return status !== "RESOLVED" && status !== "DISMISSED";
+};
+
 export interface NotificationsPageProps {
   hideBreadcrumb?: boolean;
   variant?: "customer" | "provider" | "admin";
@@ -104,6 +127,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           disputeResult,
           reviewResult,
           campaignResult,
+          readStateResult,
         ] = await Promise.allSettled([
           adminVerificationApi.list(),
           adminDisputesApi.list(),
@@ -111,7 +135,17 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           httpClient.get<AdminNotificationCampaign[]>(
             "/notifications/admin/campaigns",
           ),
+          httpClient.get<DerivedNotificationReadState>(
+            "/notifications/read-state",
+          ),
         ]);
+
+        const derivedReadIds = new Set(
+          readStateResult.status === "fulfilled" &&
+            Array.isArray(readStateResult.value?.ids)
+            ? readStateResult.value.ids
+            : [],
+        );
 
         if (campaignResult.status === "fulfilled") {
           setCampaignCount(
@@ -131,12 +165,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 item.status === "SUBMITTED" || item.status === "UNDER_REVIEW",
             )
             .forEach((item: any) => {
+              const id = `verif-${item.verificationId}`;
               allNotis.push({
-                _id: `verif-${item.verificationId}`,
+                _id: id,
                 title: `Phê duyệt hồ sơ: ${item.businessProfile?.businessName || "Đối tác mới"}`,
                 content: `Hồ sơ đăng ký nhà cung cấp đang ở trạng thái ${getVerificationStatusMeta(item.status).label}. Cần Admin thẩm định & phê duyệt.`,
                 type: "VERIFICATION",
-                isRead: false,
+                isRead: derivedReadIds.has(id),
                 createdAt: item.createdAt || new Date().toISOString(),
                 metadata: { tab: "verifications" },
               });
@@ -147,38 +182,44 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           disputeResult.status === "fulfilled" &&
           Array.isArray(disputeResult.value)
         ) {
-          disputeResult.value.forEach((item: any) => {
-            allNotis.push({
-              _id: `dispute-${item._id}`,
-              title: `Tranh chấp đơn ${item.bookingId?.bookingCode || "cần xử lý"}`,
-              content:
-                item.description ||
-                "Hệ thống ghi nhận sự cố / khiếu nại từ người dùng. Cần Admin đưa ra quyết định.",
-              type: "DISPUTE",
-              isRead: false,
-              createdAt: item.createdAt || new Date().toISOString(),
-              metadata: { tab: "disputes" },
+          disputeResult.value
+            .filter(isActionableDispute)
+            .forEach((item: any) => {
+              const id = `dispute-${item._id}`;
+              allNotis.push({
+                _id: id,
+                title: `Tranh chấp đơn ${item.bookingId?.bookingCode || "cần xử lý"}`,
+                content:
+                  item.description ||
+                  "Hệ thống ghi nhận sự cố / khiếu nại từ người dùng. Cần Admin đưa ra quyết định.",
+                type: "DISPUTE",
+                isRead: derivedReadIds.has(id),
+                createdAt: item.createdAt || new Date().toISOString(),
+                metadata: { tab: "disputes" },
+              });
             });
-          });
         }
 
         if (
           reviewResult.status === "fulfilled" &&
           Array.isArray(reviewResult.value)
         ) {
-          reviewResult.value.forEach((item: any) => {
-            allNotis.push({
-              _id: `review-${item._id}`,
-              title: "Báo cáo vi phạm đánh giá (Spam)",
-              content:
-                item.reportReason ||
-                "Đánh giá bị người dùng báo cáo vi phạm nội dung. Cần Admin kiểm duyệt.",
-              type: "SYSTEM",
-              isRead: false,
-              createdAt: item.reportedAt || new Date().toISOString(),
-              metadata: { tab: "reported-reviews" },
+          reviewResult.value
+            .filter(isActionableReportedReview)
+            .forEach((item: any) => {
+              const id = `review-${item._id}`;
+              allNotis.push({
+                _id: id,
+                title: "Báo cáo vi phạm đánh giá (Spam)",
+                content:
+                  item.reportReason ||
+                  "Đánh giá bị người dùng báo cáo vi phạm nội dung. Cần Admin kiểm duyệt.",
+                type: "SYSTEM",
+                isRead: derivedReadIds.has(id),
+                createdAt: item.reportedAt || new Date().toISOString(),
+                metadata: { tab: "reported-reviews" },
+              });
             });
-          });
         }
       } else if (variant === "provider") {
         const providerBookings = await httpClient
@@ -283,13 +324,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
   const handleMarkAsRead = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     try {
-      if (
-        !id.startsWith("verif-") &&
-        !id.startsWith("dispute-") &&
-        !id.startsWith("review-") &&
-        !id.startsWith("prov-") &&
-        !id.startsWith("cust-")
-      ) {
+      if (isAdminDerivedNotification(id)) {
+        await httpClient.request("/notifications/read-state", {
+          method: "POST",
+          body: JSON.stringify({ ids: [id] }),
+        });
+      } else if (!id.startsWith("prov-") && !id.startsWith("cust-")) {
         await httpClient.request(`/notifications/${id}/read`, {
           method: "PATCH",
         });
@@ -310,9 +350,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     if (notifications.every((n) => n.isRead)) return;
     setMarkingAll(true);
     try {
-      await httpClient
-        .request("/notifications/read-all", { method: "POST" })
-        .catch(() => null);
+      const derivedIds = notifications
+        .map((notification) => notification._id)
+        .filter(isAdminDerivedNotification);
+      await httpClient.request("/notifications/read-all", {
+        method: "POST",
+        body: JSON.stringify({ derivedIds }),
+      });
       setNotifications((prev) =>
         prev.map((n) => ({
           ...n,
@@ -450,17 +494,20 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
   const tabsList = useMemo(() => {
     if (variant === "admin") {
+      const unreadNotifications = notifications.filter(
+        (notification) => !notification.isRead,
+      );
       return [
-        { id: "all", label: "Tất cả", count: notifications.length },
+        { id: "all", label: "Tất cả", count: unreadNotifications.length },
         {
           id: "unread",
           label: "Chưa đọc",
-          count: notifications.filter((n) => !n.isRead).length,
+          count: unreadNotifications.length,
         },
         {
           id: "verifications",
           label: "Phê duyệt hồ sơ",
-          count: notifications.filter(
+          count: unreadNotifications.filter(
             (n) =>
               n.type === "VERIFICATION" || n.metadata?.tab === "verifications",
           ).length,
@@ -468,15 +515,16 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         {
           id: "disputes",
           label: "Tranh chấp & Khiếu nại",
-          count: notifications.filter(
+          count: unreadNotifications.filter(
             (n) => n.type === "DISPUTE" || n.metadata?.tab === "disputes",
           ).length,
         },
         {
           id: "system",
           label: "Hệ thống",
-          count: notifications.filter(
-            (n) => n.type === "SYSTEM" || n.metadata?.tab === "reported-reviews",
+          count: unreadNotifications.filter(
+            (n) =>
+              n.type === "SYSTEM" || n.metadata?.tab === "reported-reviews",
           ).length,
         },
         { id: "sent", label: "Đã gửi", count: campaignCount },
@@ -1035,6 +1083,24 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                       />
                     )}
 
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: "40px",
+                        height: "40px",
+                        borderRadius: "10px",
+                        backgroundColor: ts.bg,
+                        color: ts.color,
+                        border: `1px solid ${ts.border}`,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {ts.icon}
+                    </div>
+
                     {/* Main Content */}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div
@@ -1123,35 +1189,39 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                       )}
                     </div>
 
-                    {/* Single Mark Read Action */}
-                    {!noti.isRead && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleMarkAsRead(noti._id, e)}
-                        title="Đánh dấu đã đọc"
-                        style={{
-                          background: "none",
-                          border: "1px solid #E8E2D5",
-                          borderRadius: "6px",
-                          padding: "6px",
-                          color: "#B89047",
-                          cursor: "pointer",
-                          backgroundColor: "white",
-                          transition: "all 0.15s",
-                          flexShrink: 0,
-                        }}
-                        onMouseOver={(e) => {
-                          e.currentTarget.style.backgroundColor = "#FAF6F0";
-                          e.currentTarget.style.color = "#4A0E17";
-                        }}
-                        onMouseOut={(e) => {
-                          e.currentTarget.style.backgroundColor = "white";
-                          e.currentTarget.style.color = "#B89047";
-                        }}
-                      >
+                    <button
+                      type="button"
+                      onClick={(e) => handleMarkAsRead(noti._id, e)}
+                      disabled={noti.isRead}
+                      aria-label={noti.isRead ? "Đã đọc" : "Đánh dấu đã đọc"}
+                      title={noti.isRead ? "Đã đọc" : "Đánh dấu đã đọc"}
+                      style={{
+                        border: "1px solid #E8E2D5",
+                        borderRadius: "7px",
+                        padding: "7px",
+                        color: noti.isRead ? "#9B9488" : "#B89047",
+                        cursor: noti.isRead ? "default" : "pointer",
+                        backgroundColor: noti.isRead ? "#FAF8F5" : "white",
+                        transition: "all 0.15s",
+                        flexShrink: 0,
+                      }}
+                      onMouseOver={(e) => {
+                        if (noti.isRead) return;
+                        e.currentTarget.style.backgroundColor = "#FAF6F0";
+                        e.currentTarget.style.color = "#4A0E17";
+                      }}
+                      onMouseOut={(e) => {
+                        if (noti.isRead) return;
+                        e.currentTarget.style.backgroundColor = "white";
+                        e.currentTarget.style.color = "#B89047";
+                      }}
+                    >
+                      {noti.isRead ? (
+                        <CheckCheck size={14} />
+                      ) : (
                         <Check size={14} />
-                      </button>
-                    )}
+                      )}
+                    </button>
                   </div>
                 );
               })}

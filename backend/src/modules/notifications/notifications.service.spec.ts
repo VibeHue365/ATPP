@@ -127,6 +127,40 @@ describe('NotificationsService', () => {
     );
   });
 
+  it('loads persisted read receipts for derived admin notifications', async () => {
+    const { service, userModel } = create();
+    userModel.findById.mockReturnValueOnce(
+      selectable({
+        derivedNotificationReadIds: ['verif-profile-1', 'dispute-case-1'],
+      }),
+    );
+
+    await expect(
+      service.getDerivedReadState(userId.toString()),
+    ).resolves.toEqual({
+      ids: ['verif-profile-1', 'dispute-case-1'],
+    });
+  });
+
+  it('persists a derived admin notification read receipt once', async () => {
+    const { service, userModel } = create();
+
+    await expect(
+      service.markDerivedAsRead(userId.toString(), [
+        'review-report-1',
+        'review-report-1',
+      ]),
+    ).resolves.toEqual({ ids: ['review-report-1'] });
+    expect(userModel.updateOne).toHaveBeenCalledWith(
+      { _id: userId },
+      {
+        $addToSet: {
+          derivedNotificationReadIds: { $each: ['review-report-1'] },
+        },
+      },
+    );
+  });
+
   it('returns the number of notifications marked as read', async () => {
     const { service, notificationModel } = create();
     notificationModel.updateMany.mockReturnValue(
