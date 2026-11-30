@@ -8,6 +8,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../common/guards/roles.guard';
+import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator';
 import { WeatherProposalsService } from '../services/weather-proposals.service';
@@ -85,9 +87,11 @@ export class WeatherProposalsController {
 
   /**
    * POST /weather-proposals/capture-payment
-   * Captures travel fee payment (called by payment webhook or direct payment handler)
+   * Captures travel fee payment (restricted to authenticated admins)
    */
   @Post('capture-payment')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   async capturePayment(@Body() dto: CaptureProposalPaymentDto) {
     return this.weatherProposalsService.captureProposalPayment(
       dto.orderCode,

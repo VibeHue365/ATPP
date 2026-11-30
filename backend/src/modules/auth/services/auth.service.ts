@@ -39,6 +39,7 @@ import { RolesService } from './roles.service';
 import { SecurityLogService } from './security-log.service';
 import { SessionService } from './session.service';
 import { TokenService } from './token.service';
+import { resolveAuthIpRateLimit } from '../utils/auth-runtime-config.util';
 
 @Injectable()
 export class AuthService {
@@ -68,7 +69,11 @@ export class AuthService {
     await Promise.all([
       this.rateLimitService.assertRateLimit(
         `auth:register:ip:${this.rateLimitService.ipKey(context.ipAddress)}`,
-        5,
+        resolveAuthIpRateLimit(
+          this.configService,
+          5,
+          'AUTH_REGISTER_IP_LIMIT',
+        ),
         15 * 60,
       ),
       this.rateLimitService.assertRateLimit(

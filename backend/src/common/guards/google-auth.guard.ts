@@ -1,11 +1,15 @@
 import {
   ExecutionContext,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from '../../modules/auth/services/auth.service';
 import { RateLimitService } from '../../modules/auth/services/rate-limit.service';
+import { resolveAuthIpRateLimit } from '../../modules/auth/utils/auth-runtime-config.util';
+import { assertSafeOAuthRedirectUri } from '../config/frontend-url.util';
 
 interface GoogleOAuthRequest {
   path?: string;
@@ -25,6 +29,7 @@ export class GoogleAuthGuard extends AuthGuard('google') {
   constructor(
     private readonly authService: AuthService,
     private readonly rateLimitService: RateLimitService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     super();
   }
@@ -35,7 +40,11 @@ export class GoogleAuthGuard extends AuthGuard('google') {
     if (this.isCallbackRequest(request)) {
       await this.rateLimitService.assertRateLimit(
         `auth:google:callback:ip:${this.rateLimitService.ipKey(request.ip)}`,
-        30,
+        resolveAuthIpRateLimit(
+          this.configService,
+          30,
+          'AUTH_GOOGLE_CALLBACK_IP_LIMIT',
+        ),
         5 * 60,
       );
       const state = this.getQueryString(request.query.state);
@@ -48,10 +57,22 @@ export class GoogleAuthGuard extends AuthGuard('google') {
     } else {
       await this.rateLimitService.assertRateLimit(
         `auth:google:redirect:ip:${this.rateLimitService.ipKey(request.ip)}`,
-        20,
+        resolveAuthIpRateLimit(
+          this.configService,
+          20,
+          'AUTH_GOOGLE_REDIRECT_IP_LIMIT',
+        ),
         5 * 60,
       );
-      const redirectUri = this.getQueryString(request.query.redirect_uri);
+      const rawRedirectUri = this.getQueryString(request.query.redirect_uri);
+      const redirectUri = rawRedirectUri
+        ? assertSafeOAuthRedirectUri(
+            rawRedirectUri,
+            this.configService?.get<string>('FRONTEND_URL') ??
+              process.env.FRONTEND_URL,
+            this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV,
+          )
+        : undefined;
       request.oauthState = await this.authService.createGoogleOAuthState(
         {
           ipAddress: request.ip,

@@ -1,4 +1,3 @@
-import { Throttle } from '@nestjs/throttler';
 import { randomBytes } from 'crypto';
 import {
   Body,
@@ -26,7 +25,10 @@ import { RegisterDto } from '../dto/register.dto';
 import { ResendVerificationDto } from '../dto/resend-verification.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { VerifyEmailDto } from '../dto/verify-email.dto';
-import { getPrimaryFrontendUrl } from '../../../common/config/frontend-url.util';
+import {
+  assertSafeOAuthRedirectUri,
+  getPrimaryFrontendUrl,
+} from '../../../common/config/frontend-url.util';
 import { AuthService } from '../services/auth.service';
 
 interface RequestMeta {
@@ -42,7 +44,6 @@ export class AuthController {
     private readonly configService: ConfigService,
   ) {}
 
-  @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('register')
   register(
     @Body() dto: RegisterDto,
@@ -51,7 +52,6 @@ export class AuthController {
     return this.authService.register(dto, this.context(request));
   }
 
-  @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('verify-email')
   verifyEmail(
     @Body() dto: VerifyEmailDto,
@@ -60,7 +60,6 @@ export class AuthController {
     return this.authService.verifyEmail(dto, this.context(request));
   }
 
-  @Throttle({ auth: { limit: 3, ttl: 60000 } })
   @Post('resend-verification')
   resendVerification(
     @Body() dto: ResendVerificationDto,
@@ -68,7 +67,6 @@ export class AuthController {
     return this.authService.resendVerification(dto);
   }
 
-  @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('login')
   login(@Body() dto: LoginDto, @Req() request: RequestMeta): Promise<object> {
     return this.authService.login(dto, this.context(request));
@@ -90,7 +88,6 @@ export class AuthController {
     return this.authService.exchangeOAuthCode(dto, this.context(request));
   }
 
-  @Throttle({ auth: { limit: 10, ttl: 60000 } })
   @Post('google/mobile')
   loginGoogleMobile(
     @Body() dto: GoogleMobileLoginDto,
@@ -130,7 +127,6 @@ export class AuthController {
     );
   }
 
-  @Throttle({ auth: { limit: 3, ttl: 60000 } })
   @Post('forgot-password')
   forgotPassword(
     @Body() dto: ForgotPasswordDto,
@@ -139,7 +135,6 @@ export class AuthController {
     return this.authService.forgotPassword(dto, this.context(request));
   }
 
-  @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('reset-password')
   resetPassword(
     @Body() dto: ResetPasswordDto,
@@ -165,7 +160,18 @@ export class AuthController {
     request: RequestMeta & { oauthStateDoc?: any },
     response: Response,
   ): Promise<void> {
-    const redirectUri = request.oauthStateDoc?.redirectUri;
+    const rawRedirectUri = request.oauthStateDoc?.redirectUri;
+    const rawFrontendUrl = this.configService.get<string>(
+      'FRONTEND_URL',
+      'http://localhost:5173',
+    );
+    const redirectUri = rawRedirectUri
+      ? assertSafeOAuthRedirectUri(
+          rawRedirectUri,
+          rawFrontendUrl,
+          process.env.NODE_ENV,
+        )
+      : undefined;
     const result = await this.authService.handleGoogleLogin(
       request.user as GoogleOAuthProfile,
       this.context(request),
@@ -206,10 +212,6 @@ export class AuthController {
       return;
     }
 
-    const rawFrontendUrl = this.configService.get<string>(
-      'FRONTEND_URL',
-      'http://localhost:5173',
-    );
     const frontendUrl = getPrimaryFrontendUrl(rawFrontendUrl);
     const redirectUrl = new URL('/oauth/callback', frontendUrl);
     redirectUrl.searchParams.set('code', result.code);

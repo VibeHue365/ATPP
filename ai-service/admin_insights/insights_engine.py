@@ -192,7 +192,8 @@ Hãy phân tích sắc bén, khách quan và chuyên nghiệp. Trả về ĐÚNG
 }}
 """
 
-    models_to_try = ["gemini-3.8-flash", "gemini-2.5-flash"]
+    primary_model = (os.getenv("GEMINI_FLASH_MODEL") or "gemini-3.1-flash-lite").strip()
+    models_to_try = list(dict.fromkeys([primary_model, "gemini-2.5-flash"]))
 
     try:
         from google import genai

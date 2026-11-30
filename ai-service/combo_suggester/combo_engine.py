@@ -178,11 +178,8 @@ Trả về dữ liệu dưới dạng ĐÚNG MỘT ĐỐI TƯỢNG JSON (không 
 }}
 """
 
-    models_to_try = [
-        "gemini-2.0-flash",
-        "gemini-2.5-flash",
-        "gemini-1.5-flash",
-    ]
+    primary_model = (os.getenv("GEMINI_FLASH_MODEL") or "gemini-3.1-flash-lite").strip()
+    models_to_try = list(dict.fromkeys([primary_model, "gemini-2.5-flash"]))
 
     total_original = float(p.basePrice or 0) + float(pkg.price or 0)
 
@@ -190,7 +187,7 @@ Trả về dữ liệu dưới dạng ĐÚNG MỘT ĐỐI TƯỢNG JSON (không 
     try:
         from google import genai
         client = genai.Client(api_key=api_key)
-        for model_name in ["gemini-3.8-flash", "gemini-2.5-flash"]:
+        for model_name in models_to_try:
             try:
                 sdk_res = client.models.generate_content(
                     model=model_name,
@@ -234,11 +231,6 @@ Trả về dữ liệu dưới dạng ĐÚNG MỘT ĐỐI TƯỢNG JSON (không 
         print(f"[Gemini SDK Init Error]: {e}")
 
     # 2. Thử gọi qua REST HTTP
-    models_to_try = [
-        "gemini-3.8-flash",
-        "gemini-2.5-flash",
-    ]
-
     for model_name in models_to_try:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
