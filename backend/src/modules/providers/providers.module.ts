@@ -65,6 +65,11 @@ import {
   ProviderVerificationOcrOutboxEventSchema,
 } from './schemas/provider-verification-ocr-outbox.schema';
 import { SmartTaggingModule } from '../smart-tagging/smart-tagging.module';
+import {
+  Settlement,
+  SettlementSchema,
+} from '../settlements/schemas/settlement.schema';
+import { SystemPoliciesModule } from '../system-policies/system-policies.module';
 
 export const providerModels = MongooseModule.forFeature([
   { name: Provider.name, schema: ProviderSchema },
@@ -92,6 +97,7 @@ const providerSupportModels = MongooseModule.forFeature([
   { name: Payment.name, schema: PaymentSchema },
   { name: BookingSchedule.name, schema: BookingScheduleSchema },
   { name: PhotographyPackage.name, schema: PhotographyPackageSchema },
+  { name: Settlement.name, schema: SettlementSchema },
 ]);
 
 @Module({
@@ -102,6 +108,7 @@ const providerSupportModels = MongooseModule.forFeature([
     ProductsModule,
     StorageModule,
     SmartTaggingModule,
+    SystemPoliciesModule,
   ],
   controllers: [
     ProviderStaffController,

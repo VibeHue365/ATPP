@@ -82,6 +82,7 @@ import {
   TurnaroundStatus,
   createRentalFulfillment,
 } from '../schemas/rental-fulfillment.types';
+import { PolicyResolverService } from '../../system-policies/services/policy-resolver.service';
 
 export interface BookingCreationServiceDeps {
   bookingsRepository: BookingsRepository;
@@ -104,6 +105,7 @@ export interface BookingCreationServiceDeps {
   providerScheduleModel?: Model<ProviderSchedule>;
   productBusyCacheService?: ProductBusyCacheService;
   campaignService?: DiscountCampaignService;
+  policyResolverService?: PolicyResolverService;
 }
 
 export function createBookingCreationServiceForTest(
@@ -130,6 +132,7 @@ export function createBookingCreationServiceForTest(
     deps.providerScheduleModel,
     deps.productBusyCacheService,
     deps.campaignService,
+    deps.policyResolverService,
   );
 }
 
@@ -169,7 +172,17 @@ export class BookingCreationService {
     private readonly productBusyCacheService?: ProductBusyCacheService,
     @Optional()
     private readonly campaignService?: DiscountCampaignService,
+    @Optional()
+    private readonly policyResolverService?: PolicyResolverService,
   ) {}
+
+  private async getBookingHoldExpiresAt(): Promise<Date> {
+    const holdPolicy = this.policyResolverService
+      ? await this.policyResolverService.getBookingHoldPolicy().catch(() => null)
+      : null;
+    const holdMinutes = holdPolicy?.holdMinutes ?? 15;
+    return new Date(Date.now() + holdMinutes * 60 * 1000);
+  }
 
   private async getProviderScheduleConfig(
     providerId: Types.ObjectId,
@@ -1199,7 +1212,7 @@ export class BookingCreationService {
 
       const holdExpiresAt =
         contractFlowVersion === 2
-          ? new Date(Date.now() + 15 * 60 * 1000)
+          ? await this.getBookingHoldExpiresAt()
           : undefined;
 
       booking = await this.bookingsRepository.createBooking(
@@ -1873,7 +1886,7 @@ export class BookingCreationService {
         provStatus === 'CONTRACT_ACTIVE' ? 2 : null;
       const holdExpiresAt =
         contractFlowVersion === 2
-          ? new Date(Date.now() + 15 * 60 * 1000)
+          ? await this.getBookingHoldExpiresAt()
           : undefined;
 
       const savedBooking = await this.bookingsRepository.createBooking(
