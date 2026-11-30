@@ -27,6 +27,9 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?MONGO_ROOT_USER is required in deploy/.env.core}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required in deploy/.env.core}
       MONGO_INITDB_DATABASE: ${MONGO_DB_NAME:-vibehue}
+    # Chi bind loopback 127.0.0.1 de ket noi MongoDB Compass an toan qua SSH Tunnel (KHONG mo ra internet)
+    ports:
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongodb_data:/data/db
       - ./secrets/mongo-keyfile:/etc/mongo-keyfile:ro
