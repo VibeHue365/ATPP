@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
-import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { ROUTES } from '../config/routes';
 import { adminSiteBrowsing } from '../features/auth/utils/adminSiteBrowsing';
 import { LandingHeader } from '../features/landing/components/LandingHeader';
+import { LandingFooter } from '../features/landing/components/LandingFooter';
 
 export const MainLayout: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
@@ -37,26 +38,8 @@ export const MainLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Redesigned minimal Footer */}
-      <footer className="vh-footer-redesigned">
-        <div className="vh-footer-container-redesigned">
-          <div className="vh-footer-left">
-            <Link to={ROUTES.LANDING} className="vh-footer-logo-redesigned" style={{ textDecoration: 'none' }}>
-              <img src="/logo-transparent.png" alt="TàGo" style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
-            </Link>
-            <p className="vh-footer-copy">
-              © {new Date().getFullYear()} TàGo. Curating Vietnamese Elegance through time and craftsmanship.
-            </p>
-          </div>
-          
-          <div className="vh-footer-right-links">
-            <a href="#about">Về chúng tôi</a>
-            <a href="#terms">Điều khoản dịch vụ</a>
-            <a href="#privacy">Chính sách bảo mật</a>
-            <a href="#contact">Liên hệ</a>
-          </div>
-        </div>
-      </footer>
+      {/* Same footer as the landing page so every customer page ends the same way. */}
+      <LandingFooter />
     </div>
   );
 };

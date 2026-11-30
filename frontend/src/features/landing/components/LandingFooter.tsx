@@ -1,15 +1,21 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../config/routes';
 
 export const LandingFooter: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
+  const navigate = useNavigate();
+
   const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth' });
+      return;
     }
+    // The footer is also shown on every other customer page (MainLayout): go to that section of
+    // the landing page; LandingHeader scrolls to the #hash once the page is there.
+    navigate(`${ROUTES.LANDING}#${sectionId}`);
   };
 
   return (
