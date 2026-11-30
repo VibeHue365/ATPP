@@ -51,6 +51,7 @@ export const LandingHeader: React.FC = () => {
   const [isNotiOpen, setIsNotiOpen] = useState(false);
   const [notiFilter, setNotiFilter] = useState<'all' | 'unread'>('all');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const isScrolled = useHeaderScroll(24);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -173,16 +174,25 @@ export const LandingHeader: React.FC = () => {
   };
 
   const getAvatarUrl = () => {
-    if (user?.avatar) {
-      if (user.avatar.startsWith('http')) return user.avatar;
-      const filename = user.avatar.includes('/') || user.avatar.includes('\\')
-        ? user.avatar.split(/[/\\]/).pop()
-        : user.avatar;
-      return `${API_BASE_URL}/uploads/avatars/${filename}`;
+    const rawAvatar = user?.avatar?.trim();
+    if (rawAvatar) {
+      if (
+        rawAvatar.startsWith('http://') ||
+        rawAvatar.startsWith('https://') ||
+        rawAvatar.startsWith('data:') ||
+        rawAvatar.startsWith('blob:')
+      ) {
+        return rawAvatar;
+      }
+      const filename = rawAvatar.includes('/') || rawAvatar.includes('\\')
+        ? rawAvatar.split(/[/\\]/).pop()
+        : rawAvatar;
+      return filename ? `${API_BASE_URL}/uploads/avatars/${filename}` : '';
     }
     return '';
   };
   const avatarUrl = getAvatarUrl();
+  const hasVisibleAvatar = Boolean(avatarUrl) && failedAvatarUrl !== avatarUrl;
 
   useEffect(() => {
     const sectionId = location.hash.replace('#', '');
@@ -481,52 +491,38 @@ export const LandingHeader: React.FC = () => {
                   aria-expanded={isDropdownOpen}
                   className={`lume-account__trigger ${isDropdownOpen ? "is-open" : ""}`}
                 >
-                  {avatarUrl ? (
+                  {hasVisibleAvatar ? (
                     <img
                       src={avatarUrl}
                       alt={user?.fullName || "Avatar"}
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = 'none';
-                      }}
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedAvatarUrl(avatarUrl)}
                     />
                   ) : (
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        display: 'block',
-                        width: '100%',
-                        height: '100%',
-                        borderRadius: '50%',
-                        backgroundColor: '#EAE4DA',
-                      }}
-                    />
+                    <div className="lume-account__avatar-fallback" aria-hidden="true">
+                      <UserIcon size={16} strokeWidth={2} />
+                    </div>
                   )}
                 </button>
 
                 {isDropdownOpen && (
                   <div className="lume-account__menu" role="menu" aria-label="Tài khoản">
                     <div className="lume-account__profile">
-                      {avatarUrl ? (
+                      {hasVisibleAvatar ? (
                         <img
                           src={avatarUrl}
                           alt=""
                           aria-hidden="true"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                          }}
+                          referrerPolicy="no-referrer"
+                          onError={() => setFailedAvatarUrl(avatarUrl)}
                         />
                       ) : (
-                        <span
+                        <div
+                          className="lume-account__avatar-fallback lume-account__avatar-fallback--lg"
                           aria-hidden="true"
-                          style={{
-                            display: 'block',
-                            width: '40px',
-                            height: '40px',
-                            borderRadius: '50%',
-                            backgroundColor: '#EAE4DA',
-                            flexShrink: 0,
-                          }}
-                        />
+                        >
+                          <UserIcon size={20} strokeWidth={2} />
+                        </div>
                       )}
                       <div>
                         <strong>{user?.fullName || "Người dùng"}</strong>
