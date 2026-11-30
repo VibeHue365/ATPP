@@ -41,7 +41,6 @@ import { SmartTagEntityType } from '../../smart-tagging/constants/smart-tag.cons
 
 export interface UpdateProviderProfileDto {
   businessName?: string;
-  capabilities?: ProviderCapability[];
   contact?: ProviderContact;
   address?: ProviderAddress;
   policies?: ProviderPolicies;
@@ -113,6 +112,7 @@ export class ProvidersService {
     }
 
     const update: any = this.normalizeLocationUpdate(provider, dto);
+    delete update.capabilities;
     if (dto.media) {
       update.media = {
         ...this.toPlainSubdoc(provider.media),

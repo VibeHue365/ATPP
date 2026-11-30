@@ -31,8 +31,10 @@ import {
   adminVerificationApi,
   type AdminVerificationMetrics,
 } from '../../../features/admin-verifications/api/adminVerificationApi';
-import { documentLabels } from '../../../features/admin-verifications/types';
+import { documentLabels, ocrValue } from '../../../features/admin-verifications/types';
 import type { ProviderDocumentType } from '../../../features/provider-verifications/types';
+import { API_BASE_URL } from '../../../config/env';
+import { tokenStorage } from '../../../services/tokenStorage';
 import { VERIFICATION_STATUS_META } from '../../../utils/bookingStatus';
 import './partnerVerificationFigma.css';
 
@@ -57,13 +59,109 @@ const REJECT_PRESET_REASONS = [
 ];
 
 const CHANGE_TARGET_OPTIONS = [
-  { id: 'IDENTITY_CARD_FRONT', label: 'CCCD mặt trước' },
-  { id: 'IDENTITY_CARD_BACK', label: 'CCCD mặt sau' },
-  { id: 'BUSINESS_LICENSE', label: 'Giấy phép kinh doanh' },
-  { id: 'SHOP_PHOTO_PROOF', label: 'Ảnh cửa hàng / Showroom' },
-  { id: 'STUDIO_PORTFOLIO_PROOF', label: 'Hồ sơ năng lực / Portfolio' },
-  { id: 'BUSINESS_PROFILE', label: 'Thông tin hồ sơ kinh doanh' },
+  { id: 'IDENTITY_CARD_FRONT', label: 'CCCD mặt trước', newOnly: true },
+  { id: 'IDENTITY_CARD_BACK', label: 'CCCD mặt sau', newOnly: true },
+  { id: 'SHOP_PHOTO_PROOF', label: 'Ảnh cửa hàng / Showroom', newOnly: false },
+  { id: 'STUDIO_PORTFOLIO_PROOF', label: 'Hồ sơ năng lực / Portfolio', newOnly: false },
+  { id: 'BUSINESS_PROFILE', label: 'Thông tin hồ sơ kinh doanh', newOnly: false },
+  { id: 'PORTFOLIO', label: 'Nội dung năng lực / dịch vụ', newOnly: false },
+  { id: 'OTHER', label: 'Yêu cầu bổ sung khác', newOnly: false },
 ];
+
+const OCR_WARNING_LABELS: Record<string, string> = {
+  OWNER_NAME_MISMATCH: 'Họ tên trên giấy tờ KHÔNG trùng khớp với tên chủ sở hữu/đại diện đối tác đã nhập.',
+  OWNER_NAME_NOT_FOUND_IN_OCR_TEXT: 'Không tìm thấy họ tên đối tác trong văn bản trích xuất từ ảnh.',
+  OWNER_NAME_UNCERTAIN: 'Họ tên trích xuất có sai lệch nhẹ so với hồ sơ, cần Admin kiểm tra lại.',
+  OCR_ID_NUMBER_NOT_FOUND: 'Chưa nhận diện được số CCCD/giấy tờ định danh trên ảnh.',
+  ID_NUMBER_INCONSISTENT: 'Cấu trúc số định danh nhận diện chưa hợp lệ.',
+  OCR_LOW_CONFIDENCE: 'Độ tin cậy nhận diện chữ viết ở mức thấp.',
+  OCR_TEXT_EMPTY: 'Không đọc được văn bản nào từ hình ảnh.',
+  IMAGE_BLURRY: 'Ảnh bị mờ nét, khó đọc chữ.',
+  IMAGE_TOO_DARK: 'Ảnh quá tối, thiếu ánh sáng.',
+  IMAGE_TOO_BRIGHT: 'Ảnh quá sáng hoặc bị chói lóa.',
+  IMAGE_LOW_CONTRAST: 'Ảnh có độ tương phản thấp.',
+  PDF_OCR_REQUIRES_MANUAL_REVIEW: 'Tài liệu định dạng PDF — cần Admin mở file kiểm tra thủ công.',
+  OCR_ENGINE_UNAVAILABLE: 'Dịch vụ OCR tạm thời không khả dụng khi xử lý tài liệu này.',
+  OCR_HEARTBEAT_TIMEOUT: 'Quá trình xử lý OCR vượt quá thời gian cho phép.',
+};
+
+function normalizeVietnameseName(value?: string | null): string {
+  if (!value) return '';
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function areNamesConsistent(ocrName?: string | null, enteredName?: string | null): boolean {
+  const a = normalizeVietnameseName(ocrName);
+  const b = normalizeVietnameseName(enteredName);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  // Simple edit distance check for 1-2 character OCR typos on realistic names
+  const m = a.length;
+  const n = b.length;
+  if (Math.min(m, n) < 4) return false;
+  const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+  }
+  const similarity = 1 - dp[m][n] / Math.max(m, n, 1);
+  return similarity >= 0.8;
+}
+
+const OCR_APPLICABLE_DOC_TYPES = new Set<string>([
+  'IDENTITY_CARD_FRONT',
+  'IDENTITY_CARD_BACK',
+  'PASSPORT',
+  'BUSINESS_LICENSE',
+  'TAX_REGISTRATION',
+  'PROFESSIONAL_CERTIFICATE',
+]);
+
+function formatPolicySummary(raw?: string | null, type: 'rental' | 'deposit' = 'rental'): string {
+  if (!raw) return 'Chưa cập nhật';
+  try {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('{')) {
+      const parsed = JSON.parse(trimmed);
+      if (type === 'rental') {
+        const days = parsed.limitDays ? `${parsed.limitDays} ngày` : '3 ngày';
+        const fee =
+          typeof parsed.delayFeePerDay === 'number'
+            ? `Phí trễ ${parsed.delayFeePerDay.toLocaleString('vi-VN')}đ/ngày`
+            : '';
+        return [days, fee, parsed.description].filter(Boolean).join(' • ');
+      }
+      const depositLabels: Record<string, string> = {
+        CASH: 'Tiền mặt / Chuyển khoản',
+        COLLATERAL: 'Giữ giấy tờ tùy thân',
+        BOTH: 'Tiền mặt hoặc giấy tờ tùy thân',
+        NONE: 'Không yêu cầu đặt cọc',
+      };
+      const kind = depositLabels[parsed.depositType] || parsed.depositType || '';
+      const val =
+        parsed.depositType !== 'NONE' &&
+        parsed.depositType !== 'COLLATERAL' &&
+        typeof parsed.depositValue === 'number'
+          ? `${parsed.depositValue.toLocaleString('vi-VN')}đ`
+          : '';
+      return [kind, val, parsed.description].filter(Boolean).join(' • ');
+    }
+  } catch {
+    // Fallback to raw string
+  }
+  return raw;
+}
 
 export function PartnerVerificationManagement() {
   // Main Data States
@@ -88,6 +186,7 @@ export function PartnerVerificationManagement() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [capabilityFilter, setCapabilityFilter] = useState('ALL');
   const [provinceFilter, setProvinceFilter] = useState('ALL');
+  const [verificationTypeFilter, setVerificationTypeFilter] = useState('ALL');
 
   // Avatar error tracking
   const [avatarErrors, setAvatarErrors] = useState<Record<string, boolean>>({});
@@ -117,6 +216,56 @@ export function PartnerVerificationManagement() {
   const [requestChangesNote, setRequestChangesNote] = useState('');
 
   const [lightboxDoc, setLightboxDoc] = useState<{ url: string; title: string } | null>(null);
+  const [docThumbUrls, setDocThumbUrls] = useState<Record<string, string>>({});
+  const [runningOcrDocType, setRunningOcrDocType] = useState<ProviderDocumentType | null>(null);
+
+  // Load real private image thumbnails when inspection drawer opens
+  useEffect(() => {
+    const activeId = activeVerification?.verificationId || activeVerification?._id;
+    const docs = activeVerification?.documents;
+    if (!isDetailOpen || !activeId || !Array.isArray(docs) || docs.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const createdUrls: string[] = [];
+
+    const loadThumbs = async () => {
+      const next: Record<string, string> = {};
+      const token = tokenStorage.getAccessToken();
+      for (const doc of docs) {
+        const cur = doc.current || doc.versions?.find((v: any) => v.isCurrent);
+        if (!cur || cur.uploadStatus !== 'UPLOADED') continue;
+        const isImg =
+          cur.mimeType?.startsWith('image/') ||
+          /\.(jpg|jpeg|png)$/i.test(cur.originalFileName || '');
+        if (!isImg) continue;
+        try {
+          const response = await fetch(
+            `${API_BASE_URL}/admin/provider-verifications/${activeId}/documents/${doc.documentType}/view`,
+            { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+          );
+          if (!response.ok) continue;
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          createdUrls.push(url);
+          next[`${activeId}:${doc.documentType}`] = url;
+        } catch {
+          // Ignore thumbnail error
+        }
+      }
+      if (!cancelled) {
+        setDocThumbUrls(next);
+      }
+    };
+
+    void loadThumbs();
+
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [isDetailOpen, activeVerification?.verificationId, activeVerification?._id, activeVerification?.documents]);
 
   // Debounce search input
   useEffect(() => {
@@ -155,6 +304,7 @@ export function PartnerVerificationManagement() {
         search: debouncedSearch,
         capability: capabilityFilter,
         province: provinceFilter,
+        verificationType: verificationTypeFilter,
         page,
         limit,
       });
@@ -177,7 +327,7 @@ export function PartnerVerificationManagement() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeTab, debouncedSearch, capabilityFilter, provinceFilter, page, limit]);
+  }, [activeTab, debouncedSearch, capabilityFilter, provinceFilter, verificationTypeFilter, page, limit]);
 
   useEffect(() => {
     fetchData();
@@ -197,7 +347,39 @@ export function PartnerVerificationManagement() {
     setDebouncedSearch('');
     setCapabilityFilter('ALL');
     setProvinceFilter('ALL');
+    setVerificationTypeFilter('ALL');
     setPage(1);
+  };
+
+  const handleViewRealDocument = async (
+    verificationId: string,
+    documentType: ProviderDocumentType,
+    title: string,
+  ) => {
+    try {
+      const token = tokenStorage.getAccessToken();
+      const response = await fetch(
+        `${API_BASE_URL}/admin/provider-verifications/${verificationId}/documents/${documentType}/view`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      );
+      if (!response.ok) {
+        throw new Error('Không thể tải tệp minh chứng từ kho lưu trữ.');
+      }
+      const contentType = response.headers.get('content-type') || '';
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      if (contentType.includes('pdf')) {
+        window.open(objectUrl, '_blank');
+      } else {
+        setLightboxDoc({ url: objectUrl, title });
+      }
+    } catch (err: any) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Không thể xem tài liệu',
+        text: err?.message || 'Tài liệu chưa được tải lên hoặc không thể truy xuất.',
+      });
+    }
   };
 
   // Open detail panel immediately without re-triggering table fetch
@@ -288,9 +470,12 @@ export function PartnerVerificationManagement() {
   };
 
   const handleApprove = async (id: string) => {
+    const isUpgrade = activeVerification?.verificationType === 'ADD_CAPABILITY';
     const result = await Swal.fire({
-      title: 'Phê duyệt hồ sơ đối tác?',
-      text: 'Sau khi phê duyệt, tài khoản đối tác sẽ được kích hoạt trên hệ thống TàGo.',
+      title: isUpgrade ? 'Phê duyệt mở rộng vai trò?' : 'Phê duyệt hồ sơ đối tác?',
+      text: isUpgrade
+        ? 'Sau khi phê duyệt, vai trò dịch vụ mới sẽ được kích hoạt ngay cho đối tác hiện tại.'
+        : 'Sau khi phê duyệt, tài khoản đối tác sẽ được kích hoạt trên hệ thống TàGo.',
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#059669',
@@ -306,7 +491,9 @@ export function PartnerVerificationManagement() {
       Swal.fire({
         icon: 'success',
         title: 'Phê duyệt thành công!',
-        text: 'Đối tác đã được kích hoạt năng lực hoạt động.',
+        text: isUpgrade
+          ? 'Vai trò dịch vụ mới đã được kích hoạt cho đối tác.'
+          : 'Đối tác đã được kích hoạt năng lực hoạt động.',
         timer: 2000,
         showConfirmButton: false,
       });
@@ -357,20 +544,35 @@ export function PartnerVerificationManagement() {
   };
 
   const handleOpenRequestChangesModal = () => {
+    const isUpgrade = activeVerification?.verificationType === 'ADD_CAPABILITY';
+    if (isUpgrade) {
+      const defaultTarget = activeVerification?.requestedCapabilities?.includes('PHOTOGRAPHY')
+        ? 'STUDIO_PORTFOLIO_PROOF'
+        : 'SHOP_PHOTO_PROOF';
+      setChangeTargets([defaultTarget]);
+    } else {
+      setChangeTargets(['IDENTITY_CARD_BACK']);
+    }
     setIsRequestChangesModalOpen(true);
   };
 
   const handleConfirmRequestChanges = async () => {
     if (!activeVerification) return;
     const id = activeVerification.verificationId || activeVerification._id;
+    const reuploadTargets = new Set([
+      'IDENTITY_CARD_FRONT',
+      'IDENTITY_CARD_BACK',
+      'SHOP_PHOTO_PROOF',
+      'STUDIO_PORTFOLIO_PROOF',
+    ]);
     try {
       await adminVerificationApi.requestChanges(id, {
-        reason: 'Yêu cầu cập nhật, bổ sung hồ sơ minh chứng',
+        reason: requestChangesNote?.trim() || 'Yêu cầu cập nhật, bổ sung hồ sơ minh chứng',
         note: requestChangesNote || 'Vui lòng kiểm tra và gửi lại các giấy tờ theo danh sách yêu cầu.',
         changeRequests: changeTargets.map((target) => ({
           target: target as any,
-          action: 'REUPLOAD' as any,
-          reasonCode: 'INVALID_DOCUMENT',
+          action: (reuploadTargets.has(target) ? 'REUPLOAD' : 'UPDATE_PROFILE') as any,
+          reasonCode: reuploadTargets.has(target) ? 'INVALID_DOCUMENT' : 'PROFILE_INFO_INCOMPLETE',
           note: requestChangesNote,
         })),
       });
@@ -429,26 +631,59 @@ export function PartnerVerificationManagement() {
     }
   };
 
-  // Run OCR on document
+  // Run OCR on document (supports both instant direct mode and queued V2 mode with live polling)
   const handleRunOcr = async (docType: ProviderDocumentType) => {
-    if (!activeVerification) return;
+    if (!activeVerification || runningOcrDocType) return;
     const id = activeVerification.verificationId || activeVerification._id;
+    setRunningOcrDocType(docType);
     try {
-      await adminVerificationApi.runOcr(id, docType);
-      Swal.fire({
-        icon: 'success',
-        title: 'Đã gửi yêu cầu phân tích OCR',
-        timer: 1800,
-        showConfirmButton: false,
-      });
-      const fullDetail = await adminVerificationApi.detail(id);
-      setActiveVerification((prev: any) => ({ ...prev, ...fullDetail }));
+      const response = await adminVerificationApi.runOcr(id, docType);
+      const isQueuedAsync = Boolean(response && response.accepted === true);
+
+      if (isQueuedAsync) {
+        Swal.fire({
+          icon: 'info',
+          title: 'Đang phân tích OCR...',
+          text: 'Hệ thống đang quét lại tài liệu và sẽ tự động cập nhật kết quả sau vài giây.',
+          timer: 1800,
+          showConfirmButton: false,
+        });
+
+        for (let attempt = 0; attempt < 12; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          const fullDetail = await adminVerificationApi.detail(id);
+          setActiveVerification((prev: any) =>
+            prev && (prev.verificationId || prev._id) === id ? { ...prev, ...fullDetail } : prev,
+          );
+          const targetDoc = (fullDetail.documents || []).find(
+            (d: any) => d.documentType === docType,
+          );
+          const execStatus = targetDoc?.current?.ocr?.executionStatus;
+          if (execStatus && execStatus !== 'NOT_STARTED' && execStatus !== 'PROCESSING') {
+            break;
+          }
+        }
+      } else {
+        const fullDetail = await adminVerificationApi.detail(id);
+        setActiveVerification((prev: any) =>
+          prev && (prev.verificationId || prev._id) === id ? { ...prev, ...fullDetail } : prev,
+        );
+        Swal.fire({
+          icon: 'success',
+          title: 'Đã hoàn tất đối chiếu OCR',
+          timer: 1600,
+          showConfirmButton: false,
+        });
+      }
+      fetchData();
     } catch (err: any) {
       Swal.fire({
         icon: 'error',
         title: 'Lỗi xử lý OCR',
         text: err?.message || 'Không thể phân tích tài liệu.',
       });
+    } finally {
+      setRunningOcrDocType(null);
     }
   };
 
@@ -653,6 +888,16 @@ export function PartnerVerificationManagement() {
 
         <select
           className="pv-select"
+          value={verificationTypeFilter}
+          onChange={(e) => { setVerificationTypeFilter(e.target.value); setPage(1); }}
+        >
+          <option value="ALL">Tất cả loại hồ sơ</option>
+          <option value="NEW_PROVIDER">Đăng ký đối tác mới</option>
+          <option value="ADD_CAPABILITY">Mở rộng vai trò</option>
+        </select>
+
+        <select
+          className="pv-select"
           value={capabilityFilter}
           onChange={(e) => { setCapabilityFilter(e.target.value); setPage(1); }}
         >
@@ -813,7 +1058,9 @@ export function PartnerVerificationManagement() {
                 const code = item.partnerCode || `#DT${String(id).slice(-5).toUpperCase()}`;
 
                 const caps = item.requestedCapabilities || [];
-                const docsValid = item.documentsValid ?? 4;
+                const isUpgrade = item.verificationType === 'ADD_CAPABILITY';
+                const requiredCount = item.requiredDocumentsCount || (isUpgrade ? Math.max(caps.length, 1) : 5);
+                const docsValid = item.documentsValid ?? 0;
                 const docsAttention = item.documentsAttention ?? (status === 'NEEDS_CHANGES' ? 1 : 0);
 
                 return (
@@ -846,7 +1093,24 @@ export function PartnerVerificationManagement() {
                           />
                         )}
                         <div className="pv-partner-info">
-                          <span className="pv-partner-name">{name}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span className="pv-partner-name">{name}</span>
+                            {isUpgrade && (
+                              <span
+                                style={{
+                                  background: '#ede9fe',
+                                  color: '#6d28d9',
+                                  border: '1px solid #ddd6fe',
+                                  borderRadius: 999,
+                                  padding: '1px 8px',
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Mở rộng vai trò
+                              </span>
+                            )}
+                          </div>
                           <span className="pv-partner-meta">
                             {owner} • {phone} • <span className="pv-tag-province">{province}</span>
                           </span>
@@ -859,13 +1123,13 @@ export function PartnerVerificationManagement() {
                         {caps.includes('AODAI_RENTAL') && (
                           <span className="pv-cap-badge pv-cap-aodai">
                             <Shirt size={12} />
-                            <span>Cho thuê Áo dài</span>
+                            <span>{isUpgrade ? '+ Cho thuê Áo dài' : 'Cho thuê Áo dài'}</span>
                           </span>
                         )}
                         {caps.includes('PHOTOGRAPHY') && (
                           <span className="pv-cap-badge pv-cap-photo">
                             <Camera size={12} />
-                            <span>Chụp ảnh</span>
+                            <span>{isUpgrade ? '+ Chụp ảnh' : 'Chụp ảnh'}</span>
                           </span>
                         )}
                         {caps.length === 0 && (
@@ -885,8 +1149,16 @@ export function PartnerVerificationManagement() {
                       <div className="pv-docs-health">
                         <span className="pv-docs-health-pill pv-docs-valid">
                           <CheckCircle2 size={13} />
-                          <span>{docsValid}/5 hợp lệ</span>
+                          <span>{docsValid}/{requiredCount} hợp lệ</span>
                         </span>
+                        {isUpgrade && (
+                          <span
+                            className="pv-docs-health-pill"
+                            style={{ background: '#ecfdf5', color: '#047857' }}
+                          >
+                            <span>Đã KYC</span>
+                          </span>
+                        )}
                         {docsAttention > 0 && (
                           <span className="pv-docs-health-pill pv-docs-warn">
                             <AlertTriangle size={13} />
@@ -1081,6 +1353,21 @@ export function PartnerVerificationManagement() {
                       <span className="pv-partner-code">
                         {activeVerification.partnerCode || `#DT${String(activeVerification.verificationId || activeVerification._id).slice(-5).toUpperCase()}`}
                       </span>
+                      {activeVerification.verificationType === 'ADD_CAPABILITY' && (
+                        <span
+                          style={{
+                            background: '#ede9fe',
+                            color: '#6d28d9',
+                            border: '1px solid #ddd6fe',
+                            borderRadius: 999,
+                            padding: '3px 10px',
+                            fontSize: 11,
+                            fontWeight: 700,
+                          }}
+                        >
+                          Mở rộng vai trò (Đã KYC)
+                        </span>
+                      )}
                       <span
                         className={`pv-status-pill pv-status-${(activeVerification.status || 'SUBMITTED').toLowerCase().replace('_', '-')}`}
                       >
@@ -1107,28 +1394,28 @@ export function PartnerVerificationManagement() {
               <div className="pv-dh-details-bar">
                 <div className="pv-dh-item">
                   <span className="label">Mã số thuế:</span>
-                  <span className="val">{activeVerification.businessProfile?.taxCode || activeVerification.taxCode || '3300100925'}</span>
+                  <span className="val">{activeVerification.businessProfile?.taxCode || activeVerification.taxCode || 'Chưa cung cấp'}</span>
                 </div>
                 <div className="pv-dh-item">
                   <span className="label">Hotline:</span>
-                  <span className="val">{activeVerification.businessProfile?.phone || activeVerification.phone || '0935 972 579'}</span>
+                  <span className="val">{activeVerification.businessProfile?.phone || activeVerification.phone || 'Chưa cập nhật'}</span>
                 </div>
                 <div className="pv-dh-item">
                   <span className="label">Email:</span>
                   <span className="val">
-                    {activeVerification.businessProfile?.email || activeVerification.email || 'partner@tago.vn'}
+                    {activeVerification.businessProfile?.email || activeVerification.email || 'Chưa cập nhật'}
                   </span>
                 </div>
                 <div className="pv-dh-item">
                   <span className="label">Địa chỉ:</span>
                   <span className="val">
-                    {activeVerification.businessProfile?.address || activeVerification.address || 'Thừa Thiên Huế'}
+                    {activeVerification.businessProfile?.address || activeVerification.address || 'Chưa cập nhật'}
                   </span>
                 </div>
                 <div className="pv-dh-item">
                   <span className="label">Đại diện:</span>
                   <span className="val">
-                    {activeVerification.businessProfile?.ownerName || activeVerification.ownerName || 'Chủ doanh nghiệp'}
+                    {activeVerification.businessProfile?.ownerName || activeVerification.ownerName || 'Chưa cập nhật'}
                   </span>
                 </div>
               </div>
@@ -1169,22 +1456,78 @@ export function PartnerVerificationManagement() {
                 <div className="pv-overview-layout">
                   {/* CỘT TRÁI (Main Info, Score, Capabilities) */}
                   <div className="pv-overview-col-left">
-                    {/* Score & Revisions Grid */}
-                    <div className="pv-score-grid">
-                      <div className="pv-score-card">
-                        <div
-                          className="pv-donut-circle"
-                          style={{
-                            background: `conic-gradient(#059669 0% ${Math.round(((activeVerification.documentsValid ?? 4) / 5) * 100)}%, #e2e8f0 ${Math.round(((activeVerification.documentsValid ?? 4) / 5) * 100)}% 100%)`,
-                          }}
-                        >
-                          <div className="pv-donut-inner">{activeVerification.documentsValid ?? 4}/5</div>
+                    {activeVerification.verificationType === 'ADD_CAPABILITY' && (
+                      <div
+                        className="pv-card-box"
+                        style={{
+                          background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
+                          borderColor: '#ddd6fe',
+                          marginBottom: 16,
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, color: '#5b21b6', fontSize: 14, marginBottom: 6 }}>
+                          Yêu cầu mở rộng vai trò dịch vụ (Đối tác đã xác minh KYC)
                         </div>
-                        <div className="pv-score-info">
-                          <h4>Tiêu chí đạt ({Math.round(((activeVerification.documentsValid ?? 4) / 5) * 100)}%)</h4>
-                          <p>Hồ sơ đáp ứng {activeVerification.documentsValid ?? 4} trên 5 tiêu chuẩn đối tác TàGo Escrow.</p>
+                        <div style={{ fontSize: 13, color: '#4c1d95', lineHeight: 1.55 }}>
+                          <div>
+                            • <b>Vai trò đang hoạt động:</b>{' '}
+                            {Array.isArray(activeVerification.existingCapabilities) &&
+                            activeVerification.existingCapabilities.length > 0
+                              ? activeVerification.existingCapabilities
+                                  .map((c: string) =>
+                                    c === 'AODAI_RENTAL' ? 'Cho thuê Áo dài' : 'Nhiếp ảnh',
+                                  )
+                                  .join(', ')
+                              : 'Đã kích hoạt đối tác'}
+                          </div>
+                          <div>
+                            • <b>Vai trò xin mở rộng thêm:</b>{' '}
+                            {(activeVerification.requestedCapabilities || [])
+                              .map((c: string) =>
+                                c === 'AODAI_RENTAL' ? 'Cho thuê Áo dài' : 'Nhiếp ảnh',
+                              )
+                              .join(', ')}
+                          </div>
+                          <div>
+                            • <b>Lưu ý thẩm định:</b> CCCD và thông tin pháp lý đã được duyệt ở hồ sơ ban đầu; chỉ cần thẩm định thông tin & tài liệu minh chứng của vai trò mới.
+                          </div>
                         </div>
                       </div>
+                    )}
+
+                    {/* Score & Revisions Grid */}
+                    <div className="pv-score-grid">
+                      {(() => {
+                        const isUpgradeDoc = activeVerification.verificationType === 'ADD_CAPABILITY';
+                        const reqCount =
+                          activeVerification.requiredDocumentsCount ||
+                          activeVerification.requiredDocuments?.length ||
+                          (isUpgradeDoc ? Math.max(activeVerification.requestedCapabilities?.length || 1, 1) : 5);
+                        const validCount = activeVerification.documentsValid ?? 0;
+                        const pct = Math.min(100, Math.round((validCount / Math.max(reqCount, 1)) * 100));
+                        return (
+                          <div className="pv-score-card">
+                            <div
+                              className="pv-donut-circle"
+                              style={{
+                                background: `conic-gradient(#059669 0% ${pct}%, #e2e8f0 ${pct}% 100%)`,
+                              }}
+                            >
+                              <div className="pv-donut-inner">
+                                {validCount}/{reqCount}
+                              </div>
+                            </div>
+                            <div className="pv-score-info">
+                              <h4>Tài liệu hợp lệ ({pct}%)</h4>
+                              <p>
+                                {isUpgradeDoc
+                                  ? `Đã nộp ${validCount}/${reqCount} minh chứng bắt buộc cho vai trò mở rộng (đã kế thừa KYC).`
+                                  : `Hồ sơ đáp ứng ${validCount} trên ${reqCount} tiêu chuẩn đối tác TàGo Escrow.`}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <div className="pv-score-card">
                         <div className="pv-rev-num">
@@ -1227,7 +1570,7 @@ export function PartnerVerificationManagement() {
                         <div className="pv-info-item">
                           <span className="info-label">Mã số thuế</span>
                           <span className="info-val">
-                            {activeVerification.businessProfile?.taxCode || '3300123456'}
+                            {activeVerification.businessProfile?.taxCode || 'Chưa cung cấp'}
                           </span>
                         </div>
 
@@ -1294,20 +1637,30 @@ export function PartnerVerificationManagement() {
                                 <Shirt size={16} color="#be185d" />
                                 <span>Cho thuê Trang phục truyền thống & Cổ phục</span>
                               </div>
-                              <span className="pv-cap-badge-tag pv-cap-aodai">Năng lực chính</span>
+                              <span className="pv-cap-badge-tag pv-cap-aodai">
+                                {activeVerification.verificationType === 'ADD_CAPABILITY'
+                                  ? 'Mở rộng vai trò'
+                                  : 'Năng lực chính'}
+                              </span>
                             </div>
                             <div className="pv-cap-body">
                               <div>
-                                • <b>Quy mô trang phục:</b> 350+ bộ cổ phục Huế (Áo dài Nhật Bình, Áo tấc ngũ thân, Cổ phục triều Nguyễn).
+                                • <b>Địa chỉ nhận trả đồ:</b>{' '}
+                                {activeVerification.aodaiInfo?.pickupAddress ||
+                                  activeVerification.businessProfile?.address ||
+                                  'Chưa cập nhật'}
                               </div>
                               <div>
-                                • <b>Cơ sở vật chất:</b> Mặt bằng 120m², 4 phòng thử đồ tiện nghi trang bị gương toàn thân, máy hấp hơi công nghiệp.
+                                • <b>Kích cỡ hỗ trợ:</b>{' '}
+                                {activeVerification.aodaiInfo?.sizeSupport || 'Chưa cập nhật'}
                               </div>
                               <div>
-                                • <b>Chính sách cho thuê:</b> Cho thuê tối đa 3 ngày. Giặt sấy hấp diệt khuẩn cao cấp sau mỗi lượt khách.
+                                • <b>Chính sách cho thuê:</b>{' '}
+                                {formatPolicySummary(activeVerification.aodaiInfo?.rentalPolicy, 'rental')}
                               </div>
                               <div>
-                                • <b>Chính sách cọc:</b> Đặt cọc 500.000 VNĐ hoặc giấy tờ tùy thân hợp lệ.
+                                • <b>Chính sách cọc:</b>{' '}
+                                {formatPolicySummary(activeVerification.aodaiInfo?.depositPolicy, 'deposit')}
                               </div>
                             </div>
                           </div>
@@ -1319,20 +1672,37 @@ export function PartnerVerificationManagement() {
                           <div className="pv-cap-head">
                             <div className="pv-cap-title">
                               <Camera size={16} color="#0369a1" />
-                              <span>Dịch vụ Nhiếp ảnh & Make-up Ngoại cảnh</span>
+                              <span>Dịch vụ Nhiếp ảnh & Ngoại cảnh</span>
                             </div>
-                            <span className="pv-cap-badge-tag pv-cap-photo">Nhiếp ảnh chuyên nghiệp</span>
+                            <span className="pv-cap-badge-tag pv-cap-photo">
+                              {activeVerification.verificationType === 'ADD_CAPABILITY'
+                                ? 'Mở rộng vai trò'
+                                : 'Nhiếp ảnh chuyên nghiệp'}
+                            </span>
                           </div>
                           <div className="pv-cap-body">
                             <div>
-                              • <b>Nhân sự:</b> 4 Nhiếp ảnh gia chuyên nghiệp + 2 Chuyên viên trang điểm cổ trang Huế.
+                              • <b>Tên Studio / Thương hiệu:</b>{' '}
+                              {activeVerification.photographyInfo?.studioName ||
+                                activeVerification.businessProfile?.businessName ||
+                                'Chưa cập nhật'}
                             </div>
                             <div>
-                              • <b>Thiết bị sử dụng:</b> Sony A7IV & Canon R5, ống kính Sony GM 85mm f/1.4, hệ thống đèn flash & hắt sáng ngoài trời.
+                              • <b>Địa bàn hoạt động:</b>{' '}
+                              {activeVerification.photographyInfo?.workingArea || 'Chưa cập nhật'}
                             </div>
                             <div>
-                              • <b>Địa bàn hoạt động:</b> Đại Nội Huế, Lăng Tự Đức, Cung An Định, Cầu Trường Tiền, Đồi Vọng Cảnh.
+                              • <b>Phong cách chụp ảnh:</b>{' '}
+                              {activeVerification.photographyInfo?.photographyStyles?.length
+                                ? activeVerification.photographyInfo.photographyStyles.join(', ')
+                                : 'Chưa cập nhật'}
                             </div>
+                            {activeVerification.photographyInfo?.portfolioUrls?.length ? (
+                              <div>
+                                • <b>Link Portfolio tham khảo:</b>{' '}
+                                {activeVerification.photographyInfo.portfolioUrls.join(', ')}
+                              </div>
+                            ) : null}
                           </div>
                         </div>
                       )}
@@ -1346,132 +1716,79 @@ export function PartnerVerificationManagement() {
                       <div className="pv-card-header">
                         <h3 className="pv-card-title">
                           <FileText size={16} color="#881337" />
-                          <span>Hồ sơ minh chứng (5 tài liệu)</span>
+                          <span>
+                            Hồ sơ minh chứng ({activeVerification.documents?.length || 0} tài liệu)
+                          </span>
                         </h3>
                         <button
                           className="pv-card-edit-btn"
                           onClick={() => setActiveSubtab('documents')}
                         >
                           <ExternalLink size={12} />
-                          <span>Xem chi tiết OCR</span>
+                          <span>Xem chi tiết</span>
                         </button>
                       </div>
 
                       <div className="pv-quick-doc-list">
-                        <div
-                          className="pv-quick-doc-item"
-                          onClick={() =>
-                            setLightboxDoc({
-                              url: 'https://images.unsplash.com/photo-1607344645866-009c320c5ab8?w=1000',
-                              title: 'CCCD / Định danh cá nhân (Mặt trước)',
-                            })
-                          }
-                          style={{ cursor: 'pointer' }}
-                          title="Bấm để xem ảnh phóng to"
-                        >
-                          <div className="pv-quick-doc-left">
-                            <div className="pv-quick-doc-icon">
-                              <FileText size={16} />
-                            </div>
-                            <div className="pv-quick-doc-info">
-                              <span className="pv-quick-doc-title">CCCD / Định danh mặt trước</span>
-                              <span className="pv-quick-doc-meta">Hình ảnh rõ nét, đầy đủ 4 góc</span>
-                            </div>
-                          </div>
-                          <span className="pv-cap-badge pv-cap-photo">OCR Đạt (98%)</span>
-                        </div>
+                        {Array.isArray(activeVerification.documents) &&
+                        activeVerification.documents.length > 0 ? (
+                          activeVerification.documents.map((doc: any) => {
+                            const cur =
+                              doc.current ||
+                              doc.versions?.find((v: any) => v.isCurrent) ||
+                              null;
+                            const isUploaded = cur?.uploadStatus === 'UPLOADED';
+                            const label =
+                              documentLabels[doc.documentType as ProviderDocumentType] ||
+                              doc.documentType;
+                            const id = activeVerification.verificationId || activeVerification._id;
 
-                        <div
-                          className="pv-quick-doc-item"
-                          onClick={() =>
-                            setLightboxDoc({
-                              url: 'https://images.unsplash.com/photo-1607344645866-009c320c5ab8?w=1000',
-                              title: 'CCCD / Định danh cá nhân (Mặt sau)',
-                            })
-                          }
-                          style={{ cursor: 'pointer' }}
-                          title="Bấm để xem ảnh phóng to"
-                        >
-                          <div className="pv-quick-doc-left">
-                            <div className="pv-quick-doc-icon">
-                              <FileText size={16} />
-                            </div>
-                            <div className="pv-quick-doc-info">
-                              <span className="pv-quick-doc-title">CCCD / Định danh mặt sau</span>
-                              <span className="pv-quick-doc-meta">Mã vạch và vân tay nhận diện tốt</span>
-                            </div>
+                            return (
+                              <div
+                                key={doc.documentType}
+                                className="pv-quick-doc-item"
+                                onClick={() => {
+                                  if (isUploaded) {
+                                    void handleViewRealDocument(id, doc.documentType, label);
+                                  }
+                                }}
+                                style={{ cursor: isUploaded ? 'pointer' : 'default' }}
+                                title={isUploaded ? 'Bấm để xem tài liệu gốc' : 'Chưa tải lên'}
+                              >
+                                <div className="pv-quick-doc-left">
+                                  <div className="pv-quick-doc-icon">
+                                    {doc.documentType === 'SHOP_PHOTO_PROOF' ? (
+                                      <Shirt size={16} />
+                                    ) : doc.documentType === 'STUDIO_PORTFOLIO_PROOF' ? (
+                                      <Camera size={16} />
+                                    ) : (
+                                      <FileText size={16} />
+                                    )}
+                                  </div>
+                                  <div className="pv-quick-doc-info">
+                                    <span className="pv-quick-doc-title">
+                                      {label} {doc.required ? '*' : ''}
+                                    </span>
+                                    <span className="pv-quick-doc-meta">
+                                      {isUploaded
+                                        ? `${cur.originalFileName || 'Tệp đã tải lên'} (v${cur.versionNo})`
+                                        : 'Chưa tải lên'}
+                                    </span>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`pv-cap-badge ${isUploaded ? 'pv-cap-photo' : 'pv-cap-aodai'}`}
+                                >
+                                  {isUploaded ? 'Xem file' : 'Thiếu'}
+                                </span>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <div style={{ color: '#94a3b8', fontSize: 12.5, padding: '8px 0' }}>
+                            Chưa có tài liệu nào được tải lên.
                           </div>
-                          <span className="pv-cap-badge pv-cap-photo">OCR Đạt (95%)</span>
-                        </div>
-
-                        <div
-                          className="pv-quick-doc-item"
-                          onClick={() =>
-                            setLightboxDoc({
-                              url: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=1000',
-                              title: 'Giấy chứng nhận Đăng ký kinh doanh',
-                            })
-                          }
-                          style={{ cursor: 'pointer' }}
-                          title="Bấm để xem ảnh phóng to"
-                        >
-                          <div className="pv-quick-doc-left">
-                            <div className="pv-quick-doc-icon">
-                              <Building size={16} />
-                            </div>
-                            <div className="pv-quick-doc-info">
-                              <span className="pv-quick-doc-title">Giấy phép ĐKKD</span>
-                              <span className="pv-quick-doc-meta">Mã số thuế trùng khớp cổng QG</span>
-                            </div>
-                          </div>
-                          <span className="pv-cap-badge pv-cap-photo">OCR Đạt (99%)</span>
-                        </div>
-
-                        <div
-                          className="pv-quick-doc-item"
-                          onClick={() =>
-                            setLightboxDoc({
-                              url: 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=1000',
-                              title: 'Ảnh thực tế Cửa hàng & Showroom',
-                            })
-                          }
-                          style={{ cursor: 'pointer' }}
-                          title="Bấm để xem ảnh phóng to"
-                        >
-                          <div className="pv-quick-doc-left">
-                            <div className="pv-quick-doc-icon">
-                              <Shirt size={16} />
-                            </div>
-                            <div className="pv-quick-doc-info">
-                              <span className="pv-quick-doc-title">Ảnh cửa hàng & Showroom</span>
-                              <span className="pv-quick-doc-meta">Biển hiệu thực tế tại địa chỉ</span>
-                            </div>
-                          </div>
-                          <span className="pv-cap-badge pv-cap-aodai">Đã thẩm định</span>
-                        </div>
-
-                        <div
-                          className="pv-quick-doc-item"
-                          onClick={() =>
-                            setLightboxDoc({
-                              url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=1000',
-                              title: 'Hồ sơ năng lực & Tác phẩm Portfolio',
-                            })
-                          }
-                          style={{ cursor: 'pointer' }}
-                          title="Bấm để xem ảnh phóng to"
-                        >
-                          <div className="pv-quick-doc-left">
-                            <div className="pv-quick-doc-icon">
-                              <Camera size={16} />
-                            </div>
-                            <div className="pv-quick-doc-info">
-                              <span className="pv-quick-doc-title">Hồ sơ năng lực & Portfolio</span>
-                              <span className="pv-quick-doc-meta">Tác phẩm thực hiện đạt tiêu chuẩn</span>
-                            </div>
-                          </div>
-                          <span className="pv-cap-badge pv-cap-photo">Đã kiểm duyệt</span>
-                        </div>
+                        )}
                       </div>
                     </div>
 
@@ -1589,91 +1906,382 @@ export function PartnerVerificationManagement() {
                 <div>
                   {(activeVerification.documents && activeVerification.documents.length > 0) ? (
                     activeVerification.documents.map((doc: any, idx: number) => {
+                      const activeId = activeVerification.verificationId || activeVerification._id;
                       const cur = doc.versions?.find((v: any) => v.isCurrent) || doc.current || {};
+                      const isUploaded = cur.uploadStatus === 'UPLOADED';
                       const label = documentLabels[doc.documentType as ProviderDocumentType] || doc.documentType;
-                      const ocrConfidence = cur.ocrConfidence ? Math.round(cur.ocrConfidence * 100) : 98;
-                      const isOcrPass = cur.ocrStatus === 'MATCH' || cur.ocrStatus === 'OCR_PASSED';
+                      const isOcrApplicable = OCR_APPLICABLE_DOC_TYPES.has(doc.documentType);
+                      const isIdentityFrontOrPassport =
+                        doc.documentType === 'IDENTITY_CARD_FRONT' || doc.documentType === 'PASSPORT';
+                      const isIdentityBack = doc.documentType === 'IDENTITY_CARD_BACK';
+
+                      const rawWarnings: string[] =
+                        Array.isArray(cur.ocr?.warningCodes) && cur.ocr.warningCodes.length > 0
+                          ? cur.ocr.warningCodes
+                          : Array.isArray(cur.mismatchFlags)
+                            ? cur.mismatchFlags
+                            : [];
+
+                      const detectedName = ocrValue(cur.extractedFields?.fullName);
+                      const detectedId = ocrValue(cur.extractedFields?.idNumberMasked);
+                      const detectedDob = ocrValue(cur.extractedFields?.dateOfBirth);
+                      const detectedAddress = ocrValue(cur.extractedFields?.address);
+                      const enteredOwnerName = activeVerification.businessProfile?.ownerName?.trim() || '';
+                      const enteredTaxCode = activeVerification.businessProfile?.taxCode?.trim() || '';
+                      const enteredAddress = activeVerification.businessProfile?.address?.trim() || '';
+
+                      const ocrNotStarted = !cur.ocrStatus || cur.ocrStatus === 'NOT_STARTED';
+                      const ocrProcessing =
+                        cur.ocrStatus === 'OCR_PROCESSING' || cur.ocr?.executionStatus === 'PROCESSING';
+                      const ocrConfidence =
+                        typeof cur.ocrConfidence === 'number' && cur.ocrConfidence > 0
+                          ? Math.round(cur.ocrConfidence * 100)
+                          : null;
+
+                      const hasBackendNameMismatch =
+                        rawWarnings.includes('OWNER_NAME_MISMATCH') ||
+                        rawWarnings.includes('OWNER_NAME_NOT_FOUND_IN_OCR_TEXT');
+                      const hasNameUncertain = rawWarnings.includes('OWNER_NAME_UNCERTAIN');
+
+                      // Defense-in-depth: also detect mismatch directly if both OCR fullName & entered ownerName exist
+                      const nameMismatchDetected =
+                        isIdentityFrontOrPassport &&
+                        (hasBackendNameMismatch ||
+                          Boolean(
+                            detectedName &&
+                              enteredOwnerName &&
+                              !areNamesConsistent(detectedName, enteredOwnerName),
+                          ));
+
+                      const nameMatched =
+                        isIdentityFrontOrPassport &&
+                        !ocrNotStarted &&
+                        !nameMismatchDetected &&
+                        !hasNameUncertain &&
+                        Boolean(
+                          detectedName &&
+                            enteredOwnerName &&
+                            areNamesConsistent(detectedName, enteredOwnerName),
+                        );
+
+                      const displayWarnings = [...rawWarnings];
+                      if (nameMismatchDetected && !hasBackendNameMismatch) {
+                        displayWarnings.unshift('OWNER_NAME_MISMATCH');
+                      }
+
+                      let badgeText = 'Chưa tải lên';
+                      let badgeStyle: React.CSSProperties = {
+                        background: '#f1f5f9',
+                        color: '#64748b',
+                      };
+                      if (isUploaded) {
+                        if (!isOcrApplicable) {
+                          badgeText = 'Minh chứng hình ảnh (Duyệt tay)';
+                          badgeStyle = { background: '#eff6ff', color: '#1d4ed8' };
+                        } else if (ocrProcessing) {
+                          badgeText = 'Đang chạy OCR...';
+                          badgeStyle = { background: '#e0f2fe', color: '#0369a1' };
+                        } else if (ocrNotStarted) {
+                          badgeText = 'Chưa đối chiếu OCR';
+                          badgeStyle = { background: '#f1f5f9', color: '#475569' };
+                        } else if (nameMismatchDetected || cur.ocrStatus === 'MISMATCH_DETECTED') {
+                          badgeText = 'Thông tin không khớp';
+                          badgeStyle = { background: '#fee2e2', color: '#b91c1c' };
+                        } else if (cur.ocrStatus === 'OCR_FAILED') {
+                          badgeText = 'OCR không đọc được ảnh';
+                          badgeStyle = { background: '#fee2e2', color: '#b91c1c' };
+                        } else if (
+                          (cur.ocrStatus === 'MATCH' || cur.ocrStatus === 'OCR_PASSED') &&
+                          displayWarnings.length === 0
+                        ) {
+                          badgeText =
+                            ocrConfidence !== null ? `OCR Đạt (${ocrConfidence}%)` : 'OCR Đạt';
+                          badgeStyle = { background: '#dcfce7', color: '#15803d' };
+                        } else {
+                          badgeText =
+                            ocrConfidence !== null
+                              ? `Cần kiểm tra lại (${ocrConfidence}%)`
+                              : 'Cần kiểm tra lại';
+                          badgeStyle = { background: '#fef3c7', color: '#b45309' };
+                        }
+                      }
+
+                      const thumbUrl = docThumbUrls[`${activeId}:${doc.documentType}`];
 
                       return (
                         <div key={idx} className="pv-doc-row">
                           <div
                             className="pv-doc-thumb-box"
-                            onClick={() =>
-                              setLightboxDoc({
-                                url:
-                                  'https://images.unsplash.com/photo-1607344645866-009c320c5ab8?w=800',
-                                title: label,
-                              })
-                            }
+                            style={{
+                              cursor: isUploaded ? 'pointer' : 'default',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              background: '#f8fafc',
+                            }}
+                            onClick={() => {
+                              if (isUploaded) {
+                                void handleViewRealDocument(activeId, doc.documentType, label);
+                              }
+                            }}
+                            title={isUploaded ? 'Bấm để xem ảnh gốc' : 'Chưa tải lên'}
                           >
-                            <img
-                              src="https://images.unsplash.com/photo-1607344645866-009c320c5ab8?w=400"
-                              alt={label}
-                            />
-                            <div
-                              style={{
-                                position: 'absolute',
-                                bottom: 2,
-                                right: 2,
-                                background: 'rgba(0,0,0,0.6)',
-                                borderRadius: 3,
-                                padding: 2,
-                                color: '#ffffff',
-                              }}
-                            >
-                              <Maximize2 size={11} />
-                            </div>
+                            {thumbUrl ? (
+                              <img src={thumbUrl} alt={label} />
+                            ) : (
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  color: '#64748b',
+                                  fontSize: 11,
+                                  padding: 6,
+                                  textAlign: 'center',
+                                }}
+                              >
+                                {doc.documentType === 'SHOP_PHOTO_PROOF' ? (
+                                  <Shirt size={22} />
+                                ) : doc.documentType === 'STUDIO_PORTFOLIO_PROOF' ? (
+                                  <Camera size={22} />
+                                ) : (
+                                  <FileText size={22} />
+                                )}
+                                <span>{isUploaded ? (cur.mimeType === 'application/pdf' ? 'PDF' : 'Đang tải') : 'Trống'}</span>
+                              </div>
+                            )}
+                            {isUploaded && (
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  bottom: 2,
+                                  right: 2,
+                                  background: 'rgba(0,0,0,0.6)',
+                                  borderRadius: 3,
+                                  padding: 2,
+                                  color: '#ffffff',
+                                }}
+                              >
+                                <Maximize2 size={11} />
+                              </div>
+                            )}
                           </div>
 
                           <div className="pv-doc-info-col">
                             <div className="pv-doc-title-row">
-                              <span className="pv-doc-name">{label}</span>
-                              <span
-                                className={`pv-cap-badge ${isOcrPass ? 'pv-cap-photo' : 'pv-cap-makeup'}`}
-                              >
-                                {isOcrPass ? `OCR Đạt (${ocrConfidence}%)` : 'Cần kiểm tra lại'}
+                              <span className="pv-doc-name">
+                                {label}{' '}
+                                {cur.versionNo ? (
+                                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 500 }}>
+                                    (v{cur.versionNo})
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="pv-cap-badge" style={badgeStyle}>
+                                {badgeText}
                               </span>
                             </div>
 
-                            <table className="pv-ocr-comparison-table">
-                              <thead>
-                                <tr>
-                                  <th>Trường thông tin</th>
-                                  <th>Dữ liệu OCR nhận diện</th>
-                                  <th>Dữ liệu đối tác nhập</th>
-                                  <th>Đối soát</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr>
-                                  <td>Số định danh / MST</td>
-                                  <td>{activeVerification.businessProfile?.taxCode || '3300123456'}</td>
-                                  <td>{activeVerification.businessProfile?.taxCode || '3300123456'}</td>
-                                  <td>
-                                    <span style={{ color: '#16a34a', fontWeight: 700 }}>Trùng khớp</span>
-                                  </td>
-                                </tr>
-                                <tr>
-                                  <td>Chủ sở hữu / Đại diện</td>
-                                  <td>
-                                    {(activeVerification.businessProfile?.ownerName || 'Nguyễn Thị Mai').toUpperCase()}
-                                  </td>
-                                  <td>{activeVerification.businessProfile?.ownerName || 'Nguyễn Thị Mai'}</td>
-                                  <td>
-                                    <span style={{ color: '#16a34a', fontWeight: 700 }}>Trùng khớp</span>
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
+                            {isIdentityFrontOrPassport && isUploaded && (
+                              <table className="pv-ocr-comparison-table">
+                                <thead>
+                                  <tr>
+                                    <th>Trường thông tin</th>
+                                    <th>Dữ liệu OCR nhận diện</th>
+                                    <th>Dữ liệu đối tác nhập</th>
+                                    <th>Đối soát</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <tr>
+                                    <td>Chủ sở hữu / Đại diện</td>
+                                    <td style={{ fontWeight: 600 }}>
+                                      {ocrNotStarted
+                                        ? 'Chưa chạy OCR'
+                                        : detectedName || 'Không đọc được từ ảnh'}
+                                    </td>
+                                    <td>{enteredOwnerName || 'Chưa nhập'}</td>
+                                    <td>
+                                      {ocrNotStarted ? (
+                                        <span style={{ color: '#64748b', fontWeight: 600 }}>
+                                          Chưa đối soát
+                                        </span>
+                                      ) : nameMismatchDetected ? (
+                                        <span style={{ color: '#dc2626', fontWeight: 700 }}>
+                                          Không trùng khớp
+                                        </span>
+                                      ) : hasNameUncertain ? (
+                                        <span style={{ color: '#d97706', fontWeight: 700 }}>
+                                          Cần kiểm tra lại
+                                        </span>
+                                      ) : nameMatched ? (
+                                        <span style={{ color: '#16a34a', fontWeight: 700 }}>
+                                          Trùng khớp
+                                        </span>
+                                      ) : (
+                                        <span style={{ color: '#d97706', fontWeight: 600 }}>
+                                          Chưa nhận diện được
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                  <tr>
+                                    <td>Số CCCD / Hộ chiếu</td>
+                                    <td style={{ fontWeight: 600 }}>
+                                      {ocrNotStarted
+                                        ? 'Chưa chạy OCR'
+                                        : detectedId || 'Không đọc được từ ảnh'}
+                                    </td>
+                                    <td style={{ color: '#64748b' }}>
+                                      Ẩn để bảo mật (chỉ đối chiếu qua ảnh)
+                                    </td>
+                                    <td>
+                                      {ocrNotStarted ? (
+                                        <span style={{ color: '#64748b', fontWeight: 600 }}>
+                                          Chưa đối soát
+                                        </span>
+                                      ) : rawWarnings.includes('ID_NUMBER_INCONSISTENT') ? (
+                                        <span style={{ color: '#dc2626', fontWeight: 700 }}>
+                                          Cấu trúc không hợp lệ
+                                        </span>
+                                      ) : detectedId ? (
+                                        <span style={{ color: '#16a34a', fontWeight: 700 }}>
+                                          Đã nhận diện
+                                        </span>
+                                      ) : (
+                                        <span style={{ color: '#d97706', fontWeight: 600 }}>
+                                          Chưa đọc được số
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                  {detectedDob && (
+                                    <tr>
+                                      <td>Ngày sinh</td>
+                                      <td>{detectedDob}</td>
+                                      <td style={{ color: '#64748b' }}>—</td>
+                                      <td style={{ color: '#475569' }}>Trích xuất OCR</td>
+                                    </tr>
+                                  )}
+                                  {detectedAddress && (
+                                    <tr>
+                                      <td>Nơi thường trú / Địa chỉ</td>
+                                      <td>{detectedAddress}</td>
+                                      <td>{enteredAddress || 'Chưa nhập'}</td>
+                                      <td style={{ color: '#475569' }}>Tham khảo</td>
+                                    </tr>
+                                  )}
+                                </tbody>
+                              </table>
+                            )}
+
+                            {isIdentityBack && isUploaded && (
+                              <div
+                                style={{
+                                  fontSize: 12.5,
+                                  color: '#475569',
+                                  background: '#f8fafc',
+                                  border: '1px solid #e2e8f0',
+                                  borderRadius: 8,
+                                  padding: '8px 12px',
+                                  margin: '6px 0',
+                                }}
+                              >
+                                Mặt sau CCCD dùng để kiểm tra độ rõ nét, đặc điểm nhận dạng và ngày cấp (không chứa họ tên để so khớp với hồ sơ).
+                              </div>
+                            )}
+
+                            {(doc.documentType === 'BUSINESS_LICENSE' ||
+                              doc.documentType === 'TAX_REGISTRATION') &&
+                              isUploaded && (
+                                <table className="pv-ocr-comparison-table">
+                                  <thead>
+                                    <tr>
+                                      <th>Trường thông tin</th>
+                                      <th>Dữ liệu OCR nhận diện</th>
+                                      <th>Dữ liệu đối tác nhập</th>
+                                      <th>Đối soát</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    <tr>
+                                      <td>Mã số thuế / Số ĐKKD</td>
+                                      <td>{detectedId || 'Cần kiểm tra trực tiếp trên file'}</td>
+                                      <td>{enteredTaxCode || 'Chưa cung cấp'}</td>
+                                      <td>
+                                        <span style={{ color: '#475569', fontWeight: 600 }}>
+                                          Admin đối chiếu
+                                        </span>
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              )}
+
+                            {!isOcrApplicable && isUploaded && (
+                              <div
+                                style={{
+                                  fontSize: 12.5,
+                                  color: '#475569',
+                                  background: '#f8fafc',
+                                  border: '1px solid #e2e8f0',
+                                  borderRadius: 8,
+                                  padding: '8px 12px',
+                                  margin: '6px 0',
+                                }}
+                              >
+                                Tệp minh chứng: <b>{cur.originalFileName || label}</b> — vui lòng mở ảnh gốc để thẩm định trực quan.
+                              </div>
+                            )}
+
+                            {displayWarnings.length > 0 && (
+                              <div
+                                style={{
+                                  background: '#fef2f2',
+                                  border: '1px solid #fecaca',
+                                  borderRadius: 8,
+                                  padding: '8px 12px',
+                                  margin: '8px 0',
+                                  fontSize: 12,
+                                  color: '#991b1b',
+                                }}
+                              >
+                                <strong style={{ display: 'block', marginBottom: 4 }}>
+                                  Cảnh báo từ hệ thống OCR:
+                                </strong>
+                                {displayWarnings.map((code) => (
+                                  <div key={code}>
+                                    • {OCR_WARNING_LABELS[code] || code}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
 
                             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                              <button
-                                className="pv-btn-view"
-                                style={{ padding: '4px 10px', fontSize: '11px' }}
-                                onClick={() => handleRunOcr(doc.documentType)}
-                              >
-                                Chạy lại OCR
-                              </button>
+                              {isUploaded && (
+                                <button
+                                  className="pv-btn-view"
+                                  style={{ padding: '4px 10px', fontSize: '11px' }}
+                                  onClick={() =>
+                                    void handleViewRealDocument(activeId, doc.documentType, label)
+                                  }
+                                >
+                                  Xem tài liệu gốc
+                                </button>
+                              )}
+                              {isUploaded && isOcrApplicable && (
+                                <button
+                                  className="pv-btn-view"
+                                  style={{ padding: '4px 10px', fontSize: '11px' }}
+                                  disabled={runningOcrDocType === doc.documentType}
+                                  onClick={() => handleRunOcr(doc.documentType)}
+                                >
+                                  {runningOcrDocType === doc.documentType
+                                    ? 'Đang quét OCR...'
+                                    : 'Chạy lại OCR'}
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1681,7 +2289,7 @@ export function PartnerVerificationManagement() {
                     })
                   ) : (
                     <div className="pv-card-box" style={{ color: '#64748b' }}>
-                      Toàn bộ 5 tài liệu đã tải lên và được lưu trữ an toàn trong kho Private Storage.
+                      Chưa có tài liệu nào được tải lên cho hồ sơ này.
                     </div>
                   )}
                 </div>
@@ -1883,7 +2491,9 @@ export function PartnerVerificationManagement() {
                 Chọn các tài liệu cần yêu cầu tải lại / bổ sung:
               </label>
               <div className="pv-chips-grid">
-                {CHANGE_TARGET_OPTIONS.map((opt) => {
+                {CHANGE_TARGET_OPTIONS.filter((opt) =>
+                  activeVerification?.verificationType === 'ADD_CAPABILITY' ? !opt.newOnly : true,
+                ).map((opt) => {
                   const isSel = changeTargets.includes(opt.id);
                   return (
                     <button

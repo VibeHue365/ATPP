@@ -8,6 +8,7 @@ import {
   Injectable,
   NotFoundException,
   InternalServerErrorException,
+  Optional,
   ServiceUnavailableException,
   StreamableFile,
   UnsupportedMediaTypeException,
@@ -60,6 +61,7 @@ import {
   VerificationType,
 } from '../schemas/provider-verification.schema';
 import { ProviderOcrOutboxService } from './provider-ocr-outbox.service';
+import { ProviderDocumentOcrService } from './provider-document-ocr.service';
 import {
   AcceptProviderVerificationConsentDto,
   AdminReviewDecisionDto,
@@ -146,6 +148,8 @@ export class ProviderVerificationService {
     private readonly storageService: PrivateStorageService,
     private readonly configService: ConfigService,
     private readonly ocrOutboxService: ProviderOcrOutboxService,
+    @Optional()
+    private readonly documentOcrService?: ProviderDocumentOcrService,
   ) {}
 
   async createVerification(
@@ -170,8 +174,17 @@ export class ProviderVerificationService {
 
     const existingProvider = await this.providerModel.findOne({
       userId: user._id,
-      status: ProviderStatus.Active,
     });
+
+    if (
+      existingProvider &&
+      existingProvider.status &&
+      existingProvider.status !== ProviderStatus.Active
+    ) {
+      throw new ForbiddenException(
+        'Tài khoản đối tác hiện không ở trạng thái hoạt động, không thể đăng ký mở rộng vai trò.',
+      );
+    }
 
     const verificationType = existingProvider
       ? VerificationType.AddCapability
@@ -198,19 +211,77 @@ export class ProviderVerificationService {
       );
     }
 
+    const initialBusinessProfile = existingProvider
+      ? {
+          businessName:
+            existingProvider.businessName ||
+            user.profile?.fullName ||
+            'Đối tác TàGo',
+          ownerName:
+            user.profile?.fullName ||
+            existingProvider.businessName ||
+            'Chủ cơ sở',
+          phone: existingProvider.contact?.phone || user.auth?.phone || null,
+          email: existingProvider.contact?.email || user.auth?.email || null,
+          address: existingProvider.address?.addressLine || null,
+          province:
+            existingProvider.address?.city ||
+            existingProvider.address?.district ||
+            'Thừa Thiên Huế',
+        }
+      : undefined;
+
+    const initialAodaiInfo =
+      existingProvider &&
+      requestedCapabilities.includes(ProviderCapability.AoDaiRental)
+        ? {
+            shopName: existingProvider.businessName || null,
+            pickupAddress: existingProvider.address?.addressLine || null,
+            rentalPolicy: existingProvider.policies?.rentalPolicy || null,
+          }
+        : undefined;
+
+    const initialPhotographyInfo =
+      existingProvider &&
+      requestedCapabilities.includes(ProviderCapability.Photography)
+        ? {
+            studioName: existingProvider.businessName || null,
+            workingArea:
+              existingProvider.address?.city ||
+              existingProvider.address?.addressLine ||
+              null,
+            photographyStyles: [],
+            portfolioUrls: [],
+          }
+        : undefined;
+
     const verification = await this.verificationModel.create({
       userId: user._id,
+      ...(existingProvider ? { providerId: existingProvider._id } : {}),
       verificationType,
       requestedCapabilities,
       status: VerificationStatus.Draft,
-      documents: this.buildRequiredDocumentItems(requestedCapabilities),
+      ...(initialBusinessProfile
+        ? { businessProfile: initialBusinessProfile }
+        : {}),
+      ...(initialAodaiInfo ? { aodaiInfo: initialAodaiInfo } : {}),
+      ...(initialPhotographyInfo
+        ? { photographyInfo: initialPhotographyInfo }
+        : {}),
+      documents: this.buildRequiredDocumentItems(
+        requestedCapabilities,
+        verificationType,
+      ),
       statusTimeline: [
         {
           fromStatus: null,
           toStatus: VerificationStatus.Draft,
           changedBy: user._id,
           changedAt: new Date(),
-          reason: 'Provider verification created',
+          reason:
+            verificationType === VerificationType.AddCapability
+              ? 'Capability upgrade verification created'
+              : 'Provider verification created',
         },
       ],
     });
@@ -227,6 +298,7 @@ export class ProviderVerificationService {
     return {
       verificationId: verification._id,
       status: verification.status,
+      verificationType: verification.verificationType,
       requestedCapabilities: verification.requestedCapabilities,
       requiredDocuments: verification.documents
         .filter((document) => document.required)
@@ -256,6 +328,60 @@ export class ProviderVerificationService {
     return verification ? this.toDetailResponse(verification, false) : null;
   }
 
+  async getCapabilityUpgradeStatus(
+    actor: AuthUser,
+  ): Promise<Record<string, unknown>> {
+    if (
+      !actor.roles?.includes('PROVIDER') &&
+      !actor.roles?.includes('CUSTOMER')
+    ) {
+      throw new ForbiddenException('CUSTOMER or PROVIDER role is required');
+    }
+
+    const userObjectId = this.toObjectId(actor.sub);
+    const existingProvider = await this.providerModel.findOne({
+      userId: userObjectId,
+    });
+    const activeCapabilities = existingProvider?.capabilities ?? [];
+
+    const [activeUpgrade, recentRejected] = await Promise.all([
+      this.verificationModel
+        .findOne({
+          userId: userObjectId,
+          verificationType: VerificationType.AddCapability,
+          status: { $in: ACTIVE_VERIFICATION_STATUSES },
+        })
+        .sort({ createdAt: -1 }),
+      this.verificationModel
+        .findOne({
+          userId: userObjectId,
+          verificationType: VerificationType.AddCapability,
+          status: VerificationStatus.Rejected,
+        })
+        .sort({ updatedAt: -1, createdAt: -1 }),
+    ]);
+
+    const shouldIncludeRejected = Boolean(
+      recentRejected &&
+        !activeUpgrade &&
+        recentRejected.requestedCapabilities.some(
+          (cap) => !activeCapabilities.includes(cap),
+        ),
+    );
+
+    return {
+      providerStatus: existingProvider?.status ?? null,
+      activeCapabilities,
+      currentUpgrade: activeUpgrade
+        ? this.toDetailResponse(activeUpgrade, false)
+        : null,
+      latestRejectedUpgrade:
+        shouldIncludeRejected && recentRejected
+          ? this.toDetailResponse(recentRejected, false)
+          : null,
+    };
+  }
+
   async getVerification(
     actor: AuthUser,
     id: string,
@@ -278,6 +404,17 @@ export class ProviderVerificationService {
       const nextCapabilities = this.validateCapabilities(
         dto.requestedCapabilities,
       );
+      if (verification.verificationType === VerificationType.AddCapability) {
+        const existingProvider = await this.providerModel.findOne({
+          userId: verification.userId,
+        });
+        const existingCaps = existingProvider?.capabilities || [];
+        if (nextCapabilities.some((cap) => existingCaps.includes(cap))) {
+          throw new BadRequestException(
+            'Bạn đã sở hữu vai trò dịch vụ này rồi.',
+          );
+        }
+      }
       const hasUploadedDocument = verification.documents.some((document) =>
         document.versions.some(
           (version) => version.uploadStatus === DocumentUploadStatus.Uploaded,
@@ -290,8 +427,10 @@ export class ProviderVerificationService {
       }
 
       verification.requestedCapabilities = nextCapabilities;
-      verification.documents =
-        this.buildRequiredDocumentItems(nextCapabilities);
+      verification.documents = this.buildRequiredDocumentItems(
+        nextCapabilities,
+        verification.verificationType,
+      );
     }
 
     if (dto.businessProfile) {
@@ -463,10 +602,16 @@ export class ProviderVerificationService {
           'Unable to create document version',
         );
       let ocrRequest: { attemptId: string; operationId: string } | null = null;
-      const requiresOcr =
-        this.ocrOutboxService.isEnabled() && this.isOcrApplicable(documentType);
+      const isOcrDoc = this.isOcrApplicable(documentType);
+      const useOutboxOcr = this.ocrOutboxService.isEnabled() && isOcrDoc;
+      const useDirectAutoOcr =
+        !useOutboxOcr &&
+        isOcrDoc &&
+        Boolean(this.documentOcrService) &&
+        Boolean(this.configService.get<string>('OCR_SERVICE_URL'));
+
       const persist = async (session?: ClientSession) => {
-        if (requiresOcr) {
+        if (useOutboxOcr) {
           ocrRequest = await this.ocrOutboxService.createRequest(
             verification._id,
             documentType,
@@ -482,19 +627,42 @@ export class ProviderVerificationService {
             warningCodes: [],
             qualityIssues: [],
           };
+        } else if (useDirectAutoOcr) {
+          currentVersion.ocrStatus = OcrStatus.Processing;
+          currentVersion.ocr = {
+            executionStatus: OcrExecutionStatus.Processing,
+            assessment: null,
+            activeAttemptId: null,
+            operationId: randomUUID(),
+            startedAt: now,
+            heartbeatAt: now,
+            retryCount: 0,
+            warningCodes: [],
+            qualityIssues: [],
+          };
         }
         verification.markModified('documents');
         await verification.save({ session });
       };
-      if (requiresOcr) {
+      if (useOutboxOcr) {
         const session = await this.verificationModel.db.startSession();
         try {
           await session.withTransaction(() => persist(session));
         } finally {
           await session.endSession();
         }
+        // Dispatch immediately instead of waiting for the 10-second cron interval
+        this.ocrOutboxService.triggerDispatch();
       } else {
         await persist();
+        if (useDirectAutoOcr && this.documentOcrService) {
+          const verificationIdStr = verification._id.toString();
+          setImmediate(() => {
+            void this.documentOcrService
+              ?.processDirect(verificationIdStr, documentType, nextVersionNo)
+              .catch(() => undefined);
+          });
+        }
       }
       await this.writeAudit(
         actor,
@@ -677,6 +845,8 @@ export class ProviderVerificationService {
         throw new ServiceUnavailableException(
           'Không thể xếp hàng xử lý OCR. Vui lòng thử lại sau.',
         );
+      // Dispatch immediately instead of waiting for the 10-second outbox cron
+      this.ocrOutboxService.triggerDispatch();
       await this.writeAudit(
         actor,
         'RUN_PROVIDER_VERIFICATION_OCR',
@@ -705,6 +875,53 @@ export class ProviderVerificationService {
       meta,
     );
 
+    // Prefer unified high-accuracy OCR engine (sharp preprocessing + structured Vietnamese extraction) when available
+    if (
+      this.documentOcrService &&
+      this.configService.get<string>('OCR_SERVICE_URL')
+    ) {
+      try {
+        const directResult = await this.documentOcrService.processDirect(
+          verification._id.toString(),
+          documentType,
+          version.versionNo,
+        );
+        if (directResult) {
+          await this.writeAudit(
+            actor,
+            'PROVIDER_VERIFICATION_OCR_RESULT',
+            verification._id,
+            {},
+            {
+              documentType,
+              versionNo: version.versionNo,
+              ocrStatus: directResult.ocrStatus,
+              mismatchFlags: directResult.mismatchFlags,
+            },
+            meta,
+          );
+          return directResult;
+        }
+      } catch (error) {
+        await this.writeAudit(
+          actor,
+          'PROVIDER_VERIFICATION_OCR_RESULT',
+          verification._id,
+          {},
+          {
+            documentType,
+            versionNo: version.versionNo,
+            ocrStatus: OcrStatus.Failed,
+            errorCode: this.ocrErrorCode(error),
+          },
+          meta,
+        );
+        throw new ServiceUnavailableException(
+          'Dịch vụ OCR tạm thời không khả dụng. Vui lòng thử lại sau.',
+        );
+      }
+    }
+
     version.ocrStatus = OcrStatus.Processing;
     verification.markModified('documents');
     await verification.save();
@@ -721,6 +938,25 @@ export class ProviderVerificationService {
       version.extractedFields = ocrResult.extractedFields;
       version.mismatchFlags = ocrResult.mismatchFlags;
       version.processedAt = new Date();
+      version.ocr = {
+        ...(version.ocr ?? {
+          retryCount: 0,
+          warningCodes: [],
+          qualityIssues: [],
+        }),
+        executionStatus:
+          ocrResult.ocrStatus === OcrStatus.Failed
+            ? OcrExecutionStatus.Failed
+            : OcrExecutionStatus.Succeeded,
+        assessment:
+          ocrResult.ocrStatus === OcrStatus.Passed
+            ? OcrAssessment.Passed
+            : ocrResult.ocrStatus === OcrStatus.Failed
+              ? OcrAssessment.ReuploadRequired
+              : OcrAssessment.ManualReview,
+        completedAt: version.processedAt,
+        warningCodes: ocrResult.mismatchFlags,
+      };
       verification.markModified('documents');
       await verification.save();
 
@@ -796,11 +1032,23 @@ export class ProviderVerificationService {
       { status: verification.status },
       meta,
     );
+    const isUpgrade =
+      verification.verificationType === VerificationType.AddCapability;
+    const capLabels = this.formatCapabilityLabels(
+      verification.requestedCapabilities,
+    );
     await this.notifyUser(
       verification.userId,
-      'Hồ sơ đăng ký đối tác đã được gửi',
-      'Hồ sơ đăng ký đối tác của bạn đã được gửi và đang chờ xét duyệt.',
-      { verificationId: verification._id.toString() },
+      isUpgrade
+        ? 'Yêu cầu mở rộng vai trò đã được gửi'
+        : 'Hồ sơ đăng ký đối tác đã được gửi',
+      isUpgrade
+        ? `Yêu cầu mở rộng vai trò (${capLabels}) của bạn đã được gửi và đang chờ xét duyệt.`
+        : 'Hồ sơ đăng ký đối tác của bạn đã được gửi và đang chờ xét duyệt.',
+      {
+        verificationId: verification._id.toString(),
+        verificationType: verification.verificationType,
+      },
     );
 
     return {
@@ -816,6 +1064,7 @@ export class ProviderVerificationService {
       search?: string;
       capability?: string;
       province?: string;
+      verificationType?: string;
       page?: number;
       limit?: number;
     },
@@ -852,6 +1101,10 @@ export class ProviderVerificationService {
       filter.requestedCapabilities = query.capability;
     }
 
+    if (query?.verificationType && query.verificationType !== 'ALL') {
+      filter.verificationType = query.verificationType;
+    }
+
     if (query?.province && query.province !== 'ALL') {
       const provinceRegex = createSafeRegex(query.province);
       if (provinceRegex) {
@@ -884,9 +1137,25 @@ export class ProviderVerificationService {
       .skip(skip)
       .limit(limit);
 
+    const upgradeUserIds = verifications
+      .filter((v) => v.verificationType === VerificationType.AddCapability)
+      .map((v) => v.userId);
+    const existingCapsByUserId = new Map<string, ProviderCapability[]>();
+    if (upgradeUserIds.length > 0 && typeof this.providerModel.find === 'function') {
+      const existingProviders = await this.providerModel
+        .find({ userId: { $in: upgradeUserIds } })
+        .select('userId capabilities');
+      for (const p of existingProviders) {
+        existingCapsByUserId.set(p.userId.toString(), p.capabilities ?? []);
+      }
+    }
+
     return {
       items: verifications.map((verification) =>
-        this.toListItemResponse(verification),
+        this.toListItemResponse(
+          verification,
+          existingCapsByUserId.get(verification.userId.toString()),
+        ),
       ),
       total: filteredTotal,
       page,
@@ -940,7 +1209,14 @@ export class ProviderVerificationService {
   ): Promise<Record<string, unknown>> {
     this.requireAdmin(actor);
     const verification = await this.loadVerification(id);
-    return this.toDetailResponse(verification, true);
+    let existingCapabilities: ProviderCapability[] | undefined;
+    if (verification.verificationType === VerificationType.AddCapability) {
+      const existingProvider = await this.providerModel.findOne({
+        userId: verification.userId,
+      });
+      existingCapabilities = existingProvider?.capabilities ?? [];
+    }
+    return this.toDetailResponse(verification, true, existingCapabilities);
   }
 
   async adminStartReview(
@@ -1017,6 +1293,23 @@ export class ProviderVerificationService {
           existingProvider.policies = {
             ...existingProvider.policies,
             rentalPolicy: verification.aodaiInfo.rentalPolicy,
+          };
+        }
+        if (verification.aodaiInfo?.pickupAddress?.trim()) {
+          const pickupAddr = verification.aodaiInfo.pickupAddress.trim();
+          const baseAddr = (existingProvider.address?.addressLine ?? '').trim();
+          const sameAsBase = !pickupAddr || pickupAddr === baseAddr;
+          existingProvider.rentalSettings = {
+            ...(existingProvider.rentalSettings ?? {}),
+            useBusinessAddressForPickup: sameAsBase,
+            pickupLocation: sameAsBase
+              ? null
+              : {
+                  addressLine: pickupAddr,
+                  city: existingProvider.address?.city ?? null,
+                },
+            turnaroundSlots:
+              existingProvider.rentalSettings?.turnaroundSlots ?? 1,
           };
         }
       }
@@ -1104,13 +1397,21 @@ export class ProviderVerificationService {
       meta,
       'providers',
     );
+    const capLabels = this.formatCapabilityLabels(
+      verification.requestedCapabilities,
+    );
     await this.notifyUser(
       verification.userId,
-      'Hồ sơ đăng ký đối tác đã được phê duyệt',
-      'Hồ sơ đăng ký đối tác của bạn đã được phê duyệt. Bạn có thể bắt đầu quản lý dịch vụ.',
+      isUpgrade
+        ? 'Yêu cầu mở rộng vai trò đã được phê duyệt'
+        : 'Hồ sơ đăng ký đối tác đã được phê duyệt',
+      isUpgrade
+        ? `Yêu cầu mở rộng vai trò (${capLabels}) đã được phê duyệt. Bạn có thể bắt đầu sử dụng các tính năng mới trong Kênh Đối tác.`
+        : 'Hồ sơ đăng ký đối tác của bạn đã được phê duyệt. Bạn có thể bắt đầu quản lý dịch vụ.',
       {
         verificationId: verification._id.toString(),
         providerId: provider._id.toString(),
+        verificationType: verification.verificationType,
       },
     );
 
@@ -1247,16 +1548,48 @@ export class ProviderVerificationService {
       { status: nextStatus, reason: dto.reason, changeRequests },
       meta,
     );
-    await this.notifyUser(
-      verification.userId,
-      nextStatus === VerificationStatus.Rejected
-        ? 'Hồ sơ đăng ký đối tác bị từ chối'
-        : 'Hồ sơ đăng ký đối tác cần bổ sung',
-      notificationContent,
-      { verificationId: verification._id.toString() },
+    const isUpgrade =
+      verification.verificationType === VerificationType.AddCapability;
+    const capLabels = this.formatCapabilityLabels(
+      verification.requestedCapabilities,
     );
+    const title =
+      nextStatus === VerificationStatus.Rejected
+        ? isUpgrade
+          ? 'Yêu cầu mở rộng vai trò bị từ chối'
+          : 'Hồ sơ đăng ký đối tác bị từ chối'
+        : isUpgrade
+          ? 'Yêu cầu mở rộng vai trò cần bổ sung'
+          : 'Hồ sơ đăng ký đối tác cần bổ sung';
+    const content = isUpgrade
+      ? nextStatus === VerificationStatus.Rejected
+        ? `Yêu cầu mở rộng vai trò (${capLabels}) đã bị từ chối. Vui lòng xem lý do và gửi lại yêu cầu trong Kênh Đối tác.`
+        : `Yêu cầu mở rộng vai trò (${capLabels}) cần được bổ sung thêm thông tin/tài liệu. Vui lòng kiểm tra trong mục Quản lý vai trò.`
+      : notificationContent;
+
+    await this.notifyUser(verification.userId, title, content, {
+      verificationId: verification._id.toString(),
+      verificationType: verification.verificationType,
+    });
 
     return { status: verification.status, review: verification.review };
+  }
+
+  private mapChangeTargetToDocumentType(
+    target: ProviderChangeRequestTarget,
+  ): ProviderDocumentType | null {
+    switch (target) {
+      case ProviderChangeRequestTarget.IdentityCardFront:
+        return ProviderDocumentType.IdentityCardFront;
+      case ProviderChangeRequestTarget.IdentityCardBack:
+        return ProviderDocumentType.IdentityCardBack;
+      case ProviderChangeRequestTarget.ShopPhotoProof:
+        return ProviderDocumentType.ShopPhotoProof;
+      case ProviderChangeRequestTarget.StudioPortfolioProof:
+        return ProviderDocumentType.StudioPortfolioProof;
+      default:
+        return null;
+    }
   }
 
   private hasUnresolvedRequiredReupload(
@@ -1271,12 +1604,7 @@ export class ProviderVerificationService {
         return true;
       }
       if (request.action !== ProviderChangeRequestAction.Reupload) return false;
-      const documentType =
-        request.target === ProviderChangeRequestTarget.IdentityCardFront
-          ? ProviderDocumentType.IdentityCardFront
-          : request.target === ProviderChangeRequestTarget.IdentityCardBack
-            ? ProviderDocumentType.IdentityCardBack
-            : null;
+      const documentType = this.mapChangeTargetToDocumentType(request.target);
       if (!documentType || request.documentVersionNo == null) return false;
       const current = verification.documents
         .find((document) => document.documentType === documentType)
@@ -1294,12 +1622,7 @@ export class ProviderVerificationService {
       if (seen.has(key)) return [];
       seen.add(key);
 
-      const documentType =
-        request.target === ProviderChangeRequestTarget.IdentityCardFront
-          ? ProviderDocumentType.IdentityCardFront
-          : request.target === ProviderChangeRequestTarget.IdentityCardBack
-            ? ProviderDocumentType.IdentityCardBack
-            : null;
+      const documentType = this.mapChangeTargetToDocumentType(request.target);
       const document = documentType
         ? verification.documents.find(
             (item) => item.documentType === documentType,
@@ -1411,6 +1734,7 @@ export class ProviderVerificationService {
 
     const requiredDocs = this.requiredDocumentTypes(
       verification.requestedCapabilities,
+      verification.verificationType,
     );
     for (const documentType of requiredDocs) {
       const version = this.getDocumentVersion(verification, documentType);
@@ -1491,22 +1815,28 @@ export class ProviderVerificationService {
 
   private buildRequiredDocumentItems(
     capabilities: ProviderCapability[],
+    verificationType: VerificationType = VerificationType.NewProvider,
   ): ProviderVerificationDocumentItem[] {
-    return this.requiredDocumentTypes(capabilities).map((documentType) => ({
-      documentType,
-      required: true,
-      currentVersion: null,
-      versions: [],
-    }));
+    return this.requiredDocumentTypes(capabilities, verificationType).map(
+      (documentType) => ({
+        documentType,
+        required: true,
+        currentVersion: null,
+        versions: [],
+      }),
+    );
   }
 
   private requiredDocumentTypes(
     capabilities: ProviderCapability[],
+    verificationType: VerificationType = VerificationType.NewProvider,
   ): ProviderDocumentType[] {
-    const required = new Set<ProviderDocumentType>([
-      ProviderDocumentType.IdentityCardFront,
-      ProviderDocumentType.IdentityCardBack,
-    ]);
+    const required = new Set<ProviderDocumentType>();
+    // Existing verified providers upgrading capabilities inherit prior KYC (CCCD)
+    if (verificationType !== VerificationType.AddCapability) {
+      required.add(ProviderDocumentType.IdentityCardFront);
+      required.add(ProviderDocumentType.IdentityCardBack);
+    }
     if (capabilities.includes(ProviderCapability.AoDaiRental)) {
       required.add(ProviderDocumentType.ShopPhotoProof);
     }
@@ -1514,6 +1844,16 @@ export class ProviderVerificationService {
       required.add(ProviderDocumentType.StudioPortfolioProof);
     }
     return [...required];
+  }
+
+  private formatCapabilityLabels(capabilities: ProviderCapability[]): string {
+    return capabilities
+      .map((cap) =>
+        cap === ProviderCapability.AoDaiRental
+          ? 'Cho thuê Áo dài'
+          : 'Nhiếp ảnh',
+      )
+      .join(', ');
   }
 
   private getOrCreateDocumentItem(
@@ -1696,7 +2036,12 @@ export class ProviderVerificationService {
     const text = ocrResult.text.replace(/\s+/g, ' ').trim();
     const idNumber = text.match(/\b\d{9,12}\b/)?.[0] ?? null;
     const mismatchFlags: string[] = [];
-    const ownerName = verification.businessProfile.ownerName;
+    const requiresIdNumber =
+      documentType === ProviderDocumentType.IdentityCardFront ||
+      documentType === ProviderDocumentType.Passport;
+    const ownerName = requiresIdNumber
+      ? verification.businessProfile.ownerName
+      : null;
     const ownerNameFound = Boolean(
       ownerName &&
       text &&
@@ -1710,7 +2055,7 @@ export class ProviderVerificationService {
     }
     const confidence = ocrResult.confidence;
     let ocrStatus = OcrStatus.Passed;
-    if (!text || (!idNumber && OCR_REQUIRED_TYPES.includes(documentType))) {
+    if (!text || (!idNumber && requiresIdNumber)) {
       ocrStatus = OcrStatus.Failed;
     } else if (confidence < 0.8) {
       ocrStatus = OcrStatus.LowConfidence;
@@ -1907,6 +2252,10 @@ export class ProviderVerificationService {
     verificationId: Types.ObjectId,
     documentType: ProviderDocumentType,
   ): Promise<void> {
+    // Admins reviewing many applications per hour should not hit the per-user customer quota
+    if (this.isAdmin(actor)) {
+      return;
+    }
     const now = Date.now();
     const [userRuns, documentRuns] = await Promise.all([
       this.auditLogModel.countDocuments({
@@ -1957,6 +2306,7 @@ export class ProviderVerificationService {
   private toDetailResponse(
     verification: ProviderVerificationDocument,
     includeAdminData: boolean,
+    existingCapabilities?: ProviderCapability[],
   ): Record<string, unknown> {
     const requiredDocuments = verification.documents
       .filter((document) => document.required)
@@ -1979,6 +2329,7 @@ export class ProviderVerificationService {
       verificationType: verification.verificationType,
       verificationRevision: verification.verificationRevision,
       requestedCapabilities: verification.requestedCapabilities,
+      ...(existingCapabilities !== undefined ? { existingCapabilities } : {}),
       businessProfile: verification.businessProfile,
       aodaiInfo: verification.aodaiInfo,
       photographyInfo: verification.photographyInfo,
@@ -2004,6 +2355,7 @@ export class ProviderVerificationService {
 
   private toListItemResponse(
     verification: ProviderVerificationDocument,
+    existingCapabilities?: ProviderCapability[],
   ): Record<string, unknown> {
     const validCount = verification.documents
       ? verification.documents.filter((d) => {
@@ -2032,6 +2384,12 @@ export class ProviderVerificationService {
           );
         }).length
       : 0;
+    const requiredDocumentsCount =
+      verification.documents?.filter((d) => d.required).length ||
+      this.requiredDocumentTypes(
+        verification.requestedCapabilities,
+        verification.verificationType,
+      ).length;
 
     return {
       verificationId: verification._id,
@@ -2041,11 +2399,13 @@ export class ProviderVerificationService {
       verificationType: verification.verificationType,
       verificationRevision: verification.verificationRevision,
       requestedCapabilities: verification.requestedCapabilities,
+      ...(existingCapabilities !== undefined ? { existingCapabilities } : {}),
       businessName: verification.businessProfile?.businessName ?? null,
       businessProfile: verification.businessProfile,
       aodaiInfo: verification.aodaiInfo,
       photographyInfo: verification.photographyInfo,
       documentsCount: verification.documents?.length || 0,
+      requiredDocumentsCount,
       documentsValid: validCount,
       documentsAttention: attentionCount,
       internalNotes: (verification as any).internalNotes || [],
@@ -2133,11 +2493,13 @@ export class ProviderVerificationService {
   ): string | null {
     const ocr = version.ocr;
     if (!ocr) return null;
-    if (
-      ocr.executionStatus === 'NOT_STARTED' ||
-      ocr.executionStatus === 'PROCESSING'
-    )
+    if (ocr.executionStatus === 'PROCESSING') {
       return 'WAIT_FOR_OCR';
+    }
+    if (ocr.executionStatus === 'NOT_STARTED') {
+      // Only tell the frontend to wait/poll when an OCR job is actually queued
+      return ocr.operationId ? 'WAIT_FOR_OCR' : null;
+    }
     if (ocr.executionStatus === 'TIMEOUT') return 'RETRY_OCR';
     if (
       ocr.assessment === 'REUPLOAD_REQUIRED' ||

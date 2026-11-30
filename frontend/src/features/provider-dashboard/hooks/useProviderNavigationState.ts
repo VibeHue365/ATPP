@@ -1,9 +1,60 @@
 
 import { useState } from 'react';
 
+export type ProviderDashboardView =
+  | 'overview'
+  | 'orders'
+  | 'collections'
+  | 'profile'
+  | 'portfolio'
+  | 'photography-packages'
+  | 'staff'
+  | 'calendar'
+  | 'vouchers'
+  | 'inventory'
+  | 'reviews'
+  | 'trust'
+  | 'analytics'
+  | 'payouts'
+  | 'role-management'
+  | 'notifications'
+  | 'chat';
+
+const VALID_VIEWS = new Set<ProviderDashboardView>([
+  'overview',
+  'orders',
+  'collections',
+  'profile',
+  'portfolio',
+  'photography-packages',
+  'staff',
+  'calendar',
+  'vouchers',
+  'inventory',
+  'reviews',
+  'trust',
+  'analytics',
+  'payouts',
+  'role-management',
+  'notifications',
+  'chat',
+]);
+
+function getInitialDashboardView(): ProviderDashboardView {
+  try {
+    const viewParam = new URLSearchParams(window.location.search).get('view') as ProviderDashboardView | null;
+    if (viewParam && VALID_VIEWS.has(viewParam)) {
+      return viewParam;
+    }
+  } catch {
+    // Fallback to overview when window.location is unavailable
+  }
+  return 'overview';
+}
+
 /** Called unconditionally by the dashboard so tab changes do not reset this state. */
 export function useProviderNavigationState() {
-  const [currentView, setCurrentView] = useState<'overview' | 'orders' | 'collections' | 'profile' | 'portfolio' | 'photography-packages' | 'staff' | 'calendar' | 'vouchers' | 'inventory' | 'reviews' | 'trust' | 'analytics' | 'payouts' | 'role-management' | 'notifications' | 'chat'>('overview');
+  const [currentView, setCurrentView] = useState<ProviderDashboardView>(getInitialDashboardView);
   const [collectionTab, setCollectionTab] = useState<'products' | 'inventory'>('products');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {

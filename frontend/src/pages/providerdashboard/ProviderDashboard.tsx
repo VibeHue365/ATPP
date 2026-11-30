@@ -1110,7 +1110,17 @@ export const ProviderDashboard: React.FC = () => {
 
         {/* ==================== ROLE MANAGEMENT VIEW ==================== */}
         {currentView === 'role-management' && (
-          <RolesPanel {...{ isLoadingProvider, hasAodaiCapability, hasPhotographyCapability, navigate }} />
+          <RolesPanel
+            isLoadingProvider={isLoadingProvider}
+            hasAodaiCapability={hasAodaiCapability}
+            hasPhotographyCapability={hasPhotographyCapability}
+            navigate={navigate}
+            provider={provider}
+            userFullName={user?.fullName}
+            onRefreshProvider={() => fetchProviderData()}
+            onNavigateView={setCurrentView}
+            toast={toast}
+          />
         )}
         </React.Suspense>
       </div>

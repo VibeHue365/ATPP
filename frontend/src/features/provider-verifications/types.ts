@@ -114,6 +114,7 @@ export interface ProviderVerificationDetail {
   verificationType: string;
   verificationRevision?: number;
   requestedCapabilities: ProviderCapability[];
+  existingCapabilities?: ProviderCapability[];
   businessProfile: ProviderBusinessProfile;
   aodaiInfo: AodaiInfo;
   photographyInfo: PhotographyInfo;
@@ -126,6 +127,12 @@ export interface ProviderVerificationDetail {
   missingDocuments: ProviderDocumentType[];
   documents: ProviderVerificationDocumentSummary[];
   ocrWarnings: Array<Record<string, unknown>>;
+  statusTimeline?: Array<{
+    fromStatus?: string | null;
+    toStatus: string;
+    changedAt: string;
+    reason?: string | null;
+  }>;
   createdAt?: string;
   updatedAt?: string;
   submittedAt?: string | null;
@@ -135,7 +142,14 @@ export interface ProviderVerificationDetail {
     note?: string | null;
     reviewedAt?: string | null;
     changeRequests?: Array<{
-      target: 'IDENTITY_CARD_FRONT' | 'IDENTITY_CARD_BACK' | 'BUSINESS_PROFILE' | 'PORTFOLIO' | 'OTHER';
+      target:
+        | 'IDENTITY_CARD_FRONT'
+        | 'IDENTITY_CARD_BACK'
+        | 'SHOP_PHOTO_PROOF'
+        | 'STUDIO_PORTFOLIO_PROOF'
+        | 'BUSINESS_PROFILE'
+        | 'PORTFOLIO'
+        | 'OTHER';
       action: 'REUPLOAD' | 'UPDATE_PROFILE' | 'PROVIDE_MORE_INFO';
       reasonCode: string;
       note?: string | null;
@@ -148,6 +162,14 @@ export interface ProviderVerificationDetail {
 export interface CreateProviderVerificationResponse {
   verificationId: string;
   status: VerificationStatus;
+  verificationType?: string;
   requestedCapabilities: ProviderCapability[];
   requiredDocuments: ProviderDocumentType[];
+}
+
+export interface CapabilityUpgradeStatusResponse {
+  providerStatus: string | null;
+  activeCapabilities: ProviderCapability[];
+  currentUpgrade: ProviderVerificationDetail | null;
+  latestRejectedUpgrade: ProviderVerificationDetail | null;
 }

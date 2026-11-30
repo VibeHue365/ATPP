@@ -117,186 +117,33 @@ export class ProviderDocumentOcrService {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       const rawBuffer = Buffer.concat(chunks);
 
-      const image = sharp(rawBuffer, { failOn: 'none' }).rotate();
-      const stats = await image.stats();
-      const luminance = (stats.channels[0]?.mean ?? 128) / 255;
-      const contrast = stats.channels[0]?.stdev ?? 64;
-      const blur = await this.blurScore(rawBuffer);
-
-      const minLuminance = Number(
-        this.config.get<string>('OCR_MIN_LUMINANCE', '0.2'),
-      );
-      const maxLuminance = Number(
-        this.config.get<string>('OCR_MAX_LUMINANCE', '0.98'),
-      );
-      const minContrast = Number(
-        this.config.get<string>('OCR_MIN_CONTRAST', '18'),
-      );
-      const blurThreshold = Number(
-        this.config.get<string>('OCR_BLUR_THRESHOLD', '15'),
-      );
-
-      const qualityWarnings: string[] = [];
-      if (luminance < minLuminance) qualityWarnings.push('IMAGE_TOO_DARK');
-      if (luminance > maxLuminance) qualityWarnings.push('IMAGE_TOO_BRIGHT');
-      if (contrast < minContrast) qualityWarnings.push('IMAGE_LOW_CONTRAST');
-      if (blur < blurThreshold) qualityWarnings.push('IMAGE_BLURRY');
-
-      // Preprocess & resize to standard width before OCR
-      const preprocessed = await image
-        .resize({ width: 1800, withoutEnlargement: true })
-        .grayscale()
-        .normalise()
-        .sharpen()
-        .png()
-        .toBuffer();
-
-      const result = await this.remoteOcr(preprocessed);
-
-      const isIdentityFront = job.documentType === 'IDENTITY_CARD_FRONT';
-      const isIdentityBack = job.documentType === 'IDENTITY_CARD_BACK';
-      const isPassport = job.documentType === 'PASSPORT';
-
-      // Lookaround regex to avoid false matches with 10-11 digit phone numbers or timestamps
-      const match12 = result.text.match(/(?<!\d)\d{12}(?!\d)/);
-      const match9 = result.text.match(/(?<!\d)\d{9}(?!\d)/);
-      const matchPassport = result.text.match(
-        /(?<![A-Z0-9])[A-Z]\d{7}(?![A-Z0-9])/i,
-      );
-
-      let detectedIdNumber: string | null = null;
-      if (isPassport) {
-        detectedIdNumber = matchPassport?.[0] ?? null;
-      } else if (isIdentityFront) {
-        detectedIdNumber = match12?.[0] ?? match9?.[0] ?? null;
-      }
-
-      const warnings: string[] = [...qualityWarnings];
-
-      if (!result.text || result.text.trim().length === 0) {
-        warnings.push('OCR_TEXT_EMPTY');
-      }
-
-      if (isIdentityFront && !detectedIdNumber) {
-        warnings.push('OCR_ID_NUMBER_NOT_FOUND');
-      }
-
-      // Structure check for 12-digit CCCD
-      if (detectedIdNumber && detectedIdNumber.length === 12) {
-        const provinceCode = parseInt(detectedIdNumber.slice(0, 3), 10);
-        const genderCentury = parseInt(detectedIdNumber.charAt(3), 10);
-        if (provinceCode < 1 || provinceCode > 96 || isNaN(genderCentury)) {
-          warnings.push('ID_NUMBER_INCONSISTENT');
-        }
-      }
-
-      // Owner name fuzzy match using Levenshtein distance across lines
       const ownerName =
-        isIdentityFront || isPassport
+        job.documentType === 'IDENTITY_CARD_FRONT' ||
+        job.documentType === 'PASSPORT'
           ? (verification.businessProfile.ownerName?.trim() ?? null)
           : null;
 
-      const linesText =
-        result.lines && result.lines.length > 0
-          ? result.lines.map((l) => l.text)
-          : result.text.split('\n');
-
-      let nameSim = 1.0;
-      if (ownerName) {
-        nameSim = this.nameSimilarity(ownerName, linesText);
-        if (nameSim < 0.6) {
-          warnings.push('OWNER_NAME_MISMATCH');
-        } else if (nameSim < 0.8) {
-          warnings.push('OWNER_NAME_UNCERTAIN');
-        }
-      }
-
-      const confThreshold = Number(
-        this.config.get<string>('OCR_CONFIDENCE_THRESHOLD', '0.65'),
+      const analyzed = await this.analyzeImageBuffer(
+        rawBuffer,
+        version.mimeType,
+        job.documentType,
+        ownerName,
       );
-      if (result.confidence < confThreshold) {
-        warnings.push('OCR_LOW_CONFIDENCE');
-      }
-
-      // Three-tier decision model
-      const isCriticalDarkOrBlur =
-        luminance < minLuminance || blur < blurThreshold;
-      const hasHeavyIssue =
-        isCriticalDarkOrBlur || warnings.includes('OCR_TEXT_EMPTY');
-      const hasSoftIssue =
-        warnings.includes('OWNER_NAME_MISMATCH') ||
-        warnings.includes('OWNER_NAME_UNCERTAIN') ||
-        warnings.includes('OCR_ID_NUMBER_NOT_FOUND') ||
-        warnings.includes('ID_NUMBER_INCONSISTENT') ||
-        warnings.includes('IMAGE_TOO_BRIGHT') ||
-        warnings.includes('IMAGE_LOW_CONTRAST') ||
-        result.confidence < confThreshold;
-
-      let assessment: OcrAssessment;
-      if (hasHeavyIssue) {
-        assessment = OcrAssessment.ReuploadRequired;
-      } else if (hasSoftIssue) {
-        assessment = OcrAssessment.ManualReview;
-      } else {
-        assessment = OcrAssessment.Passed;
-      }
-
-      const legacy =
-        assessment === OcrAssessment.Passed
-          ? OcrStatus.Passed
-          : assessment === OcrAssessment.ReuploadRequired
-            ? OcrStatus.Failed
-            : OcrStatus.NeedsManualReview;
-
-      const detectedFullName =
-        isIdentityFront || isPassport ? this.extractFullName(linesText) : null;
-      const detectedDob =
-        isIdentityFront || isPassport ? this.extractDob(result.text) : null;
-      const detectedAddress = isIdentityFront
-        ? this.extractAddress(linesText)
-        : null;
-
-      const finalName =
-        detectedFullName || (ownerName && nameSim >= 0.6 ? ownerName : null);
-
-      const fields: Record<string, unknown> = {
-        fullName: {
-          value: finalName,
-          confidence: result.confidence,
-          similarity: Math.round(nameSim * 100) / 100,
-        },
-        idNumberMasked: {
-          value: detectedIdNumber
-            ? `${'*'.repeat(Math.max(0, detectedIdNumber.length - 4))}${detectedIdNumber.slice(-4)}`
-            : null,
-          confidence: result.confidence,
-        },
-      };
-
-      if (detectedDob) {
-        fields.dateOfBirth = {
-          value: detectedDob,
-          confidence: result.confidence,
-        };
-      }
-      if (detectedAddress) {
-        fields.address = {
-          value: detectedAddress,
-          confidence: result.confidence,
-        };
-      }
 
       // Only store identity fingerprint for front side to prevent false mismatches
       const fingerprintValue =
-        isIdentityFront && detectedIdNumber ? detectedIdNumber : undefined;
+        job.documentType === 'IDENTITY_CARD_FRONT' && analyzed.detectedIdNumber
+          ? analyzed.detectedIdNumber
+          : undefined;
+
       await this.finish(
         job,
-        OcrExecutionStatus.Succeeded,
-        assessment,
-        legacy,
-        result.confidence,
-        fields,
-        warnings,
+        analyzed.executionStatus,
+        analyzed.assessment,
+        analyzed.ocrStatus,
+        analyzed.confidence,
+        analyzed.extractedFields,
+        analyzed.warnings,
         fingerprintValue,
       );
     } catch (error) {
@@ -326,6 +173,384 @@ export class ProviderDocumentOcrService {
     } finally {
       clearInterval(heartbeat);
     }
+  }
+
+  /**
+   * Direct in-process OCR pipeline used when Redis/BullMQ worker (OCR_V2_ENABLED) is disabled.
+   * Shares the exact same preprocessing, extraction, and name-matching engine as V2 worker.
+   */
+  async processDirect(
+    verificationIdStr: string,
+    documentType: string,
+    versionNo: number,
+  ): Promise<{
+    ocrStatus: OcrStatus;
+    ocrConfidence: number;
+    extractedFields: Record<string, unknown>;
+    mismatchFlags: string[];
+    executionStatus: OcrExecutionStatus;
+    assessment: OcrAssessment;
+  } | null> {
+    if (!Types.ObjectId.isValid(verificationIdStr)) {
+      return null;
+    }
+    const verificationId = new Types.ObjectId(verificationIdStr);
+    const verification = await this.verificationModel.findById(verificationId);
+    const document = verification?.documents.find(
+      (item) => item.documentType === documentType,
+    );
+    const version = document?.versions.find(
+      (item) => item.versionNo === versionNo && item.isCurrent,
+    );
+    if (!verification || !version) {
+      return null;
+    }
+
+    const now = new Date();
+    await this.verificationModel.updateOne(
+      { _id: verificationId },
+      {
+        $set: {
+          'documents.$[d].versions.$[v].ocrStatus': OcrStatus.Processing,
+          'documents.$[d].versions.$[v].ocr.executionStatus':
+            OcrExecutionStatus.Processing,
+          'documents.$[d].versions.$[v].ocr.startedAt': now,
+          'documents.$[d].versions.$[v].ocr.heartbeatAt': now,
+        },
+      },
+      {
+        arrayFilters: [
+          { 'd.documentType': documentType },
+          { 'v.versionNo': versionNo, 'v.isCurrent': true },
+        ],
+      },
+    );
+
+    try {
+      const stream = await this.storage.readPrivateFile(
+        version.bucket,
+        version.storageKey,
+      );
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const rawBuffer = Buffer.concat(chunks);
+
+      const ownerName =
+        documentType === 'IDENTITY_CARD_FRONT' || documentType === 'PASSPORT'
+          ? (verification.businessProfile?.ownerName?.trim() ?? null)
+          : null;
+
+      const analyzed = await this.analyzeImageBuffer(
+        rawBuffer,
+        version.mimeType,
+        documentType,
+        ownerName,
+      );
+
+      const completedAt = new Date();
+      const update: Record<string, unknown> = {
+        'documents.$[d].versions.$[v].ocr.executionStatus':
+          analyzed.executionStatus,
+        'documents.$[d].versions.$[v].ocr.assessment': analyzed.assessment,
+        'documents.$[d].versions.$[v].ocr.completedAt': completedAt,
+        'documents.$[d].versions.$[v].ocr.warningCodes': analyzed.warnings,
+        'documents.$[d].versions.$[v].ocr.qualityIssues':
+          analyzed.warnings.filter((w) => w.startsWith('IMAGE_')),
+        'documents.$[d].versions.$[v].ocr.crossCheckComputedAt': completedAt,
+        'documents.$[d].versions.$[v].ocr.engine': 'TESSERACT',
+        'documents.$[d].versions.$[v].ocr.language': this.config.get<string>(
+          'TESSERACT_LANG',
+          'vie+eng',
+        ),
+        'documents.$[d].versions.$[v].ocrStatus': analyzed.ocrStatus,
+        'documents.$[d].versions.$[v].ocrConfidence': analyzed.confidence,
+        'documents.$[d].versions.$[v].extractedFields':
+          analyzed.extractedFields,
+        'documents.$[d].versions.$[v].mismatchFlags': analyzed.warnings,
+        'documents.$[d].versions.$[v].processedAt': completedAt,
+      };
+
+      const secret = this.config.get<string>('IDENTITY_FINGERPRINT_SECRET');
+      if (
+        documentType === 'IDENTITY_CARD_FRONT' &&
+        analyzed.detectedIdNumber &&
+        secret
+      ) {
+        update['documents.$[d].versions.$[v].ocr.identityFingerprint'] = {
+          keyId: this.config.get<string>('IDENTITY_FINGERPRINT_KEY_ID', 'v1'),
+          value: this.fingerprint(analyzed.detectedIdNumber),
+        };
+      }
+
+      await this.verificationModel.updateOne(
+        { _id: verificationId },
+        { $set: update, $inc: { verificationRevision: 1 } },
+        {
+          arrayFilters: [
+            { 'd.documentType': documentType },
+            { 'v.versionNo': versionNo, 'v.isCurrent': true },
+          ],
+        },
+      );
+
+      return {
+        ocrStatus: analyzed.ocrStatus,
+        ocrConfidence: analyzed.confidence,
+        extractedFields: analyzed.extractedFields,
+        mismatchFlags: analyzed.warnings,
+        executionStatus: analyzed.executionStatus,
+        assessment: analyzed.assessment,
+      };
+    } catch (error) {
+      const completedAt = new Date();
+      await this.verificationModel.updateOne(
+        { _id: verificationId },
+        {
+          $set: {
+            'documents.$[d].versions.$[v].ocr.executionStatus':
+              OcrExecutionStatus.Failed,
+            'documents.$[d].versions.$[v].ocr.assessment':
+              OcrAssessment.ManualReview,
+            'documents.$[d].versions.$[v].ocr.completedAt': completedAt,
+            'documents.$[d].versions.$[v].ocr.warningCodes': [
+              'OCR_ENGINE_UNAVAILABLE',
+            ],
+            'documents.$[d].versions.$[v].ocrStatus': OcrStatus.Failed,
+            'documents.$[d].versions.$[v].mismatchFlags': [
+              'OCR_ENGINE_UNAVAILABLE',
+            ],
+            'documents.$[d].versions.$[v].processedAt': completedAt,
+          },
+        },
+        {
+          arrayFilters: [
+            { 'd.documentType': documentType },
+            { 'v.versionNo': versionNo, 'v.isCurrent': true },
+          ],
+        },
+      );
+      throw error;
+    }
+  }
+
+  async analyzeImageBuffer(
+    rawBuffer: Buffer,
+    mimeType: string,
+    documentType: string,
+    ownerName: string | null,
+  ): Promise<{
+    executionStatus: OcrExecutionStatus;
+    assessment: OcrAssessment;
+    ocrStatus: OcrStatus;
+    confidence: number;
+    extractedFields: Record<string, unknown>;
+    warnings: string[];
+    detectedIdNumber: string | null;
+  }> {
+    if (mimeType === 'application/pdf') {
+      return {
+        executionStatus: OcrExecutionStatus.Skipped,
+        assessment: OcrAssessment.ManualReview,
+        ocrStatus: OcrStatus.NeedsManualReview,
+        confidence: 0,
+        extractedFields: {},
+        warnings: ['PDF_OCR_REQUIRES_MANUAL_REVIEW'],
+        detectedIdNumber: null,
+      };
+    }
+
+    // Single-pass decode + resize + grayscale (reused for stats, blur check, and OCR JPEG payload)
+    const maxWidth = Number(
+      this.config.get<string>('OCR_PREPROCESS_WIDTH', '1400'),
+    );
+    const resizedGrayBuffer = await sharp(rawBuffer, { failOn: 'none' })
+      .rotate()
+      .resize({
+        width: Number.isFinite(maxWidth) && maxWidth > 400 ? maxWidth : 1400,
+        withoutEnlargement: true,
+      })
+      .grayscale()
+      .toBuffer();
+
+    const [stats, blur, preprocessed] = await Promise.all([
+      sharp(resizedGrayBuffer).stats(),
+      this.blurScore(resizedGrayBuffer),
+      sharp(resizedGrayBuffer)
+        .normalise()
+        .sharpen()
+        .jpeg({ quality: 90, mozjpeg: false })
+        .toBuffer(),
+    ]);
+
+    const luminance = (stats.channels[0]?.mean ?? 128) / 255;
+    const contrast = stats.channels[0]?.stdev ?? 64;
+
+    const minLuminance = Number(
+      this.config.get<string>('OCR_MIN_LUMINANCE', '0.2'),
+    );
+    const maxLuminance = Number(
+      this.config.get<string>('OCR_MAX_LUMINANCE', '0.98'),
+    );
+    const minContrast = Number(
+      this.config.get<string>('OCR_MIN_CONTRAST', '18'),
+    );
+    const blurThreshold = Number(
+      this.config.get<string>('OCR_BLUR_THRESHOLD', '15'),
+    );
+
+    const qualityWarnings: string[] = [];
+    if (luminance < minLuminance) qualityWarnings.push('IMAGE_TOO_DARK');
+    if (luminance > maxLuminance) qualityWarnings.push('IMAGE_TOO_BRIGHT');
+    if (contrast < minContrast) qualityWarnings.push('IMAGE_LOW_CONTRAST');
+    if (blur < blurThreshold) qualityWarnings.push('IMAGE_BLURRY');
+
+    const result = await this.remoteOcr(preprocessed, 'image/jpeg');
+
+    const isIdentityFront = documentType === 'IDENTITY_CARD_FRONT';
+    const isPassport = documentType === 'PASSPORT';
+
+    // Lookaround regex to avoid false matches with 10-11 digit phone numbers or timestamps
+    const match12 = result.text.match(/(?<!\d)\d{12}(?!\d)/);
+    const match9 = result.text.match(/(?<!\d)\d{9}(?!\d)/);
+    const matchPassport = result.text.match(
+      /(?<![A-Z0-9])[A-Z]\d{7}(?![A-Z0-9])/i,
+    );
+
+    let detectedIdNumber: string | null = null;
+    if (isPassport) {
+      detectedIdNumber = matchPassport?.[0] ?? null;
+    } else if (isIdentityFront) {
+      detectedIdNumber = match12?.[0] ?? match9?.[0] ?? null;
+    }
+
+    const warnings: string[] = [...qualityWarnings];
+
+    if (!result.text || result.text.trim().length === 0) {
+      warnings.push('OCR_TEXT_EMPTY');
+    }
+
+    if (isIdentityFront && !detectedIdNumber) {
+      warnings.push('OCR_ID_NUMBER_NOT_FOUND');
+    }
+
+    // Structure check for 12-digit CCCD
+    if (detectedIdNumber && detectedIdNumber.length === 12) {
+      const provinceCode = parseInt(detectedIdNumber.slice(0, 3), 10);
+      const genderCentury = parseInt(detectedIdNumber.charAt(3), 10);
+      if (provinceCode < 1 || provinceCode > 96 || isNaN(genderCentury)) {
+        warnings.push('ID_NUMBER_INCONSISTENT');
+      }
+    }
+
+    const linesText =
+      result.lines && result.lines.length > 0
+        ? result.lines.map((l) => l.text)
+        : result.text.split('\n');
+
+    // Extract structured fields first so name matching compares against the actual detected full name
+    const detectedFullName =
+      isIdentityFront || isPassport ? this.extractFullName(linesText) : null;
+    const detectedDob =
+      isIdentityFront || isPassport ? this.extractDob(result.text) : null;
+    const detectedAddress = isIdentityFront
+      ? this.extractAddress(linesText)
+      : null;
+
+    let nameSim = 1.0;
+    if (ownerName && (isIdentityFront || isPassport)) {
+      if (detectedFullName) {
+        nameSim = this.compareNormalizedNames(ownerName, detectedFullName);
+      } else {
+        nameSim = this.nameSimilarity(ownerName, linesText);
+      }
+      if (nameSim < 0.6) {
+        warnings.push('OWNER_NAME_MISMATCH');
+      } else if (nameSim < 0.8) {
+        warnings.push('OWNER_NAME_UNCERTAIN');
+      }
+    }
+
+    const confThreshold = Number(
+      this.config.get<string>('OCR_CONFIDENCE_THRESHOLD', '0.65'),
+    );
+    if (result.confidence < confThreshold) {
+      warnings.push('OCR_LOW_CONFIDENCE');
+    }
+
+    // Three-tier decision model
+    const isCriticalDarkOrBlur =
+      luminance < minLuminance || blur < blurThreshold;
+    const hasHeavyIssue =
+      isCriticalDarkOrBlur || warnings.includes('OCR_TEXT_EMPTY');
+    const hasSoftIssue =
+      warnings.includes('OWNER_NAME_MISMATCH') ||
+      warnings.includes('OWNER_NAME_UNCERTAIN') ||
+      warnings.includes('OCR_ID_NUMBER_NOT_FOUND') ||
+      warnings.includes('ID_NUMBER_INCONSISTENT') ||
+      warnings.includes('IMAGE_TOO_BRIGHT') ||
+      warnings.includes('IMAGE_LOW_CONTRAST') ||
+      result.confidence < confThreshold;
+
+    let assessment: OcrAssessment;
+    if (hasHeavyIssue) {
+      assessment = OcrAssessment.ReuploadRequired;
+    } else if (hasSoftIssue) {
+      assessment = OcrAssessment.ManualReview;
+    } else {
+      assessment = OcrAssessment.Passed;
+    }
+
+    const ocrStatus =
+      assessment === OcrAssessment.Passed
+        ? OcrStatus.Passed
+        : assessment === OcrAssessment.ReuploadRequired
+          ? OcrStatus.Failed
+          : warnings.includes('OWNER_NAME_MISMATCH')
+            ? OcrStatus.MismatchDetected
+            : OcrStatus.NeedsManualReview;
+
+    // Never substitute ownerName when there is a mismatch; only fallback if similarity >= 0.8
+    const finalName =
+      detectedFullName || (ownerName && nameSim >= 0.8 ? ownerName : null);
+
+    const extractedFields: Record<string, unknown> = {
+      fullName: {
+        value: finalName,
+        confidence: result.confidence,
+        similarity: Math.round(nameSim * 100) / 100,
+      },
+      idNumberMasked: {
+        value: detectedIdNumber
+          ? `${'*'.repeat(Math.max(0, detectedIdNumber.length - 4))}${detectedIdNumber.slice(-4)}`
+          : null,
+        confidence: result.confidence,
+      },
+    };
+
+    if (detectedDob) {
+      extractedFields.dateOfBirth = {
+        value: detectedDob,
+        confidence: result.confidence,
+      };
+    }
+    if (detectedAddress) {
+      extractedFields.address = {
+        value: detectedAddress,
+        confidence: result.confidence,
+      };
+    }
+
+    return {
+      executionStatus: OcrExecutionStatus.Succeeded,
+      assessment,
+      ocrStatus,
+      confidence: result.confidence,
+      extractedFields,
+      warnings,
+      detectedIdNumber,
+    };
   }
 
   private async blurScore(buffer: Buffer): Promise<number> {
@@ -367,6 +592,15 @@ export class ProviderDocumentOcrService {
     return dp[m][n];
   }
 
+  private compareNormalizedNames(a: string, b: string): number {
+    const normA = this.normalize(a);
+    const normB = this.normalize(b);
+    if (!normA || !normB) return 0;
+    if (normA === normB) return 1.0;
+    const dist = this.levenshteinDistance(normA, normB);
+    return Math.max(0, 1 - dist / Math.max(normA.length, normB.length, 1));
+  }
+
   private nameSimilarity(ownerName: string, lines: string[]): number {
     const target = this.normalize(ownerName);
     if (!target) return 1.0;
@@ -375,35 +609,55 @@ export class ProviderDocumentOcrService {
     for (const line of lines) {
       const l = this.normalize(line);
       if (!l) continue;
-      if (l.includes(target) || target.includes(l)) return 1.0;
 
-      const sliceLen = Math.min(l.length, target.length + 4);
-      const lSlice = l.slice(0, sliceLen);
-      const dist = this.levenshteinDistance(target, lSlice);
-      const sim = 1 - dist / Math.max(target.length, 1);
-      if (sim > best) best = sim;
+      // Exact normalized line match
+      if (l === target) return 1.0;
 
-      const words = l.split(/\s+/).filter(Boolean);
+      // Substring match is only trustworthy for realistic full names (>= 6 chars),
+      // never match short noisy lines inside target (which caused false 1.0 matches like "d" inside "dsd")
+      if (target.length >= 6 && l.includes(target)) return 1.0;
+
+      const wholeDist = this.levenshteinDistance(target, l);
+      const wholeSim = 1 - wholeDist / Math.max(target.length, l.length, 1);
+      if (wholeSim > best) best = wholeSim;
+
+      // Split into normalized word tokens BEFORE stripping spaces so contiguous phrases match accurately
+      const words = line
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/đ/g, 'd')
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean);
+
       for (let i = 0; i < words.length; i++) {
-        for (let j = i + 1; j <= words.length; j++) {
-          const phrase = words.slice(i, j).join('');
-          if (phrase.length >= Math.max(3, target.length - 3)) {
-            const pDist = this.levenshteinDistance(target, phrase);
-            const pSim = 1 - pDist / Math.max(target.length, 1);
-            if (pSim > best) best = pSim;
-          }
+        let phrase = '';
+        for (let j = i; j < Math.min(words.length, i + 6); j++) {
+          phrase += words[j];
+          if (phrase.length < Math.max(2, target.length - 3)) continue;
+          if (phrase.length > target.length + 6) break;
+          const pDist = this.levenshteinDistance(target, phrase);
+          const pSim =
+            1 - pDist / Math.max(target.length, phrase.length, 1);
+          if (pSim > best) best = pSim;
         }
       }
     }
     return Math.max(0, Math.min(1, best));
   }
 
+  private stripAccents(value: string): string {
+    return value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, (ch) => (ch === 'Đ' ? 'D' : 'd'));
+  }
+
   private extractFullName(lines: string[]): string | null {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
-      if (
-        /h[oọ]\s*v[aà]\s*t[eêéèẽẻẹ]|full\s*name|h[oọ]\s*t[eêéèẽẻẹ]/i.test(line)
-      ) {
+      const plain = this.stripAccents(line).toLowerCase();
+      if (/ho\s*va\s*ten|full\s*name|ho\s*ten/i.test(plain)) {
         const parts = line.split(/[:\/\-]/);
         const after = parts[parts.length - 1].trim();
         const afterWords = after
@@ -414,8 +668,14 @@ export class ProviderDocumentOcrService {
         }
         for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
           const aheadLine = lines[j].trim();
-          if (/ngay\s*sinh|date\s*of\s*birth|sinh\s*ngay/i.test(aheadLine))
+          const aheadPlain = this.stripAccents(aheadLine).toLowerCase();
+          if (
+            /ngay\s*sinh|date\s*of\s*birth|sinh\s*ngay|gioi\s*tinh|sex/i.test(
+              aheadPlain,
+            )
+          ) {
             break;
+          }
           const words = aheadLine.split(/\s+/);
           const nameWords = words.filter((w) =>
             /^[A-Z\u00C0-\u1EF9]{2,}$/u.test(w),
@@ -430,42 +690,56 @@ export class ProviderDocumentOcrService {
   }
 
   private extractDob(text: string): string | null {
-    const dobMatch =
-      text.match(
-        /(?:ngay sinh|date of birth|sinh ngay)[:\s]*(\d{2}[\/\.-]\d{2}[\/\.-]\d{4})/i,
-      ) || text.match(/(\d{2}\/\d{2}\/\d{4})/);
-    return dobMatch ? dobMatch[1] : null;
+    const plain = this.stripAccents(text);
+    const labeled = plain.match(
+      /(?:ngay\s*sinh|date\s*of\s*birth|sinh\s*ngay)[^\d]{0,20}(\d{2}[\/\.-]\d{2}[\/\.-]\d{4})/i,
+    );
+    if (labeled) return labeled[1];
+
+    // Fallback: pick first plausible birth date (avoid picking expiry date in the future)
+    const maxBirthYear = new Date().getFullYear() - 14;
+    const allDates = [...plain.matchAll(/(\d{2})[\/\.-](\d{2})[\/\.-](\d{4})/g)];
+    for (const match of allDates) {
+      const year = Number(match[3]);
+      if (year >= 1920 && year <= maxBirthYear) {
+        return match[0];
+      }
+    }
+    return null;
   }
 
   private extractAddress(lines: string[]): string | null {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
+      const plain = this.stripAccents(line).toLowerCase();
       if (
         /noi\s*thuong\s*tru|noi\s*cu\s*tru|thuong\s*tru|place\s*of\s*residence/i.test(
-          line,
+          plain,
         )
       ) {
-        const afterLabel = line
-          .replace(
-            /.*(?:place\s*of\s*residence|noi\s*thuong\s*tru|thuong\s*tru|noi\s*cu\s*tru)[:\s\/]*/i,
-            '',
-          )
-          .trim();
+        // Strip label prefix using colon or known English/Vietnamese endings
+        const colonIdx = line.lastIndexOf(':');
+        const afterLabel =
+          colonIdx >= 0 ? line.slice(colonIdx + 1).trim() : '';
         const addrParts: string[] = [];
         if (afterLabel.length >= 5) {
           addrParts.push(afterLabel);
         }
         for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
           let nextLine = lines[j].trim();
+          const nextPlain = this.stripAccents(nextLine).toLowerCase();
           if (
-            /co\s*gia\s*tri|date\s*of\s*expiry|ngay\s*het\s*han/i.test(nextLine)
+            /co\s*gia\s*tri|date\s*of\s*expiry|ngay\s*het\s*han/i.test(nextPlain)
           ) {
-            nextLine = nextLine
-              .replace(
-                /.*(?:date\s*of\s*expiry|co\s*gia\s*tri\s*den)[:\s\d\/\.-]*/i,
-                '',
-              )
+            // If expiry label and address share the same line, drop everything up to the date
+            const stripped = nextLine
+              .replace(/^.*?(?:\d{2}[\/\.-]\d{2}[\/\.-]\d{4})\s*/, '')
               .trim();
+            if (stripped.length >= 5 && stripped !== nextLine) {
+              nextLine = stripped;
+            } else {
+              continue;
+            }
           }
           if (/^\d{2}[\/\.-]\d{2}[\/\.-]\d{4}$/.test(nextLine)) break;
           if (nextLine.length >= 3) {
@@ -473,14 +747,17 @@ export class ProviderDocumentOcrService {
           }
         }
         if (addrParts.length > 0) {
-          return addrParts.join(' ').replace(/\s+,/g, ',').trim();
+          return addrParts.join(', ').replace(/,\s*,/g, ',').replace(/\s+,/g, ',').trim();
         }
       }
     }
     return null;
   }
 
-  private async remoteOcr(buffer: Buffer): Promise<{
+  private async remoteOcr(
+    buffer: Buffer,
+    mimeType: 'image/jpeg' | 'image/png' = 'image/jpeg',
+  ): Promise<{
     text: string;
     confidence: number;
     lines?: Array<{ text: string; confidence: number; bbox?: number[] }>;
@@ -490,8 +767,8 @@ export class ProviderDocumentOcrService {
     const form = new FormData();
     form.append(
       'file',
-      new Blob([Uint8Array.from(buffer)], { type: 'image/png' }),
-      'document.png',
+      new Blob([Uint8Array.from(buffer)], { type: mimeType }),
+      mimeType === 'image/jpeg' ? 'document.jpg' : 'document.png',
     );
     const response = await fetch(`${url.replace(/\/$/, '')}/ocr`, {
       method: 'POST',

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
@@ -219,6 +220,7 @@ function formatDate(dateStr?: string | Date | null) {
 
 export const BecomeProviderPage: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState(0);
   const [selectedCapabilities, setSelectedCapabilities] = useState<
     ProviderCapability[]
@@ -435,7 +437,20 @@ export const BecomeProviderPage: React.FC = () => {
 
       const upgradeCap = new URLSearchParams(window.location.search).get('upgrade') as ProviderCapability;
 
-      if (current) {
+      // Active providers manage & expand capabilities directly inside Provider Dashboard
+      if (
+        existingProvider &&
+        (!existingProvider.status || existingProvider.status === 'ACTIVE')
+      ) {
+        const target =
+          upgradeCap && ['AODAI_RENTAL', 'PHOTOGRAPHY'].includes(upgradeCap)
+            ? `/provider/dashboard?view=role-management&upgrade=${upgradeCap}`
+            : '/provider/dashboard?view=role-management';
+        navigate(target, { replace: true });
+        return;
+      }
+
+      if (current && current.verificationId) {
         const normalized = normalizeVerificationDetail(current);
         
         if (existingProvider) {
@@ -484,9 +499,13 @@ export const BecomeProviderPage: React.FC = () => {
         setVerification(normalized);
 
         if (upgradeCap && ['AODAI_RENTAL', 'PHOTOGRAPHY'].includes(upgradeCap)) {
-          const currentCaps = existingProvider?.capabilities || normalized.requestedCapabilities || [];
-          const combined = Array.from(new Set([...currentCaps, upgradeCap])) as ProviderCapability[];
-          setSelectedCapabilities(combined);
+          const existingCaps: string[] = Array.isArray(existingProvider?.capabilities)
+            ? existingProvider.capabilities
+            : [];
+          const requestedOnly = existingCaps.includes(upgradeCap)
+            ? normalized.requestedCapabilities.filter((c) => !existingCaps.includes(c))
+            : [upgradeCap];
+          setSelectedCapabilities(requestedOnly.length > 0 ? requestedOnly : [upgradeCap]);
           setShowStatusDashboard(false);
           setActiveStep(0);
         } else {
@@ -583,25 +602,29 @@ export const BecomeProviderPage: React.FC = () => {
 
   useEffect(() => {
     const isOcrPending = verification?.documents.some((document) => {
-      const executionStatus = document.current?.ocr?.executionStatus;
-      return executionStatus === 'NOT_STARTED' || executionStatus === 'PROCESSING';
+      const ocr = document.current?.ocr;
+      if (!ocr) return false;
+      if (ocr.nextAction === 'WAIT_FOR_OCR') return true;
+      if (ocr.executionStatus === 'PROCESSING') return true;
+      return ocr.executionStatus === 'NOT_STARTED' && Boolean(ocr.operationId);
     });
     if (!isOcrPending || !verificationId) {
       setPollCount(0);
       return;
     }
 
-    if (pollCount >= 40) {
-      // Reached maximum polls (~3.5 minutes), stop polling
+    if (pollCount >= 35) {
       return;
     }
 
-    const intervalId = window.setInterval(() => {
+    // Fast polling (2s) during initial 20s for snappy UX, then back off to 4s
+    const delayMs = pollCount < 10 ? 2000 : 4000;
+    const timeoutId = window.setTimeout(() => {
       setPollCount((prev) => prev + 1);
       void refreshVerification(verificationId);
-    }, 5000);
+    }, delayMs);
 
-    return () => window.clearInterval(intervalId);
+    return () => window.clearTimeout(timeoutId);
   }, [verification, verificationId, pollCount]);
   const stepFromVerification = (detail: ProviderVerificationDetail) => {
     if (!['DRAFT', 'NEEDS_CHANGES'].includes(detail.status)) return 4;

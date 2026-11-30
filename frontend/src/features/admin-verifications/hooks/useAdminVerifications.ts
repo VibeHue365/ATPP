@@ -92,6 +92,8 @@ export function useAdminVerifications() {
     requestChanges: (id: string, payload: AdminReviewDecisionPayload) =>
       runAction(id, () => adminVerificationApi.requestChanges(id, payload)),
     runOcr: (id: string, type: ProviderDocumentType) =>
-      runAction(id, () => adminVerificationApi.runOcr(id, type)),
+      runAction(id, async () => {
+        await adminVerificationApi.runOcr(id, type);
+      }),
   };
 }

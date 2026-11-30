@@ -1,6 +1,7 @@
 import { httpClient } from "../../../services/httpClient";
 import type {
   AodaiInfo,
+  CapabilityUpgradeStatusResponse,
   CreateProviderVerificationResponse,
   PhotographyInfo,
   ProviderBusinessProfile,
@@ -20,6 +21,13 @@ export const providerVerificationService = {
   getCurrent() {
     return httpClient.get<ProviderVerificationDetail | null>(
       "/provider-verifications/me/current",
+      { timeoutMs: 25_000 },
+    );
+  },
+
+  getCapabilityUpgradeStatus() {
+    return httpClient.get<CapabilityUpgradeStatusResponse>(
+      "/provider-verifications/me/capability-upgrade",
       { timeoutMs: 25_000 },
     );
   },

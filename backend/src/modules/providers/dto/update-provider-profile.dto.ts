@@ -1,7 +1,5 @@
 import {
-  IsArray,
   IsBoolean,
-  IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -13,7 +11,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ProviderCapability } from '../schemas/provider.schema';
 
 export class ProviderRentalPickupLocationDto {
   @IsString()
@@ -57,11 +54,6 @@ export class UpdateProviderProfileDto {
   @IsString()
   @IsOptional()
   businessName?: string;
-
-  @IsArray()
-  @IsEnum(ProviderCapability, { each: true })
-  @IsOptional()
-  capabilities?: ProviderCapability[];
 
   @IsOptional()
   contact?: {

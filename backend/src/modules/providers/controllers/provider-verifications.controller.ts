@@ -58,6 +58,11 @@ export class ProviderVerificationsController {
     return this.providerVerificationService.getCurrentVerification(user);
   }
 
+  @Get('me/capability-upgrade')
+  getCapabilityUpgradeStatus(@CurrentUser() user: AuthUser) {
+    return this.providerVerificationService.getCapabilityUpgradeStatus(user);
+  }
+
   @Get(':id')
   getById(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.providerVerificationService.getVerification(user, id);

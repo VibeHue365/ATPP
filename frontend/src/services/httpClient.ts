@@ -105,8 +105,8 @@ class HttpClient {
         data = {};
       }
     } else {
-      const text = await response.text().catch(() => 'Không thể đọc phản hồi từ máy chủ');
-      data = { message: text };
+      const text = await response.text().catch(() => '');
+      data = text.length > 0 ? { message: text } : null;
     }
 
     if (!response.ok) {
