@@ -223,6 +223,24 @@ export class ProductsController {
     );
   }
 
+  @Get(':id/availability-summary')
+  @SkipThrottle()
+  async getAvailabilitySummary(
+    @Param('id') id: string,
+    @Query('rentalFrom') rentalFrom: string,
+    @Query('rentalTo') rentalTo: string,
+    @Query('size') size?: string,
+    @Query('color') color?: string,
+  ) {
+    return this.availabilityService.getSummary(
+      id,
+      rentalFrom,
+      rentalTo,
+      size,
+      color,
+    );
+  }
+
   @Get('my-listings')
   @UseGuards(JwtAuthGuard)
   async getMyProducts(

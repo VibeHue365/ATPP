@@ -330,4 +330,112 @@ export class ProductAvailabilityService {
           : 'Không đủ số lượng cho lịch thuê đã chọn.',
     };
   }
+
+  async getSummary(
+    productIdValue: string,
+    fromValue: string,
+    toValue: string,
+    sizeFilter?: string,
+    colorFilter?: string,
+  ) {
+    if (!Types.ObjectId.isValid(productIdValue)) {
+      throw new BadRequestException('Invalid product id');
+    }
+    const productId = new Types.ObjectId(productIdValue);
+    const product = await this.products.findPublicById(productId);
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const invQuery: Record<string, any> = {
+      productId,
+      conditionStatus: { $nin: ['LOCKED', 'RETIRED'] },
+    };
+    if (sizeFilter?.trim()) {
+      invQuery.size = sizeFilter.trim().toUpperCase();
+    }
+    if (colorFilter?.trim()) {
+      invQuery.color = colorFilter.trim().toUpperCase();
+    }
+
+    const rawItems = await this.inventory
+      .find(invQuery)
+      .select({ size: 1, color: 1 })
+      .lean()
+      .exec();
+
+    if (!rawItems.length) {
+      return {
+        status: 'NO_INVENTORY',
+        available: false,
+        productId: productIdValue,
+        productName: product.name,
+        rentalFrom: fromValue,
+        rentalTo: toValue,
+        variants: [],
+        message: 'Sản phẩm hiện chưa có dữ liệu tồn kho trên hệ thống.',
+      };
+    }
+
+    const pairMap = new Map<string, { size: string; color: string }>();
+    for (const item of rawItems) {
+      const s = String(item.size || '').trim().toUpperCase();
+      const c = String(item.color || '').trim().toUpperCase();
+      if (s && c) {
+        pairMap.set(`${s}::${c}`, { size: s, color: c });
+      }
+    }
+
+    const checked = await Promise.all(
+      Array.from(pairMap.values()).map(async (pair) => {
+        const res = await this.check(
+          productIdValue,
+          pair.size,
+          pair.color,
+          fromValue,
+          toValue,
+          1,
+          'DAILY',
+        );
+        return { pair, res };
+      }),
+    );
+
+    const noSched = checked.find(
+      ({ res }) => (res as any).reason === 'NO_SCHEDULE',
+    );
+    if (noSched) {
+      return {
+        status: 'NO_SCHEDULE',
+        available: false,
+        productId: productIdValue,
+        productName: product.name,
+        rentalFrom: fromValue,
+        rentalTo: toValue,
+        variants: [],
+        message:
+          (noSched.res as any).message ||
+          'Nhà cung cấp chưa thiết lập lịch làm việc.',
+      };
+    }
+
+    const variants = checked.map(({ pair, res }) => ({
+      size: pair.size,
+      color: pair.color,
+      available: res.available,
+      availableQuantity: res.availableQuantity,
+      reason: (res as any).reason,
+    }));
+
+    const anyAvailable = variants.some((v) => v.available);
+    return {
+      status: anyAvailable ? 'AVAILABLE' : 'UNAVAILABLE',
+      available: anyAvailable,
+      productId: productIdValue,
+      productName: product.name,
+      rentalFrom: fromValue,
+      rentalTo: toValue,
+      variants,
+    };
+  }
 }

@@ -1,5 +1,13 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import { Body, Controller, Get, Ip, Post, UseGuards } from '@nestjs/common';
+import {
+  IsBoolean,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -17,7 +25,56 @@ export class ChatRequestDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(1, { message: 'Message cannot be empty' })
+  @MaxLength(500, { message: 'Message cannot exceed 500 characters' })
   message: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(64)
+  session_id?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(64)
+  product_id?: string;
+}
+
+export class ChatFeedbackDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  turn_id: string;
+
+  @IsString()
+  @IsIn(['up', 'down'])
+  rating: 'up' | 'down';
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['wrong_info', 'tone', 'other'])
+  reason?: 'wrong_info' | 'tone' | 'other';
+
+  @IsString()
+  @IsOptional()
+  source?: string;
+
+  @IsString()
+  @IsOptional()
+  category?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  consent_send_content?: boolean;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  question?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1500)
+  answer?: string;
 }
 
 export class ChatWithImageRequestDto {
@@ -42,13 +99,63 @@ export class AiController {
     private readonly rateLimitService: RateLimitService,
   ) {}
 
+  private async assertTrackedRateLimit(
+    scope: 'user' | 'ip' | 'session',
+    identifier: string,
+    key: string,
+    maxAttempts: number,
+    windowSeconds: number,
+  ): Promise<void> {
+    try {
+      await this.rateLimitService.assertRateLimit(key, maxAttempts, windowSeconds);
+    } catch (err) {
+      this.aiService.recordRateLimitHit(scope, identifier);
+      throw err;
+    }
+  }
+
   @Post('chat')
   async chat(
     @CurrentUser() user: AuthUser,
+    @Ip() ipAddress: string,
     @Body() dto: ChatRequestDto,
   ): Promise<ChatResponse> {
-    await this.rateLimitService.assertRateLimit(`ai_chat_${user.sub}`, 20, 60);
-    return this.aiService.chat(dto.message);
+    const ipId = this.rateLimitService.ipKey(ipAddress);
+    await this.assertTrackedRateLimit('user', user.sub, `ai_chat_${user.sub}`, 20, 60);
+    await this.assertTrackedRateLimit('ip', ipId, `ai_chat_ip_${ipId}`, 30, 60);
+    if (dto.session_id) {
+      await this.assertTrackedRateLimit(
+        'session',
+        dto.session_id,
+        `ai_chat_sess_${dto.session_id}`,
+        20,
+        60,
+      );
+    }
+    return this.aiService.chat(dto.message, {
+      sessionId: dto.session_id,
+      productId: dto.product_id,
+    });
+  }
+
+  @Get('metrics')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async getMetrics(): Promise<Record<string, any>> {
+    return this.aiService.getChatbotMetrics();
+  }
+
+  @Post('chat/feedback')
+  async chatFeedback(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChatFeedbackDto,
+  ): Promise<{ ok: boolean; stored_content?: boolean }> {
+    await this.rateLimitService.assertRateLimit(
+      `ai_chat_fb_${user.sub}`,
+      30,
+      60,
+    );
+    return this.aiService.submitChatFeedback(dto);
   }
 
   @Post('chat/with-image')

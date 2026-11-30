@@ -29,9 +29,13 @@ client = AsyncIOMotorClient(MONGO_URL)
 db     = client[DB_NAME]
 
 # NestJS main DB — for reading real product/ao-dai catalog
-nestjs_db    = client[NESTJS_DB_NAME]
-products_col = nestjs_db["products"]
+nestjs_db              = client[NESTJS_DB_NAME]
+products_col           = nestjs_db["products"]
+providers_col          = nestjs_db["providers"]
+provider_schedules_col = nestjs_db["provider_schedules"]
 
-users_col    = db["users"]
-services_col = db["services"]
-bookings_col = db["bookings"]
+users_col              = db["users"]
+services_col           = db["services"]
+bookings_col           = db["bookings"]
+chat_sessions_col      = db["chat_sessions"]
+chat_feedback_col      = db["chat_feedback"]

@@ -3,6 +3,7 @@ import os
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 
 
 DEFAULT_BACKEND_URL = "http://127.0.0.1:3000"
@@ -10,6 +11,17 @@ DEFAULT_FRONTEND_URL = "http://127.0.0.1:5173"
 PAGE_SIZE = 24  # The public product list caps `limit` at 24.
 IMAGES_PER_PRODUCT = 3
 REQUEST_TIMEOUT_SECONDS = 15
+_BROKEN_IMAGES_FILE = Path(__file__).resolve().parent.parent / "chatbot" / "broken_images_exclude.json"
+
+
+def _load_broken_image_urls() -> set[str]:
+    if not _BROKEN_IMAGES_FILE.exists():
+        return set()
+    try:
+        data = json.loads(_BROKEN_IMAGES_FILE.read_text(encoding="utf-8"))
+        return set(data.keys()) if isinstance(data, dict) else set()
+    except Exception:
+        return set()
 
 
 @dataclass(frozen=True)
@@ -26,6 +38,7 @@ def fetch_public_products(max_products: int | None = None) -> list[CatalogProduc
     no database credentials of its own.
     """
     products: list[CatalogProduct] = []
+    broken_urls = _load_broken_image_urls()
     page = 1
     while True:
         payload = _get_json(f"/products?page={page}&limit={PAGE_SIZE}")
@@ -33,7 +46,7 @@ def fetch_public_products(max_products: int | None = None) -> list[CatalogProduc
             image_urls = tuple(
                 resolve_media_url(url)
                 for url in (item.get("images") or [])[:IMAGES_PER_PRODUCT]
-                if isinstance(url, str) and url.strip()
+                if isinstance(url, str) and url.strip() and url.strip() not in broken_urls
             )
             if image_urls:
                 products.append(

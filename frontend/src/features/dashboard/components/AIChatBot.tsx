@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { httpClient } from '../../../services/httpClient';
-import { ArrowUp, Sparkles, Brain, Cpu, Image, RotateCcw, X } from 'lucide-react';
+import { ArrowUp, Sparkles, Brain, Cpu, Image, RotateCcw, X, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useToast } from '../../../components/feedback/Toast';
 import { getMediaUrl } from '../../../shared/media/mediaUrl';
 
@@ -10,6 +10,11 @@ interface RecommendedProduct {
   id?: string;
   name: string;
   basePrice?: number;
+  depositAmount?: number;
+  priceUnit?: string;
+  storeName?: string;
+  image_url?: string;
+  url?: string;
   materials?: string[];
   images?: string[];
 }
@@ -19,9 +24,71 @@ interface Message {
   text: string;
   image?: string;
   recommended_products?: RecommendedProduct[];
+  quick_replies?: string[];
+  chatbot_v2?: boolean;
+  turn_id?: string;
+  feedback?: 'up' | 'down';
   category?: string;
   source?: string;
   confidence?: number;
+}
+
+const SESSION_ID_STORAGE_KEY = 'tago_stylist_session_id';
+
+function createOpaqueSessionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getOrCreateSessionId(): string {
+  try {
+    const existing = sessionStorage.getItem(SESSION_ID_STORAGE_KEY);
+    if (existing) return existing;
+    const created = createOpaqueSessionId();
+    sessionStorage.setItem(SESSION_ID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return createOpaqueSessionId();
+  }
+}
+
+const IS_CHATBOT_V2_UI = false; // Driven by res.chatbot_v2 from ai-service (single source of truth)
+
+function stripMarkdownForDisplay(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
+    .replace(/```/g, '')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
+    .replace(/\*\*(.+?)\*\*/gs, '$1')
+    .replace(/__(.+?)__/gs, '$1')
+    .replace(/(?<!\w)\*([^\n*]+?)\*(?!\w)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/\*\*|__/g, '')
+    .trim();
+}
+
+function getSourceBadgeLabel(source?: string): string {
+  switch (source) {
+    case 'product_search_v2':
+    case 'gemini_rag':
+      return 'SẢN PHẨM TỪ HỆ THỐNG';
+    case 'store_info_v2':
+      return 'THÔNG TIN CỬA HÀNG';
+    case 'size_tool_v2':
+      return 'TƯ VẤN SIZE';
+    case 'faq_kb_v2':
+      return 'CHÍNH SÁCH & HƯỚNG DẪN';
+    case 'gemini_learned':
+      return 'GỢI Ý AI';
+    case 'offline_fallback':
+      return 'CHẾ ĐỘ NGOẠI TUYẾN';
+    default:
+      return 'TRỢ LÝ TÀGO';
+  }
 }
 
 interface AIChatBotProps {
@@ -87,6 +154,9 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
   );
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [sessionId, setSessionId] = useState<string>(() => getOrCreateSessionId());
+  const [pendingDownIdx, setPendingDownIdx] = useState<number | null>(null);
+  const [downReason, setDownReason] = useState<'wrong_info' | 'tone' | 'other'>('wrong_info');
   const [selectedImage, setSelectedImage] = useState<{ base64: string; mimeType: string; previewUrl: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -110,6 +180,14 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
     setMessages([WELCOME_MESSAGE]);
     setInput('');
     setSelectedImage(null);
+    setPendingDownIdx(null);
+    const nextSid = createOpaqueSessionId();
+    setSessionId(nextSid);
+    try {
+      sessionStorage.setItem(SESSION_ID_STORAGE_KEY, nextSid);
+    } catch {
+      // Ignore storage failures
+    }
     try {
       localStorage.removeItem(storageKey);
     } catch {
@@ -180,6 +258,9 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
         source?: string;
         confidence?: number;
         recommended_products?: RecommendedProduct[];
+        quick_replies?: string[];
+        chatbot_v2?: boolean;
+        turn_id?: string;
       };
       if (imgToSend) {
         res = await httpClient.post('/ai/chat/with-image', {
@@ -188,18 +269,25 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
           mime_type: imgToSend.mimeType,
         });
       } else {
-        res = await httpClient.post('/ai/chat', { message: text });
+        res = await httpClient.post('/ai/chat', {
+          message: text,
+          session_id: sessionId,
+        });
       }
 
+      const useV2Formatting = IS_CHATBOT_V2_UI || Boolean(res.chatbot_v2);
       setMessages((prev) => [
         ...prev,
         {
           sender: 'ai',
-          text: res.answer,
+          text: useV2Formatting ? stripMarkdownForDisplay(res.answer) : res.answer,
           category: res.category,
           source: res.source,
           confidence: res.confidence,
           recommended_products: res.recommended_products,
+          quick_replies: useV2Formatting ? res.quick_replies : undefined,
+          chatbot_v2: res.chatbot_v2,
+          turn_id: res.turn_id,
         },
       ]);
     } catch {
@@ -458,7 +546,9 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                   }}
                 />
               )}
-              {msg.text}
+              {msg.sender === 'ai' && (IS_CHATBOT_V2_UI || msg.chatbot_v2)
+                ? stripMarkdownForDisplay(msg.text)
+                : msg.text}
             </div>
 
             {/* Recommended Products Carousel Cards */}
@@ -476,12 +566,18 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                   Gợi ý trang phục phù hợp:
                 </span>
                 <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '4px' }}>
-                  {msg.recommended_products.map((prod, pIdx) => (
+                  {(IS_CHATBOT_V2_UI || msg.chatbot_v2
+                    ? msg.recommended_products.slice(0, 3)
+                    : msg.recommended_products
+                  ).map((prod, pIdx) => {
+                    const rawImg = prod.image_url || prod.images?.[0];
+                    const showV2Card = IS_CHATBOT_V2_UI || msg.chatbot_v2;
+                    return (
                     <div
                       key={prod._id || prod.id || pIdx}
                       style={{
                         flexShrink: 0,
-                        width: '148px',
+                        width: '154px',
                         background: '#FFFFFF',
                         border: '1px solid rgba(0, 0, 0, 0.08)',
                         borderRadius: '14px',
@@ -493,9 +589,9 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                       }}
                     >
                       <div style={{ height: '94px', background: '#F5F2EF', position: 'relative' }}>
-                        {prod.images?.[0] && (
+                        {rawImg && (
                           <img
-                            src={getMediaUrl(prod.images[0])}
+                            src={getMediaUrl(rawImg)}
                             alt={prod.name}
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                             onError={(e) => {
@@ -517,7 +613,9 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                             borderRadius: '6px',
                           }}
                         >
-                          {prod.basePrice ? `${prod.basePrice.toLocaleString('vi-VN')}đ` : 'Liên hệ'}
+                          {prod.basePrice
+                            ? `${prod.basePrice.toLocaleString('vi-VN')}đ${showV2Card ? '/ngày' : ''}`
+                            : 'Liên hệ'}
                         </span>
                       </div>
                       <div style={{ padding: '8px 10px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -536,6 +634,21 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                           >
                             {prod.name}
                           </h5>
+                          {showV2Card && prod.storeName && (
+                            <p
+                              style={{
+                                fontSize: '10px',
+                                color: '#8B5A2B',
+                                fontWeight: 500,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                margin: '2px 0 0',
+                              }}
+                            >
+                              {prod.storeName}
+                            </p>
+                          )}
                           <p
                             style={{
                               fontSize: '10px',
@@ -546,14 +659,18 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                               margin: '2px 0 0',
                             }}
                           >
-                            {prod.materials?.join(', ') || 'Lụa tơ tằm'}
+                            {showV2Card && typeof prod.depositAmount === 'number' && prod.depositAmount > 0
+                              ? `Cọc: ${prod.depositAmount.toLocaleString('vi-VN')}đ`
+                              : prod.materials?.join(', ') || 'Lụa tơ tằm'}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => {
                             const productId = prod._id || prod.id;
-                            if (productId) {
+                            if (prod.url) {
+                              navigate(prod.url);
+                            } else if (productId) {
                               navigate(`/rentals/${encodeURIComponent(String(productId))}`);
                             } else {
                               navigate('/rentals');
@@ -581,12 +698,38 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                             e.currentTarget.style.background = '#1C1917';
                           }}
                         >
-                          Chi tiết
+                          {showV2Card ? 'Xem chi tiết' : 'Chi tiết'}
                         </button>
                       </div>
                     </div>
-                  ))}
+                  );})}
                 </div>
+              </div>
+            )}
+
+            {/* Quick replies for V2 */}
+            {msg.sender === 'ai' && (IS_CHATBOT_V2_UI || msg.chatbot_v2) && msg.quick_replies && msg.quick_replies.length > 0 && idx === messages.length - 1 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                {msg.quick_replies.map((qr, qIdx) => (
+                  <button
+                    key={qIdx}
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => handleSend(qr)}
+                    style={{
+                      padding: '4px 10px',
+                      background: '#FFFFFF',
+                      border: '1px solid rgba(142, 27, 46, 0.25)',
+                      color: '#8E1B2E',
+                      fontSize: '11px',
+                      fontWeight: 500,
+                      borderRadius: '999px',
+                      cursor: isLoading ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {qr}
+                  </button>
+                ))}
               </div>
             )}
 
@@ -621,9 +764,176 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                     }}
                   >
                     <Brain size={10} />
-                    <span>{msg.source === 'gemini_learned' ? 'GEMINI' : 'TRI THỨC TAGO'}</span>
+                    <span>
+                      {IS_CHATBOT_V2_UI || msg.chatbot_v2
+                        ? getSourceBadgeLabel(msg.source)
+                        : msg.source === 'gemini_learned'
+                          ? 'GEMINI'
+                          : 'TRI THỨC TAGO'}
+                    </span>
                   </span>
                 )}
+                {(IS_CHATBOT_V2_UI || msg.chatbot_v2) && msg.turn_id && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '4px' }}>
+                    <button
+                      type="button"
+                      title="Hữu ích"
+                      disabled={Boolean(msg.feedback)}
+                      onClick={async () => {
+                        setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, feedback: 'up' } : m)));
+                        try {
+                          await httpClient.post('/ai/chat/feedback', {
+                            turn_id: msg.turn_id,
+                            rating: 'up',
+                            source: msg.source,
+                            category: msg.category,
+                          });
+                        } catch {
+                          // non-blocking
+                        }
+                      }}
+                      style={{
+                        border: 'none',
+                        background: msg.feedback === 'up' ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
+                        color: msg.feedback === 'up' ? '#059669' : '#78716C',
+                        borderRadius: '6px',
+                        padding: '2px 4px',
+                        cursor: msg.feedback ? 'default' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <ThumbsUp size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      title="Chưa phù hợp"
+                      disabled={Boolean(msg.feedback)}
+                      onClick={() => setPendingDownIdx(idx)}
+                      style={{
+                        border: 'none',
+                        background: msg.feedback === 'down' ? 'rgba(220, 38, 38, 0.12)' : 'transparent',
+                        color: msg.feedback === 'down' ? '#DC2626' : '#78716C',
+                        borderRadius: '6px',
+                        padding: '2px 4px',
+                        cursor: msg.feedback ? 'default' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <ThumbsDown size={11} />
+                    </button>
+                  </span>
+                )}
+              </div>
+            )}
+            {msg.sender === 'ai' && pendingDownIdx === idx && !msg.feedback && msg.turn_id && (
+              <div
+                style={{
+                  marginTop: '6px',
+                  padding: '8px 10px',
+                  background: '#FAF8F5',
+                  border: '1px solid rgba(0, 0, 0, 0.08)',
+                  borderRadius: '10px',
+                  fontSize: '11px',
+                  color: '#44403C',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                }}
+              >
+                <span>Lý do chưa hài lòng &amp; có đồng ý gửi kèm nội dung lượt chat này không?</span>
+                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                  {(
+                    [
+                      { id: 'wrong_info', label: 'Sai thông tin' },
+                      { id: 'tone', label: 'Giọng điệu' },
+                      { id: 'other', label: 'Khác' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDownReason(opt.id)}
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        border: downReason === opt.id ? '1px solid #8E1B2E' : '1px solid #D6D3D1',
+                        background: downReason === opt.id ? 'rgba(142, 27, 46, 0.1)' : '#FFFFFF',
+                        color: downReason === opt.id ? '#8E1B2E' : '#57534E',
+                        fontSize: '10px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const prevUserMsg = [...messages.slice(0, idx)].reverse().find((m) => m.sender === 'user');
+                      setPendingDownIdx(null);
+                      setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, feedback: 'down' } : m)));
+                      try {
+                        await httpClient.post('/ai/chat/feedback', {
+                          turn_id: msg.turn_id,
+                          rating: 'down',
+                          reason: downReason,
+                          source: msg.source,
+                          category: msg.category,
+                          consent_send_content: true,
+                          question: prevUserMsg?.text || '',
+                          answer: msg.text,
+                        });
+                      } catch {
+                        // non-blocking
+                      }
+                    }}
+                    style={{
+                      padding: '3px 8px',
+                      background: '#8E1B2E',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontSize: '10.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Đồng ý gửi kèm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setPendingDownIdx(null);
+                      setMessages((prev) => prev.map((m, i) => (i === idx ? { ...m, feedback: 'down' } : m)));
+                      try {
+                        await httpClient.post('/ai/chat/feedback', {
+                          turn_id: msg.turn_id,
+                          rating: 'down',
+                          reason: downReason,
+                          source: msg.source,
+                          category: msg.category,
+                          consent_send_content: false,
+                        });
+                      } catch {
+                        // non-blocking
+                      }
+                    }}
+                    style={{
+                      padding: '3px 8px',
+                      background: '#E7E5E4',
+                      color: '#1C1917',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontSize: '10.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Chỉ gửi đánh giá
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -676,6 +986,9 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                 animationDelay: '360ms',
               }}
             />
+            <span style={{ fontSize: '11.5px', color: '#78716C', marginLeft: '6px' }}>
+              Đang soạn câu trả lời...
+            </span>
           </div>
         )}
         <div ref={messagesEndRef} />

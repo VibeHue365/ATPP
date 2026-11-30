@@ -6,6 +6,7 @@ import {
 } from '../dto/combo-suggestion.dto';
 
 const VISUAL_MATCH_TIMEOUT_MS = 15_000;
+const METRICS_WINDOW_MS = 3_600_000; // 1 hour sliding window
 
 export interface ChatResponse {
   question: string;
@@ -18,29 +19,142 @@ export interface ChatResponse {
   age_range_used?: string;
   gender_used?: string;
   recommended_products?: any[];
+  quick_replies?: string[];
+  chatbot_v2?: boolean;
+  turn_id?: string;
+}
+
+function stripMarkdownText(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/```[a-zA-Z0-9_-]*\n?/g, '')
+    .replace(/```/g, '')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
+    .replace(/\*\*(.+?)\*\*/gs, '$1')
+    .replace(/__(.+?)__/gs, '$1')
+    .replace(/(?<!\w)\*([^\n*]+?)\*(?!\w)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/\*\*|__/g, '')
+    .trim();
 }
 
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private readonly aiServiceUrl: string;
+  private readonly internalMetricsKey: string;
+  private readonly chatbotV2Enabled: boolean;
+  private offlineFallbackCount = 0;
+  private readonly chatTurnTimestampsMs: number[] = [];
+  private readonly offlineFallbackTimestampsMs: number[] = [];
+  private readonly rateLimitHits = {
+    total: 0,
+    byIp: {} as Record<string, number>,
+    bySession: {} as Record<string, number>,
+    byUser: {} as Record<string, number>,
+  };
 
   constructor(private readonly configService: ConfigService) {
     this.aiServiceUrl = this.configService.get<string>(
       'AI_SERVICE_URL',
       'http://127.0.0.1:8000',
     );
+    this.internalMetricsKey =
+      this.configService.get<string>('AI_INTERNAL_METRICS_KEY', '')?.trim() || '';
+    this.chatbotV2Enabled =
+      String(
+        this.configService.get<string>('TAGO_CHATBOT_V2', 'false') ?? 'false',
+      ).toLowerCase() === 'true';
   }
 
-  async chat(message: string): Promise<ChatResponse> {
+  private pruneWindow(arr: number[], nowMs = Date.now()): void {
+    const cutoff = nowMs - METRICS_WINDOW_MS;
+    while (arr.length > 0 && arr[0] < cutoff) {
+      arr.shift();
+    }
+  }
+
+  recordRateLimitHit(scope: 'ip' | 'session' | 'user', identifier: string): void {
+    const safeId = (identifier || 'unknown').slice(0, 64);
+    this.rateLimitHits.total += 1;
+    const bucket =
+      scope === 'ip'
+        ? this.rateLimitHits.byIp
+        : scope === 'session'
+          ? this.rateLimitHits.bySession
+          : this.rateLimitHits.byUser;
+    bucket[safeId] = (bucket[safeId] || 0) + 1;
+    this.logger.warn(
+      `[AI RateLimit Hit] scope=${scope} id=${safeId} total_hits=${this.rateLimitHits.total}`,
+    );
+  }
+
+  async getChatbotMetrics(): Promise<Record<string, any>> {
+    const nowMs = Date.now();
+    this.pruneWindow(this.chatTurnTimestampsMs, nowMs);
+    this.pruneWindow(this.offlineFallbackTimestampsMs, nowMs);
+
+    const turns1h = this.chatTurnTimestampsMs.length;
+    const offline1h = this.offlineFallbackTimestampsMs.length;
+    const offlineFallbackRate1h =
+      turns1h > 0 ? Number(((offline1h * 100) / turns1h).toFixed(2)) : 0;
+
+    let aiServiceMetrics: Record<string, any> | null = null;
+    if (this.internalMetricsKey) {
+      try {
+        const res = await fetch(`${this.aiServiceUrl}/chat/metrics`, {
+          headers: { 'X-Internal-Metrics-Key': this.internalMetricsKey },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (res.ok) {
+          aiServiceMetrics = (await res.json()) as Record<string, any>;
+        }
+      } catch {
+        aiServiceMetrics = null;
+      }
+    }
+
+    return {
+      window_seconds: 3600,
+      backend_turns_1h: turns1h,
+      offline_fallback_total: this.offlineFallbackCount,
+      offline_fallback_1h: offline1h,
+      offline_fallback_rate_1h: offlineFallbackRate1h,
+      offline_fallback_immediate_disable_triggered: offlineFallbackRate1h > 2.0,
+      rate_limit_hits: {
+        total: this.rateLimitHits.total,
+        unique_ips: Object.keys(this.rateLimitHits.byIp).length,
+        unique_sessions: Object.keys(this.rateLimitHits.bySession).length,
+        unique_users: Object.keys(this.rateLimitHits.byUser).length,
+        by_ip: this.rateLimitHits.byIp,
+        by_session: this.rateLimitHits.bySession,
+      },
+      ai_service: aiServiceMetrics,
+    };
+  }
+
+  async chat(
+    message: string,
+    opts?: { sessionId?: string; productId?: string },
+  ): Promise<ChatResponse> {
+    const nowMs = Date.now();
+    this.pruneWindow(this.chatTurnTimestampsMs, nowMs);
+    this.chatTurnTimestampsMs.push(nowMs);
     try {
-      const url = `${this.aiServiceUrl}/chat?message=${encodeURIComponent(message)}`;
+      let url = `${this.aiServiceUrl}/chat?message=${encodeURIComponent(message)}`;
+      if (opts?.sessionId) {
+        url += `&session_id=${encodeURIComponent(opts.sessionId)}`;
+      }
+      if (opts?.productId) {
+        url += `&product_id=${encodeURIComponent(opts.productId)}`;
+      }
       const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(20000),
       });
 
       if (!response.ok) {
@@ -57,10 +171,14 @@ export class AiService {
         age_range_used?: string;
         gender_used?: string;
         recommended_products?: any[];
+        quick_replies?: string[];
+        chatbot_v2?: boolean;
+        turn_id?: string;
       };
-      return {
+      const isV2 = this.chatbotV2Enabled || Boolean(data.chatbot_v2);
+      const result: ChatResponse = {
         question: message,
-        answer: data.answer || '',
+        answer: isV2 ? stripMarkdownText(data.answer || '') : data.answer || '',
         found: data.found ?? true,
         matched_question: data.matched_question || 'AI Assistant Match',
         category: data.category || 'general',
@@ -70,11 +188,66 @@ export class AiService {
         gender_used: data.gender_used || 'unknown',
         recommended_products: data.recommended_products || [],
       };
+      if (isV2 && Array.isArray(data.quick_replies)) {
+        result.quick_replies = data.quick_replies;
+      }
+      if (isV2 && data.turn_id) {
+        result.turn_id = data.turn_id;
+      }
+      if (isV2) {
+        result.chatbot_v2 = true;
+      }
+      return result;
     } catch (error: unknown) {
+      this.offlineFallbackCount += 1;
+      const errNow = Date.now();
+      this.pruneWindow(this.offlineFallbackTimestampsMs, errNow);
+      this.offlineFallbackTimestampsMs.push(errNow);
       this.logger.warn(
-        `Failed to connect to FastAPI AI service: ${(error as Error).message}. Using offline fallback.`,
+        `Failed to connect to FastAPI AI service (offline_fallback_count=${this.offlineFallbackCount}, offline_1h=${this.offlineFallbackTimestampsMs.length}): ${(error as Error).message}. Using offline fallback.`,
       );
       return this.offlineFallback(message);
+    }
+  }
+
+  async submitChatFeedback(payload: {
+    turn_id: string;
+    rating: 'up' | 'down';
+    reason?: 'wrong_info' | 'tone' | 'other';
+    source?: string;
+    category?: string;
+    consent_send_content?: boolean;
+    question?: string;
+    answer?: string;
+  }): Promise<{ ok: boolean; stored_content?: boolean }> {
+    try {
+      const response = await fetch(`${this.aiServiceUrl}/chat/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          turn_id: payload.turn_id,
+          rating: payload.rating,
+          ...(payload.rating === 'down' && payload.reason
+            ? { reason: payload.reason }
+            : {}),
+          source: payload.source,
+          category: payload.category,
+          consent_send_content: Boolean(
+            payload.consent_send_content && payload.rating === 'down',
+          ),
+          ...(payload.consent_send_content && payload.rating === 'down'
+            ? { question: payload.question, answer: payload.answer }
+            : {}),
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return { ok: false };
+      return (await response.json()) as {
+        ok: boolean;
+        stored_content?: boolean;
+      };
+    } catch {
+      return { ok: false };
     }
   }
 
@@ -506,7 +679,9 @@ export class AiService {
       if (weight > 85 || waist > 95) {
         answer = `Số đo bạn nhập (cân nặng ${weight}kg, vòng eo ${waist}cm) vượt quá bảng size may sẵn tiêu chuẩn của áo dài (lớn nhất là XXL). Chúng tôi khuyên bạn nên liên hệ trực tiếp với TàGo để đặt may hoặc chỉnh sửa số đo riêng nhằm đảm bảo sự vừa vặn và thoải mái cao nhất.`;
       } else {
-        answer = `Dựa trên số đo chiều cao ${height}cm, cân nặng ${weight}kg và vòng eo ${waist}cm bạn cung cấp, kích cỡ tối ưu cho bạn là Size ${recommendedSize}. Kích cỡ này giúp ôm vừa vặn cơ thể mà vẫn thoải mái khi bạn đi đứng, ngồi hay tạo dáng chụp hình ngoại cảnh Đại Nội.`;
+        answer = this.chatbotV2Enabled
+          ? `Dựa trên số đo chiều cao ${height}cm, cân nặng ${weight}kg và vòng eo ${waist}cm bạn cung cấp, kích cỡ tham khảo là Size ${recommendedSize}. Bạn nhớ kiểm tra thêm bảng size chi tiết của từng cửa hàng trên trang sản phẩm nhé.`
+          : `Dựa trên số đo chiều cao ${height}cm, cân nặng ${weight}kg và vòng eo ${waist}cm bạn cung cấp, kích cỡ tối ưu cho bạn là Size ${recommendedSize}. Kích cỡ này giúp ôm vừa vặn cơ thể mà vẫn thoải mái khi bạn đi đứng, ngồi hay tạo dáng chụp hình ngoại cảnh Đại Nội.`;
       }
       category = 'size_guidance';
       matchedQuestion = 'Tư vấn chọn size thông minh';
@@ -536,8 +711,9 @@ export class AiService {
       normalized.includes('tiền') ||
       normalized.includes('tien')
     ) {
-      answer =
-        'Mức giá thuê áo dài dao động từ 350.000đ đến 2.500.000đ tùy chất liệu và độ cầu kỳ của họa tiết thêu tay. Bạn có thể tham khảo trực tiếp trên trang chủ nha!';
+      answer = this.chatbotV2Enabled
+        ? 'Hiện kết nối đến kho dữ liệu sản phẩm đang gián đoạn tạm thời nên mình chưa tra được bảng giá thực tế từng mẫu. Bạn vui lòng xem trực tiếp giá thuê trên trang Thuê Áo Dài hoặc thử lại sau ít phút nhé!'
+        : 'Mức giá thuê áo dài dao động từ 350.000đ đến 2.500.000đ tùy chất liệu và độ cầu kỳ của họa tiết thêu tay. Bạn có thể tham khảo trực tiếp trên trang chủ nha!';
       category = 'pricing';
       matchedQuestion = 'Tư vấn giá thuê áo dài';
     }
