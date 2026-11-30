@@ -32,6 +32,11 @@ import {
   InventoryItem,
   InventoryItemSchema,
 } from '../products/schemas/inventory-item.schema';
+import {
+  Settlement,
+  SettlementSchema,
+} from '../settlements/schemas/settlement.schema';
+import { SystemPoliciesModule } from '../system-policies/system-policies.module';
 
 @Module({
   imports: [
@@ -48,9 +53,11 @@ import {
       { name: Review.name, schema: ReviewSchema },
       { name: ComboPromotion.name, schema: ComboPromotionSchema },
       { name: InventoryItem.name, schema: InventoryItemSchema },
+      { name: Settlement.name, schema: SettlementSchema },
     ]),
     AnalyticsModule,
     AiModule,
+    SystemPoliciesModule,
   ],
   controllers: [AdminStatsController],
   providers: [AdminStatsService, AdminAiAnalyticsService],

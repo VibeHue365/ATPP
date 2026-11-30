@@ -190,7 +190,7 @@ export function TrustPanel({
         flex: 1,
         padding: '36px 32px',
         overflowY: 'auto',
-        backgroundColor: '#F8F9FA',
+        backgroundColor: 'var(--color-light-bg)',
       }}
     >
       {/* Page Header */}

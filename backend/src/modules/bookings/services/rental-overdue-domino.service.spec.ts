@@ -8,7 +8,9 @@ const query = (value: unknown) => ({
 });
 
 describe('RentalOverdueDominoService return settlement', () => {
-  it('settles only after every rental item has been received', async () => {
+  // Since 28/11/2026 the overdue fee is settled when the shop has inspected every returned item and confirmed it
+  // (confirmNoIncident -> COMPLETED), not as soon as the items are handed back (RETURNED).
+  it('settles only after every rental item has been inspected and confirmed by the shop', async () => {
     const bookingId = new Types.ObjectId();
     const bookingModel = {
       findById: jest.fn(() =>
@@ -22,8 +24,8 @@ describe('RentalOverdueDominoService return settlement', () => {
     const bookingItemModel = {
       find: jest.fn(() =>
         query([
-          { rentalFulfillment: { status: 'RETURNED' } },
-          { rentalFulfillment: { status: 'RETURNED' } },
+          { rentalFulfillment: { status: 'COMPLETED' } },
+          { rentalFulfillment: { status: 'COMPLETED' } },
         ]),
       ),
     };
@@ -45,10 +47,11 @@ describe('RentalOverdueDominoService return settlement', () => {
     ).resolves.toBe(true);
     expect(reverse).toHaveBeenCalledWith(bookingId.toString());
 
+    // one item handed back but not inspected yet -> no settlement
     bookingItemModel.find.mockReturnValue(
       query([
+        { rentalFulfillment: { status: 'COMPLETED' } },
         { rentalFulfillment: { status: 'RETURNED' } },
-        { rentalFulfillment: { status: 'CUSTOMER_RETURN_REQUESTED' } },
       ]),
     );
     reverse.mockClear();

@@ -31,7 +31,6 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   Settings,
   ShieldCheck,
   Store,
@@ -47,6 +46,7 @@ import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useToast } from '../../components/feedback/Toast';
 import { httpClient } from '../../services/httpClient';
 import './adminDashboard.css';
+import { adminSiteBrowsing } from '../../features/auth/utils/adminSiteBrowsing';
 
 type AdminTab =
   | 'overview'
@@ -93,6 +93,28 @@ type AttentionItem = {
   occurredAt?: string;
   type: "verification" | "dispute" | "review" | "overdue";
 };
+
+/**
+ * Tabs whose panel is a full page of its own (root container with its own padding and
+ * `min-height: 100%`). The content area drops its padding for them and paints their root with
+ * the shared admin page background (see adminDashboard.css), so they are not shown as a
+ * differently coloured box inside a beige frame.
+ * Keyed on the ACTIVE tab: visited tabs stay mounted (hidden) in the same container, so a
+ * `:has(...)` selector would keep matching after the user leaves the tab.
+ */
+const FULL_BLEED_TABS = new Set<AdminTab>([
+  'customers',
+  'providers',
+  'categories',
+  'banners',
+  'bookings',
+  'product-moderation',
+  'combo-moderation',
+  'verifications',
+  'disputes',
+  'reported-reviews',
+  'users-roles',
+]);
 
 const OverviewPanel = lazy(() => import('../../features/admin-dashboard/components/OverviewPanel'));
 const CustomerManagementPanel = lazy(() => import('./components/CustomerManagementPanel').then((module) => ({ default: module.CustomerManagementPanel })));
@@ -360,7 +382,6 @@ export default function AdminDashboard() {
     });
   };
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     "group-objects": true,
     "group-operations": true,
@@ -511,6 +532,12 @@ export default function AdminDashboard() {
   useEffect(() => {
     void loadAttention();
   }, [loadAttention]);
+
+  // Back on the dashboard: customer pages redirect this admin here again until they choose
+  // "Trở về trang chủ" once more.
+  useEffect(() => {
+    adminSiteBrowsing.clear();
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -688,7 +715,10 @@ export default function AdminDashboard() {
             type="button"
             className="admin-footer-btn"
             title="Trở về trang chủ"
-            onClick={() => navigate(ROUTES.LANDING)}
+            onClick={() => {
+              adminSiteBrowsing.allow();
+              navigate(ROUTES.LANDING);
+            }}
           >
             <ArrowLeft size={18} />
             <span>Trở về trang chủ</span>
@@ -716,42 +746,9 @@ export default function AdminDashboard() {
               minWidth: 0,
             }}
           >
-            <button
-              type="button"
-              className="admin-header-toggle-btn"
-              onClick={toggleSidebar}
-              title={
-                isSidebarCollapsed
-                  ? "Mở rộng thanh bên (240px)"
-                  : "Thu gọn thanh bên (76px)"
-              }
-              aria-label="Toggle sidebar"
-            >
-              {isSidebarCollapsed ? (
-                <PanelLeftOpen size={18} />
-              ) : (
-                <PanelLeftClose size={18} />
-              )}
-            </button>
             {activeTab !== "overview" && activeTab !== "customers" && (
               <h1>{activeDefinition.title}</h1>
             )}
-            <div className="admin-global-search">
-              <Search size={15} color="#9CA3AF" />
-              <input
-                type="text"
-                placeholder={
-                  activeTab === "customers"
-                    ? "Tìm kiếm khách hàng, email, số điện thoại, mã ID..."
-                    : activeTab === "providers"
-                      ? "Tìm kiếm đối tác, cửa hàng, chủ cơ sở, mã #DT..."
-                      : "Tìm kiếm khách hàng, đơn hàng, đối tác, sản phẩm..."
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              <kbd className="admin-search-kbd">⌘ K</kbd>
-            </div>
           </div>
 
           <div className="admin-refactor-header__actions">
@@ -937,7 +934,7 @@ export default function AdminDashboard() {
         </header>
 
         <div
-          className={`admin-refactor-content ${activeTab === "customers" ? "admin-refactor-content--customers" : activeTab === "providers" ? "admin-refactor-content--providers" : activeTab === "categories" ? "admin-refactor-content--categories" : activeTab === "bookings" ? "admin-refactor-content--bookings" : ""}`}
+          className={`admin-refactor-content ${FULL_BLEED_TABS.has(activeTab) ? `admin-refactor-content--full-bleed admin-refactor-content--${activeTab}` : ""}`}
         >
           {Array.from(
             visitedTabs.has(activeTab)
@@ -946,6 +943,7 @@ export default function AdminDashboard() {
           ).map((tab) => (
             <div
               key={tab}
+              data-admin-tab={tab}
               style={{ display: tab === activeTab ? "contents" : "none" }}
             >
               <AdminPanelErrorBoundary resetKey={tab}>

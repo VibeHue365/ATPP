@@ -47,7 +47,12 @@ const labelStyle: React.CSSProperties = {
   letterSpacing: '0.05em', textTransform: 'uppercase',
 };
 
-export const AddressBook: React.FC = () => {
+interface AddressBookProps {
+  /** Rendered inside another card (profile tab): use the full card width instead of 780px. */
+  embedded?: boolean;
+}
+
+export const AddressBook: React.FC<AddressBookProps> = ({ embedded = false }) => {
   const toast = useToast();
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [loading, setLoading] = useState(true);
@@ -246,7 +251,7 @@ export const AddressBook: React.FC = () => {
   };
 
   return (
-    <section className="vh-settings-tab-view animate-fade-in" style={{ maxWidth: '780px' }}>
+    <section className="vh-settings-tab-view animate-fade-in" style={{ maxWidth: embedded ? 'none' : '780px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '18px', alignItems: 'flex-start', marginBottom: '22px' }}>
         <div>
           <h3 className="vh-settings-section-title font-header" style={{ marginBottom: '6px' }}>Sổ địa chỉ</h3>
@@ -281,7 +286,7 @@ export const AddressBook: React.FC = () => {
 
       {loading ? <p style={{ color: '#817467' }}>Đang tải địa chỉ...</p> : addresses.length === 0 ? (
         <div style={{ border: '1px dashed #D8C8B4', borderRadius: '13px', padding: '38px 22px', textAlign: 'center', color: '#817467', background: '#FFFCF8' }}>
-          <MapPin size={26} style={{ marginBottom: '9px', color: 'var(--color-primary)' }} />
+          <MapPin size={26} style={{ display: 'block', margin: '0 auto 9px', color: 'var(--color-primary)' }} />
           <div style={{ fontWeight: 800, color: '#55463A', marginBottom: '5px' }}>Bạn chưa lưu địa chỉ nào</div>
           <div style={{ fontSize: '13px' }}>Thêm địa chỉ để quản lý thuận tiện khi dịch vụ có giao nhận.</div>
         </div>

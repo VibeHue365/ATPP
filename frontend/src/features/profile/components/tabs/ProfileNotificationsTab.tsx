@@ -1,5 +1,5 @@
-import React from 'react';
-import { Bell, CheckCheck, Clock, Calendar, CreditCard, Truck, RefreshCw, AlertTriangle, ShieldCheck, Sparkles, CloudRain } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Bell, CheckCheck, Clock, Calendar, CreditCard, Truck, RefreshCw, AlertTriangle, ShieldCheck, Sparkles, CloudRain, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNotifications, getTimeAgo } from '../../../notifications/hooks/useNotifications';
 import { getNotificationTypeMeta } from '../../../../utils/bookingStatus';
 
@@ -8,11 +8,30 @@ interface ProfileNotificationsTabProps {
   onNavigateUrl?: (url: string) => void;
 }
 
+const NOTIFICATIONS_PER_PAGE = 10;
+
 export const ProfileNotificationsTab: React.FC<ProfileNotificationsTabProps> = ({
   onOpenBooking,
   onNavigateUrl,
 }) => {
   const { notifications, loading, markAsRead, markAllAsRead, unreadCount } = useNotifications();
+  const [requestedPage, setCurrentPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(notifications.length / NOTIFICATIONS_PER_PAGE));
+  const currentPage = Math.min(requestedPage, totalPages);
+
+  const paginatedNotifications = useMemo(() => {
+    const startIndex = (currentPage - 1) * NOTIFICATIONS_PER_PAGE;
+    return notifications.slice(startIndex, startIndex + NOTIFICATIONS_PER_PAGE);
+  }, [currentPage, notifications]);
+
+  const visiblePages = useMemo(() => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    const startPage = Math.min(Math.max(currentPage - 2, 1), totalPages - 4);
+    return Array.from({ length: 5 }, (_, index) => startPage + index);
+  }, [currentPage, totalPages]);
 
   const getVisual = (type: string) => {
     const t = (type || '').toUpperCase();
@@ -80,7 +99,7 @@ export const ProfileNotificationsTab: React.FC<ProfileNotificationsTabProps> = (
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {notifications.map((n) => {
+          {paginatedNotifications.map((n) => {
             const visual = getVisual(n.type);
             return (
               <div
@@ -153,6 +172,102 @@ export const ProfileNotificationsTab: React.FC<ProfileNotificationsTabProps> = (
               </div>
             );
           })}
+
+          {totalPages > 1 && (
+            <div
+              style={{
+                marginTop: '6px',
+                paddingTop: '16px',
+                borderTop: '1px solid #ECE5DB',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+                color: '#7D736B',
+                fontSize: '12.5px',
+              }}
+            >
+              <span>
+                Hiển thị {(currentPage - 1) * NOTIFICATIONS_PER_PAGE + 1}–
+                {Math.min(currentPage * NOTIFICATIONS_PER_PAGE, notifications.length)} trong{' '}
+                {notifications.length} thông báo
+              </span>
+
+              <nav
+                aria-label="Phân trang thông báo"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <button
+                  type="button"
+                  aria-label="Trang thông báo trước"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '7px',
+                    border: '1px solid #DED7CB',
+                    backgroundColor: '#FFFFFF',
+                    color: '#4A3F35',
+                    cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
+                    opacity: currentPage === 1 ? 0.45 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ChevronLeft size={15} />
+                </button>
+
+                {visiblePages.map((page) => (
+                  <button
+                    key={page}
+                    type="button"
+                    aria-label={`Trang ${page}`}
+                    aria-current={page === currentPage ? 'page' : undefined}
+                    onClick={() => setCurrentPage(page)}
+                    style={{
+                      minWidth: '30px',
+                      height: '30px',
+                      padding: '0 7px',
+                      borderRadius: '7px',
+                      border: page === currentPage ? '1px solid #8E1B2E' : '1px solid #DED7CB',
+                      backgroundColor: page === currentPage ? '#8E1B2E' : '#FFFFFF',
+                      color: page === currentPage ? '#FFFFFF' : '#4A3F35',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {page}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  aria-label="Trang thông báo sau"
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '7px',
+                    border: '1px solid #DED7CB',
+                    backgroundColor: '#FFFFFF',
+                    color: '#4A3F35',
+                    cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
+                    opacity: currentPage === totalPages ? 0.45 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </nav>
+            </div>
+          )}
         </div>
       )}
     </div>

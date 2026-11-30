@@ -3,11 +3,10 @@ import { AddressBook } from '../../../users/components/AddressBook';
 
 export const ProfileAddressesTab: React.FC = () => {
   return (
+    // AddressBook brings its own title, description and "Thêm địa chỉ" button, so the card
+    // has no extra header (it used to show "Sổ địa chỉ nhận hàng" right above "Sổ địa chỉ").
     <div className="lume-dashboard-card" style={{ gap: '20px' }}>
-      <div className="lume-dashboard-card-header" style={{ marginBottom: 0 }}>
-        <h3 className="lume-dashboard-card-title">Sổ địa chỉ nhận hàng</h3>
-      </div>
-      <AddressBook />
+      <AddressBook embedded />
     </div>
   );
 };

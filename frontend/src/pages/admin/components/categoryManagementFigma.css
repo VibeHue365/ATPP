@@ -655,7 +655,7 @@
 }
 
 /* Status Badges */
-.lume-status-pill {
+[data-admin-tab="categories"] .lume-status-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -665,17 +665,17 @@
   font-weight: 600;
 }
 
-.lume-status-pill.active {
+[data-admin-tab="categories"] .lume-status-pill.active {
   background: #ECFDF5;
   color: #059669;
 }
 
-.lume-status-pill.review {
+[data-admin-tab="categories"] .lume-status-pill.review {
   background: #FFFBEB;
   color: #D97706;
 }
 
-.lume-status-pill.hidden {
+[data-admin-tab="categories"] .lume-status-pill.hidden {
   background: #FEF2F2;
   color: #DC2626;
 }
@@ -732,7 +732,7 @@
   gap: 4px;
 }
 
-.lume-pagination-btn {
+[data-admin-tab="categories"] .lume-pagination-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -748,18 +748,18 @@
   cursor: pointer;
 }
 
-.lume-pagination-btn:hover:not(:disabled) {
+[data-admin-tab="categories"] .lume-pagination-btn:hover:not(:disabled) {
   background: #F9FAFB;
   border-color: #D1D5DB;
 }
 
-.lume-pagination-btn.active {
+[data-admin-tab="categories"] .lume-pagination-btn.active {
   background: #881337;
   color: #FFFFFF;
   border-color: #881337;
 }
 
-.lume-pagination-btn:disabled {
+[data-admin-tab="categories"] .lume-pagination-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -849,13 +849,13 @@
 }
 
 /* Section Thông tin cơ bản */
-.lume-detail-section {
+[data-admin-tab="categories"] .lume-detail-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.lume-detail-section-title {
+[data-admin-tab="categories"] .lume-detail-section-title {
   font-size: 13px;
   font-weight: 700;
   color: #111827;

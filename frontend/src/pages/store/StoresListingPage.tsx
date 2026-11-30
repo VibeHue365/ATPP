@@ -49,7 +49,6 @@ interface ProviderStoreItem {
   productCount?: number;
 }
 
-const DEFAULT_COVER_IMAGE = 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=800&q=80';
 
 const getImageUrl = (url?: string | null) => {
   if (!url) return '';
@@ -65,6 +64,10 @@ export const StoresListingPage: React.FC = () => {
   const navigate = useNavigate();
   const [stores, setStores] = useState<ProviderStoreItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  // Stores whose logo URL failed to load: show the icon fallback instead of the browser's alt text.
+  const [brokenLogos, setBrokenLogos] = useState<Set<string>>(() => new Set());
+  // Same for cover images: a failed cover leaves the banner plain white.
+  const [brokenCovers, setBrokenCovers] = useState<Set<string>>(() => new Set());
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'ALL' | 'RENTAL' | 'PHOTO' | 'HYBRID'>('ALL');
   const [selectedCity, setSelectedCity] = useState<string>('ALL');
@@ -260,7 +263,9 @@ export const StoresListingPage: React.FC = () => {
               const caps = store.capabilities || [];
               const hasRental = caps.includes('AODAI_RENTAL') || caps.includes('COSTUME_RENTAL') || caps.includes('RENTAL');
               const hasPhoto = caps.includes('PHOTOGRAPHY');
-              const coverImg = getImageUrl(store.media?.coverUrl || store.media?.images?.[0]) || DEFAULT_COVER_IMAGE;
+              const coverImg = getImageUrl(store.media?.coverUrl || store.media?.images?.[0]);
+              // No cover, or the URL failed to load: plain white banner (no alt text, no broken-image icon).
+              const hasCover = Boolean(coverImg) && !brokenCovers.has(store._id);
               const logoImg = getImageUrl(store.media?.logoUrl);
               const addressText = store.address
                 ? `${store.address.addressLine ? `${store.address.addressLine}, ` : ''}${store.address.city || 'Huế'}`
@@ -269,14 +274,22 @@ export const StoresListingPage: React.FC = () => {
               return (
                 <article key={store._id} className="stores-card">
                   {/* Card Cover Banner */}
-                  <div className="stores-card-banner">
-                    <img
-                      src={coverImg}
-                      alt={store.businessName}
-                      className="stores-card-banner-img"
-                      loading="lazy"
-                    />
-                    <div className="stores-card-banner-overlay" />
+                  <div className={`stores-card-banner${hasCover ? '' : ' stores-card-banner--empty'}`}>
+                    {hasCover && (
+                      // Only the photo is clipped (for the hover zoom); the banner itself must not
+                      // clip, so the store logo can sit across the banner's bottom edge.
+                      <div className="stores-card-banner-media">
+                        {/* Decorative cover: the store name is shown below the banner. */}
+                        <img
+                          src={coverImg}
+                          alt=""
+                          className="stores-card-banner-img"
+                          loading="lazy"
+                          onError={() => setBrokenCovers((prev) => new Set(prev).add(store._id))}
+                        />
+                        <div className="stores-card-banner-overlay" />
+                      </div>
+                    )}
 
                     {/* Verified & Discount Badges */}
                     <div className="stores-card-badges">
@@ -292,11 +305,12 @@ export const StoresListingPage: React.FC = () => {
 
                     {/* Store Avatar Logo */}
                     <div className="stores-card-avatar-wrap">
-                      {logoImg ? (
+                      {logoImg && !brokenLogos.has(store._id) ? (
                         <img
                           src={logoImg}
                           alt={store.businessName}
                           className="stores-card-avatar"
+                          onError={() => setBrokenLogos((prev) => new Set(prev).add(store._id))}
                         />
                       ) : (
                         <div className="stores-card-avatar-fallback">

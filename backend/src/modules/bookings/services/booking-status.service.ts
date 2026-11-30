@@ -52,6 +52,7 @@ import {
 } from '../schemas/inventory-slot-lease.schema';
 import { InventorySlotLeaseService } from './inventory-slot-lease.service';
 import { Optional } from '@nestjs/common';
+import { PolicyResolverService } from '../../system-policies/services/policy-resolver.service';
 import { pendingBookingExpiryFilter } from './booking-expiry-filter';
 import { freePaymentClaim, newPaymentClaim } from './payment-expiry-claim';
 
@@ -72,6 +73,8 @@ export class BookingStatusService {
     private readonly leaseModel: Model<InventorySlotLeaseDocument>,
     @Optional()
     private readonly slotLeaseService?: InventorySlotLeaseService,
+    @Optional()
+    private readonly policyResolverService?: PolicyResolverService,
   ) {}
 
   async cleanupExpiredPendingBookings(
@@ -86,10 +89,21 @@ export class BookingStatusService {
     }
 
     try {
+      const holdPolicy = this.policyResolverService
+        ? await this.policyResolverService
+            .getBookingHoldPolicy()
+            .catch(() => null)
+        : null;
+      if (holdPolicy && !holdPolicy.autoExpireEnabled) {
+        if (isInternalSession) {
+          await session.commitTransaction();
+        }
+        return;
+      }
+      const holdTimeoutMs =
+        (holdPolicy?.holdMinutes ?? 15) * 60 * 1000;
       const now = new Date();
-      const cutoff = new Date(
-        now.getTime() - SYSTEM_POLICIES.BOOKING_HOLD_TIMEOUT_MS,
-      );
+      const cutoff = new Date(now.getTime() - holdTimeoutMs);
       const expiryFilter = pendingBookingExpiryFilter(now, cutoff);
 
       const expiredBookings = await this.bookingsRepository.findBookings(
@@ -390,9 +404,24 @@ export class BookingStatusService {
       }
 
       const now = new Date();
+      const cancellationPolicy = this.policyResolverService
+        ? await this.policyResolverService.getCancellationPolicy()
+        : null;
+      const freeCancelLimitHours =
+        cancellationPolicy?.freeCancelBeforeHours ??
+        SYSTEM_POLICIES.FREE_CANCEL_LIMIT_HOURS;
+      const urgentBeforeHours =
+        cancellationPolicy?.urgentBookingBeforeHours ?? 2;
+      const graceNormalMinutes =
+        cancellationPolicy?.gracePeriodMinutesNormal ??
+        SYSTEM_POLICIES.LAST_MIN_GRACE_MINUTES;
+      const graceUrgentMinutes =
+        cancellationPolicy?.gracePeriodMinutesUrgent ??
+        SYSTEM_POLICIES.URGENT_GRACE_MINUTES;
       let isFreeCancel = true;
       let refundAmount = 0;
       let penaltyReason = '';
+      let diffInHours: number | undefined;
 
       if (isCustomer && booking.status !== BookingStatus.PendingPayment) {
         const items = await this.bookingsRepository.findBookingItems(
@@ -440,9 +469,9 @@ export class BookingStatusService {
 
         if (earliestStartTime) {
           const diffInMs = earliestStartTime.getTime() - now.getTime();
-          const diffInHours = diffInMs / (1000 * 60 * 60);
+          diffInHours = diffInMs / (1000 * 60 * 60);
 
-          if (diffInHours >= SYSTEM_POLICIES.FREE_CANCEL_LIMIT_HOURS) {
+          if (diffInHours >= freeCancelLimitHours) {
             isFreeCancel = true;
           } else {
             const createdAtDate = new Date(
@@ -452,31 +481,27 @@ export class BookingStatusService {
             const startMinusCreatedHours =
               (earliestStartTime.getTime() - createdAtDate.getTime()) /
               (1000 * 60 * 60);
-            if (
-              startMinusCreatedHours < SYSTEM_POLICIES.FREE_CANCEL_LIMIT_HOURS
-            ) {
+            if (startMinusCreatedHours < freeCancelLimitHours) {
               const minsSinceCreation =
                 (now.getTime() - createdAtDate.getTime()) / (1000 * 60);
-              if (diffInHours >= 2) {
-                if (
-                  minsSinceCreation <= SYSTEM_POLICIES.LAST_MIN_GRACE_MINUTES
-                ) {
+              if (diffInHours >= urgentBeforeHours) {
+                if (minsSinceCreation <= graceNormalMinutes) {
                   isFreeCancel = true;
                 } else {
                   isFreeCancel = false;
-                  penaltyReason = `Đã quá thời gian ân hạn ${SYSTEM_POLICIES.LAST_MIN_GRACE_MINUTES} phút đối với đơn hàng đặt sát giờ (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
+                  penaltyReason = `Đã quá thời gian ân hạn ${graceNormalMinutes} phút đối với đơn hàng đặt sát giờ (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
                 }
               } else {
-                if (minsSinceCreation <= SYSTEM_POLICIES.URGENT_GRACE_MINUTES) {
+                if (minsSinceCreation <= graceUrgentMinutes) {
                   isFreeCancel = true;
                 } else {
                   isFreeCancel = false;
-                  penaltyReason = `Đã quá thời gian ân hạn ${SYSTEM_POLICIES.URGENT_GRACE_MINUTES} phút đối với đơn hàng đặt siêu gấp (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
+                  penaltyReason = `Đã quá thời gian ân hạn ${graceUrgentMinutes} phút đối với đơn hàng đặt siêu gấp (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
                 }
               }
             } else {
               isFreeCancel = false;
-              penaltyReason = `Hủy đơn trễ (dưới ${SYSTEM_POLICIES.FREE_CANCEL_LIMIT_HOURS} giờ trước giờ hẹn).`;
+              penaltyReason = `Hủy đơn trễ (dưới ${freeCancelLimitHours} giờ trước giờ hẹn).`;
             }
           }
         }
@@ -513,6 +538,43 @@ export class BookingStatusService {
       } else if (isFreeCancel) {
         refundAmount = refundable;
         penaltyAmount = 0;
+      } else if (cancellationPolicy) {
+        const items = await this.bookingsRepository.findBookingItems(
+          { bookingId: booking._id },
+          undefined,
+          session,
+        );
+        const rentalDepositTotal = items
+          .filter((i) => i.itemType === BookingItemType.Product)
+          .reduce((sum, i) => sum + (i.depositAmount || 0), 0);
+        const depositAmt =
+          (booking as any).depositAmount ||
+          booking.pricingSummary?.depositTotal ||
+          rentalDepositTotal;
+        const maxPenaltyAllowed = Math.max(0, refundable);
+
+        if (diffInHours !== undefined && diffInHours < 12) {
+          penaltyAmount = Math.min(
+            depositAmt > 0 ? depositAmt : Math.round(refundable * 0.3),
+            maxPenaltyAllowed,
+          );
+        } else if (
+          diffInHours !== undefined &&
+          diffInHours >= 12 &&
+          diffInHours < 24
+        ) {
+          penaltyAmount = Math.min(
+            Math.round((depositAmt > 0 ? depositAmt : refundable * 0.3) * 0.5),
+            maxPenaltyAllowed,
+          );
+        } else {
+          penaltyAmount = Math.min(
+            Math.round((depositAmt > 0 ? depositAmt : refundable * 0.4) * 0.25),
+            maxPenaltyAllowed,
+          );
+        }
+
+        refundAmount = Math.max(0, refundable - penaltyAmount);
       } else {
         const items = await this.bookingsRepository.findBookingItems(
           { bookingId: booking._id },

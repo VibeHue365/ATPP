@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import { InjectModel } from '@nestjs/mongoose';
@@ -58,6 +59,17 @@ import {
 } from '../products/schemas/inventory-item.schema';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { listOverdueRentalBookingIds, type RentalOverdueSort } from '../bookings/services/rental-overdue-query';
+import {
+  Settlement,
+  SettlementDocument,
+} from '../settlements/schemas/settlement.schema';
+import { SettlementStatus } from '../settlements/constants/settlement-status.enum';
+import { PolicyResolverService } from '../system-policies/services/policy-resolver.service';
+import {
+  DEFAULT_POLICY_VALUES,
+  type CommissionPolicyValue,
+} from '../system-policies/services/default-policy-values';
+import { PolicyCode } from '../system-policies/constants/policy-code.enum';
 
 @Injectable()
 export class AdminStatsService {
@@ -93,6 +105,11 @@ export class AdminStatsService {
     @InjectModel(InventoryItem.name)
     private readonly inventoryItemModel: Model<InventoryItemDocument>,
     private readonly analyticsService: AnalyticsService,
+    @Optional()
+    @InjectModel(Settlement.name)
+    private readonly settlementModel?: Model<SettlementDocument>,
+    @Optional()
+    private readonly policyResolverService?: PolicyResolverService,
   ) {}
 
   async getAdminStats(period = 'month', selectedMonth?: string) {
@@ -120,6 +137,132 @@ export class AdminStatsService {
 
     this.inFlightRequests.set(cacheKey, computePromise);
     return computePromise;
+  }
+
+  private async resolveCommissionPolicySafe(): Promise<CommissionPolicyValue> {
+    if (this.policyResolverService) {
+      try {
+        return await this.policyResolverService.getCommissionPolicy();
+      } catch {
+        // fallback to default values
+      }
+    }
+    return DEFAULT_POLICY_VALUES[
+      PolicyCode.CommissionPolicy
+    ] as CommissionPolicyValue;
+  }
+
+  private async computePlatformCommission(
+    totalRevenueFallback: number,
+  ): Promise<number> {
+    const policy = await this.resolveCommissionPolicySafe();
+
+    if (!this.settlementModel) {
+      return Math.round(totalRevenueFallback * policy.defaultCommissionRate);
+    }
+
+    const [settledAgg, settledBookingIds] = await Promise.all([
+      this.settlementModel
+        .aggregate<{ total: number }>([
+          { $match: { status: { $ne: SettlementStatus.Cancelled } } },
+          { $group: { _id: null, total: { $sum: '$commissionAmount' } } },
+        ])
+        .catch(() => []),
+      this.settlementModel
+        .distinct('bookingId', { status: { $ne: SettlementStatus.Cancelled } })
+        .catch(() => []),
+    ]);
+
+    const settledCommission = settledAgg[0]?.total ?? 0;
+
+    // Ước tính cho các đơn đã thanh toán nhưng chưa tạo Settlement (loại trừ tiền cọc & KM của shop)
+    const unsettledBookings = await this.bookingModel
+      .find({
+        _id: { $nin: settledBookingIds },
+        status: { $ne: BookingStatus.Cancelled },
+        'paymentSummary.paymentStatus': {
+          $in: ['PAID', 'PARTIAL_PAID', 'SUCCESS'],
+        },
+      } as any)
+      .select('bookingType providerIds pricingSummary voucherSnapshot')
+      .lean()
+      .catch(() => []);
+
+    const unsettledIds = (unsettledBookings as any[]).map((b) => b._id);
+    const unsettledItems =
+      unsettledIds.length > 0 && typeof this.bookingItemModel?.find === 'function'
+        ? await this.bookingItemModel
+            .find({ bookingId: { $in: unsettledIds } } as any)
+            .select(
+              'bookingId providerId itemType unitPrice quantity comboDiscountAmount shopVoucherDiscountAmount',
+            )
+            .lean()
+            .catch(() => [])
+        : [];
+
+    const itemsByBooking = new Map<string, any[]>();
+    for (const item of unsettledItems as any[]) {
+      const bKey = String(item.bookingId);
+      const list = itemsByBooking.get(bKey) || [];
+      list.push(item);
+      itemsByBooking.set(bKey, list);
+    }
+
+    let estimatedCommission = 0;
+    for (const booking of unsettledBookings as any[]) {
+      const bItems = itemsByBooking.get(String(booking._id)) || [];
+      const isCombo =
+        String(booking?.bookingType || '').toUpperCase() === 'COMBO';
+      const providerCount = Array.isArray(booking?.providerIds)
+        ? new Set(booking.providerIds.map((id: any) => String(id))).size
+        : 1;
+      const rate = isCombo
+        ? providerCount <= 1
+          ? policy.sameProviderComboCommissionRate
+          : policy.crossProviderComboCommissionRate
+        : policy.defaultCommissionRate;
+
+      if (bItems.length > 0) {
+        const baseByProvider = new Map<string, number>();
+        for (const item of bItems) {
+          const pKey = String(item.providerId);
+          const serviceAmt = Number(item.unitPrice || 0) * (item.quantity || 1);
+          const providerDiscount =
+            Number(item.comboDiscountAmount || 0) +
+            Number(item.shopVoucherDiscountAmount || 0);
+          const itemBase = Math.max(0, serviceAmt - providerDiscount);
+          baseByProvider.set(pKey, (baseByProvider.get(pKey) || 0) + itemBase);
+        }
+        for (const base of baseByProvider.values()) {
+          if (base <= 0) continue;
+          estimatedCommission += Math.max(
+            Math.round(base * rate),
+            policy.minCommissionAmount ?? 0,
+          );
+        }
+        continue;
+      }
+
+      const subTotal = Number(booking?.pricingSummary?.subTotal ?? 0);
+      const comboDiscount = Number(
+        booking?.pricingSummary?.comboDiscountTotal ?? 0,
+      );
+      const shopVoucherDiscount = booking?.voucherSnapshot?.providerId
+        ? Number(booking?.pricingSummary?.voucherDiscountTotal ?? 0)
+        : 0;
+      const commissionBase = Math.max(
+        0,
+        subTotal - comboDiscount - shopVoucherDiscount,
+      );
+      if (commissionBase <= 0) continue;
+
+      estimatedCommission += Math.max(
+        Math.round(commissionBase * rate),
+        policy.minCommissionAmount ?? 0,
+      );
+    }
+
+    return settledCommission + estimatedCommission;
   }
 
   private async computeAdminStats(period = 'month', selectedMonth?: string) {
@@ -225,7 +368,8 @@ export class AdminStatsService {
     ]);
 
     const totalRevenue = revenueTotals[0]?.total ?? 0;
-    const platformCommission = totalRevenue * 0.1;
+    const platformCommission =
+      await this.computePlatformCommission(totalRevenue);
 
     const popularProducts =
       topProductsByBookings.length > 0

@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -38,6 +39,16 @@ import {
 } from '../dto/portfolio-item.dto';
 import { SmartTaggingService } from '../../smart-tagging/services/smart-tagging.service';
 import { SmartTagEntityType } from '../../smart-tagging/constants/smart-tag.constants';
+import {
+  Settlement,
+  SettlementDocument,
+} from '../../settlements/schemas/settlement.schema';
+import { PolicyResolverService } from '../../system-policies/services/policy-resolver.service';
+import {
+  DEFAULT_POLICY_VALUES,
+  type CommissionPolicyValue,
+} from '../../system-policies/services/default-policy-values';
+import { PolicyCode } from '../../system-policies/constants/policy-code.enum';
 
 export interface UpdateProviderProfileDto {
   businessName?: string;
@@ -63,6 +74,11 @@ export class ProvidersService {
     @InjectModel(PortfolioItem.name)
     private readonly portfolioItemModel: Model<PortfolioItem>,
     private readonly smartTaggingService: SmartTaggingService,
+    @Optional()
+    @InjectModel(Settlement.name)
+    private readonly settlementModel?: Model<SettlementDocument>,
+    @Optional()
+    private readonly policyResolverService?: PolicyResolverService,
   ) {}
 
   async getOrCreateProvider(
@@ -572,19 +588,85 @@ export class ProvidersService {
           .lean()
       : [];
     const revenueByBooking = new Map<string, number>();
-    for (const item of revenueItems) {
+    const commissionBaseByBooking = new Map<string, number>();
+    for (const item of revenueItems as any[]) {
       const bookingKey = item.bookingId.toString();
+      const grossService = item.unitPrice * (item.quantity || 1);
+      const providerDiscount =
+        Number(item.comboDiscountAmount || 0) +
+        Number(item.shopVoucherDiscountAmount || 0);
       revenueByBooking.set(
         bookingKey,
-        (revenueByBooking.get(bookingKey) || 0) +
-          item.unitPrice * (item.quantity || 1),
+        (revenueByBooking.get(bookingKey) || 0) + grossService,
+      );
+      commissionBaseByBooking.set(
+        bookingKey,
+        (commissionBaseByBooking.get(bookingKey) || 0) +
+          Math.max(0, grossService - providerDiscount),
       );
     }
     const totalRevenue = Array.from(revenueByBooking.values()).reduce(
       (sum, amount) => sum + amount,
       0,
     );
-    const commissionFee = Math.round(totalRevenue * 0.15);
+
+    const commissionPolicy: CommissionPolicyValue = this.policyResolverService
+      ? await this.policyResolverService.getCommissionPolicy().catch(
+          () =>
+            DEFAULT_POLICY_VALUES[
+              PolicyCode.CommissionPolicy
+            ] as CommissionPolicyValue,
+        )
+      : (DEFAULT_POLICY_VALUES[
+          PolicyCode.CommissionPolicy
+        ] as CommissionPolicyValue);
+
+    const settlementByBooking = new Map<string, number>();
+    if (this.settlementModel && bookingIds.length > 0) {
+      const settlements = await this.settlementModel
+        .find({
+          providerId,
+          bookingId: { $in: bookingIds },
+          status: { $ne: 'CANCELLED' },
+        } as any)
+        .select('bookingId commissionAmount')
+        .lean()
+        .catch(() => []);
+      for (const s of settlements as any[]) {
+        const bKey = String(s.bookingId);
+        settlementByBooking.set(
+          bKey,
+          (settlementByBooking.get(bKey) || 0) + Number(s.commissionAmount || 0),
+        );
+      }
+    }
+
+    let commissionFee = 0;
+    for (const booking of bookings as any[]) {
+      const bKey = booking._id.toString();
+      if (settlementByBooking.has(bKey)) {
+        commissionFee += settlementByBooking.get(bKey)!;
+        continue;
+      }
+      const commissionBase = commissionBaseByBooking.get(bKey) || 0;
+      if (commissionBase <= 0) continue;
+
+      const isCombo =
+        String(booking.bookingType || '').toUpperCase() === 'COMBO';
+      const providerCount = Array.isArray(booking.providerIds)
+        ? new Set(booking.providerIds.map((id: any) => String(id))).size
+        : 1;
+      const rate = isCombo
+        ? providerCount <= 1
+          ? commissionPolicy.sameProviderComboCommissionRate
+          : commissionPolicy.crossProviderComboCommissionRate
+        : commissionPolicy.defaultCommissionRate;
+
+      commissionFee += Math.max(
+        Math.round(commissionBase * rate),
+        commissionPolicy.minCommissionAmount ?? 0,
+      );
+    }
 
     // VS-103: Thống kê riêng cho dịch vụ thuê (Ao Dai Rental)
     const rentalBookings = bookings.filter((b: any) => {

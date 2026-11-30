@@ -28,6 +28,7 @@ describe('Catalog, discovery and AI direct use-case contracts', () => {
   const aiController = (service: any) => {
     const rateLimit = {
       assertRateLimit: jest.fn().mockResolvedValue(undefined),
+      ipKey: jest.fn((ip: string) => `ip:${ip}`),
     };
     return {
       controller: new AiController(service, rateLimit as any),
@@ -249,14 +250,29 @@ describe('Catalog, discovery and AI direct use-case contracts', () => {
         .mockResolvedValue({ answer: 'Tiền cọc được hoàn sau đối soát.' }),
     };
     const { controller, rateLimit } = aiController(service);
-    await controller.chat(customer, {
+    await controller.chat(customer, '203.0.113.5', {
       message: 'Chính sách hoàn cọc thế nào?',
+      session_id: 'chat-session-1',
+      product_id: 'product-1',
     });
     expect(rateLimit.assertRateLimit).toHaveBeenCalledWith(
       'ai_chat_customer-1',
       20,
       60,
     );
-    expect(service.chat).toHaveBeenCalledWith('Chính sách hoàn cọc thế nào?');
+    expect(rateLimit.assertRateLimit).toHaveBeenCalledWith(
+      'ai_chat_ip_ip:203.0.113.5',
+      30,
+      60,
+    );
+    expect(rateLimit.assertRateLimit).toHaveBeenCalledWith(
+      'ai_chat_sess_chat-session-1',
+      20,
+      60,
+    );
+    expect(service.chat).toHaveBeenCalledWith('Chính sách hoàn cọc thế nào?', {
+      sessionId: 'chat-session-1',
+      productId: 'product-1',
+    });
   });
 });
