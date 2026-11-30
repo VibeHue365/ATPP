@@ -306,7 +306,7 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
               <h4 style={{ margin: '0 0 6px', color: '#1e293b', fontSize: '15.5px', fontWeight: 700 }}>
                 Chưa có hợp đồng nào đang có hiệu lực
               </h4>
-              <p style={{ margin: '0 0 18px', fontSize: '13px', color: '#64748b', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
+              <p style={{ margin: '0 auto 18px', fontSize: '13px', color: '#64748b', maxWidth: '420px' }}>
                 Khi bạn đặt thuê trang phục áo dài trên TàGo, hợp đồng điện tử cho các đơn hàng đang tiến hành sẽ xuất hiện tại đây.
               </p>
               {onNavigateRental && (
@@ -335,7 +335,9 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
               <h4 style={{ margin: '0 0 6px', color: '#1e293b', fontSize: '15.5px', fontWeight: 700 }}>
                 Chưa có lịch sử hợp đồng nào
               </h4>
-              <p style={{ margin: '0', fontSize: '13px', color: '#64748b', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
+              {/* One `margin` value only: mixing `margin` with marginLeft/Right made React drop the
+                  auto side margins when switching sub-tabs (the <p> node is reused). */}
+              <p style={{ margin: '0 auto', fontSize: '13px', color: '#64748b', maxWidth: '420px' }}>
                 Các hợp đồng thuê áo dài đã hoàn tất trả đồ hoặc các đơn hủy đã được ký kết sẽ được lưu trữ an toàn tại mục này để bạn đối soát bất cứ lúc nào.
               </p>
             </>

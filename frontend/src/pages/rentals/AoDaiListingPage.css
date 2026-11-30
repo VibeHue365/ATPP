@@ -1070,6 +1070,31 @@
   border-top: 1px solid #F6EFF0;
 }
 
+/* "4. Địa điểm" row of the rental card. It had no styles: the global svg { display: block }
+   put the pin on its own line and the city used the page font size. */
+.lume-card-location-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-top: auto;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #7D6B70;
+}
+
+.lume-card-location-row .lume-location-icon {
+  flex-shrink: 0;
+  color: #A1897F;
+}
+
+.lume-card-location-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lume-shop-name {
   font-weight: 600;
   max-width: 120px;

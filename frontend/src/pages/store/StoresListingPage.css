@@ -187,6 +187,14 @@
   width: 100%;
   height: 140px;
   background-color: #F1F5F9;
+  /* Not hidden: the store logo (.stores-card-avatar-wrap, bottom: -24px) must overlap the card body.
+     The photo is clipped by .stores-card-banner-media instead. */
+  overflow: visible;
+}
+
+.stores-card-banner-media {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
 }
 
@@ -199,6 +207,12 @@
 
 .stores-card:hover .stores-card-banner-img {
   transform: scale(1.05);
+}
+
+/* Store without a cover (or a cover that failed to load): plain white banner. */
+.stores-card-banner--empty {
+  background-color: #FFFFFF;
+  border-bottom: 1px solid #F1E7E9;
 }
 
 .stores-card-banner-overlay {
@@ -401,6 +415,35 @@
   transition: all 0.2s ease;
   font-family: inherit;
   border: none;
+  /* Never wrap: "Ghé thăm gian hàng" + 2 icons used to break onto two lines inside a 40px button. */
+  min-width: 0;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.stores-action-btn > svg {
+  flex-shrink: 0;
+}
+
+.stores-action-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* When a card shows both buttons, "Gói chụp" takes only what it needs and
+   "Ghé thăm gian hàng" gets the rest, so neither label is cut on a 3-column grid. */
+.stores-card-footer .stores-action-btn {
+  padding: 0 10px;
+  gap: 5px;
+}
+
+.stores-card-footer .stores-action-btn.primary {
+  flex: 1 1 auto;
+}
+
+.stores-card-footer .stores-action-btn.secondary {
+  flex: 0 0 auto;
 }
 
 .stores-action-btn.primary {
