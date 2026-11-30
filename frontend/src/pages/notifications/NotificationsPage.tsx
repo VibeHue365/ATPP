@@ -451,7 +451,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
   const tabsList = useMemo(() => {
     if (variant === "admin") {
       return [
-        { id: "all", label: "Tất cả", count: notifications.length },
+        {
+          id: "all",
+          label: "Tất cả",
+          count: notifications.filter((n) => !n.isRead).length,
+        },
         {
           id: "unread",
           label: "Chưa đọc",
@@ -462,14 +466,18 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           label: "Phê duyệt hồ sơ",
           count: notifications.filter(
             (n) =>
-              n.type === "VERIFICATION" || n.metadata?.tab === "verifications",
+              !n.isRead &&
+              (n.type === "VERIFICATION" ||
+                n.metadata?.tab === "verifications"),
           ).length,
         },
         {
           id: "disputes",
           label: "Tranh chấp & Khiếu nại",
           count: notifications.filter(
-            (n) => n.type === "DISPUTE" || n.metadata?.tab === "disputes",
+            (n) =>
+              !n.isRead &&
+              (n.type === "DISPUTE" || n.metadata?.tab === "disputes"),
           ).length,
         },
         {
@@ -484,7 +492,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     }
     if (variant === "provider") {
       return [
-        { id: "all", label: "Tất cả", count: notifications.length },
+        {
+          id: "all",
+          label: "Tất cả",
+          count: notifications.filter((n) => !n.isRead).length,
+        },
         {
           id: "unread",
           label: "Chưa đọc",
@@ -494,28 +506,38 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           id: "orders",
           label: "Đơn hàng & Giao nhận",
           count: notifications.filter(
-            (n) => n.type === "BOOKING" || n.type === "HANDOVER",
+            (n) =>
+              !n.isRead &&
+              (n.type === "BOOKING" || n.type === "HANDOVER"),
           ).length,
         },
         {
           id: "finance",
           label: "Thanh toán & Quyết toán",
           count: notifications.filter(
-            (n) => n.type === "PAYMENT" || n.type === "REFUND",
+            (n) =>
+              !n.isRead &&
+              (n.type === "PAYMENT" || n.type === "REFUND"),
           ).length,
         },
         {
           id: "system",
           label: "Hệ thống",
           count: notifications.filter(
-            (n) => n.type === "SYSTEM" || n.type === "DISPUTE",
+            (n) =>
+              !n.isRead &&
+              (n.type === "SYSTEM" || n.type === "DISPUTE"),
           ).length,
         },
       ];
     }
     // Default: Customer
     return [
-      { id: "all", label: "Tất cả", count: notifications.length },
+      {
+        id: "all",
+        label: "Tất cả",
+        count: notifications.filter((n) => !n.isRead).length,
+      },
       {
         id: "unread",
         label: "Chưa đọc",
@@ -525,21 +547,27 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         id: "booking",
         label: "Đặt lịch & Giao nhận",
         count: notifications.filter(
-          (n) => n.type === "BOOKING" || n.type === "HANDOVER",
+          (n) =>
+            !n.isRead &&
+            (n.type === "BOOKING" || n.type === "HANDOVER"),
         ).length,
       },
       {
         id: "payment",
         label: "Thanh toán & Hoàn tiền",
         count: notifications.filter(
-          (n) => n.type === "PAYMENT" || n.type === "REFUND",
+          (n) =>
+            !n.isRead &&
+            (n.type === "PAYMENT" || n.type === "REFUND"),
         ).length,
       },
       {
         id: "system",
         label: "Hệ thống",
         count: notifications.filter(
-          (n) => n.type === "SYSTEM" || n.type === "DISPUTE",
+          (n) =>
+            !n.isRead &&
+            (n.type === "SYSTEM" || n.type === "DISPUTE"),
         ).length,
       },
     ];
@@ -794,37 +822,43 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 Làm mới
               </button>
 
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={handleMarkAllAsRead}
-                  disabled={markingAll}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "9px 16px",
-                    border: "none",
-                    borderRadius: "8px",
-                    backgroundColor: "#4A0E17",
-                    color: "white",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    transition: "all 0.15s",
-                    boxShadow: "0 2px 8px rgba(74, 14, 23, 0.2)",
-                  }}
-                  onMouseOver={(e) => {
+              <button
+                type="button"
+                onClick={handleMarkAllAsRead}
+                disabled={markingAll}
+                title={
+                  unreadCount === 0
+                    ? "Tất cả thông báo đã được đọc"
+                    : "Đánh dấu tất cả thông báo là đã đọc"
+                }
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "9px 16px",
+                  border: "none",
+                  borderRadius: "8px",
+                  backgroundColor: "#4A0E17",
+                  color: "white",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor: markingAll ? "not-allowed" : "pointer",
+                  opacity: markingAll ? 0.55 : 1,
+                  transition: "all 0.15s",
+                  boxShadow: "0 2px 8px rgba(74, 14, 23, 0.2)",
+                }}
+                onMouseOver={(e) => {
+                  if (!e.currentTarget.disabled) {
                     e.currentTarget.style.backgroundColor = "#380B12";
-                  }}
-                  onMouseOut={(e) => {
-                    e.currentTarget.style.backgroundColor = "#4A0E17";
-                  }}
-                >
-                  <CheckCheck size={14} />
-                  Đọc tất cả
-                </button>
-              )}
+                  }
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.backgroundColor = "#4A0E17";
+                }}
+              >
+                <CheckCheck size={14} />
+                Đọc tất cả
+              </button>
             </div>
           </div>
 
@@ -865,20 +899,22 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                   }}
                 >
                   {tab.label}
-                  <span
-                    style={{
-                      padding: "1px 6px",
-                      borderRadius: "10px",
-                      fontSize: "10px",
-                      backgroundColor:
-                        activeTab === tab.id
-                          ? "rgba(255,255,255,0.2)"
-                          : "#E8E2D5",
-                      color: activeTab === tab.id ? "white" : "#4A0E17",
-                    }}
-                  >
-                    {tab.count}
-                  </span>
+                  {tab.count > 0 && (
+                    <span
+                      style={{
+                        padding: "1px 6px",
+                        borderRadius: "10px",
+                        fontSize: "10px",
+                        backgroundColor:
+                          activeTab === tab.id
+                            ? "rgba(255,255,255,0.2)"
+                            : "#E8E2D5",
+                        color: activeTab === tab.id ? "white" : "#4A0E17",
+                      }}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
