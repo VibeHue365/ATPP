@@ -111,7 +111,7 @@ function createProviderAnalytics(
 const providerUser = new Types.ObjectId().toString();
 
 describe('UC-60 View Revenue (DatTT)', () => {
-  it('UT-60 UTCID06 sums item revenue per booking and applies the 15% commission', async () => {
+  it('UT-60 UTCID06 sums item revenue per booking and applies the default 10% commission', async () => {
     const booking = { _id: new Types.ObjectId(), createdAt: new Date() };
     const { service } = createProviderAnalytics({
       bookings: [booking],
@@ -125,7 +125,7 @@ describe('UC-60 View Revenue (DatTT)', () => {
 
     expect(result).toMatchObject({
       totalRevenue: 1000000,
-      commissionFee: 150000,
+      commissionFee: 100000,
     });
   });
 
@@ -694,8 +694,8 @@ describe('UC-71 Revenue Analysis (DatTT)', () => {
     expect(result).toMatchObject({ total: 3, totalPages: 1 });
   });
 
-  // Known defect UT-DEF-71-01: the admin dashboard (10%) and provider analytics (15%) use different hard-coded commission rates.
-  it.failing(
+  // Fixed UT-DEF-71-01: admin dashboard and provider analytics now share the same CommissionPolicy rates.
+  it(
     'UT-71 UTCID07 uses the same commission rate as the provider revenue dashboard',
     async () => {
       const admin = await createAdminStats({

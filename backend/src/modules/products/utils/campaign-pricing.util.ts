@@ -71,7 +71,7 @@ export function applyCampaignToRate(
   return Math.round(rate * multiplier);
 }
 
-/** Giá giờ gốc: mặc định 20% giá ngày (làm tròn 1.000đ), trước khi áp chiến dịch. */
+/** Giá giờ gốc: mặc định 20% giá ngày (làm tròn 1.000đ, tối thiểu 10.000đ), trước khi áp chiến dịch. */
 export function resolveHourlyRate(
   basePrice: number,
   hourlyPrice?: number | null,
@@ -81,7 +81,8 @@ export function resolveHourlyRate(
   }
   const safeBase = Number(basePrice) || 0;
   if (safeBase <= 0) return 0;
-  return Math.max(1000, Math.round((safeBase * 0.1) / 1000) * 1000);
+  const rounded = Math.round((safeBase * 0.2) / 1000) * 1000;
+  return Math.min(safeBase, Math.max(10000, rounded));
 }
 
 /** Tổng tiền thuê theo giờ cho 1 ngày, áp trần không vượt quá giá thuê trọn 1 ngày. */

@@ -5357,102 +5357,77 @@ export class BookingsService implements OnApplicationBootstrap {
       );
       refundAmount = Math.max(0, grandTotal - penaltyAmount);
     } else {
-      // Fallback late cancel penalty
+      // 24h - freeCancelBeforeHours (72h): mức phạt nhẹ nhất (25% tiền cọc, hoặc 10% tổng đơn nếu không có cọc)
+      // Đảm bảo thang phạt đơn điệu theo mức độ sát giờ: 24-72h (25% cọc / 10% tổng) < 12-24h (50% cọc / 15% tổng) < <12h (100% cọc / 30% tổng)
+      penaltyAmount = Math.min(
+        Math.round((depositAmt > 0 ? depositAmt : grandTotal * 0.4) * 0.25),
+        grandTotal,
+      );
+      refundAmount = Math.max(0, grandTotal - penaltyAmount);
+    }
+
+    // Chuyển tiền phạt bồi thường cho Provider ở tất cả các mức hủy trễ (<12h, 12-24h, 24-72h)
+    if (!wasPendingPayment && penaltyAmount > 0) {
       const items = await this.bookingItemModel.find({
         bookingId: booking._id,
       });
-      for (const item of items) {
-        if (item.itemType === 'PRODUCT') {
-          penaltyAmount +=
-            Math.round(
-              item.unitPrice * cancellationPolicy.productLateCancelPenaltyRate,
-            ) * item.quantity;
-        } else {
-          penaltyAmount +=
-            Math.round(
-              item.unitPrice *
-                cancellationPolicy.photographyLateCancelPenaltyRate,
-            ) * item.quantity;
-        }
-      }
-      penaltyAmount = Math.min(
-        penaltyAmount,
-        booking.pricingSummary?.subTotal || grandTotal,
+      const totalItemAmount = items.reduce(
+        (sum, item) => sum + item.unitPrice * (item.quantity || 1),
+        0,
       );
-      refundAmount = Math.max(0, grandTotal - penaltyAmount);
-
-      // Chuyển khoản trực tiếp số tiền phạt này cho các Provider tương ứng
-      const providerItems = new Map<string, any[]>();
+      const providerAmounts = new Map<string, number>();
       for (const item of items) {
         const pId = item.providerId.toString();
-        if (!providerItems.has(pId)) providerItems.set(pId, []);
-        providerItems.get(pId)!.push(item);
+        const itemAmt = item.unitPrice * (item.quantity || 1);
+        providerAmounts.set(pId, (providerAmounts.get(pId) || 0) + itemAmt);
       }
 
-      for (const [pIdStr, pItems] of providerItems.entries()) {
-        let providerPenalty = 0;
-        for (const item of pItems) {
-          if (item.itemType === 'PRODUCT') {
-            providerPenalty +=
-              Math.round(
-                item.unitPrice *
-                  cancellationPolicy.productLateCancelPenaltyRate,
-              ) * item.quantity;
-          } else {
-            providerPenalty +=
-              Math.round(
-                item.unitPrice *
-                  cancellationPolicy.photographyLateCancelPenaltyRate,
-              ) * item.quantity;
-          }
-        }
-
-        if (providerPenalty > 0) {
-          if (booking.hasPendingWeatherAction) {
-            console.warn(
-              `Blocked executeAutoTransfer penalty for booking ${booking.bookingCode} due to active weather action.`,
-            );
-          } else {
-            const provider = await this.bookingModel.db
-              .model('Provider')
-              .findById(new Types.ObjectId(pIdStr));
-            if (provider) {
-              let bankName = 'VietinBank';
-              let accountNumber = '1029384756';
-              let accountHolder = 'PROVIDER STUDIO';
-
-              if (
-                provider.paymentAccounts &&
-                provider.paymentAccounts.length > 0
-              ) {
-                const activeAccount =
-                  provider.paymentAccounts.find((a: any) => a.isDefault) ||
-                  provider.paymentAccounts[0];
-                bankName = activeAccount.bankName || bankName;
-                accountNumber = activeAccount.accountNumberMasked
-                  ? activeAccount.accountNumberMasked.replace(/\*/g, '8')
-                  : accountNumber;
-                accountHolder = activeAccount.accountHolder || accountHolder;
-              }
-
-              const transferRef = `CANCEL_PENALTY_${booking.bookingCode}`;
-              await this.paymentsService.executeAutoTransfer(
-                bankName,
-                accountNumber,
-                accountHolder,
-                providerPenalty,
-                transferRef,
+      if (totalItemAmount > 0) {
+        for (const [pIdStr, pAmt] of providerAmounts.entries()) {
+          const providerPenalty = Math.round(
+            (penaltyAmount * pAmt) / totalItemAmount,
+          );
+          if (providerPenalty > 0) {
+            if (booking.hasPendingWeatherAction) {
+              console.warn(
+                `Blocked executeAutoTransfer penalty for booking ${booking.bookingCode} due to active weather action.`,
               );
+            } else {
+              const provider = await this.bookingModel.db
+                .model('Provider')
+                .findById(new Types.ObjectId(pIdStr));
+              if (provider) {
+                let bankName = 'VietinBank';
+                let accountNumber = '1029384756';
+                let accountHolder = 'PROVIDER STUDIO';
+
+                if (
+                  provider.paymentAccounts &&
+                  provider.paymentAccounts.length > 0
+                ) {
+                  const activeAccount =
+                    provider.paymentAccounts.find((a: any) => a.isDefault) ||
+                    provider.paymentAccounts[0];
+                  bankName = activeAccount.bankName || bankName;
+                  accountNumber = activeAccount.accountNumberMasked
+                    ? activeAccount.accountNumberMasked.replace(/\*/g, '8')
+                    : accountNumber;
+                  accountHolder = activeAccount.accountHolder || accountHolder;
+                }
+
+                const transferRef = `CANCEL_PENALTY_${booking.bookingCode}`;
+                await this.paymentsService.executeAutoTransfer(
+                  bankName,
+                  accountNumber,
+                  accountHolder,
+                  providerPenalty,
+                  transferRef,
+                );
+              }
             }
           }
         }
       }
-
-      // Khách nhận lại phần tiền cọc giữ đồ và phần dư tiền dịch vụ (nếu có)
-      refundAmount = Math.max(
-        (booking.pricingSummary?.grandTotal || 0) - penaltyAmount,
-        0,
-      );
     }
 
     booking.status = BookingStatus.Cancelled;
