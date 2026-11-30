@@ -1,7 +1,11 @@
 .admin-refactor-shell {
+  /* Single source of truth for the admin page background (also used by full-page tabs).
+     Same site-wide token as the customer pages and the provider dashboard (#FAF8F5);
+     the old hard-coded #faf6f0 made the admin area look yellower than the rest of TàGo. */
+  --admin-page-bg: var(--color-light-bg, #faf8f5);
   display: flex;
   min-height: 100vh;
-  background: #faf6f0;
+  background: var(--admin-page-bg);
   color: #2a2a2a;
   font-family: var(--font-body);
 }
@@ -442,40 +446,38 @@
   font-weight: 800;
   letter-spacing: .02em;
   text-transform: uppercase;
+  /* Long tab titles must not squeeze the search box. */
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.admin-header-toggle-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: 1px solid #E5E7EB;
-  background: #FFFFFF;
-  color: #4a0e17;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-.admin-header-toggle-btn:hover {
-  background: #FDF2F4;
-  border-color: #FECDD3;
-  color: #BE123C;
-}
-
+/* Same size on every tab: fixed height (the ⌘K hint used to wrap onto two lines and stretch
+   the box to ~59px) and a fixed width that a long tab title cannot shrink. */
 .admin-global-search {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #F9FAFB;
-  border: 1px solid #E5E7EB;
-  border-radius: 9999px;
-  padding: 8px 16px;
+  box-sizing: border-box;
+  height: 40px;
+  flex: 0 0 380px;
   width: 380px;
-  max-width: 100%;
+  background: #FFFFFF;
+  border: 1px solid var(--color-light-border, #EFE8DF);
+  border-radius: 9999px;
+  padding: 0 8px 0 16px;
+  /* Hug the right-hand actions so the box stays put whatever the tab title is. */
+  margin-left: auto;
   transition: all 0.2s ease;
+}
+
+@media (max-width: 1200px) {
+  .admin-global-search {
+    flex-basis: 280px;
+    width: 280px;
+  }
 }
 
 .admin-global-search:focus-within {
@@ -490,7 +492,10 @@
   outline: none;
   font-size: 13px;
   color: #111827;
+  flex: 1;
   width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .admin-global-search input::placeholder {
@@ -505,8 +510,11 @@
   color: #9CA3AF;
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
-  border-radius: 4px;
-  padding: 2px 6px;
+  border-radius: 6px;
+  padding: 2px 7px;
+  line-height: 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
 }
 
@@ -671,17 +679,18 @@
   padding: 32px;
 }
 
-.admin-refactor-content.admin-refactor-content--customers,
-.admin-refactor-content.admin-refactor-content--providers,
-.admin-refactor-content.admin-refactor-content--categories,
-.admin-refactor-content.admin-refactor-content--bookings,
-.admin-refactor-content.admin-refactor-content--product-moderation,
-.admin-refactor-content:has(.lume-cust-container),
-.admin-refactor-content:has(.lume-partner-container),
-.admin-refactor-content:has(.lume-category-container),
-.admin-refactor-content:has(.lume-booking-container),
-.admin-refactor-content:has(.lume-product-mod-container) {
+/* Full-page tabs (FULL_BLEED_TABS in AdminDashboard.tsx) bring their own padding.
+   The modifier follows the ACTIVE tab only. Do not use :has() on the panel containers:
+   visited tabs stay mounted while hidden, so it would also strip the padding of other tabs. */
+.admin-refactor-content.admin-refactor-content--full-bleed {
   padding: 0;
+}
+
+/* Their root container paints its own page colour (several used slate #F8FAFC or #FCFBF9),
+   which showed as a differently coloured box. Use the shared admin page background instead.
+   Each tab is wrapped in <div data-admin-tab> with display: contents. */
+.admin-refactor-content--full-bleed > [data-admin-tab] > :first-child {
+  background-color: var(--admin-page-bg);
 }
 
 .admin-refactor-loading {

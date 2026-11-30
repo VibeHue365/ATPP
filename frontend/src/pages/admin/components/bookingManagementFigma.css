@@ -448,7 +448,7 @@
   background-color: currentColor;
 }
 
-.lume-status-pill {
+[data-admin-tab="bookings"] .lume-status-pill {
   display: inline-block;
   padding: 4px 10px;
   font-size: 11px;
@@ -457,27 +457,27 @@
   white-space: nowrap;
 }
 
-.lume-status-pill.upcoming {
+[data-admin-tab="bookings"] .lume-status-pill.upcoming {
   background: #ecfdf5;
   color: #059669;
 }
 
-.lume-status-pill.completed {
+[data-admin-tab="bookings"] .lume-status-pill.completed {
   background: #dcfce7;
   color: #15803d;
 }
 
-.lume-status-pill.pending {
+[data-admin-tab="bookings"] .lume-status-pill.pending {
   background: #fffbeb;
   color: #b45309;
 }
 
-.lume-status-pill.cancelled {
+[data-admin-tab="bookings"] .lume-status-pill.cancelled {
   background: #fef2f2;
   color: #b91c1c;
 }
 
-.lume-status-pill.disputed {
+[data-admin-tab="bookings"] .lume-status-pill.disputed {
   background: #fee2e2;
   color: #dc2626;
 }
@@ -604,7 +604,7 @@
   gap: 6px;
 }
 
-.lume-pagination-btn {
+[data-admin-tab="bookings"] .lume-pagination-btn {
   width: 28px;
   height: 28px;
   border-radius: 6px;
@@ -620,19 +620,19 @@
   transition: all 0.15s;
 }
 
-.lume-pagination-btn:hover:not(:disabled) {
+[data-admin-tab="bookings"] .lume-pagination-btn:hover:not(:disabled) {
   border-color: #881337;
   color: #881337;
 }
 
-.lume-pagination-btn.active {
+[data-admin-tab="bookings"] .lume-pagination-btn.active {
   background: #881337;
   color: #ffffff;
   border-color: #881337;
   font-weight: 700;
 }
 
-.lume-pagination-btn:disabled {
+[data-admin-tab="bookings"] .lume-pagination-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -747,7 +747,7 @@
 }
 
 /* Detail Section Common */
-.lume-detail-section {
+[data-admin-tab="bookings"] .lume-detail-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -755,7 +755,7 @@
   padding-bottom: 14px;
 }
 
-.lume-detail-section-title {
+[data-admin-tab="bookings"] .lume-detail-section-title {
   font-size: 12px;
   font-weight: 700;
   color: #0f172a;
@@ -1099,7 +1099,7 @@
    ========================================================================== */
 
 /* 1. Backdrop Overlay */
-.lume-modal-backdrop {
+[data-admin-tab="bookings"] .lume-modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.48);
@@ -1123,7 +1123,7 @@
 }
 
 /* 2. Modal Container */
-.lume-modal-box {
+[data-admin-tab="bookings"] .lume-modal-box {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 16px;
@@ -1147,20 +1147,20 @@
   }
 }
 
-.lume-modal-box.size-sm {
+[data-admin-tab="bookings"] .lume-modal-box.size-sm {
   max-width: 440px;
 }
 
-.lume-modal-box.size-md {
+[data-admin-tab="bookings"] .lume-modal-box.size-md {
   max-width: 520px;
 }
 
-.lume-modal-box.size-lg {
+[data-admin-tab="bookings"] .lume-modal-box.size-lg {
   max-width: 720px;
 }
 
 /* Modal Header */
-.lume-modal-header {
+[data-admin-tab="bookings"] .lume-modal-header {
   padding: 18px 24px;
   border-bottom: 1px solid #f1f5f9;
   display: flex;
@@ -1175,7 +1175,7 @@
   gap: 12px;
 }
 
-.lume-modal-header-icon {
+[data-admin-tab="bookings"] .lume-modal-header-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
@@ -1185,27 +1185,27 @@
   flex-shrink: 0;
 }
 
-.lume-modal-header-icon.wine {
+[data-admin-tab="bookings"] .lume-modal-header-icon.wine {
   background: #fff1f2;
   color: #881337;
 }
 
-.lume-modal-header-icon.blue {
+[data-admin-tab="bookings"] .lume-modal-header-icon.blue {
   background: #eff6ff;
   color: #2563eb;
 }
 
-.lume-modal-header-icon.red {
+[data-admin-tab="bookings"] .lume-modal-header-icon.red {
   background: #fef2f2;
   color: #dc2626;
 }
 
-.lume-modal-header-icon.green {
+[data-admin-tab="bookings"] .lume-modal-header-icon.green {
   background: #ecfdf5;
   color: #059669;
 }
 
-.lume-modal-title {
+[data-admin-tab="bookings"] .lume-modal-title {
   margin: 0;
   font-size: 17px;
   font-weight: 700;
@@ -1219,7 +1219,7 @@
   color: #64748b;
 }
 
-.lume-modal-close-btn {
+[data-admin-tab="bookings"] .lume-modal-close-btn {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1233,13 +1233,13 @@
   transition: all 0.15s;
 }
 
-.lume-modal-close-btn:hover {
+[data-admin-tab="bookings"] .lume-modal-close-btn:hover {
   background: #f1f5f9;
   color: #0f172a;
 }
 
 /* Modal Body */
-.lume-modal-body {
+[data-admin-tab="bookings"] .lume-modal-body {
   padding: 20px 24px;
   overflow-y: auto;
   display: flex;
@@ -1249,17 +1249,17 @@
   scrollbar-color: #cbd5e1 #f8fafc;
 }
 
-.lume-modal-body::-webkit-scrollbar {
+[data-admin-tab="bookings"] .lume-modal-body::-webkit-scrollbar {
   width: 6px;
 }
 
-.lume-modal-body::-webkit-scrollbar-thumb {
+[data-admin-tab="bookings"] .lume-modal-body::-webkit-scrollbar-thumb {
   background-color: #cbd5e1;
   border-radius: 4px;
 }
 
 /* Modal Footer */
-.lume-modal-footer {
+[data-admin-tab="bookings"] .lume-modal-footer {
   padding: 14px 24px;
   border-top: 1px solid #f1f5f9;
   display: flex;
@@ -1270,7 +1270,7 @@
 }
 
 /* Buttons in Modals */
-.lume-btn-ghost {
+[data-admin-tab="bookings"] .lume-btn-ghost {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1282,12 +1282,12 @@
   transition: all 0.15s;
 }
 
-.lume-btn-ghost:hover {
+[data-admin-tab="bookings"] .lume-btn-ghost:hover {
   background: #f8fafc;
   color: #0f172a;
 }
 
-.lume-btn-primary {
+[data-admin-tab="bookings"] .lume-btn-primary {
   background: #881337;
   border: 1px solid #881337;
   border-radius: 8px;
@@ -1303,12 +1303,12 @@
   transition: all 0.15s;
 }
 
-.lume-btn-primary:hover {
+[data-admin-tab="bookings"] .lume-btn-primary:hover {
   background: #700f2b;
   border-color: #700f2b;
 }
 
-.lume-btn-primary:active {
+[data-admin-tab="bookings"] .lume-btn-primary:active {
   transform: scale(0.98);
 }
 

@@ -1223,7 +1223,7 @@
 }
 
 /* Modals */
-.lume-modal-backdrop {
+[data-admin-tab="combo-moderation"] .lume-modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.6);
@@ -1235,7 +1235,7 @@
   padding: 20px;
 }
 
-.lume-modal-box {
+[data-admin-tab="combo-moderation"] .lume-modal-box {
   background: #ffffff;
   border-radius: 14px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
@@ -1258,15 +1258,15 @@
   }
 }
 
-.lume-modal-box.size-md {
+[data-admin-tab="combo-moderation"] .lume-modal-box.size-md {
   width: 520px;
 }
 
-.lume-modal-box.size-lg {
+[data-admin-tab="combo-moderation"] .lume-modal-box.size-lg {
   width: 680px;
 }
 
-.lume-modal-header {
+[data-admin-tab="combo-moderation"] .lume-modal-header {
   padding: 18px 20px;
   border-bottom: 1px solid #f1f5f9;
   display: flex;
@@ -1280,7 +1280,7 @@
   gap: 12px;
 }
 
-.lume-modal-header-icon {
+[data-admin-tab="combo-moderation"] .lume-modal-header-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
@@ -1289,22 +1289,22 @@
   justify-content: center;
 }
 
-.lume-modal-header-icon.red {
+[data-admin-tab="combo-moderation"] .lume-modal-header-icon.red {
   background: #fef2f2;
   color: #dc2626;
 }
 
-.lume-modal-header-icon.revision {
+[data-admin-tab="combo-moderation"] .lume-modal-header-icon.revision {
   background: #fff7ed;
   color: #ea580c;
 }
 
-.lume-modal-header-icon.wine {
+[data-admin-tab="combo-moderation"] .lume-modal-header-icon.wine {
   background: #fff1f2;
   color: #881337;
 }
 
-.lume-modal-title {
+[data-admin-tab="combo-moderation"] .lume-modal-title {
   margin: 0;
   font-size: 16px;
   font-weight: 800;
@@ -1317,7 +1317,7 @@
   color: #64748b;
 }
 
-.lume-modal-close-btn {
+[data-admin-tab="combo-moderation"] .lume-modal-close-btn {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1330,7 +1330,7 @@
   cursor: pointer;
 }
 
-.lume-modal-body {
+[data-admin-tab="combo-moderation"] .lume-modal-body {
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -1338,7 +1338,7 @@
   overflow-y: auto;
 }
 
-.lume-modal-footer {
+[data-admin-tab="combo-moderation"] .lume-modal-footer {
   padding: 14px 20px;
   border-top: 1px solid #f1f5f9;
   display: flex;
@@ -1348,7 +1348,7 @@
   background: #fafaf9;
 }
 
-.lume-btn-ghost {
+[data-admin-tab="combo-moderation"] .lume-btn-ghost {
   background: transparent;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1359,7 +1359,7 @@
   cursor: pointer;
 }
 
-.lume-btn-primary {
+[data-admin-tab="combo-moderation"] .lume-btn-primary {
   background: #881337;
   border: 1px solid #881337;
   border-radius: 8px;

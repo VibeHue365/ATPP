@@ -821,7 +821,7 @@
   border: 1px solid #E5E7EB;
 }
 
-.lume-partner-name {
+[data-admin-tab="overview"] .lume-partner-name {
   font-size: 13px;
   font-weight: 600;
   color: #1F2937;

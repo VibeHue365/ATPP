@@ -518,7 +518,7 @@
   max-width: 220px;
 }
 
-.lume-partner-name {
+[data-admin-tab="product-moderation"] .lume-partner-name {
   font-size: 13px;
   font-weight: 600;
   color: #0f172a;

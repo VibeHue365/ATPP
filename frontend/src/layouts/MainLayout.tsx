@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { ROUTES } from '../config/routes';
+import { adminSiteBrowsing } from '../features/auth/utils/adminSiteBrowsing';
 import { LandingHeader } from '../features/landing/components/LandingHeader';
 
 export const MainLayout: React.FC = () => {
@@ -16,7 +17,10 @@ export const MainLayout: React.FC = () => {
     if (isAuthenticated && user) {
       const isAdmin = user.roles?.includes('ADMIN') || user.roles?.includes('admin');
       if (isAdmin) {
-        navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
+        // Admins go back to the dashboard unless they chose "Trở về trang chủ" in the admin sidebar.
+        if (!adminSiteBrowsing.isAllowed()) {
+          navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
+        }
         return;
       }
       if (user.hasCompletedOnboarding === false && location.pathname !== ROUTES.ONBOARDING) {
