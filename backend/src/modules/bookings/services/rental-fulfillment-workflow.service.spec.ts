@@ -53,6 +53,8 @@ describe('RentalFulfillmentWorkflowService', () => {
     const reservationModel = {
       find: jest.fn(() => query([{ inventoryItemId: new Types.ObjectId() }])),
       updateOne: jest.fn(() => ({ exec: async () => ({ modifiedCount: 1 }) })),
+      // the workflow closes the item reservations in one call since 28/11/2026
+      updateMany: jest.fn(() => ({ exec: async () => ({ modifiedCount: 1 }) })),
     };
     const bookingModel = {
       findById: jest.fn(() => query({ ...booking, ...bookingOverride })),
@@ -258,7 +260,9 @@ describe('RentalFulfillmentWorkflowService', () => {
       expect(fulfillment.requestCustomerReturn).toHaveBeenCalled();
     });
 
-    it('settles overdue fees after the shop receives the final returned item', async () => {
+    // Since 28/11/2026 the overdue fee is settled when the shop confirms the returned item has no incident,
+    // not when the item is only handed back.
+    it('settles overdue fees after the shop confirms the returned item has no incident', async () => {
       const overdueDomino = {
         settleIfFullyReturned: jest.fn().mockResolvedValue(true),
       };
@@ -275,7 +279,13 @@ describe('RentalFulfillmentWorkflowService', () => {
         providerUser,
         { fileIds: [] },
       );
+      expect(overdueDomino.settleIfFullyReturned).not.toHaveBeenCalled();
 
+      await service.confirmNoIncident(
+        bookingId.toString(),
+        itemId.toString(),
+        providerUser,
+      );
       expect(overdueDomino.settleIfFullyReturned).toHaveBeenCalledWith(
         bookingId.toString(),
       );

@@ -15,8 +15,15 @@ describe('findAdminOverdueRentals', () => {
 
     const result = await findAdminOverdueRentals({ aggregate } as any, now);
 
+    // Since 28/11/2026 the query also leaves out items that are already returned, completed or cancelled.
     expect(aggregate.mock.calls[0][0]).toEqual(expect.arrayContaining([
-      { $match: { itemType: 'PRODUCT', rentalTo: { $ne: null, $lt: now } } },
+      {
+        $match: {
+          itemType: 'PRODUCT',
+          rentalTo: { $ne: null, $lt: now },
+          'rentalFulfillment.status': { $nin: ['RETURNED', 'COMPLETED', 'CANCELLED'] },
+        },
+      },
       { $match: { 'booking.status': { $in: ['PICKED_UP', 'RETURN_PENDING', 'OVERDUE'] } } },
     ]));
     expect(result[0]).toMatchObject({ id: 'item-1', bookingCode: 'BK001', daysOverdue: 5 });
