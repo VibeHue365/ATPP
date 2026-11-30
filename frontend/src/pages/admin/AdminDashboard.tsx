@@ -31,7 +31,6 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   Settings,
   ShieldCheck,
   Store,
@@ -383,7 +382,6 @@ export default function AdminDashboard() {
     });
   };
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     "group-objects": true,
     "group-operations": true,
@@ -750,22 +748,6 @@ export default function AdminDashboard() {
             {activeTab !== "overview" && activeTab !== "customers" && (
               <h1>{activeDefinition.title}</h1>
             )}
-            <div className="admin-global-search">
-              <Search size={15} color="#9CA3AF" />
-              <input
-                type="text"
-                placeholder={
-                  activeTab === "customers"
-                    ? "Tìm kiếm khách hàng, email, số điện thoại, mã ID..."
-                    : activeTab === "providers"
-                      ? "Tìm kiếm đối tác, cửa hàng, chủ cơ sở, mã #DT..."
-                      : "Tìm kiếm khách hàng, đơn hàng, đối tác, sản phẩm..."
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              <kbd className="admin-search-kbd">⌘ K</kbd>
-            </div>
           </div>
 
           <div className="admin-refactor-header__actions">

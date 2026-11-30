@@ -36,8 +36,9 @@ export const OverviewKpiCard: React.FC<OverviewKpiCardProps> = ({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
     >
+      {/* Icon alone in the top-left corner, label right below it with the full card width,
+          so a long label never runs into the icon. */}
       <div className="lume-kpi-card__top">
-        <span className="lume-kpi-card__label">{label}</span>
         <div
           className="lume-kpi-card__icon-bubble"
           style={{ backgroundColor: iconBg }}
@@ -45,6 +46,7 @@ export const OverviewKpiCard: React.FC<OverviewKpiCardProps> = ({
           <Icon size={18} color={iconColor} />
         </div>
       </div>
+      <span className="lume-kpi-card__label">{label}</span>
 
       <div className="lume-kpi-card__value">{value}</div>
 
@@ -70,7 +72,11 @@ export const OverviewKpiCard: React.FC<OverviewKpiCardProps> = ({
         </div>
       )}
 
-      {hideGrowth && <span className="lume-kpi-card__trend-desc">{growthDesc}</span>}
+      {hideGrowth && (
+        <span className="lume-kpi-card__trend-desc" style={{ marginTop: 'auto' }}>
+          {growthDesc}
+        </span>
+      )}
 
       {breakdown && (
         <div className="lume-kpi-card__breakdown">{breakdown}</div>

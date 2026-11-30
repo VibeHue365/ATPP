@@ -180,8 +180,9 @@
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
+  /* Icon, label and value stack from the top in every card; the footer is pinned to the bottom. */
+  justify-content: flex-start;
+  gap: 10px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   position: relative;
@@ -197,7 +198,7 @@
 .lume-kpi-card__top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 .lume-kpi-card__label {
@@ -229,6 +230,7 @@
   align-items: center;
   gap: 6px;
   font-size: 11.5px;
+  margin-top: auto;
 }
 
 .lume-kpi-card__trend {
@@ -248,6 +250,9 @@
 }
 
 .lume-kpi-card__trend-desc {
+  /* Own size: cards without a growth line render this outside the footer and used to
+     inherit the larger body text. */
+  font-size: 11.5px;
   color: var(--lume-text-sub);
   white-space: nowrap;
   overflow: hidden;
