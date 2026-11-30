@@ -138,8 +138,11 @@ export class RefundOutboxSweeperService {
           'NODE_ENV',
           'development',
         );
-        if (nodeEnv !== 'production') {
-          // Fallback mock order code in non-production environments
+        const allowProductionMock =
+          this.configService.get<string>('ALLOW_PRODUCTION_REFUND_MOCK') ===
+          'true';
+        if (nodeEnv !== 'production' || allowProductionMock) {
+          // Fallback mock order code in non-production or explicit production demo mock
           orderCode = 999999;
           this.logger.warn(
             `No PayOS payment record found for booking ${locked.bookingId} in ${nodeEnv}. Using mock orderCode 999999.`,

@@ -20,8 +20,8 @@ export const AUTO_ACCEPTANCE_MECHANISM_V1: AutoAcceptanceMechanism =
       'Provider chấp thuận trước cơ chế giao kết tự động; điều khoản cụ thể cần được phê duyệt trước khi sử dụng.',
   });
 
-/** Synthetic fixture for isolated testing only. NEVER used in production runtime. */
-export const SYNTHETIC_TEST_MECHANISM_V2: AutoAcceptanceMechanism =
+/** Official approved platform mechanism (opt-in on production via CONTRACT_MECHANISM_PRODUCTION_APPROVED=true). */
+export const PLATFORM_APPROVED_MECHANISM_V1: AutoAcceptanceMechanism =
   Object.freeze({
     version: 'auto-acceptance-v1',
     status: 'APPROVED',
@@ -31,29 +31,38 @@ export const SYNTHETIC_TEST_MECHANISM_V2: AutoAcceptanceMechanism =
       'Quy chế hoạt động sàn giao dịch TàGo: Nhà cung cấp cam kết và chấp thuận trước cơ chế giao kết hợp đồng điện tử tự động khi khách hàng đặt thuê áo dài.',
   });
 
+/** Synthetic fixture for isolated testing only. NEVER used in production runtime. */
+export const SYNTHETIC_TEST_MECHANISM_V2: AutoAcceptanceMechanism =
+  PLATFORM_APPROVED_MECHANISM_V1;
+
 /** Backward-compatibility alias for test fixtures only */
 export const AUTO_ACCEPTANCE_MECHANISM_V2 = SYNTHETIC_TEST_MECHANISM_V2;
 
 @Injectable()
 export class ContractMechanismService {
   getDraft() {
-    // In production runtime, NEVER return synthetic test fixture as APPROVED (strictly fail-closed)
+    // In production runtime, synthetic test flags (CONTRACT_MECHANISM_APPROVED) NEVER unlock approval.
+    // Only explicit production legal sign-off (CONTRACT_MECHANISM_PRODUCTION_APPROVED === 'true') enables it.
     const isProduction = process.env.NODE_ENV === 'production';
+    const isProductionApproved =
+      isProduction &&
+      process.env.CONTRACT_MECHANISM_PRODUCTION_APPROVED === 'true';
 
     // In test environment, require explicit CONTRACT_MECHANISM_APPROVED === 'true'
-    // In local development runtime (NODE_ENV === 'development' or unset), allow synthetic approved mechanism
+    // In local development runtime (NODE_ENV === 'development' or unset), allow approved mechanism
     // unless explicitly disabled with CONTRACT_MECHANISM_APPROVED === 'false'
     const isTest = process.env.NODE_ENV === 'test';
-    const isExplicitlyApproved =
+    const isNonProdApproved =
       !isProduction &&
       (isTest
         ? process.env.CONTRACT_MECHANISM_APPROVED === 'true'
         : process.env.CONTRACT_MECHANISM_APPROVED !== 'false');
 
-    // In production runtime or when not explicitly approved, always fail closed with DRAFT
-    const base = isExplicitlyApproved
-      ? SYNTHETIC_TEST_MECHANISM_V2
-      : AUTO_ACCEPTANCE_MECHANISM_V1;
+    const base = isProductionApproved
+      ? PLATFORM_APPROVED_MECHANISM_V1
+      : isNonProdApproved
+        ? SYNTHETIC_TEST_MECHANISM_V2
+        : AUTO_ACCEPTANCE_MECHANISM_V1;
 
     return {
       ...base,

@@ -39,4 +39,19 @@ describe('UC-51 Refund - payOS production safeguards (HuyLDN)', () => {
     );
     expect(global.fetch).not.toHaveBeenCalled();
   });
+
+  it('allows refund mock in production only when ALLOW_PRODUCTION_REFUND_MOCK=true is explicitly set', async () => {
+    global.fetch = jest.fn();
+
+    const res = await service({
+      NODE_ENV: 'production',
+      PAYOS_REFUND_MOCK: 'true',
+      ALLOW_PRODUCTION_REFUND_MOCK: 'true',
+    }).refundPayment(103, 150000);
+
+    expect(res.status).toBe('REFUNDED_MOCK');
+    expect(res.orderCode).toBe(103);
+    expect(res.amount).toBe(150000);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });

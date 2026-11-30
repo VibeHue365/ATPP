@@ -895,6 +895,7 @@ describe('Codex P0 Findings Verification & Regression Suite', () => {
     beforeEach(() => {
       process.env = { ...originalEnv };
       delete process.env.CONTRACT_MECHANISM_APPROVED;
+      delete process.env.CONTRACT_MECHANISM_PRODUCTION_APPROVED;
     });
 
     afterAll(() => {
@@ -952,6 +953,17 @@ describe('Codex P0 Findings Verification & Regression Suite', () => {
       expect(() => service.getApproved()).toThrow(
         new UnprocessableEntityException('CONTRACT_MECHANISM_NOT_APPROVED'),
       );
+    });
+
+    it('MECH-05: Explicit production legal sign-off flag unlocks approved mechanism in production', () => {
+      process.env.NODE_ENV = 'production';
+      process.env.CONTRACT_MECHANISM_PRODUCTION_APPROVED = 'true';
+      const service = new ContractMechanismService();
+
+      const approved = service.getApproved();
+      expect(approved.status).toBe('APPROVED');
+      expect(approved.approvedAt).toBeDefined();
+      expect(approved.version).toBe('auto-acceptance-v1');
     });
   });
 
