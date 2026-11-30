@@ -42,13 +42,15 @@ export class PayOSRefundService {
     amount: number,
   ): Promise<PayOSRefundResult> {
     const nodeEnv = this.configService.get<string>('NODE_ENV', 'development');
+    const allowProductionMock =
+      this.configService.get<string>('ALLOW_PRODUCTION_REFUND_MOCK') === 'true';
     const isMock =
       this.configService.get<string>('PAYOS_REFUND_MOCK') === 'true' ||
       ((!this.payOSClientId || this.payOSClientId.includes('your_')) &&
         nodeEnv !== 'production');
 
     if (isMock) {
-      if (nodeEnv === 'production') {
+      if (nodeEnv === 'production' && !allowProductionMock) {
         throw new Error(
           'Không được bật PAYOS_REFUND_MOCK ở môi trường production',
         );

@@ -14,7 +14,7 @@
 | **Tên miền API & Socket.IO** | `https://api.tagohue.app` *(chưa trỏ DNS — sẽ trỏ record `A` ngay khi có IP tĩnh của Server)* |
 | **DNS Provider** | **Cloudflare** (`serena.ns.cloudflare.com`, `tate.ns.cloudflare.com`) — **ĐÃ KẾT NỐI XONG** |
 | **Web Frontend Hosting** | **Vercel** — **ĐÃ DEPLOY LIVE** từ nhánh `deploy/production`, Root Directory = `frontend`, đã gắn `https://tagohue.app` (CNAME `DNS only` mây xám) |
-| **Biến môi trường đang cấu hình trên Vercel** | `VITE_API_BASE_URL=https://api.tagohue.app`, `VITE_SOCKET_URL=https://api.tagohue.app`, `VITE_CONTRACTS_V2_ENABLED=true`, `VITE_CONTRACTS_TIERED_ENABLED=false` |
+| **Biến môi trường đang cấu hình trên Vercel** | `VITE_API_BASE_URL=https://api.tagohue.app`, `VITE_SOCKET_URL=https://api.tagohue.app`, `VITE_CONTRACTS_V2_ENABLED=true`, `VITE_CONTRACTS_TIERED_ENABLED=true` |
 | **Google OAuth (Web)** | **ĐÃ TẠO & PUBLISH (`In production`)** trên Google Auth Platform:<br>• Origins: `https://tagohue.app`, `https://www.tagohue.app`<br>• Redirect URI: `https://api.tagohue.app/auth/google/callback`<br>• Client ID & Secret lưu riêng (xin trực tiếp từ Huy qua tin nhắn riêng, KHÔNG đưa lên Git) |
 | **Public Media (Cloudinary)** | **ĐÃ CÓ SẴN KEY** (lấy từ `backend/.env` local của nhóm) |
 | **Email SMTP & Gemini API Key** | **ĐÃ CÓ SẴN KEY** (lấy từ `backend/.env` và `ai-service/.env` local của nhóm) |
@@ -40,14 +40,14 @@ Người dùng (Web / Mobile APK)
 ```
 
 ### 8 Ràng buộc Kỹ thuật CỐT LÕI (Agent & Dev tuyệt đối tuân thủ)
-1. **KHÔNG dùng PaaS có chế độ ngủ (Render Free, Railway Free, Serverless):** Hệ thống có Socket.IO stateful, 13 NestJS `@Cron` job chạy 24/7 và AI service PyTorch/CLIP (~2–3 GB RAM). Bắt buộc dùng **Linux VPS/VM chạy 24/7**.
-2. **CHỈ chạy đúng 1 container `backend`:** `backend/src/modules/chat/chat.gateway.ts` lưu `activeConnections` in-memory và có 13 cron job (`bookings-scheduler.service.ts`, `rental-evidence-cleanup.service.ts`). Scale >1 replica sẽ bị nhân đôi cron và lỗi routing WebSocket.
+1. **KHÔNG dùng PaaS có chế độ ngủ (Render Free, Railway Free, Serverless):** Hệ thống có Socket.IO stateful, 22 NestJS `@Cron` job chạy 24/7 và AI service PyTorch/CLIP (~1–3 GB RAM). Bắt buộc dùng **Linux VPS/VM chạy 24/7**.
+2. **CHỈ chạy đúng 1 container `backend`:** `backend/src/modules/chat/chat.gateway.ts` lưu `activeConnections` in-memory và có 22 cron job (`bookings-scheduler.service.ts`, `rental-evidence-cleanup.service.ts`, OCR outbox/recovery, ...). Scale >1 replica sẽ bị nhân đôi cron và lỗi routing WebSocket.
 3. **MongoDB BẮT BUỘC chạy Replica Set `rs0`:** Các service booking dùng MongoDB multi-document transaction (`startSession()`). Các file `deploy/docker-compose.*.yml` đã cấu hình sẵn `mongo-init-rs` tự khởi tạo `rs0` và `deploy/init-core.sh` tự sinh `deploy/secrets/mongo-keyfile` (`chmod 400`, `chown 999:999`).
 4. **Múi giờ `TZ=Asia/Ho_Chi_Minh`:** Bắt buộc áp dụng cho toàn bộ container (và đã cài `tzdata` trong `backend/Dockerfile`) để cron quá hạn/Domino và giờ check-in/check-out khớp giờ Việt Nam.
 5. **Runtime assets của Backend:** `backend/Dockerfile` sử dụng `node:22-slim` (glibc cho `sharp`), **đã copy `assets/fonts/NotoSans-*.ttf`** cho xuất PDF hợp đồng tiếng Việt, chạy non-root `node` và healthcheck tại `GET /health` (`@SkipThrottle()`).
 6. **Đồng bộ cờ tính năng giữa Backend & Vercel Frontend:**
-   - Hiện trên Vercel đã bật `VITE_CONTRACTS_V2_ENABLED=true`, `VITE_CONTRACTS_TIERED_ENABLED=false`.
-   - Do đó trong `backend/.env` phải đặt khớp `CONTRACTS_V2_ENABLED=true`, `CONTRACTS_TIERED_ENABLED=false`, `PRIVATE_STORAGE_PROVIDER=minio`, `MINIO_OCR_TEMP_BUCKET=ocr-temp-files`, `SERVE_LEGACY_UPLOADS=false`.
+   - Hiện trên Vercel đã bật `VITE_CONTRACTS_V2_ENABLED=true`, `VITE_CONTRACTS_TIERED_ENABLED=true`.
+   - Do đó trong `backend/.env` phải đặt khớp `CONTRACTS_V2_ENABLED=true`, `CONTRACTS_TIERED_ENABLED=true`, `PLATFORM_RISK_RULES_APPROVED=true`, `CONTRACT_MECHANISM_PRODUCTION_APPROVED=true`, `ALLOW_PRODUCTION_REFUND_MOCK=true`, `PRIVATE_STORAGE_PROVIDER=minio`, `MINIO_OCR_TEMP_BUCKET=ocr-temp-files`, `SERVE_LEGACY_UPLOADS=false`.
 7. **Cloudflare DNS & SSL cho `api.tagohue.app`:**
    - Lúc trỏ DNS lần đầu **BẮT BUỘC để Proxy status = `DNS only` (Mây xám)** để Caddy tự cấp chứng chỉ Let's Encrypt HTTPS thành công.
    - Có thể giữ luôn Mây xám (tối ưu độ trễ cho Socket.IO). Nếu sau này muốn bật Mây cam thì **BẮT BUỘC đặt Cloudflare SSL/TLS = `Full (strict)`** — **TUYỆT ĐỐI KHÔNG chọn `Flexible`** (sẽ gây lỗi `ERR_TOO_MANY_REDIRECTS`).
@@ -71,8 +71,8 @@ Người dùng (Web / Mobile APK)
 ### Bộ file hạ tầng trong repo
 - `backend/Dockerfile` & `backend/.dockerignore` — Multi-stage Node 22 slim, cache layer rebuild ~30s.
 - `ai-service/Dockerfile` & `ocr-service/Dockerfile` — Bake sẵn `intfloat/multilingual-e5-small`, `clip-ViT-B-32` và `tesseract-ocr-vie`.
-- `deploy/Caddyfile` — Reverse proxy HTTPS + WebSocket/Socket.IO, upload `25MB`, timeout `120s`.
-- `deploy/.env.core.example` — Mẫu biến hạ tầng (`API_DOMAIN=api.tagohue.app`, MongoDB, MinIO).
+- `deploy/Caddyfile` — Reverse proxy HTTPS + WebSocket/Socket.IO, upload `50MB`, timeout `120s`.
+- `deploy/.env.core.example` — Mẫu biến hạ tầng (`API_DOMAIN=api.tagohue.app`, MongoDB, MinIO `cgr.dev/chainguard/minio:latest`).
 - `deploy/docker-compose.all-in-one.yml` & `deploy/update-all.sh` — **Cho mô hình 1 VPS duy nhất (8 GB+ RAM)**.
 - `deploy/docker-compose.core.yml`, `deploy/docker-compose.ai.yml`, `deploy/update-core.sh`, `deploy/update-ai.sh` — **Cho mô hình 2 VM tách biệt**.
 - `deploy/init-core.sh` — Sinh `deploy/secrets/mongo-keyfile` (`400`, `999:999`) một lần duy nhất.
@@ -218,14 +218,15 @@ BACKEND_URL=https://api.tagohue.app
 BODY_LIMIT=10mb
 POLICY_ACTIVATION_MODE=COMPENSATION
 
-# Rate limit cao cho Wi-Fi chung / buoi bao ve do an
-THROTTLE_DEFAULT_LIMIT=600
-THROTTLE_AUTH_LIMIT=300
+# Rate limit cao cho Wi-Fi chung / buoi bao ve do an (50-100 nguoi cung 1 IP)
+THROTTLE_DEFAULT_LIMIT=5000
+THROTTLE_AUTH_LIMIT=2000
+ENABLE_SWAGGER=false
 
 JWT_SECRET=<OPENSSL_RAND_HEX_32_SO_1>
 IDENTITY_FINGERPRINT_SECRET=<OPENSSL_RAND_HEX_32_SO_2>
 IDENTITY_FINGERPRINT_KEY_ID=v1
-BCRYPT_SALT_ROUNDS=12
+BCRYPT_SALT_ROUNDS=10
 
 GOOGLE_CLIENT_ID=<GOOGLE_WEB_CLIENT_ID>
 GOOGLE_ANDROID_CLIENT_ID=<GOOGLE_ANDROID_CLIENT_ID>
@@ -272,10 +273,13 @@ AUTH_EMAIL_QUEUE_ENABLED=false
 
 ENABLE_PAYMENT_SIMULATOR=true
 PAYOS_REFUND_MOCK=true
+ALLOW_PRODUCTION_REFUND_MOCK=true
 ALLOW_EARLY_RENTAL_PICKUP=true
 ALLOW_OVERDUE_SIMULATION=false
 CONTRACTS_V2_ENABLED=true
-CONTRACTS_TIERED_ENABLED=false
+CONTRACTS_TIERED_ENABLED=true
+PLATFORM_RISK_RULES_APPROVED=true
+CONTRACT_MECHANISM_PRODUCTION_APPROVED=true
 ```
 
 ### 5.3. `ai-service/.env`

@@ -34,6 +34,10 @@ import { LoginProvider, LoginStatus } from '../schemas/login-history.schema';
 import { SecurityEventType } from '../schemas/security-event.schema';
 import { SecurityLogService } from './security-log.service';
 import { RateLimitService } from './rate-limit.service';
+import {
+  resolveAuthIpRateLimit,
+  resolveBcryptSaltRounds,
+} from '../utils/auth-runtime-config.util';
 
 @Injectable()
 export class OAuthService {
@@ -58,7 +62,10 @@ export class OAuthService {
   ): Promise<string> {
     const stateId = new Types.ObjectId();
     const state = `${stateId.toString()}.${randomBytes(48).toString('hex')}`;
-    const stateHash = await bcrypt.hash(state, 12);
+    const stateHash = await bcrypt.hash(
+      state,
+      resolveBcryptSaltRounds(this.configService),
+    );
 
     await this.authRepository.createOAuthState({
       _id: stateId,
@@ -118,7 +125,11 @@ export class OAuthService {
   ): Promise<AuthSession> {
     await this.rateLimitService.assertRateLimit(
       `auth:google:mobile:ip:${this.rateLimitService.ipKey(context.ipAddress)}`,
-      15,
+      resolveAuthIpRateLimit(
+        this.configService,
+        15,
+        'AUTH_GOOGLE_MOBILE_IP_LIMIT',
+      ),
       5 * 60,
     );
 
@@ -167,7 +178,11 @@ export class OAuthService {
   ): Promise<AuthSession> {
     await this.rateLimitService.assertRateLimit(
       `auth:oauth-exchange:ip:${this.rateLimitService.ipKey(context.ipAddress)}`,
-      10,
+      resolveAuthIpRateLimit(
+        this.configService,
+        10,
+        'AUTH_OAUTH_EXCHANGE_IP_LIMIT',
+      ),
       5 * 60,
     );
     const { tokenId } = this.tokenService.parseOAuthCode(dto.code);
@@ -336,7 +351,10 @@ export class OAuthService {
   ): Promise<string> {
     const tokenId = new Types.ObjectId();
     const code = `${tokenId.toString()}.${randomBytes(48).toString('hex')}`;
-    const codeHash = await bcrypt.hash(code, 12);
+    const codeHash = await bcrypt.hash(
+      code,
+      resolveBcryptSaltRounds(this.configService),
+    );
 
     await this.authRepository.createVerificationToken({
       _id: tokenId,

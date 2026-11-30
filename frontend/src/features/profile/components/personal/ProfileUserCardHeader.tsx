@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Camera } from 'lucide-react';
+import { Camera, User } from 'lucide-react';
 import { useAuth } from '../../../auth/hooks/useAuth';
 import { useToast } from '../../../../components/feedback/Toast';
 import { API_BASE_URL } from '../../../../config/env';
@@ -18,19 +18,29 @@ export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = React.useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = React.useState<string | null>(null);
 
   const getAvatarUrl = () => {
-    if (user?.avatar) {
-      if (user.avatar.startsWith('http')) return user.avatar;
+    const rawAvatar = user?.avatar?.trim();
+    if (rawAvatar) {
+      if (
+        rawAvatar.startsWith('http://') ||
+        rawAvatar.startsWith('https://') ||
+        rawAvatar.startsWith('data:') ||
+        rawAvatar.startsWith('blob:')
+      ) {
+        return rawAvatar;
+      }
       const filename =
-        user.avatar.includes('/') || user.avatar.includes('\\')
-          ? user.avatar.split(/[/\\]/).pop()
-          : user.avatar;
-      return `${API_BASE_URL}/uploads/avatars/${filename}`;
+        rawAvatar.includes('/') || rawAvatar.includes('\\')
+          ? rawAvatar.split(/[/\\]/).pop()
+          : rawAvatar;
+      return filename ? `${API_BASE_URL}/uploads/avatars/${filename}` : '';
     }
     return '';
   };
   const avatarUrl = getAvatarUrl();
+  const hasVisibleAvatar = Boolean(avatarUrl) && failedAvatarUrl !== avatarUrl;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -74,21 +84,28 @@ export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
       <div className="lume-personal-user-top-row">
         <div className="lume-personal-user-meta">
           <div className="lume-personal-avatar-wrapper">
-            {avatarUrl ? (
+            {hasVisibleAvatar ? (
               <img
                 src={avatarUrl}
                 alt={user?.fullName || 'Avatar'}
                 className="lume-personal-avatar-img"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
+                referrerPolicy="no-referrer"
+                onError={() => setFailedAvatarUrl(avatarUrl)}
               />
             ) : (
               <div
                 className="lume-personal-avatar-img"
-                style={{ backgroundColor: '#EAE4DA' }}
+                style={{
+                  backgroundColor: '#EAE6E1',
+                  color: '#8C827A',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
                 aria-hidden="true"
-              />
+              >
+                <User size={32} strokeWidth={1.8} />
+              </div>
             )}
             <button
               type="button"

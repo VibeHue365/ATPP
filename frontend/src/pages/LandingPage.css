@@ -1508,6 +1508,23 @@
   box-shadow: 0 2px 8px rgba(41, 35, 36, .14);
 }
 
+.lume-header .lume-account__avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: #EAE6E1;
+  color: #8C827A;
+}
+
+.lume-header .lume-account__avatar-fallback--lg {
+  width: 42px;
+  height: 42px;
+}
+
 .lume-header .lume-account__menu {
   position: absolute;
   top: calc(100% + 12px);

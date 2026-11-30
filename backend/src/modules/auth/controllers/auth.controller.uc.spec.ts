@@ -124,6 +124,46 @@ describe('AuthController direct use-case contracts', () => {
     );
   });
 
+  it('UC-02 allows trusted mobile deep-link redirect_uri with CSP nonce', async () => {
+    const { controller, service } = create();
+    service.handleGoogleLogin.mockResolvedValue({ code: 'mobile-code' });
+    const response = {
+      setHeader: jest.fn(),
+      send: jest.fn(),
+    } as any;
+    await controller.googleCallback(
+      {
+        ...request,
+        oauthStateDoc: { redirectUri: 'tago://oauth/callback' },
+        user: { googleId: 'g-1', email: 'user@example.com' } as any,
+      } as any,
+      response,
+    );
+    expect(response.setHeader).toHaveBeenCalledWith(
+      'Content-Security-Policy',
+      expect.stringContaining("script-src 'nonce-"),
+    );
+    expect(response.send).toHaveBeenCalledWith(
+      expect.stringContaining('tago://oauth/callback?code=mobile-code'),
+    );
+  });
+
+  it('UC-02 rejects untrusted external OAuth redirect_uri (SEC-02)', async () => {
+    const { controller, service } = create();
+    const response = { redirect: jest.fn(), send: jest.fn() } as any;
+    await expect(
+      controller.googleCallback(
+        {
+          ...request,
+          oauthStateDoc: { redirectUri: 'https://evil.example/steal' },
+          user: { googleId: 'g-1', email: 'user@example.com' } as any,
+        } as any,
+        response,
+      ),
+    ).rejects.toThrow('Invalid OAuth redirect_uri');
+    expect(service.handleGoogleLogin).not.toHaveBeenCalled();
+  });
+
   it('UC-04 starts forgot-password recovery without exposing account existence', async () => {
     const { controller, service } = create();
     service.forgotPassword.mockResolvedValue({

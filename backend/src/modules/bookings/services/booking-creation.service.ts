@@ -732,8 +732,11 @@ export class BookingCreationService {
               .session(session);
 
             const qty = item.quantity || 1;
+            const allowAutoInventory =
+              process.env.NODE_ENV === 'development' ||
+              process.env.ALLOW_DEMO_INVENTORY_AUTO_CREATE === 'true';
             if (inventoryItems.length < qty) {
-              if (process.env.NODE_ENV === 'development' && qty <= 10) {
+              if (allowAutoInventory && qty <= 10) {
                 const needed = qty - inventoryItems.length;
                 for (let k = 0; k < needed; k++) {
                   const sku =
@@ -1675,8 +1678,11 @@ export class BookingCreationService {
         })
         .session(session);
 
+      const allowAutoInventory =
+        process.env.NODE_ENV === 'development' ||
+        process.env.ALLOW_DEMO_INVENTORY_AUTO_CREATE === 'true';
       if (inventoryItems.length < quantity) {
-        if (process.env.NODE_ENV === 'development' && quantity <= 10) {
+        if (allowAutoInventory && quantity <= 10) {
           const needed = quantity - inventoryItems.length;
           for (let k = 0; k < needed; k++) {
             const sku =

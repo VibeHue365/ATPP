@@ -21,7 +21,7 @@ services:
       - --keyFile
       - /etc/mongo-keyfile
       - --wiredTigerCacheSizeGB
-      - "1.0"
+      - "0.75"
     environment:
       TZ: Asia/Ho_Chi_Minh
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?MONGO_ROOT_USER is required in deploy/.env.core}
@@ -30,7 +30,7 @@ services:
     volumes:
       - mongodb_data:/data/db
       - ./secrets/mongo-keyfile:/etc/mongo-keyfile:ro
-    mem_limit: 1792m
+    mem_limit: 1280m
     healthcheck:
       test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep -q 1"]
       interval: 10s
@@ -103,14 +103,14 @@ services:
       - --appendonly
       - "yes"
       - --maxmemory
-      - 256mb
+      - 192mb
       - --maxmemory-policy
       - allkeys-lru
     environment:
       TZ: Asia/Ho_Chi_Minh
     volumes:
       - redis_data:/data
-    mem_limit: 384m
+    mem_limit: 256m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -121,7 +121,7 @@ services:
       - tago-net
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: tago-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -131,12 +131,7 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required in deploy/.env.core}
     volumes:
       - minio_data:/data
-    mem_limit: 512m
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    mem_limit: 384m
     logging: *default-logging
     networks:
       - tago-net
@@ -156,7 +151,7 @@ services:
         condition: service_healthy
       mongo-init-rs:
         condition: service_completed_successfully
-    mem_limit: 3072m
+    mem_limit: 2560m
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)"]
       interval: 20s
@@ -178,7 +173,7 @@ services:
       TESSERACT_LANG: ${TESSERACT_LANG:-vie+eng}
       TESSERACT_PSM: ${TESSERACT_PSM:-6}
       OCR_TIMEOUT_SECONDS: ${OCR_TIMEOUT_SECONDS:-30}
-    mem_limit: 1024m
+    mem_limit: 768m
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)"]
       interval: 15s
@@ -189,7 +184,7 @@ services:
     networks:
       - tago-net
 
-  # QUAN TRONG: Giu dung 1 container backend duy nhat (Socket.IO activeConnections in-memory + 13 @Cron job)
+  # QUAN TRONG: Giu dung 1 container backend duy nhat (Socket.IO activeConnections in-memory + 22 @Cron job)
   backend:
     build:
       context: ../backend
@@ -201,7 +196,8 @@ services:
     environment:
       NODE_ENV: production
       TZ: Asia/Ho_Chi_Minh
-      NODE_OPTIONS: --max-old-space-size=1536
+      UV_THREADPOOL_SIZE: "16"
+      NODE_OPTIONS: --max-old-space-size=1280
     volumes:
       - backend_uploads:/app/uploads
     depends_on:
@@ -212,8 +208,8 @@ services:
       redis:
         condition: service_healthy
       minio:
-        condition: service_healthy
-    mem_limit: 2048m
+        condition: service_started
+    mem_limit: 1792m
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
       interval: 15s
@@ -242,7 +238,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    mem_limit: 256m
+    mem_limit: 192m
     logging: *default-logging
     networks:
       - tago-net

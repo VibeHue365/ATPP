@@ -123,7 +123,7 @@ services:
   # MinIO chi chay noi bo de luu tru rieng tu (KYC, CCCD ma hoa, hop dong PDF).
   # Backend stream file qua API co xac thuc -> khong expose port ra internet.
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: tago-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -134,17 +134,12 @@ services:
     volumes:
       - minio_data:/data
     mem_limit: 768m
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     logging: *default-logging
     networks:
       - tago-core
 
   # QUAN TRONG: Giu dung 1 container backend duy nhat vi Socket.IO activeConnections
-  # dang luu in-memory va co 13 NestJS @Cron job chay dinh ky.
+  # dang luu in-memory va co 22 NestJS @Cron job chay dinh ky.
   backend:
     build:
       context: ../backend
@@ -156,6 +151,7 @@ services:
     environment:
       NODE_ENV: production
       TZ: Asia/Ho_Chi_Minh
+      UV_THREADPOOL_SIZE: "16"
       NODE_OPTIONS: --max-old-space-size=2048
     volumes:
       - backend_uploads:/app/uploads
@@ -167,7 +163,7 @@ services:
       redis:
         condition: service_healthy
       minio:
-        condition: service_healthy
+        condition: service_started
     mem_limit: 2560m
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]

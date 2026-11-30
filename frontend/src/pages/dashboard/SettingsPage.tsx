@@ -115,12 +115,20 @@ export const SettingsPage: React.FC = () => {
   }, [user]);
 
   const getAvatarUrl = () => {
-    if (user?.avatar) {
-      if (user.avatar.startsWith('http')) return user.avatar;
-      const filename = user.avatar.includes('/') || user.avatar.includes('\\') 
-        ? user.avatar.split(/[/\\]/).pop() 
-        : user.avatar;
-      return `${API_BASE_URL}/uploads/avatars/${filename}`;
+    const rawAvatar = user?.avatar?.trim();
+    if (rawAvatar) {
+      if (
+        rawAvatar.startsWith('http://') ||
+        rawAvatar.startsWith('https://') ||
+        rawAvatar.startsWith('data:') ||
+        rawAvatar.startsWith('blob:')
+      ) {
+        return rawAvatar;
+      }
+      const filename = rawAvatar.includes('/') || rawAvatar.includes('\\')
+        ? rawAvatar.split(/[/\\]/).pop()
+        : rawAvatar;
+      return filename ? `${API_BASE_URL}/uploads/avatars/${filename}` : '';
     }
     return '';
   };
@@ -277,14 +285,23 @@ export const SettingsPage: React.FC = () => {
                         src={getAvatarUrl()}
                         alt={user?.fullName}
                         className="vh-settings-avatar-img-square"
+                        referrerPolicy="no-referrer"
                         onError={() => setFailedAvatarUrl(getAvatarUrl())}
                       />
                     ) : (
                       <div
                         className="vh-settings-avatar-img-square"
-                        style={{ backgroundColor: '#F3F4F6' }}
+                        style={{
+                          backgroundColor: '#EAE6E1',
+                          color: '#8C827A',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
                         aria-hidden="true"
-                      />
+                      >
+                        <User size={36} strokeWidth={1.8} />
+                      </div>
                     )}
                     {isUploading && (
                       <div className="vh-settings-avatar-uploading-spinner">
