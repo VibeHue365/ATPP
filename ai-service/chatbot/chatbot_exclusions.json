@@ -1,0 +1,13 @@
+{
+  "excluded_provider_ids": [
+    "6a5dd0cf48a10617899bf1d6",
+    "6a5e771b06f275767e19460f",
+    "6a5f189fde492362358433a6"
+  ],
+  "excluded_product_ids": [
+    "6b083cd9f76674eff0e00983",
+    "6ac35c00acbaf220d7c00ee1",
+    "6b081e0b2091da7c0843c33c",
+    "6b081e0b2091da7c0843c343"
+  ]
+}
