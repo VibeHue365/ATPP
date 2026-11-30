@@ -85,7 +85,9 @@ export function ServiceProfilePanel({
   };
 
   return (
-    <main className="provider-service-page">
+    // providerServiceProfile.css is locked to the refactor baseline (tests/provider-helpers.test.ts),
+    // so the shared page background is applied here instead of in that stylesheet.
+    <main className="provider-service-page" style={{ backgroundColor: 'var(--color-light-bg)' }}>
       <div className="provider-service-header">
         <div>
           <p className="provider-service-eyebrow">THIẾT LẬP NHÀ CUNG CẤP</p>

@@ -45,7 +45,7 @@
   flex-direction: column;
   gap: 20px;
   padding: 32px;
-  background-color: var(--ord-bg-page);
+  background-color: var(--color-light-bg);
   flex: 1 0 auto;
   box-sizing: border-box;
 }
