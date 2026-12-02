@@ -1,9 +1,24 @@
 /**
  * Service kết nối AI Server cho tính năng Thử Đồ Áo Dài 2D (Fashn-VTON)
+ * Mặc định đi qua Backend NestJS proxy (/ai/tryon-2d) để giữ HF_TOKEN bí mật và yêu cầu đăng nhập.
  */
+import { API_BASE_URL } from '../config/env';
+import { tokenStorage } from './tokenStorage';
 
-const DEFAULT_API_URL = 'https://kianalover-tago-tryon-api.hf.space';
 const STORAGE_KEY = 'atpp_tryon_2d_api_url';
+
+function getDefaultProxyUrl(): string {
+  return `${API_BASE_URL.replace(/\/+$/, '')}/ai/tryon-2d`;
+}
+
+function isBackendProxyUrl(url: string): boolean {
+  return url.replace(/\/+$/, '').endsWith('/ai/tryon-2d');
+}
+
+function getAuthHeaders(): Record<string, string> {
+  const token = tokenStorage.getAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export interface TryOn2DParams {
   personFile: File | Blob;
@@ -24,11 +39,16 @@ export const virtualTryOn2DService = {
     if (envUrl && envUrl.trim()) return envUrl.trim().replace(/\/+$/, '').replace(/\/health$/, '');
 
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && saved.trim() && !saved.includes('trycloudflare.com')) {
+    if (
+      saved &&
+      saved.trim() &&
+      !saved.includes('trycloudflare.com') &&
+      !saved.includes('hf.space')
+    ) {
       return saved.trim().replace(/\/+$/, '').replace(/\/health$/, '');
     }
-    
-    return DEFAULT_API_URL;
+
+    return getDefaultProxyUrl();
   },
 
   setApiUrl(url: string) {
@@ -78,7 +98,33 @@ export const virtualTryOn2DService = {
 
     const startTime = performance.now();
 
-    // 1. Goi endpoint /api/v1/tryon-2d
+    if (isBackendProxyUrl(apiUrl)) {
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: formData,
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error('Vui lòng đăng nhập để sử dụng tính năng thử đồ AI');
+        }
+        let errorMsg = 'Lỗi máy chủ AI khi ghép ảnh 2D';
+        try {
+          const errJson = await response.json();
+          if (errJson.message) errorMsg = Array.isArray(errJson.message) ? errJson.message[0] : errJson.message;
+          else if (errJson.detail) errorMsg = errJson.detail;
+        } catch (_) {}
+        throw new Error(errorMsg);
+      }
+
+      const imageBlob = await response.blob();
+      const imageUrl = URL.createObjectURL(imageBlob);
+      const timeSeconds = Math.round((performance.now() - startTime) / 100) / 10;
+      return { imageUrl, imageBlob, timeSeconds };
+    }
+
+    // 1. Goi endpoint /api/v1/tryon-2d (standalone server)
     try {
       const response = await fetch(`${apiUrl}/api/v1/tryon-2d`, {
         method: 'POST',
@@ -145,7 +191,11 @@ export const virtualTryOn2DService = {
     try {
       const rawUrl = url ? url.trim() : this.getApiUrl();
       const targetUrl = rawUrl.replace(/\/+$/, '').replace(/\/health$/, '');
-      const res = await fetch(`${targetUrl}/health`, { method: 'GET' });
+      const headers = isBackendProxyUrl(targetUrl) ? getAuthHeaders() : undefined;
+      const res = await fetch(`${targetUrl}/health`, {
+        method: 'GET',
+        ...(headers ? { headers } : {}),
+      });
       if (!res.ok) return { ok: false };
       const data = await res.json();
       return { ok: true, gpu: data.gpu_name || (data.gpu_available ? 'NVIDIA GPU' : 'Active'), mode: data.mode || 'SERVER_ACTIVE' };
