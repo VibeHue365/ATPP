@@ -19,6 +19,7 @@ export const normalizeUserProfile = (response: BackendUserProfileResponse): User
     avatar,
     avatarUrl: avatar,
     isEmailVerified: response.isEmailVerified ?? response.emailVerified ?? false,
+    isPhoneVerified: response.phoneVerified ?? false,
     roles: response.roles,
     status: response.status,
     hasCompletedOnboarding: response.hasCompletedOnboarding,

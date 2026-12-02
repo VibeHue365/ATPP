@@ -225,6 +225,20 @@ describe('Customer profile and wishlist use cases (DaiBLL)', () => {
       expect(usersRepository.updateProfile).not.toHaveBeenCalled();
     });
 
+    it('UT-13 UTCID14 saves an empty phone as no phone without a duplicate check', async () => {
+      const { service, usersRepository } = createService();
+      // Another account already stores an empty phone: that must not block this save.
+      usersRepository.isPhoneUsedByAnotherUser.mockResolvedValue(true);
+
+      await service.updateProfile(userId, { fullName: 'Nguyen Van A', phone: '  ' });
+
+      expect(usersRepository.isPhoneUsedByAnotherUser).not.toHaveBeenCalled();
+      expect(usersRepository.updateProfile).toHaveBeenCalledWith(
+        expect.any(Types.ObjectId),
+        { fullName: 'Nguyen Van A', phone: null, phoneNormalized: null },
+      );
+    });
+
     it('UT-13 UTCID04 rejects an update without any profile field', async () => {
       const { service, usersRepository } = createService();
 

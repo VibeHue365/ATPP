@@ -81,18 +81,26 @@ export class UsersService {
     if (dto.fullName !== undefined) update.fullName = dto.fullName;
     if (dto.phone !== undefined) {
       const phoneNormalized = this.normalizePhone(dto.phone);
-      const phoneUsedByAnotherUser =
-        await this.usersRepository.isPhoneUsedByAnotherUser(
-          phoneNormalized,
-          userObjectId,
-        );
 
-      if (phoneUsedByAnotherUser) {
-        throw new BadRequestException('Phone already exists');
+      if (!phoneNormalized) {
+        // An empty field means "no phone". Store null, not "": "" is a real value for the unique
+        // phone index, so a second account saving an empty phone was rejected as a duplicate.
+        update.phone = null;
+        update.phoneNormalized = null;
+      } else {
+        const phoneUsedByAnotherUser =
+          await this.usersRepository.isPhoneUsedByAnotherUser(
+            phoneNormalized,
+            userObjectId,
+          );
+
+        if (phoneUsedByAnotherUser) {
+          throw new BadRequestException('Phone already exists');
+        }
+
+        update.phone = dto.phone.trim();
+        update.phoneNormalized = phoneNormalized;
       }
-
-      update.phone = dto.phone;
-      update.phoneNormalized = phoneNormalized;
     }
     if (dto.gender !== undefined) update.gender = dto.gender;
     if (dto.dateOfBirth !== undefined)
