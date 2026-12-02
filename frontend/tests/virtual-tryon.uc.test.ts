@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { virtualTryOn2DService } from '../src/services/virtualTryOn2DService';
 
-// default AI server since the code of 18/11/2026 (Hugging Face space instead of a temporary Cloudflare tunnel)
-const DEFAULT_URL = 'https://kianalover-tago-tryon-api.hf.space';
+// Default AI endpoint routes through the Backend NestJS proxy (/ai/tryon-2d)
+const DEFAULT_URL = 'http://localhost:3000/ai/tryon-2d';
 const person = new Blob(['person'], { type: 'image/jpeg' });
 const cloth = new Blob(['cloth'], { type: 'image/jpeg' });
 
@@ -84,7 +84,8 @@ describe('UC-25 Virtual Try-On (DaiBLL)', () => {
     expect(form.get('num_timesteps')).toBe('30');
   });
 
-  it('UT-25 UTCID06 retries the JSON endpoint and decodes the base64 image when the image endpoint fails', async () => {
+  it('UT-25 UTCID06 retries the JSON endpoint and decodes the base64 image when the image endpoint fails on a custom server', async () => {
+    virtualTryOn2DService.setApiUrl('https://tryon.example.com');
     const decoded = new Blob(['decoded']);
     fetchMock
       .mockResolvedValueOnce(fail(502))
@@ -94,11 +95,12 @@ describe('UC-25 Virtual Try-On (DaiBLL)', () => {
     await expect(virtualTryOn2DService.generate2D({ personFile: person, clothFile: cloth })).resolves.toMatchObject({
       imageBlob: decoded,
     });
-    expect(fetchMock.mock.calls[1][0]).toBe(`${DEFAULT_URL}/api/v1/tryon-2d/json`);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://tryon.example.com/api/v1/tryon-2d/json');
     expect(fetchMock.mock.calls[2][0]).toBe('data:image/png;base64,AAAA');
   });
 
-  it('UT-25 UTCID07 falls back to the older 3D server preview when both 2D endpoints fail', async () => {
+  it('UT-25 UTCID07 falls back to the older 3D server preview when both 2D endpoints fail on a custom server', async () => {
+    virtualTryOn2DService.setApiUrl('https://tryon.example.com');
     const preview = new Blob(['preview']);
     fetchMock
       .mockRejectedValueOnce(new Error('network'))
@@ -109,10 +111,11 @@ describe('UC-25 Virtual Try-On (DaiBLL)', () => {
     await expect(virtualTryOn2DService.generate2D({ personFile: person, clothFile: cloth })).resolves.toMatchObject({
       imageBlob: preview,
     });
-    expect(fetchMock.mock.calls[2][0]).toBe(`${DEFAULT_URL}/api/v1/tryon-3d/json`);
+    expect(fetchMock.mock.calls[2][0]).toBe('https://tryon.example.com/api/v1/tryon-3d/json');
   });
 
   it('UT-25 UTCID08 shows the error detail returned by the AI server', async () => {
+    virtualTryOn2DService.setApiUrl('https://tryon.example.com');
     fetchMock
       .mockResolvedValueOnce(fail(500))
       .mockResolvedValueOnce(fail(500))
@@ -124,6 +127,7 @@ describe('UC-25 Virtual Try-On (DaiBLL)', () => {
   });
 
   it('UT-25 UTCID09 shows a general error when the AI server fails without details', async () => {
+    virtualTryOn2DService.setApiUrl('https://tryon.example.com');
     fetchMock.mockResolvedValueOnce(fail()).mockResolvedValueOnce(fail()).mockResolvedValueOnce(fail(503));
 
     await expect(virtualTryOn2DService.generate2D({ personFile: person, clothFile: cloth })).rejects.toThrow(
@@ -132,11 +136,21 @@ describe('UC-25 Virtual Try-On (DaiBLL)', () => {
   });
 
   it('UT-25 UTCID10 reports a missing result image', async () => {
+    virtualTryOn2DService.setApiUrl('https://tryon.example.com');
     fetchMock.mockResolvedValueOnce(fail()).mockResolvedValueOnce(fail()).mockResolvedValueOnce(ok({}));
 
     await expect(virtualTryOn2DService.generate2D({ personFile: person, clothFile: cloth })).rejects.toThrow(
       'Không nhận được ảnh kết quả từ AI server',
     );
+  });
+
+  it('UT-25 UTCID10b prompts login when backend proxy returns 401', async () => {
+    fetchMock.mockResolvedValueOnce(fail(401));
+
+    await expect(virtualTryOn2DService.generate2D({ personFile: person, clothFile: cloth })).rejects.toThrow(
+      'Vui lòng đăng nhập để sử dụng tính năng thử đồ AI',
+    );
+    expect(fetchMock.mock.calls[0][0]).toBe(DEFAULT_URL);
   });
 
   it('UT-25 UTCID11 reports the GPU name and mode of a reachable AI server', async () => {
