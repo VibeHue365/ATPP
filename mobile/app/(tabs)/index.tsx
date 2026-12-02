@@ -18,6 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { useDestination } from '@/contexts/DestinationContext';
+import { BrandHeader } from '@/components/ui/BrandHeader';
 import { WeatherDetailModal } from '@/components/weather/WeatherDetailModal';
 import { productApi } from '@/apis/productApi';
 import { photographerApi } from '@/apis/photographerApi';
@@ -25,14 +26,28 @@ import { comboApi } from '@/apis/comboApi';
 import { bookingApi } from '@/apis/bookingApi';
 import { getMediaUrl } from '@/utils/media';
 import type { Booking } from '@/types/booking';
-import type { Product } from '@/types/product';
+import type { Product, ProductCategory } from '@/types/product';
 import type {
   Photographer,
   PhotographerConcept,
   PhotographerPackageCategory,
 } from '@/types/photographer';
 import { comboOriginalPrice, comboPublishedPrice, type ComboDeal } from '@/types/combo';
+import { matchStoreToCity } from '@/utils/geo';
 import { buildLoginHref } from '@/utils/navigation';
+import {
+  formatProductStyleLabel,
+  getProductCategoryId,
+  getProductCategoryName,
+  getProductPrimaryBadge,
+  resolveDisplayCategories,
+} from '@/utils/productLabels';
+import {
+  formatOverdueDuration,
+  getBookingDueSoonInfo,
+  getBookingOverdueMinutes,
+  isBookingOverdue,
+} from '@/utils/rentalState';
 
 const formatVND = (value: number) => `${Math.round(value || 0).toLocaleString('vi-VN')}đ`;
 
@@ -113,11 +128,16 @@ export default function CustomerHomeScreen() {
   const { unreadCount, reload: reloadNotifications } = useNotifications();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStyleFilter, setSelectedStyleFilter] = useState<string>('Tất cả');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
 
   // Real API states
   const [products, setProducts] = useState<Product[]>([]);
+  const [productCategories, setProductCategories] = useState<ProductCategory[]>([]);
+  const [categoryProducts, setCategoryProducts] = useState<Product[] | null>(null);
+  const [categoryProductsLoading, setCategoryProductsLoading] = useState(false);
+  const [isProductsFallbackToAll, setIsProductsFallbackToAll] = useState(false);
   const [photographers, setPhotographers] = useState<Photographer[]>([]);
+  const [isPhotographersFallbackToAll, setIsPhotographersFallbackToAll] = useState(false);
   const [concepts, setConcepts] = useState<PhotographerConcept[]>([]);
   const [packageCategories, setPackageCategories] = useState<PhotographerPackageCategory[]>([]);
   const [combos, setCombos] = useState<ComboDeal[]>([]);
@@ -146,21 +166,66 @@ export default function CustomerHomeScreen() {
     };
   }, [destination.lat, destination.lng, destination.code]);
 
-  const fetchAllHomeData = useCallback(async () => {
-    const fetchProductsPromise = (
-      isAuthenticated
-        ? productApi
-            .personalized({ page: 1, limit: 12 })
-            .catch(() => productApi.list({ page: 1, limit: 12 }))
-        : productApi.list({ page: 1, limit: 12 })
-    )
-      .then((res) => res.data ?? [])
-      .catch(() => productApi.featured(12).catch(() => [] as Product[]));
+  useEffect(() => {
+    setSelectedCategoryId('ALL');
+    setCategoryProducts(null);
+  }, [destination.code]);
 
-    const fetchPhotographersPromise = photographerApi
-      .list({ page: 1, limit: 8, sort: 'rating_desc' })
-      .then((res) => res.data ?? [])
-      .catch(() => [] as Photographer[]);
+  const fetchAllHomeData = useCallback(async () => {
+    const locationFilter = destination.filterValue || undefined;
+
+    const fetchProductBatch = async (providerLocation?: string): Promise<Product[]> => {
+      const filters = { page: 1, limit: 12, providerLocation };
+      return (
+        isAuthenticated
+          ? productApi
+              .personalized(filters)
+              .catch(() => productApi.list(filters))
+          : productApi.list(filters)
+      )
+        .then((res) => res.data ?? [])
+        .catch(() => [] as Product[]);
+    };
+
+    const fetchProductsPromise = (async (): Promise<{ items: Product[]; fallback: boolean }> => {
+      if (locationFilter) {
+        const localItems = await fetchProductBatch(locationFilter);
+        if (localItems.length > 0) {
+          return { items: localItems, fallback: false };
+        }
+      }
+      const nationwide = await fetchProductBatch(undefined);
+      if (nationwide.length > 0) {
+        return { items: nationwide, fallback: Boolean(locationFilter) };
+      }
+      const featured = await productApi.featured(12).catch(() => [] as Product[]);
+      return { items: featured, fallback: Boolean(locationFilter) };
+    })();
+
+    const fetchProductCategoriesPromise = productApi
+      .categories()
+      .then((res) => (Array.isArray(res) ? res : []))
+      .catch(() => [] as ProductCategory[]);
+
+    const fetchPhotographersPromise = (async (): Promise<{
+      items: Photographer[];
+      fallback: boolean;
+    }> => {
+      if (locationFilter) {
+        const localRes = await photographerApi
+          .list({ page: 1, limit: 8, sort: 'rating_desc', location: locationFilter })
+          .then((res) => res.data ?? [])
+          .catch(() => [] as Photographer[]);
+        if (localRes.length > 0) {
+          return { items: localRes, fallback: false };
+        }
+      }
+      const nationwide = await photographerApi
+        .list({ page: 1, limit: 8, sort: 'rating_desc' })
+        .then((res) => res.data ?? [])
+        .catch(() => [] as Photographer[]);
+      return { items: nationwide, fallback: Boolean(locationFilter) };
+    })();
 
     const fetchConceptsPromise = photographerApi
       .concepts()
@@ -172,7 +237,25 @@ export default function CustomerHomeScreen() {
       .then((res) => (res.data ?? []).filter((c) => c.status === 'ACTIVE'))
       .catch(() => [] as PhotographerPackageCategory[]);
 
-    const fetchCombosPromise = comboApi.list().catch(() => [] as ComboDeal[]);
+    const fetchCombosPromise = comboApi
+      .list()
+      .then((list) => {
+        if (!Array.isArray(list) || list.length === 0) return [] as ComboDeal[];
+        // Prioritize combos in the active destination city while keeping nationwide deals available
+        const local: ComboDeal[] = [];
+        const others: ComboDeal[] = [];
+        for (const item of list) {
+          const matchesCity =
+            matchStoreToCity(item.providerId, destination.code) ||
+            (item.location
+              ? matchStoreToCity({ address: { city: item.location } }, destination.code)
+              : false);
+          if (matchesCity) local.push(item);
+          else others.push(item);
+        }
+        return local.length > 0 ? [...local, ...others] : list;
+      })
+      .catch(() => [] as ComboDeal[]);
 
     const fetchBookingsPromise = isAuthenticated
       ? bookingApi
@@ -180,6 +263,9 @@ export default function CustomerHomeScreen() {
           .then((list) => {
             if (!Array.isArray(list) || list.length === 0) return null;
             return (
+              list.find((b) => isBookingOverdue(b)) ??
+              list.find((b) => b.dominoRecovery?.status === 'OFFERED') ??
+              list.find((b) => Boolean(getBookingDueSoonInfo(b))) ??
               list.find(
                 (b) =>
                   b.status === 'CONFIRMED' ||
@@ -188,7 +274,8 @@ export default function CustomerHomeScreen() {
                   b.status === 'IN_PROGRESS' ||
                   b.status === 'DEPOSIT_PAID' ||
                   b.status === 'PENDING_PAYMENT'
-              ) ?? null
+              ) ??
+              null
             );
           })
           .catch(() => null)
@@ -202,8 +289,9 @@ export default function CustomerHomeScreen() {
       .catch(() => null);
 
     const [
-      loadedProducts,
-      loadedPhotographers,
+      loadedProductsResult,
+      loadedProductCategories,
+      loadedPhotographersResult,
       loadedConcepts,
       loadedCategories,
       loadedCombos,
@@ -211,6 +299,7 @@ export default function CustomerHomeScreen() {
       loadedWeather,
     ] = await Promise.all([
       fetchProductsPromise,
+      fetchProductCategoriesPromise,
       fetchPhotographersPromise,
       fetchConceptsPromise,
       fetchCategoriesPromise,
@@ -219,14 +308,23 @@ export default function CustomerHomeScreen() {
       fetchWeatherPromise,
     ]);
 
-    setProducts(loadedProducts);
-    setPhotographers(loadedPhotographers);
+    setProducts(loadedProductsResult.items);
+    setIsProductsFallbackToAll(loadedProductsResult.fallback);
+    setProductCategories(loadedProductCategories);
+    setPhotographers(loadedPhotographersResult.items);
+    setIsPhotographersFallbackToAll(loadedPhotographersResult.fallback);
     setConcepts(loadedConcepts);
     setPackageCategories(loadedCategories);
     setCombos(loadedCombos);
     setActiveBooking(loadedBooking);
     if (loadedWeather) setWeather(loadedWeather);
-  }, [isAuthenticated, destination.lat, destination.lng]);
+  }, [
+    isAuthenticated,
+    destination.code,
+    destination.filterValue,
+    destination.lat,
+    destination.lng,
+  ]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -240,6 +338,56 @@ export default function CustomerHomeScreen() {
     };
   }, [authLoading, fetchAllHomeData]);
 
+  // Fetch products for the selected real DB category chip when a specific category is picked
+  useEffect(() => {
+    if (selectedCategoryId === 'ALL') {
+      setCategoryProducts(null);
+      setCategoryProductsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCategoryProductsLoading(true);
+
+    (async () => {
+      const preferredLocation = isProductsFallbackToAll
+        ? undefined
+        : destination.filterValue || undefined;
+      try {
+        let res = await productApi.list({
+          categoryId: selectedCategoryId,
+          providerLocation: preferredLocation,
+          page: 1,
+          limit: 12,
+        });
+        let items = res.data ?? [];
+        if (items.length === 0 && preferredLocation) {
+          res = await productApi.list({
+            categoryId: selectedCategoryId,
+            page: 1,
+            limit: 12,
+          });
+          items = res.data ?? [];
+        }
+        if (!cancelled) {
+          setCategoryProducts(items);
+        }
+      } catch {
+        if (!cancelled) {
+          setCategoryProducts(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setCategoryProductsLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCategoryId, destination.filterValue, isProductsFallbackToAll]);
+
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
@@ -250,7 +398,10 @@ export default function CustomerHomeScreen() {
   };
 
   const handleSearchSubmit = () => {
-    router.push('/(tabs)/rentals');
+    const q = searchQuery.trim();
+    router.push(
+      (q ? `/(tabs)/rentals?search=${encodeURIComponent(q)}` : '/(tabs)/rentals') as Href,
+    );
   };
 
   const handleToggleFavorite = async (productId: string) => {
@@ -266,40 +417,35 @@ export default function CustomerHomeScreen() {
     }
   };
 
-  // Extract dynamic style/category filters from real products
-  const styleFilterTabs = useMemo(() => {
-    const stylesSet = new Set<string>();
-    products.forEach((p) => {
-      if (p.style && p.style.trim()) {
-        stylesSet.add(p.style.trim());
-      }
-      p.customTags?.forEach((tag) => {
-        if (tag.label && tag.label.trim()) {
-          stylesSet.add(tag.label.trim());
-        }
-      });
-    });
-    return ['Tất cả', ...Array.from(stylesSet).slice(0, 6)];
-  }, [products]);
+  // Real DB product categories from /products/categories (no raw product.style / customTags scraping)
+  const categoryFilterTabs = useMemo(() => {
+    const resolved = resolveDisplayCategories(productCategories, products);
+    return [
+      { id: 'ALL', label: 'Tất cả' },
+      ...resolved.map((cat) => ({ id: cat.id, label: cat.name })),
+    ];
+  }, [productCategories, products]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchesTab =
-        selectedStyleFilter === 'Tất cả' ||
-        p.style?.toLowerCase() === selectedStyleFilter.toLowerCase() ||
-        p.customTags?.some(
-          (t) => t.label?.toLowerCase() === selectedStyleFilter.toLowerCase()
-        );
-      if (!matchesTab) return false;
-      if (!q) return true;
+    const baseList =
+      selectedCategoryId === 'ALL'
+        ? products
+        : categoryProducts ??
+          products.filter((p) => getProductCategoryId(p) === selectedCategoryId);
+
+    if (!q) return baseList;
+    return baseList.filter((p) => {
+      const catName = getProductCategoryName(p, productCategories) ?? '';
+      const styleLabel = formatProductStyleLabel(p.style) ?? '';
       return (
         p.name.toLowerCase().includes(q) ||
         (p.description ?? '').toLowerCase().includes(q) ||
-        (p.style ?? '').toLowerCase().includes(q)
+        catName.toLowerCase().includes(q) ||
+        styleLabel.toLowerCase().includes(q)
       );
     });
-  }, [products, selectedStyleFilter, searchQuery]);
+  }, [products, categoryProducts, selectedCategoryId, searchQuery, productCategories]);
 
   // Top spotlight recommendation from real API data (prefer top Combo, else top Product)
   const topRecommendation = useMemo(() => {
@@ -328,13 +474,17 @@ export default function CustomerHomeScreen() {
     }
     if (products.length > 0) {
       const topProd = products[0];
+      const label =
+        getProductCategoryName(topProd, productCategories) ||
+        formatProductStyleLabel(topProd.style) ||
+        'cổ phục';
       const matchReason =
         topProd.recommendation?.reasons?.[0] ||
         topProd.description ||
-        `Mẫu ${topProd.style || 'cổ phục'} được yêu thích tại ${
+        `Mẫu ${label.toLowerCase()} được yêu thích tại ${
           typeof topProd.providerId === 'object'
-            ? topProd.providerId?.businessName || 'Cố đô Huế'
-            : 'Cố đô Huế'
+            ? topProd.providerId?.businessName || destination.name
+            : destination.name
         }.`;
       return {
         type: 'PRODUCT' as const,
@@ -351,7 +501,7 @@ export default function CustomerHomeScreen() {
       };
     }
     return null;
-  }, [combos, products]);
+  }, [combos, products, productCategories, destination.name]);
 
   // Real active booking reminder details
   const activeBookingReminder = useMemo(() => {
@@ -363,6 +513,50 @@ export default function CustomerHomeScreen() {
         firstItem?.photographyPackageId?.name) ||
       firstItem?.packageSnapshot?.name ||
       `Đơn #${activeBooking.bookingCode}`;
+
+    const overdue = isBookingOverdue(activeBooking);
+    const dueSoon = getBookingDueSoonInfo(activeBooking);
+    const dominoOffered = activeBooking.dominoRecovery?.status === 'OFFERED';
+
+    if (overdue) {
+      const mins = getBookingOverdueMinutes(activeBooking);
+      const fee = Number(
+        activeBooking.overdueTracking?.calculatedLateFee ??
+          activeBooking.pricingSummary?.lateFee ??
+          0,
+      );
+      return {
+        id: activeBooking._id,
+        severity: 'overdue' as const,
+        title: `QUÁ HẠN ${formatOverdueDuration(mins)} · ${itemName}`,
+        subtitle:
+          fee > 0
+            ? `Phạt tạm tính ${fee.toLocaleString('vi-VN')}đ · Trả đồ ngay để giữ cọc`
+            : 'Vui lòng mang trang phục hoàn trả ngay để tránh tăng phí phạt',
+      };
+    }
+
+    if (dominoOffered) {
+      return {
+        id: activeBooking._id,
+        severity: 'warning' as const,
+        title: `Domino Recovery · ${itemName}`,
+        subtitle: 'Ca trước trả trễ · Nhấn để chọn mẫu đổi miễn phí hoặc hoàn 100%',
+      };
+    }
+
+    if (dueSoon) {
+      const remainLabel =
+        dueSoon.hoursLeft >= 1
+          ? `Còn ${Math.ceil(dueSoon.hoursLeft)} giờ`
+          : `Còn ${dueSoon.minutesLeft} phút`;
+      return {
+        id: activeBooking._id,
+        severity: 'warning' as const,
+        title: `Sắp hết hạn trả (${remainLabel}) · ${itemName}`,
+        subtitle: `Đơn #${activeBooking.bookingCode} · Chuẩn bị trả đồ đúng hẹn để nhận 100% cọc`,
+      };
+    }
 
     const firstSchedule = activeBooking.schedules?.[0];
     const timeStr =
@@ -388,6 +582,7 @@ export default function CustomerHomeScreen() {
 
     return {
       id: activeBooking._id,
+      severity: 'normal' as const,
       title: `${timeStr} · ${itemName}`,
       subtitle: locationStr,
     };
@@ -414,73 +609,9 @@ export default function CustomerHomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Sticky Top Header */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerBrandGroup}>
-          <Image
-            source={require('@/assets/images/logo-transparent.png')}
-            style={styles.headerLogo}
-            contentFit="contain"
-          />
-          <Pressable
-            style={styles.destinationSelector}
-            onPress={openDestinationPicker}
-          >
-            <Ionicons name="compass" size={15} color="#BA0049" />
-            <View style={styles.destinationTextWrap}>
-              <Text style={styles.destinationOverline}>ĐIỂM ĐẾN</Text>
-              <View style={styles.destinationTitleRow}>
-                <Text style={styles.destinationTitle}>{destination.name}</Text>
-                <Ionicons name="chevron-down" size={12} color="#5F5E5E" />
-              </View>
-            </View>
-          </Pressable>
-        </View>
-
-        <View style={styles.headerActions}>
-          {/* Notification Button */}
-          <Pressable
-            style={styles.headerIconBtn}
-            onPress={() => {
-              if (authLoading) return;
-              if (isAuthenticated) router.push('/notifications');
-              else router.push(buildLoginHref('/notifications'));
-            }}
-          >
-            <Ionicons name="notifications-outline" size={20} color="#1B1C1C" />
-            {unreadCount > 0 && <View style={styles.unreadDot} />}
-          </Pressable>
-
-          {/* Cart / Bag Button */}
-          <Pressable style={styles.headerIconBtn} onPress={() => router.push('/cart')}>
-            <Ionicons name="bag-handle-outline" size={20} color="#1B1C1C" />
-            {cartCount > 0 && (
-              <View style={styles.cartBadge}>
-                <Text style={styles.cartBadgeText}>{cartCount}</Text>
-              </View>
-            )}
-          </Pressable>
-
-          {/* Profile Avatar Button */}
-          <Pressable
-            style={styles.avatarButton}
-            onPress={() => {
-              if (authLoading) return;
-              if (isAuthenticated) router.push('/(tabs)/profile');
-              else router.push(buildLoginHref());
-            }}
-          >
-            {getMediaUrl(user?.avatarUrl) ? (
-              <Image
-                source={getMediaUrl(user?.avatarUrl)}
-                style={styles.avatarImg}
-                contentFit="cover"
-              />
-            ) : (
-              <Ionicons name="person" size={18} color="#FFFFFF" />
-            )}
-          </Pressable>
-        </View>
+      {/* Unified Sticky Top Header */}
+      <View style={styles.headerWrap}>
+        <BrandHeader />
       </View>
 
       <ScrollView
@@ -534,7 +665,7 @@ export default function CustomerHomeScreen() {
 
         {/* SECTION 2: Smart Intent Search Hub & Quick Actions + Real Live Booking Reminder */}
         <View style={styles.section2Container}>
-          {/* Search Bar with AI Stylist Button */}
+          {/* Search Bar with Visual Search Shortcut */}
           <View style={styles.searchBarRow}>
             <Ionicons name="search" size={20} color="#BA0049" style={styles.searchIcon} />
             <TextInput
@@ -547,11 +678,13 @@ export default function CustomerHomeScreen() {
               returnKeyType="search"
             />
             <Pressable
-              style={styles.aiStylistBtn}
-              onPress={() => router.push('/ai-assistant')}
+              accessibilityRole="button"
+              accessibilityLabel="Tìm áo dài bằng hình ảnh"
+              style={styles.visualSearchPill}
+              onPress={() => router.push('/visual-search' as Href)}
             >
-              <MaterialIcons name="auto-awesome" size={14} color="#FFFFFF" />
-              <Text style={styles.aiStylistBtnText}>AI Stylist</Text>
+              <Ionicons name="camera-outline" size={15} color="#BA0049" />
+              <Text style={styles.visualSearchPillText}>Tìm ảnh</Text>
             </Pressable>
           </View>
 
@@ -606,103 +739,73 @@ export default function CustomerHomeScreen() {
             </Pressable>
           </View>
 
-          {/* Grab / Traveloka Style Nearby Store Map Entry */}
-          <Pressable
-            style={{
-              marginTop: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: '#FFF5F8',
-              borderWidth: 1,
-              borderColor: '#F3C4D5',
-              borderRadius: 18,
-              paddingHorizontal: 14,
-              paddingVertical: 11,
-            }}
-            onPress={() => router.push('/stores?mode=map' as Href)}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: '#BA0049',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Ionicons name="map" size={18} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: FontFamily.bodyBold,
-                    fontSize: 12.5,
-                    color: '#1E1418',
-                  }}
-                >
-                  Bản đồ Tiệm Áo Dài & Studio Gần Bạn Nhất
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: FontFamily.body,
-                    fontSize: 11,
-                    color: '#6E5A62',
-                    marginTop: 1,
-                  }}
-                  numberOfLines={1}
-                >
-                  Tìm tiệm quanh vị trí của bạn trên toàn quốc & dẫn đường 1 chạm
-                </Text>
-              </View>
-            </View>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                backgroundColor: '#BA0049',
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: 999,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: FontFamily.bodyBold,
-                  fontSize: 10.5,
-                  color: '#FFFFFF',
-                }}
-              >
-                Mở Map
-              </Text>
-              <Ionicons name="navigate" size={12} color="#FFFFFF" />
-            </View>
-          </Pressable>
-
           {/* Real Live Booking Reminder Pill — ONLY rendered when user has an active booking */}
           {activeBookingReminder && (
             <Pressable
-              style={styles.liveBookingPill}
+              style={[
+                styles.liveBookingPill,
+                activeBookingReminder.severity === 'overdue' && styles.liveBookingPillOverdue,
+                activeBookingReminder.severity === 'warning' && styles.liveBookingPillWarning,
+              ]}
               onPress={() => router.push(`/booking/${activeBookingReminder.id}`)}
             >
               <View style={styles.liveBookingLeft}>
-                <View style={styles.liveBookingIconCircle}>
-                  <MaterialIcons name="event-available" size={18} color="#FFFFFF" />
+                <View
+                  style={[
+                    styles.liveBookingIconCircle,
+                    activeBookingReminder.severity === 'overdue' && { backgroundColor: '#DC2626' },
+                    activeBookingReminder.severity === 'warning' && { backgroundColor: '#D97706' },
+                  ]}
+                >
+                  <MaterialIcons
+                    name={
+                      activeBookingReminder.severity === 'overdue'
+                        ? 'warning'
+                        : activeBookingReminder.severity === 'warning'
+                          ? 'schedule'
+                          : 'event-available'
+                    }
+                    size={18}
+                    color="#FFFFFF"
+                  />
                 </View>
                 <View style={styles.liveBookingTextWrap}>
-                  <Text style={styles.liveBookingTitle} numberOfLines={1}>
+                  <Text
+                    style={[
+                      styles.liveBookingTitle,
+                      activeBookingReminder.severity === 'overdue' && { color: '#991B1B' },
+                      activeBookingReminder.severity === 'warning' && { color: '#92400E' },
+                    ]}
+                    numberOfLines={1}
+                  >
                     {activeBookingReminder.title}
                   </Text>
-                  <Text style={styles.liveBookingSubtitle} numberOfLines={1}>
+                  <Text
+                    style={[
+                      styles.liveBookingSubtitle,
+                      activeBookingReminder.severity === 'overdue' && { color: '#B91C1C' },
+                      activeBookingReminder.severity === 'warning' && { color: '#B45309' },
+                    ]}
+                    numberOfLines={1}
+                  >
                     {activeBookingReminder.subtitle}
                   </Text>
                 </View>
               </View>
-              <View style={styles.qrActionBtn}>
-                <Text style={styles.qrActionBtnText}>Xem đơn</Text>
+              <View
+                style={[
+                  styles.qrActionBtn,
+                  activeBookingReminder.severity === 'overdue' && { backgroundColor: '#DC2626' },
+                  activeBookingReminder.severity === 'warning' && { backgroundColor: '#D97706' },
+                ]}
+              >
+                <Text style={styles.qrActionBtnText}>
+                  {activeBookingReminder.severity === 'overdue'
+                    ? 'Trả ngay'
+                    : activeBookingReminder.severity === 'warning'
+                      ? 'Xử lý'
+                      : 'Xem đơn'}
+                </Text>
                 <MaterialIcons name="qr-code-2" size={14} color="#FFFFFF" />
               </View>
             </Pressable>
@@ -777,45 +880,53 @@ export default function CustomerHomeScreen() {
               </View>
             )}
 
-            {/* SECTION 4: Tủ Áo Dài Di Sản (100% Real Products from API) */}
+            {/* SECTION 4: Tủ Áo Dài Di Sản (100% Real Products & DB Categories) */}
             <View style={styles.sectionContainer}>
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionTitleWrap}>
                   <Text style={styles.sectionHeading}>Tủ Áo Dài Di Sản</Text>
                   <Text style={styles.sectionSubheading}>
-                    {products.length > 0
-                      ? `${products.length} mẫu cổ phục & áo dài xác minh từ các nhà cung cấp`
+                    {filteredProducts.length > 0
+                      ? isProductsFallbackToAll
+                        ? `Chưa có mẫu tại ${destination.shortName} · Gợi ý ${filteredProducts.length} mẫu nổi bật toàn quốc`
+                        : `${filteredProducts.length} mẫu cổ phục & áo dài xác minh tại ${destination.shortName}`
                       : 'Danh sách mẫu cổ phục & áo dài xác minh'}
                   </Text>
                 </View>
                 <Pressable
                   style={styles.seeAllBtn}
-                  onPress={() => router.push('/(tabs)/rentals')}
+                  onPress={() =>
+                    router.push(
+                      (selectedCategoryId !== 'ALL'
+                        ? `/(tabs)/rentals?categoryId=${encodeURIComponent(selectedCategoryId)}`
+                        : '/(tabs)/rentals') as Href,
+                    )
+                  }
                 >
                   <Text style={styles.seeAllText}>Tất cả</Text>
                   <Ionicons name="chevron-forward" size={14} color="#BA0049" />
                 </Pressable>
               </View>
 
-              {/* Dynamic Category / Style Filter Chips from Real Products */}
-              {styleFilterTabs.length > 1 && (
+              {/* Live DB Category Filter Chips */}
+              {categoryFilterTabs.length > 1 && (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.filterChipsScroll}
                 >
-                  {styleFilterTabs.map((tab) => {
-                    const active = selectedStyleFilter === tab;
+                  {categoryFilterTabs.map((tab) => {
+                    const active = selectedCategoryId === tab.id;
                     return (
                       <Pressable
-                        key={tab}
+                        key={tab.id}
                         style={[styles.filterChip, active && styles.filterChipActive]}
-                        onPress={() => setSelectedStyleFilter(tab)}
+                        onPress={() => setSelectedCategoryId(tab.id)}
                       >
                         <Text
                           style={[styles.filterChipText, active && styles.filterChipTextActive]}
                         >
-                          {tab}
+                          {tab.label}
                         </Text>
                       </Pressable>
                     );
@@ -823,10 +934,15 @@ export default function CustomerHomeScreen() {
                 </ScrollView>
               )}
 
-              {filteredProducts.length === 0 ? (
+              {categoryProductsLoading && filteredProducts.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <ActivityIndicator size="small" color="#BA0049" />
+                  <Text style={styles.emptyBoxText}>Đang tải mẫu trong danh mục...</Text>
+                </View>
+              ) : filteredProducts.length === 0 ? (
                 <View style={styles.emptyBox}>
                   <Text style={styles.emptyBoxText}>
-                    Chưa có mẫu áo dài nào khớp với bộ lọc hiện tại.
+                    Chưa có mẫu áo dài nào trong danh mục này.
                   </Text>
                 </View>
               ) : (
@@ -841,11 +957,17 @@ export default function CustomerHomeScreen() {
                       typeof product.providerId === 'object'
                         ? product.providerId?.businessName
                         : undefined;
-                    const primaryBadge =
-                      product.badges?.[0]?.label ||
-                      (product.activeCampaign
+                    const primaryBadge = getProductPrimaryBadge(product, {
+                      campaignLabel: product.activeCampaign
                         ? `Giảm ${product.activeCampaign.discountPercent}%`
-                        : product.materials?.[0] || product.style);
+                        : null,
+                      categories: productCategories,
+                    });
+                    const categoryDisplayLabel =
+                      getProductCategoryName(product, productCategories) ||
+                      formatProductStyleLabel(product.style) ||
+                      providerName ||
+                      'Áo dài & Cổ phục';
                     const sizesInfo =
                       product.sizes && product.sizes.length > 0
                         ? `Sẵn size ${product.sizes.join(', ')}`
@@ -912,7 +1034,7 @@ export default function CustomerHomeScreen() {
                         <View style={styles.aoDaiCardBody}>
                           <View style={styles.aoDaiMetaRow}>
                             <Text style={styles.aoDaiCategoryText} numberOfLines={1}>
-                              {product.style || providerName || 'Cổ phục Huế'}
+                              {categoryDisplayLabel}
                             </Text>
                             {avgRating !== undefined && avgRating > 0 ? (
                               <View style={styles.ratingRow}>
@@ -946,6 +1068,32 @@ export default function CustomerHomeScreen() {
                   })}
                 </ScrollView>
               )}
+            </View>
+
+            {/* Nearby Store Map Entry — placed right below Tủ Áo Dài Di Sản so products appear sooner above the fold */}
+            <View style={styles.mapEntrySection}>
+              <Pressable
+                style={styles.mapEntryCard}
+                onPress={() => router.push('/stores?mode=map' as Href)}
+              >
+                <View style={styles.mapEntryLeft}>
+                  <View style={styles.mapEntryIconCircle}>
+                    <Ionicons name="map" size={18} color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.mapEntryTitle} numberOfLines={1}>
+                      Bản đồ Tiệm Áo Dài & Studio tại {destination.shortName}
+                    </Text>
+                    <Text style={styles.mapEntrySub} numberOfLines={1}>
+                      Tìm tiệm gần vị trí của bạn & dẫn đường 1 chạm
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.mapEntryBtn}>
+                  <Text style={styles.mapEntryBtnText}>Mở Map</Text>
+                  <Ionicons name="navigate" size={12} color="#FFFFFF" />
+                </View>
+              </Pressable>
             </View>
 
             {/* SECTION 5: Bối Cảnh & Concept Chụp Nổi Bật (100% Real Concepts / Categories + Resolved Media URLs) */}
@@ -1247,7 +1395,9 @@ export default function CustomerHomeScreen() {
                   </View>
                   <Text style={styles.sectionSubheading}>
                     {photographers.length > 0
-                      ? `${photographers.length} nhiếp ảnh gia & studio đang hoạt động`
+                      ? isPhotographersFallbackToAll
+                        ? `Chưa có studio tại ${destination.shortName} · Gợi ý ${photographers.length} nhiếp ảnh gia toàn quốc`
+                        : `${photographers.length} nhiếp ảnh gia & studio đang hoạt động tại ${destination.shortName}`
                       : 'Danh sách nhiếp ảnh gia & studio đối tác'}
                   </Text>
                 </View>
@@ -1462,7 +1612,7 @@ export default function CustomerHomeScreen() {
                     </View>
                   </View>
                   <Text style={styles.sectionSubheading}>
-                    Sở hữu bộ ảnh kỷ niệm Cố Đô trọn vẹn chỉ trong vài thao tác
+                    Sở hữu bộ ảnh kỷ niệm tại {destination.shortName} trọn vẹn chỉ trong vài thao tác
                   </Text>
                 </View>
               </View>
@@ -1524,7 +1674,7 @@ export default function CustomerHomeScreen() {
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionTitleWrap}>
                   <View style={styles.titleWithBadgeRow}>
-                    <Text style={styles.sectionHeading}>Khoảnh Khắc Cố Đô</Text>
+                    <Text style={styles.sectionHeading}>Khoảnh Khắc TàGo</Text>
                     <View style={styles.storiesRatingPill}>
                       <Ionicons name="star" size={11} color="#F59E0B" />
                       <Text style={styles.storiesRatingPillText}>4.9/5</Text>
@@ -1792,8 +1942,85 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
+  headerWrap: {
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EFECEB',
+  },
+  visualSearchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFF0F3',
+    borderWidth: 1,
+    borderColor: '#FFD9E2',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  visualSearchPillText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 11.5,
+    color: '#BA0049',
+  },
+  mapEntrySection: {
+    paddingHorizontal: 16,
+    marginTop: 18,
+  },
+  mapEntryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFF5F8',
+    borderWidth: 1,
+    borderColor: '#F3C4D5',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 10,
+  },
+  mapEntryLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  mapEntryIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#BA0049',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mapEntryTitle: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 12.5,
+    color: '#1E1418',
+  },
+  mapEntrySub: {
+    fontFamily: FontFamily.body,
+    fontSize: 11,
+    color: '#665B60',
+    marginTop: 1,
+  },
+  mapEntryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#BA0049',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  mapEntryBtnText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 11,
+    color: '#FFFFFF',
+  },
   scrollContent: {
-    paddingBottom: 36,
+    paddingBottom: 104,
   },
   loadingWrap: {
     paddingVertical: 48,
@@ -2008,6 +2235,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderWidth: 1,
     borderColor: 'rgba(186, 0, 73, 0.2)',
+  },
+  liveBookingPillOverdue: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FCA5A5',
+  },
+  liveBookingPillWarning: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
   },
   liveBookingLeft: {
     flexDirection: 'row',

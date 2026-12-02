@@ -144,4 +144,43 @@ describe('formatNotification', () => {
     expect(localSyncNotif.targetRole).toBe('customer');
     expect(localSyncNotif.actionRequired).toBe(true);
   });
+
+  it('formats OVERDUE, LOST_ITEM, late warnings, and Domino Recovery notifications accurately', () => {
+    const overdueStatus = formatNotification(
+      makeNotification({
+        content: 'Đơn hàng VH-OV1 đã chuyển sang trạng thái: OVERDUE',
+        metadata: { bookingId: 'bk-ov1' },
+      }),
+    );
+    expect(overdueStatus.category).toBe('OVERDUE');
+    expect(overdueStatus.categoryLabel).toBe('QUÁ HẠN TRẢ ĐỒ');
+    expect(overdueStatus.actionRequired).toBe(true);
+
+    const overdueAlert = formatNotification(
+      makeNotification({
+        title: 'Cảnh báo: Đơn thuê áo dài trễ hạn 1 giờ',
+        content: 'Đơn hàng #VH-OV1 đã trễ 1 giờ. Tiền phạt hiện tại: 50.000đ.',
+      }),
+    );
+    expect(overdueAlert.category).toBe('OVERDUE');
+    expect(overdueAlert.actionRequired).toBe(true);
+
+    const lostNotif = formatNotification(
+      makeNotification({
+        title: 'Đề xuất xác nhận mất đồ (LOST_ITEM)',
+        content: 'Đơn hàng #VH-OV1 đã quá hạn 24 giờ.',
+      }),
+    );
+    expect(lostNotif.category).toBe('DISPUTE');
+    expect(lostNotif.actionRequired).toBe(true);
+
+    const dominoNotif = formatNotification(
+      makeNotification({
+        title: 'Hỗ trợ Domino Recovery',
+        content: 'Hệ thống gửi bạn phương án đổi mẫu thay thế miễn phí.',
+      }),
+    );
+    expect(dominoNotif.category).toBe('BOOKING');
+    expect(dominoNotif.actionRequired).toBe(true);
+  });
 });

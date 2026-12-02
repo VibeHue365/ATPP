@@ -381,6 +381,31 @@ export const providerApi = {
       note ? { note } : {},
     ),
 
+  /** Đối soát đơn quá hạn khi khách mang đồ trả & hoàn trả phần cọc dư cho khách */
+  reverseOverdue: (bookingId: string) =>
+    httpClient.post<never, any>(`/api/bookings/${bookingId}/overdue/reverse`, {}),
+
+  /** Xác nhận mất trang phục (tịch thu 100% cọc, khóa tài khoản khách vi phạm) */
+  confirmLostItem: (
+    bookingId: string,
+    payload: { reason?: string; contactAttempts?: number },
+  ) =>
+    httpClient.post<never, any>(
+      `/api/bookings/${bookingId}/overdue/confirm-lost`,
+      payload,
+    ),
+
+  /** Demo/Test: Giả lập đơn thuê trễ hạn theo số giờ (T+1h, T+3h, T+25h) */
+  simulateOverdue: (bookingId: string, hoursOverdue = 1) =>
+    httpClient.post<never, any>(
+      `/api/bookings/${bookingId}/overdue/simulate`,
+      { hoursOverdue },
+    ),
+
+  /** Quét thủ công toàn bộ đơn thuê quá hạn & kích hoạt Domino Recovery */
+  scanOverdueManually: () =>
+    httpClient.post<never, any>('/api/bookings/overdue/scan', {}),
+
   /** Lấy danh sách metadata ảnh evidence của 1 item thuê đồ */
   getRentalEvidenceSummary: (bookingId: string, itemId: string) =>
     httpClient.get<

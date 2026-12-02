@@ -158,7 +158,7 @@ export function DestinationPickerModal() {
             <View style={s.footerNotice}>
               <Ionicons name="information-circle-outline" size={14} color="#8C7A82" />
               <Text style={s.footerNoticeText}>
-                Khi chuyển điểm đến, thời tiết và tiệm áo dài trên trang chủ sẽ tự động cập nhật tương ứng.
+                Khi chuyển điểm đến, thời tiết và bộ lọc khu vực ở trang chủ, thuê áo, thợ ảnh và bản đồ tiệm sẽ tự động đồng bộ.
               </Text>
             </View>
           </ScrollView>

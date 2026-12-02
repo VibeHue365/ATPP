@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { type Href, router } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import {
   Pressable,
   RefreshControl,
@@ -12,25 +12,32 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductCard } from '@/components/product/ProductCard';
+import { AppButton } from '@/components/ui/AppButton';
+import { AppModal } from '@/components/ui/AppModal';
 import { BrandHeader } from '@/components/ui/BrandHeader';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenState';
+import { EmptyState, ErrorState } from '@/components/ui/ScreenState';
+import { ProductGridSkeleton } from '@/components/ui/SkeletonCard';
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
-import { useProducts } from '@/hooks/useProducts';
+import { useProductCategories, useProducts } from '@/hooks/useProducts';
 import type { ProductFilters } from '@/types/product';
 import { useAuth } from '@/contexts/AuthContext';
-
-const categories = [
-  { label: 'Tất cả mẫu', value: '', icon: 'sparkles-outline' as const },
-  { label: 'Áo dài nữ', value: 'female', icon: 'woman-outline' as const },
-  { label: 'Áo dài nam', value: 'male', icon: 'man-outline' as const },
-  { label: 'Áo dài đôi', value: 'couple', icon: 'people-outline' as const },
-];
+import {
+  DESTINATION_CITIES,
+  findDestinationByText,
+  useDestination,
+} from '@/contexts/DestinationContext';
+import {
+  getCategoryIconName,
+  resolveDisplayCategories,
+} from '@/utils/productLabels';
 
 const locations = [
-  { label: 'Tất cả khu vực', value: '' },
-  { label: 'Huế', value: 'Huế' },
-  { label: 'Đà Nẵng', value: 'Đà Nẵng' },
-  { label: 'Hội An', value: 'Hội An' },
+  { label: 'Tất cả khu vực', value: '', code: '' },
+  ...DESTINATION_CITIES.map((city) => ({
+    label: city.shortName,
+    value: city.filterValue,
+    code: city.code,
+  })),
 ];
 
 const sizes = [
@@ -39,6 +46,42 @@ const sizes = [
   { label: 'Size M', value: 'M' },
   { label: 'Size L', value: 'L' },
   { label: 'Size XL', value: 'XL' },
+];
+
+const COLOR_OPTIONS: Array<{ label: string; value: string; hex?: string; border?: string }> = [
+  { label: 'Tất cả màu', value: '' },
+  { label: 'Đỏ', value: 'RED', hex: '#BA0049' },
+  { label: 'Hồng', value: 'PINK', hex: '#F472B6' },
+  { label: 'Trắng', value: 'WHITE', hex: '#FFFFFF', border: '#D1D5DB' },
+  { label: 'Vàng', value: 'GOLD', hex: '#D97706' },
+  { label: 'Xanh lam', value: 'BLUE', hex: '#2563EB' },
+  { label: 'Xanh ngọc', value: 'GREEN', hex: '#059669' },
+  { label: 'Tím', value: 'PURPLE', hex: '#7C3AED' },
+  { label: 'Nâu', value: 'BROWN', hex: '#5A2E2E' },
+  { label: 'Đen', value: 'BLACK', hex: '#1F2937' },
+];
+
+const MATERIAL_OPTIONS = [
+  { label: 'Tất cả chất liệu', value: '' },
+  { label: 'Lụa', value: 'Lụa' },
+  { label: 'Gấm', value: 'Gấm' },
+  { label: 'Nhung', value: 'Nhung' },
+  { label: 'Voan', value: 'Voan' },
+  { label: 'Ren', value: 'Ren' },
+];
+
+const PRICE_OPTIONS: Array<{ label: string; value: number | undefined }> = [
+  { label: 'Tất cả mức giá', value: undefined },
+  { label: 'Dưới 300k', value: 300_000 },
+  { label: 'Dưới 500k', value: 500_000 },
+  { label: 'Dưới 800k', value: 800_000 },
+  { label: 'Dưới 1.5 triệu', value: 1_500_000 },
+];
+
+const RATING_OPTIONS: Array<{ label: string; value: number | undefined }> = [
+  { label: 'Tất cả', value: undefined },
+  { label: 'Từ 4.0 ★', value: 4 },
+  { label: 'Từ 4.5 ★', value: 4.5 },
 ];
 
 type SortMode = 'recommended' | 'newest' | 'rating_desc' | 'price_asc' | 'price_desc';
@@ -53,29 +96,67 @@ const publicSorts: Array<{ label: string; value: Exclude<ProductFilters['sort'],
 const memberSorts = [{ label: 'Gợi ý cho bạn', value: 'recommended' as const }, ...publicSorts];
 
 export default function RentalsScreen() {
+  const params = useLocalSearchParams<{ search?: string; categoryId?: string }>();
   const { isAuthenticated } = useAuth();
-  const [draft, setDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
-  const [selectedLocation, setSelectedLocation] = useState('');
+  const { destination, selectionVersion, selectDestination } = useDestination();
+  const [draft, setDraft] = useState(params.search ?? '');
+  const [search, setSearch] = useState(params.search ?? '');
+  const [selectedCategoryId, setSelectedCategoryId] = useState(params.categoryId ?? '');
+  const [selectedLocation, setSelectedLocation] = useState(destination.filterValue);
   const [selectedSize, setSelectedSize] = useState('');
+  const [selectedColor, setSelectedColor] = useState('');
+  const [selectedMaterial, setSelectedMaterial] = useState('');
+  const [maxPrice, setMaxPrice] = useState<number | undefined>();
+  const [minRating, setMinRating] = useState<number | undefined>();
+  const [filterOpen, setFilterOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('recommended');
   const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
+
+  const { categories: apiCategories, reload: reloadCategories } = useProductCategories();
+
+  useEffect(() => {
+    if (typeof params.search === 'string') {
+      setDraft(params.search);
+      setSearch(params.search);
+      setPage(1);
+    }
+  }, [params.search]);
+
+  useEffect(() => {
+    if (typeof params.categoryId === 'string') {
+      setSelectedCategoryId(params.categoryId);
+      setPage(1);
+    }
+  }, [params.categoryId]);
+
+  // Keep KHU VỰC synced with the global Header destination whenever it initializes or changes
+  useEffect(() => {
+    setSelectedLocation(destination.filterValue);
+    setPage(1);
+  }, [destination.code, destination.filterValue, selectionVersion]);
 
   const sorts: Array<{ label: string; value: SortMode }> = isAuthenticated
     ? memberSorts
     : publicSorts;
   const effectiveSort: SortMode =
     !isAuthenticated && sortMode === 'recommended' ? 'newest' : sortMode;
-  const personalized = isAuthenticated && effectiveSort === 'recommended';
+  // Backend /products/personalized does not support minRating or materials; fall back to /products when used
+  const hasServerOnlyFilters = Boolean(minRating || selectedMaterial);
+  const personalized = isAuthenticated && effectiveSort === 'recommended' && !hasServerOnlyFilters;
+  const resolvedSort: ProductFilters['sort'] =
+    effectiveSort === 'recommended' ? 'newest' : (effectiveSort as ProductFilters['sort']);
 
   const filters: ProductFilters = {
     search: search || undefined,
-    types: category ? [category] : undefined,
+    categoryId: selectedCategoryId || undefined,
     providerLocation: selectedLocation || undefined,
     sizes: selectedSize ? [selectedSize] : undefined,
-    sort: personalized ? undefined : (effectiveSort as ProductFilters['sort']),
+    colors: selectedColor ? [selectedColor] : undefined,
+    materials: selectedMaterial ? [selectedMaterial] : undefined,
+    maxPrice,
+    minRating,
+    sort: personalized ? undefined : resolvedSort,
     page,
     limit: 10,
   };
@@ -85,28 +166,55 @@ export default function RentalsScreen() {
     personalized
   );
 
+  const categoryTabs = useMemo(() => {
+    const dbCategories = resolveDisplayCategories(apiCategories, products);
+    return [
+      { id: '', label: 'Tất cả mẫu', icon: 'sparkles-outline' as const },
+      ...dbCategories.map((cat) => ({
+        id: cat.id,
+        label: cat.name,
+        icon: getCategoryIconName(cat.slug || cat.name),
+      })),
+    ];
+  }, [apiCategories, products]);
+
+  const activeCity = useMemo(
+    () => findDestinationByText(selectedLocation),
+    [selectedLocation],
+  );
+
   const change = (fn: () => void) => {
     setPage(1);
     fn();
   };
 
+  const advancedFilterCount =
+    (selectedColor ? 1 : 0) +
+    (selectedMaterial ? 1 : 0) +
+    (maxPrice !== undefined ? 1 : 0) +
+    (minRating !== undefined ? 1 : 0);
+
   const hasActiveFilters = Boolean(
-    search || category || selectedLocation || selectedSize
+    search || selectedCategoryId || selectedLocation || selectedSize || advancedFilterCount > 0
   );
 
   const handleResetFilters = () => {
     setDraft('');
     setSearch('');
-    setCategory('');
+    setSelectedCategoryId('');
     setSelectedLocation('');
     setSelectedSize('');
+    setSelectedColor('');
+    setSelectedMaterial('');
+    setMaxPrice(undefined);
+    setMinRating(undefined);
     setPage(1);
   };
 
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await reload();
+      await Promise.all([reload(), reloadCategories(true)]);
     } finally {
       setRefreshing(false);
     }
@@ -131,26 +239,28 @@ export default function RentalsScreen() {
           />
         }
       >
-        {/* Hero Banner Card */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroBadgeRow}>
-            <View style={styles.heroTagPill}>
-              <MaterialCommunityIcons name="hanger" size={13} color={Colors.primary} />
-              <Text style={styles.heroTagText}>TỦ CỔ PHỤC & ÁO DÀI DI SẢN</Text>
+        {/* Compact Listing Search & Utility Bar (keeps product grid immediately visible above the fold) */}
+        <View style={styles.compactTopBar}>
+          <View style={styles.compactTitleRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.compactTitle}>Thuê Cổ Phục & Áo Dài</Text>
+              <Text style={styles.compactSubtitle} numberOfLines={1}>
+                {activeCity
+                  ? `Nhà may xác minh tại ${activeCity.name} · 100% Escrow`
+                  : 'Nhà may xác minh trên toàn quốc · 100% Escrow'}
+              </Text>
             </View>
-            <View style={styles.escrowTag}>
-              <Ionicons name="shield-checkmark" size={12} color="#059669" />
-              <Text style={styles.escrowTagText}>100% Escrow</Text>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Danh bạ cửa hàng"
+              onPress={() => router.push('/stores' as Href)}
+              style={styles.storesShortcutPill}
+            >
+              <Ionicons name="storefront-outline" size={14} color={Colors.primary} />
+              <Text style={styles.storesShortcutText}>Tiệm gần bạn</Text>
+            </Pressable>
           </View>
 
-          <Text style={styles.heroTitle}>Thuê Cổ Phục & Áo Dài</Text>
-          <Text style={styles.heroSubtitle}>
-            Tuyển chọn Nhật Bình, Ngũ Thân, Áo Tấc và Áo dài truyền thống từ các nhà may uy tín
-            tại Cố đô Huế.
-          </Text>
-
-          {/* Search Input Box */}
           <View style={styles.searchRow}>
             <View style={styles.searchInputWrap}>
               <Ionicons name="search" size={18} color={Colors.primary} />
@@ -159,7 +269,7 @@ export default function RentalsScreen() {
                 onChangeText={setDraft}
                 onSubmitEditing={() => change(() => setSearch(draft.trim()))}
                 placeholder="Tìm Nhật Bình, Ngũ Thân, lụa tơ tằm..."
-                placeholderTextColor="#8F8E8E"
+                placeholderTextColor="#665B60"
                 style={styles.searchInput}
                 returnKeyType="search"
               />
@@ -189,74 +299,44 @@ export default function RentalsScreen() {
             >
               <Text style={styles.searchBtnText}>Tìm</Text>
             </Pressable>
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             <Pressable
-              onPress={() => router.push('/stores' as Href)}
-              style={{
-                flex: 1,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                paddingVertical: 9,
-                borderRadius: 99,
-                backgroundColor: '#FFF0F5',
-                borderWidth: 1,
-                borderColor: '#F3C4D5',
-              }}
+              accessibilityRole="button"
+              accessibilityLabel="Bộ lọc nâng cao"
+              style={[
+                styles.advancedFilterBtn,
+                advancedFilterCount > 0 && styles.advancedFilterBtnActive,
+              ]}
+              onPress={() => setFilterOpen(true)}
             >
-              <Ionicons name="storefront-outline" size={14} color={Colors.primary} />
+              <Ionicons
+                name="options-outline"
+                size={18}
+                color={advancedFilterCount > 0 ? '#FFFFFF' : Colors.primary}
+              />
               <Text
-                style={{
-                  fontFamily: FontFamily.bodyBold,
-                  fontSize: 11.5,
-                  color: Colors.primary,
-                }}
+                style={[
+                  styles.advancedFilterText,
+                  advancedFilterCount > 0 && { color: '#FFFFFF' },
+                ]}
               >
-                Danh bạ Cửa hàng
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/virtual-tryon' as Href)}
-              style={{
-                flex: 1,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                paddingVertical: 9,
-                borderRadius: 99,
-                backgroundColor: '#1E1418',
-              }}
-            >
-              <Ionicons name="sparkles-outline" size={14} color="#FFFFFF" />
-              <Text
-                style={{
-                  fontFamily: FontFamily.bodyBold,
-                  fontSize: 11.5,
-                  color: '#FFFFFF',
-                }}
-              >
-                Thử đồ ảo AI 2D
+                {advancedFilterCount > 0 ? `Lọc (${advancedFilterCount})` : 'Lọc'}
               </Text>
             </Pressable>
           </View>
         </View>
 
-        {/* Category Tabs */}
+        {/* Category Tabs (Live DB Categories) */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsScroll}
         >
-          {categories.map((item) => {
-            const active = category === item.value;
+          {categoryTabs.map((item) => {
+            const active = selectedCategoryId === item.id;
             return (
               <Pressable
-                key={item.value}
-                onPress={() => change(() => setCategory(item.value))}
+                key={item.id || 'all'}
+                onPress={() => change(() => setSelectedCategoryId(item.id))}
                 style={[styles.categoryChip, active && styles.categoryChipActive]}
               >
                 <Ionicons
@@ -288,7 +368,12 @@ export default function RentalsScreen() {
                 return (
                   <Pressable
                     key={loc.label}
-                    onPress={() => change(() => setSelectedLocation(loc.value))}
+                    onPress={() => {
+                      if (loc.code) {
+                        selectDestination(loc.code);
+                      }
+                      change(() => setSelectedLocation(loc.value));
+                    }}
                     style={[styles.miniPill, active && styles.miniPillActive]}
                   >
                     <Text style={[styles.miniPillText, active && styles.miniPillTextActive]}>
@@ -370,13 +455,25 @@ export default function RentalsScreen() {
 
         {/* Product Grid */}
         {loading ? (
-          <LoadingState label="Đang tải bộ sưu tập áo dài..." />
+          <ProductGridSkeleton count={4} />
         ) : error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : products.length === 0 ? (
           <EmptyState
-            title="Chưa tìm thấy mẫu phù hợp"
-            message="Bạn hãy thử đổi từ khóa tìm kiếm hoặc chọn kích cỡ, khu vực khác."
+            title={
+              selectedLocation
+                ? `Chưa có mẫu phù hợp tại ${activeCity?.shortName || selectedLocation}`
+                : 'Chưa tìm thấy mẫu phù hợp'
+            }
+            message={
+              selectedLocation
+                ? 'Bạn có thể xem tất cả mẫu trên toàn quốc hoặc thử đổi danh mục, kích cỡ.'
+                : 'Bạn hãy thử đổi từ khóa tìm kiếm hoặc chọn kích cỡ, khu vực khác.'
+            }
+            actionLabel={selectedLocation ? 'Xem tất cả khu vực' : undefined}
+            onAction={
+              selectedLocation ? () => change(() => setSelectedLocation('')) : undefined
+            }
           />
         ) : (
           <View style={styles.grid}>
@@ -411,6 +508,110 @@ export default function RentalsScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Advanced Filters Modal (Color, Material, Max Price, Min Rating) */}
+      <AppModal
+        visible={filterOpen}
+        title="Bộ lọc Áo dài & Cổ phục"
+        onClose={() => setFilterOpen(false)}
+      >
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <Text style={styles.modalFilterTitle}>Màu sắc trang phục</Text>
+          <View style={styles.modalChipsWrap}>
+            {COLOR_OPTIONS.map((opt) => {
+              const active = selectedColor === opt.value;
+              return (
+                <Pressable
+                  key={opt.label}
+                  onPress={() => change(() => setSelectedColor(opt.value))}
+                  style={[styles.modalChip, active && styles.modalChipActive]}
+                >
+                  {opt.hex ? (
+                    <View
+                      style={[
+                        styles.colorDot,
+                        { backgroundColor: opt.hex },
+                        opt.border ? { borderWidth: 1, borderColor: opt.border } : null,
+                      ]}
+                    />
+                  ) : null}
+                  <Text style={[styles.modalChipText, active && styles.modalChipTextActive]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={styles.modalFilterTitle}>Chất liệu vải</Text>
+          <View style={styles.modalChipsWrap}>
+            {MATERIAL_OPTIONS.map((opt) => {
+              const active = selectedMaterial === opt.value;
+              return (
+                <Pressable
+                  key={opt.label}
+                  onPress={() => change(() => setSelectedMaterial(opt.value))}
+                  style={[styles.modalChip, active && styles.modalChipActive]}
+                >
+                  <Text style={[styles.modalChipText, active && styles.modalChipTextActive]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={styles.modalFilterTitle}>Giá thuê tối đa / ngày</Text>
+          <View style={styles.modalChipsWrap}>
+            {PRICE_OPTIONS.map((opt) => {
+              const active = maxPrice === opt.value;
+              return (
+                <Pressable
+                  key={opt.label}
+                  onPress={() => change(() => setMaxPrice(opt.value))}
+                  style={[styles.modalChip, active && styles.modalChipActive]}
+                >
+                  <Text style={[styles.modalChipText, active && styles.modalChipTextActive]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={styles.modalFilterTitle}>Điểm đánh giá</Text>
+          <View style={styles.modalChipsWrap}>
+            {RATING_OPTIONS.map((opt) => {
+              const active = minRating === opt.value;
+              return (
+                <Pressable
+                  key={opt.label}
+                  onPress={() => change(() => setMinRating(opt.value))}
+                  style={[styles.modalChip, active && styles.modalChipActive]}
+                >
+                  <Text style={[styles.modalChipText, active && styles.modalChipTextActive]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.modalActions}>
+            <AppButton
+              title="Đặt lại mặc định"
+              variant="secondary"
+              onPress={() => {
+                handleResetFilters();
+              }}
+            />
+            <AppButton
+              title={`Áp dụng (${total} mẫu)`}
+              onPress={() => setFilterOpen(false)}
+            />
+          </View>
+        </ScrollView>
+      </AppModal>
     </SafeAreaView>
   );
 }
@@ -428,9 +629,51 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 36,
-    gap: 14,
+    paddingTop: 10,
+    paddingBottom: 104,
+    gap: 10,
+  },
+  compactTopBar: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    gap: 10,
+    ...Shadow,
+  },
+  compactTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  compactTitle: {
+    fontFamily: FontFamily.displayBold,
+    fontSize: 18,
+    color: '#1B1C1C',
+  },
+  compactSubtitle: {
+    fontFamily: FontFamily.body,
+    fontSize: 11.5,
+    color: '#665B60',
+    marginTop: 2,
+  },
+  storesShortcutPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#FFF0F5',
+    borderWidth: 1,
+    borderColor: '#F3C4D5',
+  },
+  storesShortcutText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 11,
+    color: Colors.primary,
   },
   heroCard: {
     backgroundColor: '#FFFFFF',
@@ -559,11 +802,12 @@ const styles = StyleSheet.create({
   },
   filterPanel: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 12,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderWidth: 1,
     borderColor: '#EFECEB',
-    gap: 10,
+    gap: 8,
   },
   filterGroup: {
     flexDirection: 'row',
@@ -573,8 +817,8 @@ const styles = StyleSheet.create({
   filterGroupLabel: {
     width: 64,
     fontFamily: FontFamily.bodyBold,
-    fontSize: 10.5,
-    color: '#8F8E8E',
+    fontSize: 11,
+    color: '#665B60',
   },
   inlinePills: {
     gap: 6,
@@ -693,5 +937,70 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.35,
+  },
+  advancedFilterBtn: {
+    height: 46,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: '#FFF0F3',
+    borderWidth: 1,
+    borderColor: '#FFD9E2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  advancedFilterBtnActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  advancedFilterText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 12.5,
+    color: Colors.primary,
+  },
+  modalFilterTitle: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 13,
+    color: '#1B1C1C',
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  modalChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  modalChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#F5F3F3',
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+  },
+  modalChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  modalChipText: {
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: 12,
+    color: '#1B1C1C',
+  },
+  modalChipTextActive: {
+    color: '#FFFFFF',
+  },
+  colorDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  modalActions: {
+    gap: 10,
+    marginTop: 22,
+    paddingBottom: 8,
   },
 });

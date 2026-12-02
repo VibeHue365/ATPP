@@ -84,6 +84,7 @@ export interface PhotographerFilters {
   minPhotographers?: number;
   requiredSlots?: number;
   date?: string;
+  groupSize?: string;
   timeSlot?: string;
   sort?: PhotographerSort;
   page?: number;

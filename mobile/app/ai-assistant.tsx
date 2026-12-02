@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { type Href, router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,12 +16,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { aiApi } from '@/apis/aiApi';
-import { RequireAuth } from '@/components/auth/RequireAuth';
 import { Colors, FontFamily, Radius, Shadow, Spacing } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
+import { useDestination } from '@/contexts/DestinationContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { AiRecommendedProduct } from '@/types/ai';
+import {
+  buildAiFollowUpChips,
+  buildAiGreetingText,
+  buildAiStarterCards,
+  type AiStarterCard,
+} from '@/utils/aiPrompts';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { getMediaUrl } from '@/utils/media';
+import { buildLoginHref } from '@/utils/navigation';
 
 type ChatMessage = {
   id: string;
@@ -39,41 +47,50 @@ type SelectedImage = {
   mimeType: string;
 };
 
-const greeting: ChatMessage = {
-  id: 'welcome',
-  sender: 'AI',
-  text: 'Xin chào! Mình là TàGo AI Stylist. Mình có thể tư vấn phom dáng cổ phục triều Nguyễn (Ngũ Thân, Nhật Bình), chất liệu, kích cỡ và gợi ý trang phục hợp với địa điểm chụp tại Cố đô Huế.',
-};
-
-const suggestions = [
-  'Chụp ảnh ở Đại Nội Huế nên mặc Nhật Bình hay Ngũ Thân?',
-  'Mình cao 1m58 nặng 49kg mặc size gì vừa?',
-  'Gợi ý cổ phục màu đỏ hoặc vàng hoàng gia chụp nắng chiều',
-  'Chất liệu lụa hay gấm lên hình ngoại cảnh đẹp hơn?',
-];
-
 export default function AiAssistantScreen() {
-  return (
-    <RequireAuth>
-      <AiAssistant />
-    </RequireAuth>
-  );
+  return <AiAssistant />;
 }
 
 function AiAssistant() {
+  const params = useLocalSearchParams<{ prompt?: string }>();
+  const { isAuthenticated } = useAuth();
   const { show } = useToast();
+  const { destination } = useDestination();
   const scrollRef = useRef<ScrollView>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([greeting]);
-  const [text, setText] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [text, setText] = useState(params.prompt ?? '');
   const [image, setImage] = useState<SelectedImage | null>(null);
   const [sending, setSending] = useState(false);
+  const [showFollowUps, setShowFollowUps] = useState(true);
+
+  const greetingText = useMemo(() => buildAiGreetingText(destination), [destination]);
+  const starterCards = useMemo(() => buildAiStarterCards(destination), [destination]);
+  const followUpChips = useMemo(() => buildAiFollowUpChips(destination), [destination]);
 
   useEffect(() => {
+    if (typeof params.prompt === 'string' && params.prompt.trim()) {
+      setText(params.prompt);
+    }
+  }, [params.prompt]);
+
+  useEffect(() => {
+    if (messages.length === 0 && !sending) return;
     const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     return () => clearTimeout(timer);
   }, [messages, sending, image]);
 
+  const ensureSignedInForChat = (pendingPrompt?: string) => {
+    if (isAuthenticated) return true;
+    show('Đăng nhập để trò chuyện và nhận gợi ý cá nhân hóa từ AI Stylist', 'info');
+    const returnTo = pendingPrompt
+      ? `/ai-assistant?prompt=${encodeURIComponent(pendingPrompt)}`
+      : '/ai-assistant';
+    router.push(buildLoginHref(returnTo));
+    return false;
+  };
+
   const pickImage = async () => {
+    if (!ensureSignedInForChat(text.trim() || undefined)) return;
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       show('Cần quyền truy cập thư viện ảnh để gửi ảnh cho AI Stylist', 'error');
@@ -105,6 +122,7 @@ function AiAssistant() {
   const send = async (suggestedText?: string) => {
     const outgoingText = (suggestedText ?? text).trim();
     if ((!outgoingText && !image) || sending) return;
+    if (!ensureSignedInForChat(outgoingText || undefined)) return;
     const selectedImage = image;
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -150,11 +168,30 @@ function AiAssistant() {
     }
   };
 
+  const handleStarterPress = (card: AiStarterCard) => {
+    if (card.action === 'PICK_IMAGE') {
+      void pickImage();
+      return;
+    }
+    if (card.prompt) {
+      void send(card.prompt);
+    }
+  };
+
+  const handleResetChat = () => {
+    setMessages([]);
+    setText('');
+    setImage(null);
+    setShowFollowUps(true);
+  };
+
+  const hasConversation = messages.length > 0;
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.header}>
           <Pressable
             accessibilityLabel="Quay lại"
@@ -163,12 +200,23 @@ function AiAssistant() {
             <Ionicons name="chevron-back" size={21} color="#1B1C1C" />
           </Pressable>
           <View style={styles.assistantMark}>
-            <Ionicons name="sparkles" size={18} color={Colors.white} />
+            <MaterialIcons name="auto-awesome" size={18} color={Colors.white} />
           </View>
           <View style={styles.headerCopy}>
             <Text style={styles.title}>TàGo AI Stylist</Text>
-            <Text style={styles.subtitle}>Cố vấn Cổ phục & Nhiếp ảnh Cố đô</Text>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              Cố vấn Cổ phục & Nhiếp ảnh · {destination.shortName}
+            </Text>
           </View>
+          {hasConversation ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cuộc trò chuyện mới"
+              onPress={handleResetChat}
+              style={styles.roundButton}>
+              <Ionicons name="refresh-outline" size={18} color="#1B1C1C" />
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={() => router.push('/virtual-tryon' as Href)}
             style={styles.tryOnPill}>
@@ -179,32 +227,115 @@ function AiAssistant() {
 
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={styles.messages}
+          style={styles.messagesScroll}
+          contentContainerStyle={[
+            styles.messages,
+            !hasConversation && styles.welcomeScrollContent,
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          {messages.map((message) => (
-            <MessageBubble key={message.id} message={message} />
-          ))}
-          {sending && (
-            <View style={[styles.bubble, styles.aiBubble, styles.thinking]}>
-              <ActivityIndicator size="small" color={Colors.primary} />
-              <Text style={styles.thinkingText}>AI Stylist đang phân tích...</Text>
+          {!hasConversation ? (
+            <View style={styles.welcomeWrap}>
+              {/* Compact Welcome Hero */}
+              <View style={styles.welcomeHeroCard}>
+                <View style={styles.welcomeHeroRow}>
+                  <View style={styles.welcomeAvatar}>
+                    <MaterialIcons name="auto-awesome" size={20} color="#FFFFFF" />
+                  </View>
+                  <View style={styles.welcomeHeroTitleCol}>
+                    <Text style={styles.welcomeEyebrow}>TRỢ LÝ PHONG CÁCH 24/7</Text>
+                    <Text style={styles.welcomeHeading}>Chào bạn, mình giúp gì nào?</Text>
+                  </View>
+                </View>
+                <Text style={styles.welcomeDesc}>{greetingText}</Text>
+              </View>
+
+              {/* Compact 2x2 Starter Prompt Grid */}
+              <View style={styles.starterSection}>
+                <Text style={styles.sectionLabel}>GỢI Ý CÂU HỎI NHANH</Text>
+                <View style={styles.starterGrid}>
+                  {starterCards.map((card) => (
+                    <Pressable
+                      key={card.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={card.title}
+                      onPress={() => handleStarterPress(card)}
+                      style={({ pressed }) => [
+                        styles.starterCard,
+                        pressed && styles.starterCardPressed,
+                      ]}>
+                      <View
+                        style={[
+                          styles.starterIconCircle,
+                          { backgroundColor: card.accentBg },
+                        ]}>
+                        <Ionicons name={card.icon} size={16} color={card.accentColor} />
+                      </View>
+                      <Text style={styles.starterTitle} numberOfLines={1}>
+                        {card.title}
+                      </Text>
+                      <Text style={styles.starterSub} numberOfLines={2}>
+                        {card.subtitle}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              {/* Quick Shortcuts to Other AI Tools */}
+              <View style={styles.aiShortcutRow}>
+                <Pressable
+                  style={styles.aiShortcutBtn}
+                  onPress={() => router.push('/virtual-tryon' as Href)}>
+                  <Ionicons name="sparkles-outline" size={14} color={Colors.primary} />
+                  <Text style={styles.aiShortcutText}>Thử đồ ảo 2D</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.aiShortcutBtn}
+                  onPress={() => router.push('/visual-search' as Href)}>
+                  <Ionicons name="camera-outline" size={14} color={Colors.primary} />
+                  <Text style={styles.aiShortcutText}>Tìm áo bằng ảnh</Text>
+                </Pressable>
+              </View>
             </View>
+          ) : (
+            <>
+              {messages.map((message) => (
+                <MessageBubble key={message.id} message={message} />
+              ))}
+              {sending && (
+                <View style={[styles.bubble, styles.aiBubble, styles.thinking]}>
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <Text style={styles.thinkingText}>AI Stylist đang phân tích...</Text>
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
 
-        {messages.length === 1 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.suggestions}>
-            {suggestions.map((item) => (
-              <Pressable key={item} onPress={() => void send(item)} style={styles.suggestion}>
-                <Ionicons name="sparkles-outline" size={12} color={Colors.primary} />
-                <Text style={styles.suggestionText}>{item}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+        {/* Ultra-compact Follow-Up Suggestion Strip (fixed height, never stretches) */}
+        {hasConversation && !sending && showFollowUps && (
+          <View style={styles.followUpWrap}>
+            <ScrollView
+              horizontal
+              style={styles.followUpScroll}
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.followUpContent}>
+              {followUpChips.map((chip) => (
+                <Pressable
+                  key={chip.label}
+                  onPress={() => void send(chip.prompt)}
+                  style={({ pressed }) => [
+                    styles.followUpChip,
+                    pressed && styles.followUpChipPressed,
+                  ]}>
+                  <Ionicons name="sparkles-outline" size={12} color={Colors.primary} />
+                  <Text style={styles.followUpChipText}>{chip.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
         )}
 
         {image && (
@@ -229,8 +360,25 @@ function AiAssistant() {
             accessibilityLabel="Chọn ảnh"
             onPress={() => void pickImage()}
             style={styles.attachButton}>
-            <Ionicons name="image-outline" size={21} color={Colors.primary} />
+            <Ionicons name="image-outline" size={20} color={Colors.primary} />
           </Pressable>
+          {hasConversation ? (
+            <Pressable
+              disabled={sending}
+              accessibilityRole="button"
+              accessibilityLabel={showFollowUps ? 'Ẩn gợi ý câu hỏi' : 'Hiện gợi ý câu hỏi'}
+              onPress={() => setShowFollowUps((v) => !v)}
+              style={[
+                styles.promptToggleBtn,
+                showFollowUps && styles.promptToggleBtnActive,
+              ]}>
+              <Ionicons
+                name={showFollowUps ? 'bulb' : 'bulb-outline'}
+                size={19}
+                color={showFollowUps ? '#FFFFFF' : Colors.primary}
+              />
+            </Pressable>
+          ) : null}
           <TextInput
             value={text}
             onChangeText={setText}
@@ -319,17 +467,17 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderBottomWidth: 1,
     borderBottomColor: '#EFECEB',
     backgroundColor: '#FFFFFF',
   },
   roundButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#EFECEB',
     backgroundColor: '#FBF9F9',
@@ -337,15 +485,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   assistantMark: {
-    width: 38,
-    height: 38,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCopy: { flex: 1 },
-  title: { fontFamily: FontFamily.display, fontSize: 19, color: '#1B1C1C' },
+  title: { fontFamily: FontFamily.display, fontSize: 18, color: '#1B1C1C' },
   subtitle: { fontFamily: FontFamily.body, fontSize: 10.5, color: '#8F8E8E', marginTop: 1 },
   tryOnPill: {
     flexDirection: 'row',
@@ -363,7 +511,129 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: Colors.primary,
   },
+  messagesScroll: { flex: 1 },
   messages: { padding: Spacing.lg, paddingBottom: 20, gap: 14 },
+  welcomeScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingBottom: 16,
+  },
+  welcomeWrap: {
+    gap: 16,
+  },
+  welcomeHeroCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#F3DCE3',
+    gap: 10,
+    ...Shadow,
+  },
+  welcomeHeroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  welcomeAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  welcomeHeroTitleCol: {
+    flex: 1,
+    gap: 2,
+  },
+  welcomeEyebrow: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 9.5,
+    letterSpacing: 0.7,
+    color: Colors.primary,
+  },
+  welcomeHeading: {
+    fontFamily: FontFamily.displayBold,
+    fontSize: 17,
+    color: '#1E1418',
+  },
+  welcomeDesc: {
+    fontFamily: FontFamily.body,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: '#5C474F',
+  },
+  starterSection: {
+    gap: 8,
+  },
+  sectionLabel: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: '#8C7A82',
+    paddingHorizontal: 2,
+  },
+  starterGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
+  },
+  starterCard: {
+    width: '48.5%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#EFE6EA',
+    gap: 6,
+    ...Shadow,
+  },
+  starterCardPressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.98 }],
+    borderColor: '#F3C4D5',
+  },
+  starterIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starterTitle: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 12.5,
+    color: '#1E1418',
+  },
+  starterSub: {
+    fontFamily: FontFamily.body,
+    fontSize: 11,
+    lineHeight: 15.5,
+    color: '#6E5A62',
+  },
+  aiShortcutRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  aiShortcutBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 38,
+    borderRadius: Radius.pill,
+    backgroundColor: '#FFF5F8',
+    borderWidth: 1,
+    borderColor: '#F3C4D5',
+  },
+  aiShortcutText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 11.5,
+    color: Colors.primary,
+  },
   messageBlock: { maxWidth: '88%', gap: 7 },
   mineBlock: { alignSelf: 'flex-end', alignItems: 'flex-end' },
   aiBlock: { alignSelf: 'flex-start', alignItems: 'flex-start' },
@@ -389,23 +659,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     alignSelf: 'flex-start',
-    marginLeft: Spacing.lg,
-    marginBottom: 8,
+    marginBottom: 4,
   },
   thinkingText: { fontFamily: FontFamily.bodyMedium, fontSize: 11.5, color: '#5F5E5E' },
-  suggestions: { paddingHorizontal: Spacing.lg, paddingBottom: 10, gap: 8 },
-  suggestion: {
+  followUpWrap: {
+    flexShrink: 0,
+    paddingTop: 6,
+    paddingBottom: 6,
+    backgroundColor: '#FBF9F9',
+    borderTopWidth: 1,
+    borderTopColor: '#F3EAEF',
+  },
+  followUpScroll: {
+    flexGrow: 0,
+  },
+  followUpContent: {
+    paddingHorizontal: Spacing.lg,
+    gap: 8,
+    alignItems: 'center',
+  },
+  followUpChip: {
+    height: 32,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingHorizontal: 12,
     borderRadius: Radius.pill,
     borderWidth: 1,
     borderColor: '#FFD9E2',
     backgroundColor: '#FFF0F3',
   },
-  suggestionText: { fontFamily: FontFamily.bodySemiBold, fontSize: 11, color: Colors.primary },
+  followUpChipPressed: {
+    opacity: 0.85,
+  },
+  followUpChipText: {
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: 11.5,
+    color: Colors.primary,
+  },
   imagePreview: {
     marginHorizontal: Spacing.lg,
     marginBottom: 8,
@@ -441,16 +733,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   attachButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#FFF0F3',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  promptToggleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFF0F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promptToggleBtnActive: {
+    backgroundColor: Colors.primary,
+  },
   input: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 42,
     maxHeight: 105,
     borderWidth: 1,
     borderColor: '#EFECEB',
@@ -463,9 +766,9 @@ const styles = StyleSheet.create({
     color: '#1B1C1C',
   },
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

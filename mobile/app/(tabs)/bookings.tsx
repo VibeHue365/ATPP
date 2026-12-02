@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { checkoutApi } from '@/apis/checkoutApi';
-import { RequireAuth } from '@/components/auth/RequireAuth';
+import { AppButton } from '@/components/ui/AppButton';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenState';
 import { ListPagination } from '@/components/ui/ListPagination';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -30,9 +30,16 @@ import {
   terminalStatuses,
 } from '@/utils/booking';
 import { getMediaUrl } from '@/utils/media';
-import { resolveBookingDisplayState } from '@/utils/rentalState';
+import { buildLoginHref } from '@/utils/navigation';
+import {
+  formatOverdueDuration,
+  getBookingDueSoonInfo,
+  getBookingOverdueMinutes,
+  isBookingOverdue,
+  resolveBookingDisplayState,
+} from '@/utils/rentalState';
 
-type Filter = 'ALL' | 'PHOTO' | 'RENTAL' | 'ATTENTION';
+type Filter = 'ALL' | 'PHOTO' | 'RENTAL' | 'ONGOING' | 'UPCOMING' | 'ATTENTION' | 'DONE';
 
 const formatVND = (value = 0) => `${Math.round(value || 0).toLocaleString('vi-VN')}đ`;
 
@@ -46,11 +53,43 @@ const getInitials = (value = '') =>
     .toUpperCase() || 'TG';
 
 export default function Screen() {
-  return (
-    <RequireAuth>
-      <BookingsScreen />
-    </RequireAuth>
-  );
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <LoadingState label="Đang kiểm tra tài khoản..." />;
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View style={styles.topHeader}>
+          <View>
+            <Text style={styles.eyebrow}>TÀGO DI SẢN · LỊCH TRÌNH</Text>
+            <Text style={styles.headerTitle}>Đơn Hàng & Lịch Hẹn</Text>
+          </View>
+        </View>
+        <View style={styles.guestWrap}>
+          <View style={styles.guestCard}>
+            <View style={styles.guestIconCircle}>
+              <Ionicons name="calendar-outline" size={32} color={Colors.primary} />
+            </View>
+            <Text style={styles.guestTitle}>Theo dõi lịch thuê & chụp ảnh dễ dàng</Text>
+            <Text style={styles.guestDesc}>
+              Đăng nhập để xem mã QR nhận đồ, trạng thái cọc Escrow, lịch hẹn với nhiếp ảnh gia và hợp đồng điện tử của bạn.
+            </Text>
+            <AppButton
+              title="Đăng nhập / Tạo tài khoản"
+              onPress={() => router.push(buildLoginHref('/(tabs)/bookings'))}
+            />
+            <Pressable
+              style={styles.guestSecondaryBtn}
+              onPress={() => router.push('/(tabs)/rentals' as Href)}
+            >
+              <Text style={styles.guestSecondaryText}>Khám phá áo dài & cổ phục trước</Text>
+              <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
+            </Pressable>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+  return <BookingsScreen />;
 }
 
 function BookingsScreen() {
@@ -75,7 +114,12 @@ function BookingsScreen() {
           if (!match) return false;
           if (filter === 'PHOTO') return item.bookingType === 'PHOTOGRAPHY' || item.bookingType === 'COMBO';
           if (filter === 'RENTAL') return item.bookingType === 'AODAI_RENTAL' || item.bookingType === 'COMBO';
+          if (filter === 'ONGOING')
+            return !terminalStatuses.has(item.status) && item.status !== 'PENDING_PAYMENT';
+          if (filter === 'UPCOMING')
+            return ['DEPOSIT_PAID', 'CONFIRMED', 'PICKUP_PENDING'].includes(item.status);
           if (filter === 'ATTENTION') return resolveBookingDisplayState(item, 'customer').actionRequired;
+          if (filter === 'DONE') return item.status === 'COMPLETED';
           return true;
         })
         .sort(
@@ -169,31 +213,51 @@ function BookingsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* 4 KPI Summary Cards */}
+        {/* 4 Interactive KPI Summary Filter Cards */}
         <View style={styles.statsGrid}>
           <StatCard
             icon="pulse-outline"
             label="Đang diễn ra"
             value={stats.ongoing}
             tone="primary"
+            active={filter === 'ONGOING'}
+            onPress={() => {
+              setFilter((cur) => (cur === 'ONGOING' ? 'ALL' : 'ONGOING'));
+              setPage(1);
+            }}
           />
           <StatCard
             icon="calendar-outline"
             label="Lịch sắp tới"
             value={stats.upcoming}
             tone="neutral"
+            active={filter === 'UPCOMING'}
+            onPress={() => {
+              setFilter((cur) => (cur === 'UPCOMING' ? 'ALL' : 'UPCOMING'));
+              setPage(1);
+            }}
           />
           <StatCard
             icon="alert-circle-outline"
             label="Cần xử lý"
             value={stats.attention}
             tone={stats.attention > 0 ? 'warning' : 'neutral'}
+            active={filter === 'ATTENTION'}
+            onPress={() => {
+              setFilter((cur) => (cur === 'ATTENTION' ? 'ALL' : 'ATTENTION'));
+              setPage(1);
+            }}
           />
           <StatCard
             icon="checkmark-done-circle-outline"
             label="Hoàn tất"
             value={stats.done}
             tone="success"
+            active={filter === 'DONE'}
+            onPress={() => {
+              setFilter((cur) => (cur === 'DONE' ? 'ALL' : 'DONE'));
+              setPage(1);
+            }}
           />
         </View>
 
@@ -309,6 +373,13 @@ function BookingCard({ item, onPay }: { item: Booking; onPay: () => void }) {
   const imgUri = getMediaUrl(first && itemImage(first));
   const rentalFrom = first?.rentalFrom;
   const rentalTo = first?.rentalTo;
+  const overdueNow = isBookingOverdue(item);
+  const overdueMinutes = overdueNow ? getBookingOverdueMinutes(item) : 0;
+  const overdueFee = Number(
+    item.overdueTracking?.calculatedLateFee ?? item.pricingSummary?.lateFee ?? 0,
+  );
+  const dueSoon = getBookingDueSoonInfo(item);
+  const dominoOffered = item.dominoRecovery?.status === 'OFFERED';
 
   return (
     <Pressable
@@ -388,6 +459,38 @@ function BookingCard({ item, onPay }: { item: Booking; onPay: () => void }) {
         </Text>
       </View>
 
+      {overdueNow && (
+        <View style={styles.overdueTagBanner}>
+          <Ionicons name="alarm" size={14} color="#DC2626" />
+          <Text style={styles.overdueTagText} numberOfLines={2}>
+            Quá hạn {formatOverdueDuration(overdueMinutes)}
+            {overdueFee > 0 ? ` · Phạt tạm tính ${overdueFee.toLocaleString('vi-VN')}đ` : ''} · Bấm để gửi trả đồ ngay
+          </Text>
+        </View>
+      )}
+
+      {!overdueNow && dueSoon && (
+        <View style={styles.warnTagBanner}>
+          <Ionicons name="time-outline" size={14} color="#B45309" />
+          <Text style={styles.warnTagText} numberOfLines={2}>
+            Sắp đến hạn trả (
+            {dueSoon.hoursLeft >= 1
+              ? `còn ${Math.ceil(dueSoon.hoursLeft)} giờ`
+              : `còn ${dueSoon.minutesLeft} phút`}
+            ) · Trả đúng hẹn để nhận 100% tiền cọc
+          </Text>
+        </View>
+      )}
+
+      {dominoOffered && (
+        <View style={styles.warnTagBanner}>
+          <Ionicons name="sparkles" size={14} color="#B45309" />
+          <Text style={styles.warnTagText} numberOfLines={2}>
+            Domino Recovery · Ca trước trả trễ: Nhấn để chọn mẫu đổi miễn phí hoặc hoàn 100%
+          </Text>
+        </View>
+      )}
+
       {/* Footer Row */}
       <View style={styles.cardBottom}>
         <View>
@@ -429,22 +532,32 @@ function StatCard({
   label,
   value,
   tone,
+  active,
+  onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: number;
   tone: 'primary' | 'warning' | 'success' | 'neutral';
+  active?: boolean;
+  onPress?: () => void;
 }) {
   const isWarning = tone === 'warning' && value > 0;
   const isPrimary = tone === 'primary' && value > 0;
   const isSuccess = tone === 'success' && value > 0;
 
   return (
-    <View
-      style={[
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Lọc theo ${label}: ${value}`}
+      accessibilityState={{ selected: Boolean(active) }}
+      onPress={onPress}
+      style={({ pressed }) => [
         styles.statCard,
         isWarning && styles.statCardWarning,
         isPrimary && styles.statCardPrimary,
+        active && styles.statCardActive,
+        pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
       ]}
     >
       <View style={styles.statTopRow}>
@@ -452,7 +565,7 @@ function StatCard({
           style={[
             styles.statLabel,
             isWarning && { color: '#B45309' },
-            isPrimary && { color: Colors.primary },
+            (isPrimary || active) && { color: Colors.primary },
           ]}
         >
           {label}
@@ -461,13 +574,15 @@ function StatCard({
           name={icon}
           size={16}
           color={
-            isWarning
+            active
+              ? Colors.primary
+              : isWarning
               ? '#D97706'
               : isPrimary
               ? Colors.primary
               : isSuccess
               ? '#059669'
-              : '#8F8E8E'
+              : '#6E6368'
           }
         />
       </View>
@@ -475,13 +590,13 @@ function StatCard({
         style={[
           styles.statValue,
           isWarning && { color: '#B45309' },
-          isPrimary && { color: Colors.primary },
-          isSuccess && { color: '#059669' },
+          (isPrimary || active) && { color: Colors.primary },
+          isSuccess && !active && { color: '#059669' },
         ]}
       >
         {value}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -672,11 +787,47 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDF7',
     borderColor: '#FDE68A',
   },
+  overdueTagBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  overdueTagText: {
+    flex: 1,
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 11.5,
+    color: '#B91C1C',
+  },
+  warnTagBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  warnTagText: {
+    flex: 1,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: 11.5,
+    color: '#92400E',
+  },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    flexWrap: 'wrap',
+    rowGap: 6,
+    columnGap: 8,
   },
   typePill: {
     flexDirection: 'row',
@@ -686,6 +837,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
+    flexShrink: 0,
   },
   typeText: {
     fontFamily: FontFamily.bodyBold,
@@ -817,8 +969,61 @@ const styles = StyleSheet.create({
   footerText: {
     fontFamily: FontFamily.body,
     fontSize: 11.5,
-    color: '#8F8E8E',
+    color: '#6E6368',
     textAlign: 'center',
     marginTop: 4,
+  },
+  statCardActive: {
+    borderColor: Colors.primary,
+    borderWidth: 1.5,
+    backgroundColor: '#FFF5F8',
+  },
+  guestWrap: {
+    flex: 1,
+    padding: 20,
+    justifyContent: 'center',
+  },
+  guestCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    alignItems: 'center',
+    gap: 12,
+    ...Shadow,
+  },
+  guestIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FFF0F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestTitle: {
+    fontFamily: FontFamily.displayBold,
+    fontSize: 18,
+    color: '#1B1C1C',
+    textAlign: 'center',
+  },
+  guestDesc: {
+    fontFamily: FontFamily.body,
+    fontSize: 13,
+    lineHeight: 20,
+    color: '#5F5E5E',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  guestSecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+  },
+  guestSecondaryText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 12.5,
+    color: Colors.primary,
   },
 });

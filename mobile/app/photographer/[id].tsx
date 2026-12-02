@@ -22,11 +22,12 @@ import { ErrorState, LoadingState } from '@/components/ui/ScreenState';
 import { Colors, FontFamily, Radius, Shadow } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import { useDestination } from '@/contexts/DestinationContext';
 import { useToast } from '@/contexts/ToastContext';
 import { usePhotographerDetail } from '@/hooks/usePhotographerDetail';
 import type { Photographer, PhotographyPackage, PhotographyQuote } from '@/types/photographer';
 import { getApiErrorMessage } from '@/utils/apiError';
-import { resolveEntityCoords } from '@/utils/geo';
+import { VIETNAM_CITIES, detectCityPreset, resolveEntityCoords } from '@/utils/geo';
 import { getMediaUrl } from '@/utils/media';
 import { buildLoginHref } from '@/utils/navigation';
 
@@ -58,96 +59,6 @@ const fullAddress = (item: Photographer) =>
     .filter(Boolean)
     .join(', ');
 
-const PRESET_LOCATIONS = [
-  {
-    id: 'dai-noi',
-    label: 'Đại Nội Huế',
-    address: 'Đại Nội Huế (Hoàng Thành), Phú Hậu, TP. Huế',
-    lat: 16.4698,
-    lng: 107.5786,
-  },
-  {
-    id: 'an-dinh',
-    label: 'Cung An Định',
-    address: 'Cung An Định, 179B Phan Đình Phùng, TP. Huế',
-    lat: 16.4581,
-    lng: 107.6001,
-  },
-  {
-    id: 'lang-tu-duc',
-    label: 'Lăng Tự Đức',
-    address: 'Lăng Tự Đức (Khiêm Lăng), Thủy Xuân, TP. Huế',
-    lat: 16.4331,
-    lng: 107.5658,
-  },
-  {
-    id: 'lang-minh-mang',
-    label: 'Lăng Minh Mạng',
-    address: 'Lăng Minh Mạng, Hương Thọ, TP. Huế',
-    lat: 16.3879,
-    lng: 107.5714,
-  },
-  {
-    id: 'lang-khai-dinh',
-    label: 'Lăng Khải Định',
-    address: 'Lăng Khải Định, Thủy Bằng, TP. Huế',
-    lat: 16.3991,
-    lng: 107.5904,
-  },
-  {
-    id: 'thien-mu',
-    label: 'Chùa Thiên Mụ',
-    address: 'Chùa Thiên Mụ, Kim Long, TP. Huế',
-    lat: 16.4534,
-    lng: 107.5451,
-  },
-  {
-    id: 'truong-tien',
-    label: 'Cầu Trường Tiền',
-    address: 'Cầu Trường Tiền & Bờ sông Hương, Phú Hội, TP. Huế',
-    lat: 16.4689,
-    lng: 107.5889,
-  },
-  {
-    id: 'hoi-an',
-    label: 'Phố cổ Hội An',
-    address: 'Phố cổ Hội An, Minh An, TP. Hội An',
-    lat: 15.8771,
-    lng: 108.3265,
-  },
-];
-
-const PRESET_CONCEPTS = [
-  'Hoàng cung triều Nguyễn ✨',
-  'Nàng thơ Cố đô Golden Hour 🌸',
-  'Cổ phục Ngũ Thân truyền thống 👘',
-  'Cặp đôi Duyên dáng Kinh Kỳ 💑',
-  'Chân dung Điện ảnh Hoài cổ 🎬',
-];
-
-const HIGHLIGHT_ITEMS = [
-  {
-    icon: 'business-outline',
-    title: 'Bối cảnh Cố Đô thơ mộng',
-    desc: 'Đại Nội, Cung An Định, Lăng Tẩm & bờ sông Hương',
-  },
-  {
-    icon: 'body-outline',
-    title: 'Hướng dẫn tạo dáng tận tâm',
-    desc: 'Pose dáng cổ phục tự nhiên, thanh lịch cho người mới chụp',
-  },
-  {
-    icon: 'flash-outline',
-    title: 'Bàn giao ảnh siêu tốc',
-    desc: 'Nhận 100% ảnh gốc sau buổi chụp, ảnh chỉnh sửa trong 24-48h',
-  },
-  {
-    icon: 'color-palette-outline',
-    title: 'Hậu kỳ màu phim Cố Đô',
-    desc: 'Blend màu hoài niệm, sang trọng chuẩn chất Huế truyền thống',
-  },
-];
-
 const LOCAL_HERITAGE_FALLBACKS = [
   require('@/assets/images/hero-hue-heritage-v2.webp'),
   require('@/assets/images/hero-gam-moi-v2.webp'),
@@ -157,26 +68,26 @@ const LOCAL_HERITAGE_FALLBACKS = [
 const FALLBACK_PORTFOLIO = [
   {
     uri: '',
-    title: 'Áo Dài Trắng Hoàng Cung',
-    location: 'Đại Nội Huế',
+    title: 'Áo Dài Truyền Thống & Ngoại Cảnh',
+    location: '',
     fallbackIndex: 0,
   },
   {
     uri: '',
     title: 'Cổ Phục Nhật Bình',
-    location: 'Cung An Định',
+    location: '',
     fallbackIndex: 1,
   },
   {
     uri: '',
-    title: 'Nàng Thơ Bên Sông Hương',
-    location: 'Cầu Trường Tiền',
+    title: 'Nàng Thơ Giờ Vàng',
+    location: '',
     fallbackIndex: 2,
   },
   {
     uri: '',
     title: 'Áo Tấc Ngũ Thân Nam',
-    location: 'Lăng Khải Định',
+    location: '',
     fallbackIndex: 0,
   },
 ];
@@ -185,6 +96,7 @@ export default function PhotographerDetailScreen() {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   const params = useLocalSearchParams<{ id: string; packageId?: string }>();
+  const { destination } = useDestination();
   const { photographer, reviews, loading, error, reload } = usePhotographerDetail(params.id);
   const [packageId, setPackageId] = useState(params.packageId ?? '');
   const [selectedDate, setSelectedDate] = useState('');
@@ -192,8 +104,8 @@ export default function PhotographerDetailScreen() {
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [location, setLocation] = useState('');
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({
-    lat: 16.4698,
-    lng: 107.5786,
+    lat: destination.lat,
+    lng: destination.lng,
   });
   const [concept, setConcept] = useState('');
   const [publicStaff, setPublicStaff] = useState<PublicProviderStaffMember[]>([]);
@@ -232,6 +144,65 @@ export default function PhotographerDetailScreen() {
   const { addItem, count } = useCart();
   const { show } = useToast();
   const { isAuthenticated, isFavorite, toggleFavorite } = useAuth();
+
+  const cityPreset = useMemo(() => {
+    const rawAddr = [
+      photographer?.address?.city,
+      photographer?.address?.district,
+      photographer?.address?.addressLine,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (rawAddr) {
+      return detectCityPreset(rawAddr);
+    }
+    return VIETNAM_CITIES.find((c) => c.code === destination.code) ?? VIETNAM_CITIES[0];
+  }, [
+    photographer?.address?.city,
+    photographer?.address?.district,
+    photographer?.address?.addressLine,
+    destination.code,
+  ]);
+
+  const highlightItems = useMemo(
+    () => [
+      {
+        icon: 'business-outline',
+        title: `Bối cảnh đẹp tại ${cityPreset.name}`,
+        desc: cityPreset.spots
+          .slice(0, 3)
+          .map((s) => s.label)
+          .join(', '),
+      },
+      {
+        icon: 'body-outline',
+        title: 'Hướng dẫn tạo dáng tận tâm',
+        desc: 'Pose dáng cổ phục tự nhiên, thanh lịch cho người mới chụp',
+      },
+      {
+        icon: 'flash-outline',
+        title: 'Bàn giao ảnh siêu tốc',
+        desc: 'Nhận 100% ảnh gốc sau buổi chụp, ảnh chỉnh sửa trong 24-48h',
+      },
+      {
+        icon: 'color-palette-outline',
+        title: 'Hậu kỳ màu phim di sản',
+        desc: `Blend màu thanh lịch, hài hòa ánh sáng đặc trưng tại ${cityPreset.name}`,
+      },
+    ],
+    [cityPreset],
+  );
+
+  const presetConcepts = useMemo(
+    () => [
+      `Nàng thơ ${cityPreset.name} Golden Hour 🌸`,
+      `Dấu ấn tại ${cityPreset.spots[0]?.label ?? cityPreset.name} ✨`,
+      'Cổ phục Ngũ Thân truyền thống 👘',
+      'Cặp đôi Áo dài Duyên dáng 💑',
+      'Chân dung Điện ảnh Hoài cổ 🎬',
+    ],
+    [cityPreset],
+  );
 
   const selectedPackage = useMemo(
     () =>
@@ -315,8 +286,11 @@ export default function PhotographerDetailScreen() {
       }));
     }
 
-    return FALLBACK_PORTFOLIO;
-  }, [photographer]);
+    return FALLBACK_PORTFOLIO.map((item, idx) => ({
+      ...item,
+      location: cityPreset.spots[idx % Math.max(1, cityPreset.spots.length)]?.label || cityPreset.name,
+    }));
+  }, [photographer, cityPreset]);
 
   useEffect(() => {
     if (!selectedPackage) return;
@@ -332,10 +306,10 @@ export default function PhotographerDetailScreen() {
     if (photographer && !location) {
       const addr = fullAddress(photographer);
       const resolved = resolveEntityCoords(photographer);
-      setLocation(addr || PRESET_LOCATIONS[0].address);
+      setLocation(addr || cityPreset.spots[0]?.address || cityPreset.name);
       setCoords({ lat: resolved.lat, lng: resolved.lng });
     }
-  }, [photographer]);
+  }, [photographer, cityPreset]);
 
   useEffect(() => {
     if (!photographer?._id) return;
@@ -739,7 +713,7 @@ export default function PhotographerDetailScreen() {
           <View style={styles.highlightsCard}>
             <Text style={styles.highlightsHeader}>ĐIỂM NỔI BẬT CỦA BUỔI CHỤP</Text>
             <View style={styles.highlightsGrid}>
-              {HIGHLIGHT_ITEMS.map((h, i) => (
+              {highlightItems.map((h, i) => (
                 <View key={i} style={styles.highlightRow}>
                   <View style={styles.highlightIconBox}>
                     <Ionicons name={h.icon as any} size={15} color={Colors.primary} />
@@ -1164,7 +1138,11 @@ export default function PhotographerDetailScreen() {
           <TagoLocationPicker
             label="BẢN ĐỒ CHỌN ĐIỂM HẸN CHỤP"
             value={{
-              address: location || fullAddress(photographer) || 'Đại Nội Huế (Hoàng Thành), TP. Huế',
+              address:
+                location ||
+                fullAddress(photographer) ||
+                cityPreset.spots[0]?.address ||
+                cityPreset.name,
               lat: coords.lat,
               lng: coords.lng,
             }}
@@ -1177,12 +1155,39 @@ export default function PhotographerDetailScreen() {
             serviceRadiusKm={photographer.photographySettings?.serviceRadiusKm ?? 25}
           />
 
-          <Text style={styles.inputLabel}>GỢI Ý CONCEPT CHỤP TẠI CỐ ĐÔ</Text>
+          <Text style={styles.inputLabel}>
+            ĐIỂM CHỤP NỔI BẬT TẠI {cityPreset.name.toUpperCase()}
+          </Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.presetChipRow}>
-            {PRESET_CONCEPTS.map((c) => {
+            {cityPreset.spots.map((spot) => {
+              const active = location === spot.address || location.includes(spot.label);
+              return (
+                <Pressable
+                  key={spot.id}
+                  onPress={() => {
+                    setLocation(spot.address);
+                    setCoords({ lat: spot.lat, lng: spot.lng });
+                  }}
+                  style={[styles.presetChip, active && styles.presetChipActive]}>
+                  <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                    📍 {spot.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <Text style={styles.inputLabel}>
+            GỢI Ý CONCEPT CHỤP TẠI {cityPreset.name.toUpperCase()}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.presetChipRow}>
+            {presetConcepts.map((c) => {
               const active = concept === c;
               return (
                 <Pressable

@@ -8,6 +8,7 @@ import type { Product } from '@/types/product';
 import { formatCampaignPercent, isSurchargeCampaign } from '@/utils/campaignPricing';
 import { getMediaUrl } from '@/utils/media';
 import { buildLoginHref } from '@/utils/navigation';
+import { getProductPrimaryBadge } from '@/utils/productLabels';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 
@@ -45,9 +46,9 @@ export function ProductCard({
   // Campaign prices depend on the rental day (VIB-43), so the card shows the base price plus the campaign label.
   const displayPrice = product.basePrice;
   const campaign = product.activeCampaign;
-  const primaryBadge =
-    product.badges?.[0]?.label ||
-    (campaign ? formatCampaignPercent(campaign) : product.style || product.materials?.[0]);
+  const primaryBadge = getProductPrimaryBadge(product, {
+    campaignLabel: campaign ? formatCampaignPercent(campaign) : null,
+  });
 
   const sizesText =
     product.sizes && product.sizes.length > 0
@@ -106,7 +107,7 @@ export function ProductCard({
         <View style={styles.storeOverlayPill}>
           <MaterialIcons name="storefront" size={11} color="#FDE047" />
           <Text style={styles.storeOverlayText} numberOfLines={1}>
-            {provider?.businessName ?? 'Tiệm Cổ Phục Huế'}
+            {provider?.businessName ?? 'Tiệm Cổ Phục TàGo'}
           </Text>
         </View>
       </View>
@@ -114,7 +115,7 @@ export function ProductCard({
       <View style={styles.body}>
         <View style={styles.metaRow}>
           <Text style={styles.cityText} numberOfLines={1}>
-            {provider?.address?.city ?? 'Cố đô Huế'}
+            {provider?.address?.city ?? 'Việt Nam'}
           </Text>
           <View style={styles.ratingBox}>
             <Ionicons name="star" size={11} color="#F59E0B" />

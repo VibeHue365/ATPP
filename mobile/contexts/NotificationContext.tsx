@@ -86,8 +86,11 @@ const localHistoryKey = (userId: string, role: PortalMode) =>
 
 function mapStageToNotificationType(stage: RentalStageKey): string {
   switch (stage) {
+    case 'OVERDUE':
+      return 'OVERDUE';
     case 'INCIDENT_PENDING_CUSTOMER':
     case 'DISPUTED':
+    case 'LOST_ITEM':
       return 'DISPUTE';
     case 'CLEANING_AFTER_REFUND':
     case 'COMPLETED':

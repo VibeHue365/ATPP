@@ -13,6 +13,8 @@ export interface DestinationCity {
   code: string;
   name: string;
   shortName: string;
+  /** Canonical city substring sent to backend location/providerLocation filters */
+  filterValue: string;
   tagline: string;
   lat: number;
   lng: number;
@@ -26,6 +28,7 @@ export const DESTINATION_CITIES: DestinationCity[] = [
     code: 'hue',
     name: 'Cố đô Huế',
     shortName: 'Huế',
+    filterValue: 'Huế',
     tagline: 'Cố đô Di sản & Quần thể Lăng tẩm',
     lat: 16.4637,
     lng: 107.5909,
@@ -37,6 +40,7 @@ export const DESTINATION_CITIES: DestinationCity[] = [
     code: 'da-nang',
     name: 'Đà Nẵng',
     shortName: 'Đà Nẵng',
+    filterValue: 'Đà Nẵng',
     tagline: 'Thành phố Biển & Cầu Rồng biểu tượng',
     lat: 16.0544,
     lng: 108.2022,
@@ -48,6 +52,7 @@ export const DESTINATION_CITIES: DestinationCity[] = [
     code: 'hoi-an',
     name: 'Phố cổ Hội An',
     shortName: 'Hội An',
+    filterValue: 'Hội An',
     tagline: 'Phố cổ Đèn lồng & Sông Hoài thơ mộng',
     lat: 15.8801,
     lng: 108.338,
@@ -59,6 +64,7 @@ export const DESTINATION_CITIES: DestinationCity[] = [
     code: 'ha-noi',
     name: 'Thủ đô Hà Nội',
     shortName: 'Hà Nội',
+    filterValue: 'Hà Nội',
     tagline: 'Thủ đô Nghìn năm Văn hiến & 36 Phố phường',
     lat: 21.0285,
     lng: 105.8542,
@@ -70,6 +76,7 @@ export const DESTINATION_CITIES: DestinationCity[] = [
     code: 'hcm',
     name: 'TP. Hồ Chí Minh',
     shortName: 'TP.HCM',
+    filterValue: 'Hồ Chí Minh',
     tagline: 'Sài Gòn Hoa lệ, Năng động & Đa sắc',
     lat: 10.7769,
     lng: 106.7009,
@@ -81,6 +88,7 @@ export const DESTINATION_CITIES: DestinationCity[] = [
     code: 'da-lat',
     name: 'Đà Lạt',
     shortName: 'Đà Lạt',
+    filterValue: 'Đà Lạt',
     tagline: 'Xứ sở Sương mù & Thành phố Ngàn hoa',
     lat: 11.9404,
     lng: 108.4583,
@@ -89,6 +97,27 @@ export const DESTINATION_CITIES: DestinationCity[] = [
     highlights: ['Dinh I Bảo Đại', 'Ga Cổ Đà Lạt', 'Hồ Xuân Hương'],
   },
 ];
+
+export function findDestinationByCode(code?: string | null): DestinationCity | undefined {
+  if (!code) return undefined;
+  const normalized = code.trim().toLowerCase();
+  return DESTINATION_CITIES.find((c) => c.code.toLowerCase() === normalized);
+}
+
+export function findDestinationByText(text?: string | null): DestinationCity | undefined {
+  if (!text) return undefined;
+  const normalized = text.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return DESTINATION_CITIES.find(
+    (c) =>
+      c.code.toLowerCase() === normalized ||
+      c.filterValue.toLowerCase() === normalized ||
+      c.shortName.toLowerCase() === normalized ||
+      c.name.toLowerCase() === normalized ||
+      normalized.includes(c.filterValue.toLowerCase()) ||
+      normalized.includes(c.shortName.toLowerCase()),
+  );
+}
 
 const STORAGE_KEY = 'tago_selected_destination_code';
 
@@ -104,6 +133,8 @@ interface DestinationContextValue {
   allDestinations: DestinationCity[];
   isPickerOpen: boolean;
   userDetectedCity: UserDetectedLocation | null;
+  /** Monotonic counter incremented whenever destination is explicitly chosen or auto-initialized */
+  selectionVersion: number;
   openDestinationPicker: () => void;
   closeDestinationPicker: () => void;
   selectDestination: (code: string) => void;
@@ -116,6 +147,7 @@ export function DestinationProvider({ children }: { children: React.ReactNode })
   const [destination, setDestination] = useState<DestinationCity>(DESTINATION_CITIES[0]); // default Hue
   const [userDetectedCity, setUserDetectedCity] = useState<UserDetectedLocation | null>(null);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [selectionVersion, setSelectionVersion] = useState(0);
 
   // Initialize destination from storage or auto-detected network location
   useEffect(() => {
@@ -143,6 +175,7 @@ export function DestinationProvider({ children }: { children: React.ReactNode })
           );
           if (found) {
             setDestination(found);
+            setSelectionVersion((v) => v + 1);
             return;
           }
         }
@@ -153,6 +186,7 @@ export function DestinationProvider({ children }: { children: React.ReactNode })
         );
         if (matchingCity) {
           setDestination(matchingCity);
+          setSelectionVersion((v) => v + 1);
         }
       } catch {
         // fallback to default Hue
@@ -175,6 +209,7 @@ export function DestinationProvider({ children }: { children: React.ReactNode })
     );
     if (target) {
       setDestination(target);
+      setSelectionVersion((v) => v + 1);
       void AsyncStorage.setItem(STORAGE_KEY, target.code);
     }
     setIsPickerOpen(false);
@@ -187,6 +222,7 @@ export function DestinationProvider({ children }: { children: React.ReactNode })
       );
       if (target) {
         setDestination(target);
+        setSelectionVersion((v) => v + 1);
         void AsyncStorage.setItem(STORAGE_KEY, target.code);
       }
     }
@@ -199,6 +235,7 @@ export function DestinationProvider({ children }: { children: React.ReactNode })
       allDestinations: DESTINATION_CITIES,
       isPickerOpen,
       userDetectedCity,
+      selectionVersion,
       openDestinationPicker,
       closeDestinationPicker,
       selectDestination,
@@ -208,6 +245,7 @@ export function DestinationProvider({ children }: { children: React.ReactNode })
       destination,
       isPickerOpen,
       userDetectedCity,
+      selectionVersion,
       openDestinationPicker,
       closeDestinationPicker,
       selectDestination,

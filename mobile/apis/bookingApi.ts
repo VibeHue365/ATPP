@@ -22,4 +22,5 @@ export const bookingApi={
   incident:(bookingId:string)=>httpClient.get<never,BookingIncident>(`/api/disputes/incidents/booking/${bookingId}`),
   agreeIncident:(incidentId:string)=>httpClient.post(`/api/disputes/incidents/${incidentId}/agree`,{}),
   disagreeIncident:(incidentId:string)=>httpClient.post(`/api/disputes/incidents/${incidentId}/disagree`,{}),
+  resolveDominoChoice:(bookingId:string,payload:{action:'SELECT_ALTERNATIVE'|'REFUND_100%';alternativeProductId?:string})=>httpClient.post<never,{success:boolean;message:string;productName?:string}>(`/api/bookings/${bookingId}/domino/choice`,payload),
 };

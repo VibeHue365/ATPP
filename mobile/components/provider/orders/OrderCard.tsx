@@ -5,8 +5,11 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { getMediaUrl } from '@/utils/media';
 import { FontFamily } from '@/constants/theme';
 import {
+  formatOverdueDuration,
+  getBookingOverdueMinutes,
   getItemSkuOrCode,
   getPhotoItems,
+  isBookingOverdue,
   isPhotographyItem,
   resolveBookingDisplayState,
   resolveRentalItemStage,
@@ -73,6 +76,12 @@ export function OrderCard({
     (it: any) => it?.rescheduleRequest?.status === 'PENDING',
   );
 
+  const isOverdueOrder = isBookingOverdue(order);
+  const overdueMinutes = isOverdueOrder ? getBookingOverdueMinutes(order) : 0;
+  const lateFeeAmount = Number(
+    order?.overdueTracking?.calculatedLateFee ?? order?.pricingSummary?.lateFee ?? 0,
+  );
+  const hasDominoConflict = Boolean(order?.dominoRecovery?.hasConflict);
   const statusLabel = display.label;
   const statusTone: 'rose' | 'amber' | 'emerald' | 'gray' =
     display.tone === 'error'
@@ -305,6 +314,18 @@ export function OrderCard({
       );
     }
 
+    if (stage === 'OVERDUE') {
+      return (
+        <Pressable
+          style={({ pressed }) => [styles.overdueActionBtn, pressed && styles.pressed]}
+          onPress={() => onPressDetail(order)}
+        >
+          <Ionicons name="alarm-outline" size={16} color="#FFFFFF" />
+          <Text style={styles.primaryRoseBtnText}>Xử lý quá hạn & Đối soát</Text>
+        </Pressable>
+      );
+    }
+
     if (
       stage === 'AWAITING_REVIEW' ||
       stage === 'INCIDENT_PENDING_CUSTOMER' ||
@@ -406,6 +427,28 @@ export function OrderCard({
           </Text>
         </View>
       </View>
+
+      {/* Overdue Alert Strip */}
+      {isOverdueOrder && (
+        <Pressable style={styles.overdueBanner} onPress={() => onPressDetail(order)}>
+          <Ionicons name="alarm" size={15} color="#DC2626" />
+          <Text style={styles.overdueBannerText} numberOfLines={2}>
+            Quá hạn {formatOverdueDuration(overdueMinutes)}
+            {lateFeeAmount > 0 ? ` · Phạt ${lateFeeAmount.toLocaleString('vi-VN')}đ` : ''}
+            {order?.overdueTracking?.lostItemProposedAt ? ' · Đề xuất LOST_ITEM' : ''}
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color="#DC2626" />
+        </Pressable>
+      )}
+
+      {hasDominoConflict && !isOverdueOrder && (
+        <View style={styles.dominoMiniBanner}>
+          <Ionicons name="git-branch-outline" size={14} color="#B45309" />
+          <Text style={styles.dominoMiniText} numberOfLines={1}>
+            Domino Recovery: {order?.dominoRecovery?.status || 'Cần chú ý'}
+          </Text>
+        </View>
+      )}
 
       {/* Pending Reschedule Request Alert Banner (if customer requested reschedule) */}
       {pendingRescheduleItem && (
@@ -530,15 +573,19 @@ export function OrderCard({
                     </Text>
                   )}
                 </View>
-                <View style={styles.metaRow}>
-                  {!isPhotoItem ? (
-                    <>
-                      {sizeVal ? <Text style={styles.metaText}>Size {sizeVal}</Text> : null}
-                      {sizeVal && sku ? <Text style={styles.metaDot}>•</Text> : null}
-                      {sku ? <Text style={styles.tagText}>{sku}</Text> : null}
-                      {(sizeVal || sku) ? <Text style={styles.metaDot}>•</Text> : null}
-                    </>
-                  ) : null}
+                {!isPhotoItem && (sizeVal || sku) ? (
+                  <View style={styles.metaRow}>
+                    {sizeVal ? <Text style={styles.metaText}>Size {sizeVal}</Text> : null}
+                    {sizeVal && sku ? <Text style={styles.metaDot}>•</Text> : null}
+                    {sku ? (
+                      <Text style={styles.tagText} numberOfLines={1}>
+                        {sku}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+                <View style={styles.dateRow}>
+                  <Ionicons name="calendar-outline" size={11} color="#B45309" />
                   <Text style={styles.noteText} numberOfLines={1}>
                     {dateLabel}
                   </Text>
@@ -613,23 +660,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    flexWrap: 'wrap',
+    rowGap: 6,
+    columnGap: 8,
   },
   codeGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '100%',
   },
   orderCode: {
     fontSize: 12,
     fontFamily: FontFamily.bodyBold,
     color: '#1B1C1C',
+    flexShrink: 1,
   },
   typeBadge: {
     backgroundColor: '#F5F3F3',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 99,
+    flexShrink: 0,
   },
   typeBadgeText: {
     fontSize: 10,
@@ -643,6 +697,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 99,
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   statusPillRose: {
     backgroundColor: '#FFF0F3',
@@ -668,6 +724,7 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 10,
     fontFamily: FontFamily.bodyBold,
+    flexShrink: 1,
   },
   statusTextRose: { color: '#BA0049' },
   statusTextAmber: { color: '#B45309' },
@@ -727,6 +784,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   customerLeft: {
     flexDirection: 'row',
@@ -767,17 +825,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minWidth: 0,
   },
   customerName: {
     fontSize: 14,
     fontFamily: FontFamily.bodyBold,
     color: '#1B1C1C',
+    flexShrink: 1,
   },
   vipTag: {
     backgroundColor: '#F5F3F3',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 5,
+    flexShrink: 0,
   },
   vipTagText: {
     fontSize: 9,
@@ -850,6 +911,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
+    flexShrink: 0,
+    maxWidth: '45%',
   },
   nextStepHintRow: {
     flexDirection: 'row',
@@ -858,6 +921,50 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: '#EFECEB',
+  },
+  overdueBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  overdueBannerText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontFamily: FontFamily.bodyBold,
+    color: '#B91C1C',
+  },
+  dominoMiniBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  dominoMiniText: {
+    flex: 1,
+    fontSize: 11,
+    fontFamily: FontFamily.bodySemiBold,
+    color: '#92400E',
+  },
+  overdueActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#DC2626',
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
   },
   nextStepHintText: {
     flex: 1,
@@ -872,6 +979,11 @@ const styles = StyleSheet.create({
     gap: 5,
     flexWrap: 'wrap',
   },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   metaText: {
     fontSize: 11,
     fontFamily: FontFamily.bodyMedium,
@@ -885,8 +997,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: FontFamily.bodyBold,
     color: '#BA0049',
+    flexShrink: 1,
   },
   noteText: {
+    flex: 1,
     fontSize: 11,
     fontFamily: FontFamily.bodyMedium,
     color: '#B45309',
@@ -898,6 +1012,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    rowGap: 6,
+    columnGap: 8,
   },
   rentalPrice: {
     fontSize: 12,

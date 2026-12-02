@@ -41,11 +41,16 @@ import { getMediaUrl } from '@/utils/media';
 import { openOrderCustomerChat } from '@/utils/chatNavigation';
 import {
   getRentalItems,
+  isBookingOverdue,
   isPhotographyItem,
   resolveBookingDisplayState,
   type RentalStageKey,
   type StatusTone,
 } from '@/utils/rentalState';
+import {
+  sortProviderTimelineItems,
+  toVnDateKey,
+} from '@/utils/providerOrderFilters';
 import {
   OrderDetailModal,
   type ProviderRentalActionType,
@@ -60,11 +65,10 @@ import {
 } from '@/components/provider/orders/ApproveStaffPickerModal';
 
 type ScheduleFilterType = 'ALL' | 'PICKUP' | 'RETURN' | 'PHOTOSHOOT';
+type ScheduleAttentionFilter = 'ALL' | 'OVERDUE' | 'ACTION_REQUIRED';
 
 function toVnDayKey(input: Date | string | number): string {
-  const d = input instanceof Date ? input : new Date(input);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return toVnDateKey(input);
 }
 
 interface UnifiedTimelineItem {
@@ -103,6 +107,8 @@ export default function ProviderSchedulesScreen() {
   const [bookingsLoaded, setBookingsLoaded] = useState(false);
 
   const [typeFilter, setTypeFilter] = useState<ScheduleFilterType>('ALL');
+  const [attentionMode, setAttentionMode] = useState<ScheduleAttentionFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [staffMembers, setStaffMembers] = useState<ProviderStaffItem[]>([]);
   const [staffSummary, setStaffSummary] = useState<ProviderStaffSummary | null>(null);
   const [staffFilter, setStaffFilter] = useState<string>('ALL');
@@ -207,6 +213,7 @@ export default function ProviderSchedulesScreen() {
       'DRAFT',
       'PENDING_PAYMENT',
       'CANCELLED',
+      'LOST_ITEM',
       'COMPLETED',
       'REFUNDED',
       'PARTIALLY_REFUNDED',
@@ -502,7 +509,7 @@ export default function ProviderSchedulesScreen() {
       }
     });
 
-    return list;
+    return sortProviderTimelineItems(list);
   }, [bookings, bookingsLoaded, overviewSchedules]);
 
   // Build 7-day strip around today (Asia/Ho_Chi_Minh)
@@ -532,12 +539,31 @@ export default function ProviderSchedulesScreen() {
   }, [timelineItems]);
 
   const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase().replace(/^#/, '');
     return timelineItems.filter((it) => {
       if (selectedDayKey !== 'ALL_DAYS' && it.dateStr !== selectedDayKey) {
         return false;
       }
       if (typeFilter !== 'ALL' && it.type !== typeFilter) {
         return false;
+      }
+      if (attentionMode === 'OVERDUE') {
+        const isOv =
+          it.stage === 'OVERDUE' ||
+          (it.rawOrder ? isBookingOverdue(it.rawOrder) : false);
+        if (!isOv) return false;
+      } else if (attentionMode === 'ACTION_REQUIRED') {
+        const needsAction = it.rawOrder
+          ? resolveBookingDisplayState(it.rawOrder, 'provider').actionRequired
+          : [
+              'OVERDUE',
+              'DEPOSIT_PAID',
+              'PREPARING',
+              'READY_NEEDS_HANDOVER_PHOTOS',
+              'CUSTOMER_RETURN_REQUESTED',
+              'RETURNED_NEEDS_INSPECTION',
+            ].includes(String(it.stage || ''));
+        if (!needsAction) return false;
       }
       if (staffFilter !== 'ALL') {
         if (it.type !== 'PHOTOSHOOT') return false;
@@ -547,9 +573,13 @@ export default function ProviderSchedulesScreen() {
           return false;
         }
       }
+      if (q) {
+        const haystack = `${it.bookingCode} ${it.customerName} ${it.customerPhone} ${it.serviceTitle} ${it.locationAddress}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     });
-  }, [timelineItems, selectedDayKey, typeFilter, staffFilter]);
+  }, [timelineItems, selectedDayKey, typeFilter, attentionMode, staffFilter, searchQuery]);
 
   const handleOpenDetail = (order: any) => {
     setSelectedOrder(order);
@@ -1113,7 +1143,12 @@ export default function ProviderSchedulesScreen() {
               <Pressable
                 key={f.key}
                 style={[styles.typePill, active && styles.typePillActive]}
-                onPress={() => setTypeFilter(f.key)}
+                onPress={() => {
+                  setTypeFilter(f.key);
+                  if (f.key === 'PICKUP' || f.key === 'RETURN') {
+                    setStaffFilter('ALL');
+                  }
+                }}
               >
                 <Text style={[styles.typePillText, active && styles.typePillTextActive]}>
                   {f.label}
@@ -1122,6 +1157,66 @@ export default function ProviderSchedulesScreen() {
             );
           })}
         </ScrollView>
+
+        {/* Search & Overdue / Action-Required Filter Strip */}
+        <View style={styles.scheduleSubFilterRow}>
+          <View style={styles.scheduleSearchBox}>
+            <Ionicons name="search" size={14} color="#64748B" />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Tìm mã đơn, khách, địa điểm..."
+              placeholderTextColor="#94A3B8"
+              style={styles.scheduleSearchInput}
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={15} color="#94A3B8" />
+              </Pressable>
+            )}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.attentionChipsRow}
+          >
+            {(
+              [
+                { key: 'ALL', label: 'Mọi trạng thái' },
+                {
+                  key: 'OVERDUE',
+                  label: `Quá hạn (${timelineItems.filter((it) => it.stage === 'OVERDUE' || (it.rawOrder ? isBookingOverdue(it.rawOrder) : false)).length})`,
+                },
+                { key: 'ACTION_REQUIRED', label: 'Cần xử lý' },
+              ] as const
+            ).map((opt) => {
+              const active = attentionMode === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  style={[
+                    styles.attentionPill,
+                    active &&
+                      (opt.key === 'OVERDUE'
+                        ? styles.attentionPillOverdueActive
+                        : styles.attentionPillActive),
+                  ]}
+                  onPress={() => setAttentionMode(opt.key)}
+                >
+                  <Text
+                    style={[
+                      styles.attentionPillText,
+                      active && styles.attentionPillTextActive,
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
 
         {/* Staff Filter Pills */}
         {staffMembers.length > 0 && (
@@ -1425,12 +1520,22 @@ export default function ProviderSchedulesScreen() {
               <Text style={styles.emptySub}>
                 Chạm vào mục "Tất cả" trên thanh lịch để xem toàn bộ lịch hẹn lấy/trả cổ phục sắp tới.
               </Text>
-              {selectedDayKey !== 'ALL_DAYS' && (
+              {(selectedDayKey !== 'ALL_DAYS' ||
+                typeFilter !== 'ALL' ||
+                staffFilter !== 'ALL' ||
+                attentionMode !== 'ALL' ||
+                searchQuery.trim().length > 0) && (
                 <Pressable
                   style={styles.showAllBtn}
-                  onPress={() => setSelectedDayKey('ALL_DAYS')}
+                  onPress={() => {
+                    setSelectedDayKey('ALL_DAYS');
+                    setTypeFilter('ALL');
+                    setStaffFilter('ALL');
+                    setAttentionMode('ALL');
+                    setSearchQuery('');
+                  }}
                 >
-                  <Text style={styles.showAllBtnText}>Xem tất cả lịch hẹn</Text>
+                  <Text style={styles.showAllBtnText}>Xóa bộ lọc · Xem tất cả lịch</Text>
                 </Pressable>
               )}
             </View>
@@ -2256,6 +2361,57 @@ const styles = StyleSheet.create({
   typeFilterRow: {
     paddingHorizontal: 16,
     gap: 8,
+  },
+  scheduleSubFilterRow: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  scheduleSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 36,
+  },
+  scheduleSearchInput: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: FontFamily.bodyMedium,
+    color: '#1B1C1C',
+    padding: 0,
+  },
+  attentionChipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  attentionPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 99,
+    backgroundColor: '#F5F3F3',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  attentionPillActive: {
+    backgroundColor: '#8C1D40',
+    borderColor: '#8C1D40',
+  },
+  attentionPillOverdueActive: {
+    backgroundColor: '#DC2626',
+    borderColor: '#DC2626',
+  },
+  attentionPillText: {
+    fontSize: 11,
+    fontFamily: FontFamily.bodySemiBold,
+    color: '#475569',
+  },
+  attentionPillTextActive: {
+    color: '#FFFFFF',
   },
   typePill: {
     paddingHorizontal: 13,

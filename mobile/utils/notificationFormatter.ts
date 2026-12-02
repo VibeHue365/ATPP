@@ -5,6 +5,7 @@ export type NotificationCategory =
   | 'CONTRACT'
   | 'PAYMENT'
   | 'HANDOVER'
+  | 'OVERDUE'
   | 'RETURN'
   | 'REFUND'
   | 'DISPUTE'
@@ -64,6 +65,20 @@ const STATUS_CONTENT_VI: Record<
       `${code} đã xác nhận bàn giao cổ phục. Vui lòng bảo quản cẩn thận và hoàn trả đúng hạn.`,
     category: 'HANDOVER',
     actionRequired: false,
+  },
+  OVERDUE: {
+    title: 'Cảnh báo: Đơn thuê đang quá hạn trả đồ',
+    copy: (code) =>
+      `${code} đã quá thời hạn trả cổ phục! Phí trễ hạn được tính lũy tiến (+10% cọc/30 phút, trần 50% cọc). Vui lòng hoàn trả ngay tại cửa hàng.`,
+    category: 'OVERDUE',
+    actionRequired: true,
+  },
+  LOST_ITEM: {
+    title: 'Đơn hàng đã xác nhận mất trang phục',
+    copy: (code) =>
+      `${code} đã chuyển trạng thái LOST_ITEM do quá hạn không hoàn trả. Toàn bộ tiền cọc được xử lý bồi hoàn cho cửa hàng theo quy định.`,
+    category: 'DISPUTE',
+    actionRequired: true,
   },
   CUSTOMER_RETURN_REQUESTED: {
     title: 'Khách hàng đã gửi yêu cầu trả đồ',
@@ -208,6 +223,12 @@ export const NOTIFICATION_CATEGORY_STYLE: Record<
     bg: '#FFFBEB',
     label: 'BÀN GIAO ĐỒ',
   },
+  OVERDUE: {
+    icon: 'alarm-outline',
+    color: '#DC2626',
+    bg: '#FEF2F2',
+    label: 'QUÁ HẠN TRẢ ĐỒ',
+  },
   RETURN: {
     icon: 'swap-horizontal-outline',
     color: '#0369A1',
@@ -333,8 +354,26 @@ export function formatNotification(item: NotificationItem): FormattedNotificatio
     category = 'CONTRACT';
   } else if (rawType === 'PAYMENT' || joined.includes('thanh toán')) {
     category = 'PAYMENT';
-  } else if (rawType === 'DISPUTE' || joined.includes('sự cố') || joined.includes('tranh chấp')) {
+  } else if (
+    rawType === 'DISPUTE' ||
+    joined.includes('sự cố') ||
+    joined.includes('tranh chấp') ||
+    joined.includes('mất đồ') ||
+    joined.includes('lost_item') ||
+    joined.includes('tịch thu')
+  ) {
     category = 'DISPUTE';
+  } else if (
+    rawType === 'OVERDUE' ||
+    joined.includes('quá hạn') ||
+    joined.includes('trễ hạn') ||
+    joined.includes('quá giờ trả') ||
+    joined.includes('trễ 15') ||
+    joined.includes('trễ 1 giờ') ||
+    joined.includes('trễ 6 giờ') ||
+    joined.includes('tạm khóa quyền')
+  ) {
+    category = 'OVERDUE';
   } else if (rawType === 'REFUND' || joined.includes('hoàn cọc') || joined.includes('hoàn tiền')) {
     category = 'REFUND';
   } else if (rawType === 'HANDOVER' || joined.includes('bàn giao')) {
@@ -348,7 +387,13 @@ export function formatNotification(item: NotificationItem): FormattedNotificatio
     joined.includes('cảnh báo mưa')
   ) {
     category = 'WEATHER';
-  } else if (rawType === 'BOOKING' || joined.includes('đơn') || joined.includes('lịch')) {
+  } else if (
+    joined.includes('domino') ||
+    joined.includes('mẫu thay thế') ||
+    rawType === 'BOOKING' ||
+    joined.includes('đơn') ||
+    joined.includes('lịch')
+  ) {
     category = 'BOOKING';
   }
 
@@ -359,6 +404,11 @@ export function formatNotification(item: NotificationItem): FormattedNotificatio
       joined.includes('cảnh báo') ||
       joined.includes('đề xuất') ||
       joined.includes('chờ duyệt'));
+  const dominoOrReturnReminderNeedsAction =
+    joined.includes('domino') ||
+    joined.includes('phương án') ||
+    joined.includes('hạn trả') ||
+    joined.includes('hết hạn thuê');
   return {
     id: item._id,
     category,
@@ -376,7 +426,9 @@ export function formatNotification(item: NotificationItem): FormattedNotificatio
     actionRequired:
       category === 'CONTRACT' ||
       category === 'HANDOVER' ||
+      category === 'OVERDUE' ||
       category === 'DISPUTE' ||
-      weatherNeedsAction,
+      weatherNeedsAction ||
+      dominoOrReturnReminderNeedsAction,
   };
 }

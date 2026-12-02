@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,6 +20,7 @@ import { TagoMapView, type TagoMapMarker } from '@/components/map/TagoMapView';
 import { TagoDirectionsModal, type DestinationInfo } from '@/components/map/TagoDirectionsModal';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenState';
 import { Colors, FontFamily, Radius, Shadow } from '@/constants/theme';
+import { useDestination } from '@/contexts/DestinationContext';
 import type { ProviderStore } from '@/types/store';
 import { getApiErrorMessage } from '@/utils/apiError';
 import {
@@ -68,6 +69,7 @@ function formatStoreAddress(store: ProviderStore): string {
 
 export default function StoresDirectoryScreen() {
   const params = useLocalSearchParams<{ mode?: string; city?: string }>();
+  const { destination, selectionVersion, selectDestination } = useDestination();
   const [viewMode, setViewMode] = useState<ViewMode>(
     params.mode === 'map' ? 'MAP' : 'MAP',
   );
@@ -77,16 +79,25 @@ export default function StoresDirectoryScreen() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const initialCityCode = useMemo(() => {
-    if (!params.city) return 'ALL';
+    if (!params.city) return destination.code || 'ALL';
     const c = CANONICAL_CITIES.find(
       (x) => x.code === params.city || x.name.toLowerCase() === params.city?.toLowerCase(),
     );
-    return c ? c.code : 'ALL';
-  }, [params.city]);
+    return c ? c.code : destination.code || 'ALL';
+  }, [params.city, destination.code]);
 
   const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
   const [selectedCityCode, setSelectedCityCode] = useState<string>(initialCityCode);
+  const hasExplicitCityParamRef = useRef(Boolean(params.city));
   const [maxRadiusKm, setMaxRadiusKm] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (hasExplicitCityParamRef.current) {
+      hasExplicitCityParamRef.current = false;
+      return;
+    }
+    setSelectedCityCode(destination.code || 'ALL');
+  }, [destination.code, selectionVersion]);
 
   // User position (Auto-detected via Device GPS / Network IP)
   const [userPos, setUserPos] = useState<AutoUserPosition>({
@@ -348,6 +359,9 @@ export default function StoresDirectoryScreen() {
   );
 
   const handleSelectCity = (code: string) => {
+    if (code !== 'ALL') {
+      selectDestination(code);
+    }
     setSelectedCityCode(code);
   };
 
@@ -952,6 +966,15 @@ export default function StoresDirectoryScreen() {
             <EmptyState
               title="Không tìm thấy cửa hàng phù hợp"
               message="Hãy thử đổi tỉnh/thành phố, mở rộng bán kính hoặc xóa từ khóa tìm kiếm."
+              actionLabel={selectedCityCode !== 'ALL' ? 'Xem toàn quốc' : undefined}
+              onAction={
+                selectedCityCode !== 'ALL'
+                  ? () => {
+                      setSelectedCityCode('ALL');
+                      setMaxRadiusKm(null);
+                    }
+                  : undefined
+              }
             />
           }
         />

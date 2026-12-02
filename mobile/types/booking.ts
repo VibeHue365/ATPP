@@ -7,6 +7,8 @@ export type BookingStatus =
   | 'CONFIRMED'
   | 'PICKUP_PENDING'
   | 'PICKED_UP'
+  | 'OVERDUE'
+  | 'LOST_ITEM'
   | 'RETURN_PENDING'
   | 'RETURNED'
   | 'IN_PROGRESS'
@@ -51,6 +53,7 @@ export type RentalFulfillmentStatus =
   | 'PENDING'
   | 'READY_FOR_PICKUP'
   | 'PICKED_UP'
+  | 'OVERDUE'
   | 'CUSTOMER_RETURN_REQUESTED'
   | 'RETURNED'
   | 'COMPLETED'
@@ -204,6 +207,50 @@ export interface BookingSchedule {
   } | null;
 }
 
+export interface OverdueTracking {
+  isOverdue?: boolean;
+  overdueSince?: string | null;
+  minutesOverdue?: number;
+  calculatedLateFee?: number;
+  maxLateFeeCap?: number;
+  notificationsSent?: {
+    fifteenMin?: boolean;
+    oneHour?: boolean;
+    sixHour?: boolean;
+    twentyFourHour?: boolean;
+  };
+  accountRestrictedAt?: string | null;
+  lostItemProposedAt?: string | null;
+  lostItemConfirmedAt?: string | null;
+  lostItemConfirmedBy?: string | null;
+  contactAttemptsCount?: number;
+  notes?: string | null;
+  reversedAt?: string | null;
+  walletCreditedAt?: string | null;
+  walletCreditedAmount?: number;
+  depositRefundedAmount?: number;
+}
+
+export interface DominoRecovery {
+  hasConflict?: boolean;
+  sourceOverdueBookingId?: string | null;
+  sourceOverdueBookingCode?: string | null;
+  actionType?: 'AUTO_SWAP' | 'ALTERNATIVE_SELECTION' | 'FULL_REFUND' | null;
+  swappedInventoryItemId?: string | null;
+  alternativeProductIds?: string[];
+  status?:
+    | 'DETECTED'
+    | 'SWAPPED'
+    | 'OFFERED'
+    | 'ACCEPTED_ALTERNATIVE'
+    | 'REFUNDED'
+    | 'DISMISSED';
+  offeredAt?: string | null;
+  expiresAt?: string | null;
+  selectedAlternativeId?: string | null;
+  resolvedAt?: string | null;
+}
+
 export interface Booking {
   _id: string;
   bookingCode: string;
@@ -272,6 +319,8 @@ export interface Booking {
     actionType?: string;
     evidencePhotos?: string[];
   } | null;
+  overdueTracking?: OverdueTracking | null;
+  dominoRecovery?: DominoRecovery | null;
 }
 
 export interface CancelBookingResponse {

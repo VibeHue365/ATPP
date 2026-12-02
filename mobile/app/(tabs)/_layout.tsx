@@ -1,10 +1,13 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { View } from 'react-native';
+import { FloatingAiHub } from '@/components/ai/FloatingAiHub';
 import { FontFamily } from '@/constants/theme';
 
 export default function TabLayout() {
   return (
-    <Tabs
+    <View style={{ flex: 1 }}>
+      <Tabs
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: '#BA0049',
@@ -50,6 +53,8 @@ export default function TabLayout() {
       <Tabs.Screen name="photography" options={{ title: 'Thợ ảnh' }} />
       <Tabs.Screen name="bookings" options={{ title: 'Lịch hẹn' }} />
       <Tabs.Screen name="profile" options={{ title: 'Tài khoản' }} />
-    </Tabs>
+      </Tabs>
+      <FloatingAiHub />
+    </View>
   );
 }

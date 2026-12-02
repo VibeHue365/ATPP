@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
-import { type Href, router } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import {
   Pressable,
   RefreshControl,
@@ -17,8 +17,14 @@ import { PhotographyCard } from '@/components/photographer/PhotographyCard';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppModal } from '@/components/ui/AppModal';
 import { BrandHeader } from '@/components/ui/BrandHeader';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenState';
+import { EmptyState, ErrorState } from '@/components/ui/ScreenState';
+import { PhotographerListSkeleton } from '@/components/ui/SkeletonCard';
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
+import {
+  DESTINATION_CITIES,
+  findDestinationByText,
+  useDestination,
+} from '@/contexts/DestinationContext';
 import { usePhotographers, usePhotographyFilters } from '@/hooks/usePhotographers';
 import type { PhotographerFilters, PhotographerSort } from '@/types/photographer';
 import {
@@ -42,19 +48,51 @@ const sortOptions: Array<{ value: PhotographerSort; label: string }> = [
 ];
 
 const quickCities = [
-  { label: 'Toàn quốc', value: '' },
-  { label: 'Huế', value: 'Huế' },
-  { label: 'Đà Nẵng', value: 'Đà Nẵng' },
-  { label: 'Hội An', value: 'Hội An' },
-  { label: 'Hà Nội', value: 'Hà Nội' },
-  { label: 'TP.HCM', value: 'Hồ Chí Minh' },
-  { label: 'Đà Lạt', value: 'Đà Lạt' },
+  { label: 'Toàn quốc', value: '', code: '' },
+  ...DESTINATION_CITIES.map((city) => ({
+    label: city.shortName,
+    value: city.filterValue,
+    code: city.code,
+  })),
 ];
 
+const GROUP_SIZE_OPTIONS = [
+  { label: 'Tất cả', value: '' },
+  { label: '1 người', value: '1' },
+  { label: 'Cặp đôi (2)', value: '2' },
+  { label: 'Nhóm 3–5', value: '3-5' },
+  { label: 'Đoàn 6+', value: '6+' },
+];
+
+function localIsoDate(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function nextWeekendIsoDate(): string {
+  const d = new Date();
+  const dow = d.getDay();
+  const offset = dow === 6 || dow === 0 ? 0 : 6 - dow;
+  return localIsoDate(offset);
+}
+
 export default function PhotographyScreen() {
+  const params = useLocalSearchParams<{ location?: string }>();
+  const { destination, selectionVersion, selectDestination } = useDestination();
   const [draftSearch, setDraftSearch] = useState('');
   const [search, setSearch] = useState('');
-  const [location, setLocation] = useState('');
+  const [location, setLocation] = useState(() => {
+    if (params.location) {
+      const matched = findDestinationByText(params.location);
+      return matched ? matched.filterValue : params.location;
+    }
+    return destination.filterValue;
+  });
+  const hasExplicitParamRef = useRef(Boolean(params.location));
   const [categoryId, setCategoryId] = useState('');
   const [concept, setConcept] = useState('');
   const [sort, setSort] = useState<PhotographerSort>('rating_desc');
@@ -62,13 +100,15 @@ export default function PhotographyScreen() {
   const [maxPrice, setMaxPrice] = useState<number | undefined>();
   const [minPhotographers, setMinPhotographers] = useState<number | undefined>();
   const [requiredSlots, setRequiredSlots] = useState<number | undefined>();
+  const [date, setDate] = useState('');
+  const [groupSize, setGroupSize] = useState('');
   const [page, setPage] = useState(1);
   const [filterOpen, setFilterOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<'LIST' | 'MAP'>('LIST');
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>({
-    lat: 16.0685,
-    lng: 108.2215,
+    lat: destination.lat,
+    lng: destination.lng,
   });
   const [selectedPhotographerId, setSelectedPhotographerId] = useState<string | null>(null);
   const [roadRoute, setRoadRoute] = useState<RoadRouteResult | null>(null);
@@ -82,9 +122,28 @@ export default function PhotographyScreen() {
   const { concepts, categories } = usePhotographyFilters();
 
   useEffect(() => {
+    if (params.location) {
+      const matched = findDestinationByText(params.location);
+      setLocation(matched ? matched.filterValue : params.location);
+      setPage(1);
+      hasExplicitParamRef.current = true;
+    }
+  }, [params.location]);
+
+  useEffect(() => {
+    if (hasExplicitParamRef.current) {
+      hasExplicitParamRef.current = false;
+      return;
+    }
+    setLocation(destination.filterValue);
+    setUserCoords({ lat: destination.lat, lng: destination.lng });
+    setPage(1);
+  }, [destination.code, destination.filterValue, destination.lat, destination.lng, selectionVersion]);
+
+  useEffect(() => {
     let active = true;
     fetchAutoUserPosition({ requestPermission: true }).then((pos) => {
-      if (active) {
+      if (active && !location) {
         setUserCoords({ lat: pos.lat, lng: pos.lng });
       }
     });
@@ -100,6 +159,8 @@ export default function PhotographyScreen() {
     }
   }, [location]);
 
+  const activeCity = useMemo(() => findDestinationByText(location), [location]);
+
   const filters = useMemo<PhotographerFilters>(
     () => ({
       q: search || undefined,
@@ -110,6 +171,8 @@ export default function PhotographyScreen() {
       maxPrice,
       minPhotographers,
       requiredSlots,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(date.trim()) ? date.trim() : undefined,
+      groupSize: groupSize || undefined,
       sort,
       page,
       limit: 8,
@@ -123,6 +186,8 @@ export default function PhotographyScreen() {
       maxPrice,
       minPhotographers,
       requiredSlots,
+      date,
+      groupSize,
       sort,
       page,
     ]
@@ -193,6 +258,8 @@ export default function PhotographyScreen() {
     setMaxPrice(undefined);
     setMinPhotographers(undefined);
     setRequiredSlots(undefined);
+    setDate('');
+    setGroupSize('');
     setSort('rating_desc');
     setPage(1);
   };
@@ -206,6 +273,8 @@ export default function PhotographyScreen() {
       maxPrice ||
       minPhotographers ||
       requiredSlots ||
+      date ||
+      groupSize ||
       sort !== 'rating_desc'
   );
 
@@ -237,24 +306,18 @@ export default function PhotographyScreen() {
           />
         }
       >
-        {/* Hero Card */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroBadgeRow}>
-            <View style={styles.heroTagPill}>
-              <Ionicons name="camera" size={13} color={Colors.primary} />
-              <Text style={styles.heroTagText}>NHIẾP ẢNH GIA & STUDIO CỐ ĐÔ</Text>
-            </View>
-            <View style={styles.goldenHourBadge}>
-              <MaterialIcons name="wb-twilight" size={12} color="#D97706" />
-              <Text style={styles.goldenHourText}>Giờ vàng 15:30–17:30</Text>
+        {/* Compact Photography Search & City Bar */}
+        <View style={styles.compactTopBar}>
+          <View style={styles.compactTitleRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.compactTitle}>Đặt Lịch Chụp Cổ Phục</Text>
+              <Text style={styles.compactSubtitle} numberOfLines={1}>
+                {activeCity
+                  ? `${activeCity.highlights.slice(0, 2).join(' · ')} · Giờ vàng 15:30–17:30`
+                  : 'Nhiếp ảnh gia xác minh toàn quốc · Giờ vàng 15:30–17:30'}
+              </Text>
             </View>
           </View>
-
-          <Text style={styles.heroTitle}>Đặt Lịch Chụp Cổ Phục</Text>
-          <Text style={styles.heroSubtitle}>
-            Kết nối trực tiếp với các nhiếp ảnh gia di sản tại Đại Nội, Lăng Tự Đức, Cung An Định
-            kèm báo giá tự động và bảo chứng ảnh bàn giao.
-          </Text>
 
           {/* Search & Filter Row */}
           <View style={styles.searchRow}>
@@ -265,8 +328,12 @@ export default function PhotographyScreen() {
                 onChangeText={setDraftSearch}
                 onSubmitEditing={submit}
                 returnKeyType="search"
-                placeholder="Tìm studio, gói chụp, Đại Nội..."
-                placeholderTextColor="#8F8E8E"
+                placeholder={
+                  activeCity
+                    ? `Tìm studio, gói chụp tại ${activeCity.shortName}...`
+                    : 'Tìm studio, gói chụp, địa điểm...'
+                }
+                placeholderTextColor="#665B60"
                 style={styles.input}
               />
               {draftSearch.length > 0 && (
@@ -311,6 +378,9 @@ export default function PhotographyScreen() {
                 <Pressable
                   key={c.label}
                   onPress={() => {
+                    if (c.code) {
+                      selectDestination(c.code);
+                    }
                     setLocation(c.value);
                     setPage(1);
                   }}
@@ -549,13 +619,30 @@ export default function PhotographyScreen() {
 
         {/* List */}
         {loading ? (
-          <LoadingState label="Đang tải danh sách gói chụp..." />
+          <PhotographerListSkeleton count={3} />
         ) : error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : items.length === 0 ? (
           <EmptyState
-            title="Chưa tìm thấy gói chụp phù hợp"
-            message="Hãy thử đổi khu vực, mức giá hoặc xóa bộ lọc để xem tất cả nhiếp ảnh gia."
+            title={
+              location
+                ? `Chưa có gói chụp tại ${activeCity?.shortName || location}`
+                : 'Chưa tìm thấy gói chụp phù hợp'
+            }
+            message={
+              location
+                ? 'Bạn có thể mở rộng xem tất cả nhiếp ảnh gia trên toàn quốc hoặc đổi bộ lọc.'
+                : 'Hãy thử đổi khu vực, mức giá hoặc xóa bộ lọc để xem tất cả nhiếp ảnh gia.'
+            }
+            actionLabel={location ? 'Xem toàn quốc' : undefined}
+            onAction={
+              location
+                ? () => {
+                    setLocation('');
+                    setPage(1);
+                  }
+                : undefined
+            }
           />
         ) : (
           <View style={styles.list}>
@@ -727,6 +814,67 @@ export default function PhotographyScreen() {
             />
           </View>
 
+          <FilterTitle label="Ngày dự kiến chụp" />
+          <View style={styles.modalChips}>
+            <Chip
+              label="Bất kỳ ngày"
+              active={!date}
+              onPress={() => {
+                setDate('');
+                setPage(1);
+              }}
+            />
+            <Chip
+              label="Hôm nay"
+              active={date === localIsoDate(0)}
+              onPress={() => {
+                setDate(localIsoDate(0));
+                setPage(1);
+              }}
+            />
+            <Chip
+              label="Ngày mai"
+              active={date === localIsoDate(1)}
+              onPress={() => {
+                setDate(localIsoDate(1));
+                setPage(1);
+              }}
+            />
+            <Chip
+              label="Cuối tuần này"
+              active={date === nextWeekendIsoDate()}
+              onPress={() => {
+                setDate(nextWeekendIsoDate());
+                setPage(1);
+              }}
+            />
+          </View>
+          <TextInput
+            value={date}
+            onChangeText={(next) => {
+              setDate(next);
+              setPage(1);
+            }}
+            placeholder="Hoặc nhập ngày YYYY-MM-DD (vd: 2026-12-20)"
+            placeholderTextColor="#8F8E8E"
+            style={styles.modalDateInput}
+          />
+
+          <FilterTitle label="Quy mô nhóm chụp" />
+          <View style={styles.modalChips}>
+            {GROUP_SIZE_OPTIONS.map((opt) => (
+              <Chip
+                key={opt.label}
+                label={opt.label}
+                active={groupSize === opt.value}
+                onPress={() => {
+                  setGroupSize(opt.value);
+                  setPage(1);
+                }}
+              />
+            ))}
+          </View>
+
           <View style={styles.modalActions}>
             <AppButton title="Đặt lại mặc định" variant="secondary" onPress={reset} />
             <AppButton
@@ -789,9 +937,35 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 38,
-    gap: 14,
+    paddingTop: 10,
+    paddingBottom: 104,
+    gap: 11,
+  },
+  compactTopBar: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    gap: 9,
+    ...Shadow,
+  },
+  compactTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  compactTitle: {
+    fontFamily: FontFamily.displayBold,
+    fontSize: 18,
+    color: '#1B1C1C',
+  },
+  compactSubtitle: {
+    fontFamily: FontFamily.body,
+    fontSize: 11.5,
+    color: '#665B60',
+    marginTop: 2,
   },
   heroCard: {
     backgroundColor: '#FFFFFF',
@@ -1068,5 +1242,17 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 22,
     paddingBottom: 8,
+  },
+  modalDateInput: {
+    marginTop: 10,
+    height: 42,
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    borderRadius: 12,
+    backgroundColor: '#FBF9F9',
+    paddingHorizontal: 12,
+    fontFamily: FontFamily.body,
+    fontSize: 12.5,
+    color: '#1B1C1C',
   },
 });

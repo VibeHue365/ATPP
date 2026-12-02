@@ -20,10 +20,13 @@ import { TagoAlert } from '@/components/ui/TagoAlertModal';
 import { appStorage } from '@/utils/storage';
 import { openOrderCustomerChat } from '@/utils/chatNavigation';
 import {
+  getBookingOverdueMinutes,
   getRentalItems,
+  isBookingOverdue,
   isPhotographyItem,
   resolveBookingDisplayState,
 } from '@/utils/rentalState';
+import { getProviderOrderPriority } from '@/utils/providerOrderFilters';
 import type {
   ProviderProfile,
   ProviderOverviewResponse,
@@ -686,11 +689,31 @@ export default function ProviderDashboardScreen() {
   const activeOrders = useMemo(() => {
     return bookings.filter(
       (b) =>
-        !['COMPLETED', 'CANCELLED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(
-          String(b.status || '').toUpperCase(),
-        ),
+        ![
+          'COMPLETED',
+          'CANCELLED',
+          'LOST_ITEM',
+          'REFUNDED',
+          'PARTIALLY_REFUNDED',
+        ].includes(String(b.status || '').toUpperCase()),
     );
   }, [bookings]);
+
+  const overdueOrders = useMemo(
+    () => activeOrders.filter((b) => isBookingOverdue(b)),
+    [activeOrders],
+  );
+
+  const overdueLateFeeTotal = useMemo(
+    () =>
+      overdueOrders.reduce(
+        (sum, b) =>
+          sum +
+          Number(b?.overdueTracking?.calculatedLateFee ?? b?.pricingSummary?.lateFee ?? 0),
+        0,
+      ),
+    [overdueOrders],
+  );
 
   const dashboardCounts = useMemo(() => {
     let rentalTotal = 0;
@@ -715,9 +738,10 @@ export default function ProviderDashboardScreen() {
       ) {
         prepareCount += 1;
       }
-      if (s === 'IN_RENTAL') activeRentalsCount += 1;
+      if (s === 'IN_RENTAL' || s === 'OVERDUE') activeRentalsCount += 1;
       if (
         [
+          'OVERDUE',
           'CUSTOMER_RETURN_REQUESTED',
           'INCIDENT_PENDING_CUSTOMER',
           'RETURNED_NEEDS_INSPECTION',
@@ -747,32 +771,8 @@ export default function ProviderDashboardScreen() {
     };
   }, [activeOrders]);
 
-  // Filter & sort active/manageable bookings identically to the counts above
+  // Filter & sort active/manageable bookings identically to Orders screen priorities
   const actionableBookings = useMemo(() => {
-    const getStatusPriority = (order: any): number => {
-      const stage = resolveBookingDisplayState(order, 'provider').stage;
-      switch (stage) {
-        case 'DISPUTED':
-        case 'INCIDENT_PENDING_CUSTOMER':
-        case 'CUSTOMER_RETURN_REQUESTED':
-        case 'RETURNED_NEEDS_INSPECTION':
-          return 1;
-        case 'CLEANING_AFTER_REFUND':
-        case 'DEPOSIT_PAID':
-        case 'PREPARING':
-        case 'READY_NEEDS_HANDOVER_PHOTOS':
-          return 2;
-        case 'HANDOVER_AWAITING_CUSTOMER':
-        case 'IN_RENTAL':
-        case 'IN_PROGRESS':
-        case 'AWAITING_REVIEW':
-        case 'COMBO_PHOTOS_APPROVED':
-          return 3;
-        default:
-          return 4;
-      }
-    };
-
     return activeOrders
       .filter((b) => {
         const display = resolveBookingDisplayState(b, 'provider');
@@ -797,10 +797,11 @@ export default function ProviderDashboardScreen() {
           );
         }
         if (activeTaskFilter === 'PICKUP_TODAY') {
-          return stage === 'IN_RENTAL';
+          return stage === 'IN_RENTAL' || stage === 'OVERDUE';
         }
         if (activeTaskFilter === 'RETURN_DUE') {
           return [
+            'OVERDUE',
             'CUSTOMER_RETURN_REQUESTED',
             'INCIDENT_PENDING_CUSTOMER',
             'RETURNED_NEEDS_INSPECTION',
@@ -815,8 +816,14 @@ export default function ProviderDashboardScreen() {
         return true;
       })
       .sort((a, b) => {
-        const prioDiff = getStatusPriority(a) - getStatusPriority(b);
+        const prioA = getProviderOrderPriority(a);
+        const prioB = getProviderOrderPriority(b);
+        const prioDiff = prioA - prioB;
         if (prioDiff !== 0) return prioDiff;
+        if (prioA === 0) {
+          const ovDiff = getBookingOverdueMinutes(b) - getBookingOverdueMinutes(a);
+          if (ovDiff !== 0) return ovDiff;
+        }
 
         const dateA = new Date(
           a.items?.[0]?.rentalTo ||
@@ -845,6 +852,7 @@ export default function ProviderDashboardScreen() {
         [
           'HANDOVER_AWAITING_CUSTOMER',
           'IN_RENTAL',
+          'OVERDUE',
           'CUSTOMER_RETURN_REQUESTED',
           'INCIDENT_PENDING_CUSTOMER',
           'RETURNED_NEEDS_INSPECTION',
@@ -994,6 +1002,37 @@ export default function ProviderDashboardScreen() {
             alert={weatherAlert}
             onPressAction={handleWeatherAlertAction}
           />
+        )}
+
+        {/* 2B. Active Overdue Rentals Alert Banner */}
+        {overdueOrders.length > 0 && (
+          <Pressable
+            style={({ pressed }) => [styles.overdueAlertBanner, pressed && styles.quickPressed]}
+            onPress={() =>
+              router.push({
+                pathname: '/provider/orders',
+                params: { filter: 'overdue' },
+              } as unknown as Href)
+            }
+          >
+            <View style={styles.overdueAlertIcon}>
+              <Ionicons name="alarm" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.overdueAlertTitle}>
+                Có {overdueOrders.length} đơn thuê đang quá hạn trả đồ!
+              </Text>
+              <Text style={styles.overdueAlertSub} numberOfLines={2}>
+                {overdueLateFeeTotal > 0
+                  ? `Phí phạt quá hạn tạm tính: ${overdueLateFeeTotal.toLocaleString('vi-VN')}đ · Nhấn để đối soát ngay`
+                  : 'Nhấn để xem danh sách đơn quá hạn, liên hệ khách hoặc đối soát cọc'}
+              </Text>
+            </View>
+            <View style={styles.overdueAlertBtn}>
+              <Text style={styles.overdueAlertBtnText}>Xử lý</Text>
+              <Ionicons name="chevron-forward" size={13} color="#DC2626" />
+            </View>
+          </Pressable>
         )}
 
         {/* 3. Quick Management Actions Strip (4 1-Tap Shop Controls) */}
@@ -1232,6 +1271,24 @@ export default function ProviderDashboardScreen() {
           setNavOrder(order);
           setNavModalVisible(true);
         }}
+        onOrderUpdated={() => {
+          if (selectedOrder?._id) {
+            bumpBookingSync(selectedOrder._id);
+            void providerApi
+              .getBookingDetail(selectedOrder._id)
+              .then((detail) => {
+                if (detail?._id === selectedOrder._id) {
+                  setSelectedOrder((prev: any) =>
+                    prev?._id === detail._id
+                      ? { ...prev, ...detail, incident: prev.incident ?? detail.activeIncident }
+                      : prev,
+                  );
+                }
+              })
+              .catch(() => undefined);
+          }
+          void fetchAllData();
+        }}
       />
 
       <ApproveStaffPickerModal
@@ -1366,6 +1423,53 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 36,
+  },
+  overdueAlertBanner: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1.5,
+    borderColor: '#FCA5A5',
+    borderRadius: 16,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  overdueAlertIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  overdueAlertTitle: {
+    fontSize: 13,
+    fontFamily: FontFamily.bodyBold,
+    color: '#991B1B',
+  },
+  overdueAlertSub: {
+    fontSize: 11,
+    fontFamily: FontFamily.bodyMedium,
+    color: '#B91C1C',
+    lineHeight: 15,
+  },
+  overdueAlertBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  overdueAlertBtnText: {
+    fontSize: 11.5,
+    fontFamily: FontFamily.bodyBold,
+    color: '#DC2626',
   },
   quickActionsRow: {
     flexDirection: 'row',

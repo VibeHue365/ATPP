@@ -216,7 +216,7 @@ function Conversation() {
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={s.header}>
           <Pressable onPress={() => router.back()} style={s.round}>
             <Ionicons name="chevron-back" size={21} color="#1B1C1C" />
@@ -261,6 +261,7 @@ function Conversation() {
 
         <ScrollView
           ref={scroll}
+          style={{ flex: 1 }}
           contentContainerStyle={s.messages}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
@@ -306,36 +307,42 @@ function Conversation() {
         </ScrollView>
 
         {messages.length === 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.quickRow}>
-            {quickReplies.map((qr) => (
-              <Pressable key={qr} onPress={() => void send(qr)} style={s.quickChip}>
-                <Text style={s.quickChipText}>{qr}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <View style={s.quickWrap}>
+            <ScrollView
+              horizontal
+              style={s.horizontalStrip}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.quickRow}>
+              {quickReplies.map((qr) => (
+                <Pressable key={qr} onPress={() => void send(qr)} style={s.quickChip}>
+                  <Text style={s.quickChipText}>{qr}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
         )}
 
         {attachments.length ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.previews}>
-            {attachments.map((uri, index) => (
-              <View key={`${uri}-${index}`}>
-                <Image source={getMediaUrl(uri)} style={s.preview} contentFit="cover" />
-                <Pressable
-                  onPress={() =>
-                    setAttachments((current) => current.filter((_, value) => value !== index))
-                  }
-                  style={s.remove}>
-                  <Ionicons name="close" size={13} color={Colors.white} />
-                </Pressable>
-              </View>
-            ))}
-          </ScrollView>
+          <View style={s.previewsWrap}>
+            <ScrollView
+              horizontal
+              style={s.horizontalStrip}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.previews}>
+              {attachments.map((uri, index) => (
+                <View key={`${uri}-${index}`}>
+                  <Image source={getMediaUrl(uri)} style={s.preview} contentFit="cover" />
+                  <Pressable
+                    onPress={() =>
+                      setAttachments((current) => current.filter((_, value) => value !== index))
+                    }
+                    style={s.remove}>
+                    <Ionicons name="close" size={13} color={Colors.white} />
+                  </Pressable>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
         ) : null}
 
         <View style={s.composer}>
@@ -523,31 +530,43 @@ const s = StyleSheet.create({
     marginTop: 5,
   },
   mineTime: { color: '#FFE0E8', textAlign: 'right' },
+  horizontalStrip: {
+    flexGrow: 0,
+  },
+  quickWrap: {
+    flexShrink: 0,
+    paddingVertical: 6,
+  },
   quickRow: {
     gap: 8,
     paddingHorizontal: 14,
-    paddingBottom: 8,
+    alignItems: 'center',
   },
   quickChip: {
+    height: 34,
+    justifyContent: 'center',
     backgroundColor: '#FFF0F3',
     borderWidth: 1,
     borderColor: '#FFD9E2',
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 13,
   },
   quickChipText: {
     fontFamily: FontFamily.bodySemiBold,
-    fontSize: 11,
+    fontSize: 11.5,
     color: Colors.primary,
+  },
+  previewsWrap: {
+    flexShrink: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#EFECEB',
   },
   previews: {
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#EFECEB',
+    alignItems: 'center',
   },
   preview: {
     width: 64,

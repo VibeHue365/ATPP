@@ -28,6 +28,7 @@ import {
   buildEvidenceImageUri,
 } from '@/components/booking/AuthorizedEvidenceImage';
 import { BookingFlowStepper } from '@/components/booking/BookingFlowStepper';
+import { CustomerOverdueDominoSection } from '@/components/booking/CustomerOverdueDominoSection';
 import { CustomerIssuePanel } from '@/components/booking/CustomerIssuePanel';
 import { CustomerRefundPanel } from '@/components/booking/CustomerRefundPanel';
 import { BookingRouteMapCard } from '@/components/booking/BookingRouteMapCard';
@@ -111,8 +112,12 @@ function ItemDetailWithActions({
 }) {
   const request = item.rescheduleRequest;
   const isRental = isProductItem(item);
+  const itemRfStatus = String(item.rentalFulfillment?.status || '').toUpperCase();
   const canReturnThisItem =
-    isRental && item.rentalFulfillment?.status === 'PICKED_UP';
+    isRental &&
+    (itemRfStatus === 'PICKED_UP' ||
+      itemRfStatus === 'OVERDUE' ||
+      (!itemRfStatus && ['PICKED_UP', 'OVERDUE'].includes(booking.status)));
   return (
     <View>
       <ItemDetail
@@ -313,7 +318,10 @@ function BookingDetail() {
   const openReturnModal = (targetItem?: BookingItem) => {
     const defaultItem =
       targetItem ??
-      pickedUpItems.find((it) => it.rentalFulfillment?.status === 'PICKED_UP') ??
+      pickedUpItems.find((it) => {
+        const st = String(it.rentalFulfillment?.status || '').toUpperCase();
+        return st === 'PICKED_UP' || st === 'OVERDUE';
+      }) ??
       pickedUpItems[0] ??
       null;
     setReturnItem(defaultItem);
@@ -400,7 +408,15 @@ function BookingDetail() {
           targetRole: 'customer',
         },
       });
-      show('Đã gửi yêu cầu trả cổ phục cho cửa hàng!', 'success');
+      const lateFee = Number(
+        booking?.overdueTracking?.calculatedLateFee ?? booking?.pricingSummary?.lateFee ?? 0,
+      );
+      show(
+        lateFee > 0
+          ? `Đã gửi yêu cầu trả cổ phục! Cửa hàng sẽ đối soát phí trễ (-${lateFee.toLocaleString('vi-VN')}đ) và hoàn cọc dư cho bạn.`
+          : 'Đã gửi yêu cầu trả cổ phục cho cửa hàng!',
+        'success',
+      );
       await reload();
     } catch (cause) {
       show(getApiErrorMessage(cause, 'Không thể gửi yêu cầu trả cổ phục'), 'error');
@@ -557,6 +573,27 @@ function BookingDetail() {
         />
 
         <ActionNotice booking={booking} incident={incidentInfo} />
+
+        <CustomerOverdueDominoSection
+          booking={booking}
+          storeName={providers[0]?.businessName ?? 'Cửa hàng đối tác'}
+          storeAddress={
+            [
+              providers[0]?.address?.addressLine,
+              providers[0]?.address?.ward,
+              providers[0]?.address?.district,
+              providers[0]?.address?.city,
+            ]
+              .filter(Boolean)
+              .join(', ') || undefined
+          }
+          canRequestReturn={
+            pickedUpItems.length > 0 &&
+            ['IN_RENTAL', 'OVERDUE', 'COMBO_PHOTOS_APPROVED'].includes(displayState.stage)
+          }
+          onRequestReturn={() => openReturnModal()}
+          onRefresh={reload}
+        />
 
         {photoItems.length > 0 && (
           <HeritageWeatherCard
@@ -1019,11 +1056,15 @@ function BookingDetail() {
           />
         )}
         {pickedUpItems.length > 0 &&
-          ['IN_RENTAL', 'COMBO_PHOTOS_APPROVED'].includes(displayState.stage) && (
+          ['IN_RENTAL', 'OVERDUE', 'COMBO_PHOTOS_APPROVED'].includes(displayState.stage) && (
             <View style={styles.bottomSplit}>
               <View style={{ flex: 1 }}>
                 <AppButton
-                  title="Yêu cầu trả cổ phục"
+                  title={
+                    displayState.stage === 'OVERDUE'
+                      ? 'Gửi yêu cầu trả áo ngay'
+                      : 'Yêu cầu trả cổ phục'
+                  }
                   loading={actionLoading}
                   onPress={() => openReturnModal()}
                 />
@@ -1038,7 +1079,7 @@ function BookingDetail() {
           booking.status === 'PICKUP_PENDING' ||
           booking.status === 'AWAITING_REVIEW' ||
           (pickedUpItems.length > 0 &&
-            ['IN_RENTAL', 'COMBO_PHOTOS_APPROVED'].includes(displayState.stage))
+            ['IN_RENTAL', 'OVERDUE', 'COMBO_PHOTOS_APPROVED'].includes(displayState.stage))
         ) && (
           <AppButton
             title="Hiển thị Mã QR Vé Điện Tử"

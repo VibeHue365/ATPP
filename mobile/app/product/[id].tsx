@@ -3,14 +3,10 @@ import { Image } from 'expo-image';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,11 +16,13 @@ import { ProductCard } from '@/components/product/ProductCard';
 import { ProductGallery } from '@/components/product/ProductGallery';
 import { ProductInsights } from '@/components/product/ProductInsights';
 import { ProductReviews } from '@/components/product/ProductReviews';
+import { ProductSizeChartModal } from '@/components/product/ProductSizeChartModal';
 import { ErrorState, LoadingState } from '@/components/ui/ScreenState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Colors, FontFamily, Radius, Shadow } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import { useDestination } from '@/contexts/DestinationContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAvailability, useProductDetail } from '@/hooks/useProductDetail';
 import type { Photographer } from '@/types/photographer';
@@ -38,6 +36,7 @@ import {
 } from '@/utils/campaignPricing';
 import { getMediaUrl } from '@/utils/media';
 import { buildLoginHref } from '@/utils/navigation';
+import { resolveProductGalleryImages } from '@/utils/productLabels';
 
 const money = (n: number) => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
 
@@ -80,60 +79,6 @@ function formatDateDisplay(iso: string) {
   return iso;
 }
 
-const SIZE_CHART = [
-  { size: 'S', height: '150–158 cm', weight: '40–47 kg', bust: '78–83 cm', waist: '60–65 cm' },
-  { size: 'M', height: '155–163 cm', weight: '48–54 kg', bust: '84–88 cm', waist: '66–70 cm' },
-  { size: 'L', height: '158–167 cm', weight: '55–61 kg', bust: '89–93 cm', waist: '71–76 cm' },
-  { size: 'XL', height: '160–172 cm', weight: '62–68 kg', bust: '94–99 cm', waist: '77–83 cm' },
-  { size: 'XXL', height: '165–178 cm', weight: '69–78 kg', bust: '100–106 cm', waist: '84–90 cm' },
-];
-
-function recommendAoDaiSize(
-  heightCm: number,
-  weightKg: number,
-  bustCm?: number,
-  waistCm?: number,
-  availableSizes: string[] = []
-): { size: string; reason: string; matchedInStock: boolean } {
-  let score = 0;
-  if (weightKg <= 47 && heightCm <= 158) score = 0;
-  else if (weightKg <= 54 && heightCm <= 164) score = 1;
-  else if (weightKg <= 61 && heightCm <= 168) score = 2;
-  else if (weightKg <= 68 && heightCm <= 174) score = 3;
-  else score = 4;
-
-  if (bustCm && bustCm > 94) score = Math.max(score, 3);
-  else if (bustCm && bustCm > 88) score = Math.max(score, 2);
-  else if (bustCm && bustCm > 83) score = Math.max(score, 1);
-
-  if (waistCm && waistCm > 77) score = Math.max(score, 3);
-  else if (waistCm && waistCm > 71) score = Math.max(score, 2);
-  else if (waistCm && waistCm > 65) score = Math.max(score, 1);
-
-  const order = ['S', 'M', 'L', 'XL', 'XXL'];
-  const ideal = order[Math.min(score, order.length - 1)];
-  const normalizedAvailable = availableSizes.map((s) => s.trim().toUpperCase());
-
-  if (normalizedAvailable.length === 0 || normalizedAvailable.includes(ideal)) {
-    return {
-      size: ideal,
-      reason: `Phù hợp chuẩn phom cổ phục với chiều cao ${heightCm}cm, cân nặng ${weightKg}kg${bustCm ? `, vòng ngực ${bustCm}cm` : ''}.`,
-      matchedInStock: true,
-    };
-  }
-
-  const closest =
-    availableSizes.find((s) => order.indexOf(s.toUpperCase()) >= score) ??
-    availableSizes[availableSizes.length - 1] ??
-    ideal;
-
-  return {
-    size: closest,
-    reason: `Phom chuẩn của bạn là ${ideal}, hiện mẫu này còn size gần nhất là ${closest} (cổ phục dáng suông dễ mặc).`,
-    matchedInStock: false,
-  };
-}
-
 export default function ProductDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { product, reviews, related, loading, error, reload } = useProductDetail(id);
@@ -146,14 +91,11 @@ export default function ProductDetail() {
   const [endTime, setEndTime] = useState('10:00');
   const [suggestedPhotographers, setSuggestedPhotographers] = useState<Photographer[]>([]);
 
-  // AI Size Modal state
+  // Live Size Chart & Recommendation Modal state
   const [sizeModalOpen, setSizeModalOpen] = useState(false);
-  const [heightInput, setHeightInput] = useState('160');
-  const [weightInput, setWeightInput] = useState('50');
-  const [bustInput, setBustInput] = useState('');
-  const [waistInput, setWaistInput] = useState('');
 
   const { addItem, count } = useCart();
+  const { destination } = useDestination();
   const { show } = useToast();
   const { isAuthenticated, isFavorite, toggleFavorite } = useAuth();
 
@@ -192,16 +134,10 @@ export default function ProductDetail() {
 
   const availability = useAvailability(id, input);
 
-  const aiRecommendation = useMemo(() => {
-    const h = Number(heightInput);
-    const w = Number(weightInput);
-    const b = bustInput ? Number(bustInput) : undefined;
-    const wa = waistInput ? Number(waistInput) : undefined;
-    if (!Number.isFinite(h) || h < 120 || h > 210 || !Number.isFinite(w) || w < 30 || w > 130) {
-      return null;
-    }
-    return recommendAoDaiSize(h, w, b, wa, product?.sizes ?? []);
-  }, [heightInput, weightInput, bustInput, waistInput, product?.sizes]);
+  const galleryImages = useMemo(
+    () => resolveProductGalleryImages(product, chosenColor),
+    [product, chosenColor],
+  );
 
   if (loading) return <LoadingState label="Đang tải thông tin cổ phục..." />;
   if (error || !product)
@@ -294,8 +230,8 @@ export default function ProductDetail() {
       <Header liked={liked} count={count} onFavorite={favorite} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
-        {/* 1. Hero Lookbook Gallery */}
-        <ProductGallery images={product.images ?? []} />
+        {/* 1. Hero Lookbook Gallery (switches automatically by selected color) */}
+        <ProductGallery images={galleryImages} />
 
         <View style={s.pad}>
           {/* 2. Provider identity & Verified Badge */}
@@ -385,6 +321,25 @@ export default function ProductDetail() {
               <Ionicons name="chevron-forward" size={13} color="#7C3AED" />
             </Pressable>
           </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hỏi AI Stylist về mẫu này"
+            style={s.askAiProductBar}
+            onPress={() => {
+              const cityLabel = provider?.address?.city || destination.shortName;
+              const prompt = `Mình đang xem mẫu "${product.name}" (${money(product.basePrice)}/ngày). Mẫu này có hợp chụp ảnh tại ${cityLabel} không và nên phối phụ kiện, kiểu tóc như thế nào?`;
+              router.push(`/ai-assistant?prompt=${encodeURIComponent(prompt)}` as Href);
+            }}
+          >
+            <View style={s.askAiLeft}>
+              <MaterialIcons name="auto-awesome" size={15} color={Colors.primary} />
+              <Text style={s.askAiText} numberOfLines={1}>
+                Hỏi AI Stylist: Mẫu này có hợp dáng & bối cảnh chụp không?
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
+          </Pressable>
 
           <ProductInsights product={product} />
         </View>
@@ -801,130 +756,18 @@ export default function ProductDetail() {
         </Pressable>
       </View>
 
-      {/* AI Size Calculator & Size Chart Modal */}
-      <Modal
+      {/* Live DB Size Chart & AI Size Recommendation Modal */}
+      <ProductSizeChartModal
         visible={sizeModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSizeModalOpen(false)}
-      >
-        <KeyboardAvoidingView
-          style={s.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-          <View style={s.modalSheet}>
-            <View style={s.modalHeader}>
-              <View>
-                <Text style={s.modalEyebrow}>AI FIT ASSISTANT</Text>
-                <Text style={s.modalTitle}>Gợi ý Size & Bảng số đo Cổ phục</Text>
-              </View>
-              <Pressable onPress={() => setSizeModalOpen(false)} style={s.modalClose}>
-                <Ionicons name="close" size={20} color="#1B1C1C" />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ gap: 14 }}
-            >
-              <View style={s.measureGrid}>
-                <View style={s.measureField}>
-                  <Text style={s.measureLabel}>CHIỀU CAO (CM) *</Text>
-                  <TextInput
-                    value={heightInput}
-                    onChangeText={setHeightInput}
-                    keyboardType="numeric"
-                    placeholder="160"
-                    style={s.measureInput}
-                  />
-                </View>
-                <View style={s.measureField}>
-                  <Text style={s.measureLabel}>CÂN NẶNG (KG) *</Text>
-                  <TextInput
-                    value={weightInput}
-                    onChangeText={setWeightInput}
-                    keyboardType="numeric"
-                    placeholder="50"
-                    style={s.measureInput}
-                  />
-                </View>
-                <View style={s.measureField}>
-                  <Text style={s.measureLabel}>VÒNG NGỰC (CM)</Text>
-                  <TextInput
-                    value={bustInput}
-                    onChangeText={setBustInput}
-                    keyboardType="numeric"
-                    placeholder="84 (Tùy chọn)"
-                    style={s.measureInput}
-                  />
-                </View>
-                <View style={s.measureField}>
-                  <Text style={s.measureLabel}>VÒNG EO (CM)</Text>
-                  <TextInput
-                    value={waistInput}
-                    onChangeText={setWaistInput}
-                    keyboardType="numeric"
-                    placeholder="66 (Tùy chọn)"
-                    style={s.measureInput}
-                  />
-                </View>
-              </View>
-
-              {aiRecommendation ? (
-                <View style={s.aiResultBox}>
-                  <View style={s.aiResultHeader}>
-                    <View style={s.aiSizeBadge}>
-                      <Text style={s.aiSizeBadgeText}>SIZE {aiRecommendation.size}</Text>
-                    </View>
-                    <Text style={s.aiResultTitle}>Đề xuất phù hợp nhất cho bạn</Text>
-                  </View>
-                  <Text style={s.aiResultReason}>{aiRecommendation.reason}</Text>
-                  <Pressable
-                    style={s.applySizeBtn}
-                    onPress={() => {
-                      setSize(aiRecommendation.size);
-                      setSizeModalOpen(false);
-                      show(`Đã chọn size ${aiRecommendation.size}`, 'success');
-                    }}
-                  >
-                    <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                    <Text style={s.applySizeBtnText}>
-                      Áp dụng Size {aiRecommendation.size}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              <Text style={s.chartHeading}>BẢNG THÔNG SỐ ĐO CỔ PHỤC CHUẨN</Text>
-              <View style={s.chartTable}>
-                <View style={[s.chartRow, s.chartHeaderRow]}>
-                  <Text style={[s.chartHeaderCell, s.chartSizeCol, { flex: 0.6 }]}>Size</Text>
-                  <Text style={s.chartHeaderCell}>Chiều cao</Text>
-                  <Text style={s.chartHeaderCell}>Cân nặng</Text>
-                  <Text style={s.chartHeaderCell}>Ngực / Eo</Text>
-                </View>
-                {SIZE_CHART.map((row) => (
-                  <View
-                    key={row.size}
-                    style={[
-                      s.chartRow,
-                      aiRecommendation?.size === row.size && s.chartRowHighlight,
-                    ]}
-                  >
-                    <Text style={[s.chartCell, s.chartSizeCol, { flex: 0.6 }]}>{row.size}</Text>
-                    <Text style={s.chartCell}>{row.height}</Text>
-                    <Text style={s.chartCell}>{row.weight}</Text>
-                    <Text style={s.chartCell}>
-                      {row.bust.replace(' cm', '')} / {row.waist}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        productId={product._id}
+        productName={product.name}
+        selectedSize={chosenSize}
+        onClose={() => setSizeModalOpen(false)}
+        onApplySize={(nextSize) => {
+          setSize(nextSize);
+          show(`Đã chọn size ${nextSize}`, 'success');
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1203,9 +1046,34 @@ const s = StyleSheet.create({
   },
   aiQuickBtnSub: {
     fontFamily: FontFamily.body,
-    fontSize: 9.5,
-    color: '#8F8E8E',
+    fontSize: 10.5,
+    color: '#665B60',
     marginTop: 1,
+  },
+  askAiProductBar: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: '#FFF5F8',
+    borderWidth: 1,
+    borderColor: '#F3C4D5',
+  },
+  askAiLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  askAiText: {
+    flex: 1,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: 11.5,
+    color: '#7A0C2E',
   },
   aiBarDivider: {
     width: 1,
@@ -1783,164 +1651,4 @@ const s = StyleSheet.create({
     color: '#FFD9DE',
   },
   bottomBtnDisabled: { opacity: 0.45 },
-
-  /* Size Modal */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(27, 28, 28, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    maxHeight: '85%',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    gap: 14,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EFECEB',
-  },
-  modalEyebrow: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 9,
-    letterSpacing: 1.2,
-    color: Colors.primary,
-  },
-  modalTitle: {
-    fontFamily: FontFamily.display,
-    fontSize: 18,
-    color: '#1B1C1C',
-    marginTop: 2,
-  },
-  modalClose: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F5F3F3',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  measureGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  measureField: {
-    width: '48%',
-    gap: 4,
-  },
-  measureLabel: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 9,
-    color: '#5F5E5E',
-  },
-  measureInput: {
-    height: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#EFECEB',
-    backgroundColor: '#FBF9F9',
-    paddingHorizontal: 10,
-    fontFamily: FontFamily.bodySemiBold,
-    fontSize: 12.5,
-    color: '#1B1C1C',
-  },
-  aiResultBox: {
-    backgroundColor: '#FFF0F3',
-    borderWidth: 1,
-    borderColor: '#FFD9E2',
-    borderRadius: 14,
-    padding: 12,
-    gap: 6,
-  },
-  aiResultHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  aiSizeBadge: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 999,
-  },
-  aiSizeBadgeText: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 10.5,
-    color: '#FFFFFF',
-  },
-  aiResultTitle: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 12,
-    color: '#1B1C1C',
-  },
-  aiResultReason: {
-    fontFamily: FontFamily.body,
-    fontSize: 11,
-    lineHeight: 16,
-    color: '#5F5E5E',
-  },
-  applySizeBtn: {
-    marginTop: 4,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  applySizeBtnText: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 11.5,
-    color: '#FFFFFF',
-  },
-  chartHeading: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 9.5,
-    letterSpacing: 0.8,
-    color: '#8F8E8E',
-    marginTop: 4,
-  },
-  chartTable: {
-    borderWidth: 1,
-    borderColor: '#EFECEB',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  chartRow: {
-    flexDirection: 'row',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#F5F3F3',
-  },
-  chartHeaderRow: {
-    backgroundColor: '#F5F3F3',
-    borderTopWidth: 0,
-  },
-  chartRowHighlight: {
-    backgroundColor: '#FFF0F3',
-  },
-  chartCell: {
-    flex: 1,
-    fontFamily: FontFamily.body,
-    fontSize: 10.5,
-    color: '#5F5E5E',
-  },
-  chartHeaderCell: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 10,
-    color: '#1B1C1C',
-  },
-  chartSizeCol: {
-    fontFamily: FontFamily.bodyBold,
-    color: Colors.primary,
-  },
 });

@@ -45,7 +45,7 @@ export function BookingFlowStepper({
     [booking, bookingType, status, variant],
   );
 
-  const isAbnormal = ['CANCELLED', 'DISPUTED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(
+  const isAbnormal = ['CANCELLED', 'DISPUTED', 'LOST_ITEM', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(
     status,
   );
 
@@ -173,13 +173,13 @@ export function BookingFlowStepper({
         if (['PENDING_PAYMENT', 'DRAFT', 'DEPOSIT_PAID', 'PREPARING'].includes(stage)) return 0;
         if (['READY_NEEDS_HANDOVER_PHOTOS', 'HANDOVER_AWAITING_CUSTOMER', 'IN_RENTAL', 'IN_PROGRESS'].includes(stage)) return 1;
         if (['AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED'].includes(stage)) return 2;
-        if (['CUSTOMER_RETURN_REQUESTED', 'INCIDENT_PENDING_CUSTOMER', 'RETURNED_NEEDS_INSPECTION', 'CLEANING_AFTER_REFUND'].includes(stage)) return 3;
+        if (['OVERDUE', 'CUSTOMER_RETURN_REQUESTED', 'INCIDENT_PENDING_CUSTOMER', 'RETURNED_NEEDS_INSPECTION', 'CLEANING_AFTER_REFUND'].includes(stage)) return 3;
         if (stage === 'COMPLETED') return 4;
       }
       if (['PENDING_PAYMENT', 'DRAFT', 'CONFIRMED', 'DEPOSIT_PAID'].includes(status)) return 0;
       if (['PICKUP_PENDING', 'PICKED_UP', 'IN_PROGRESS'].includes(status)) return 1;
       if (['AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED'].includes(status)) return 2;
-      if (['RETURNED', 'RETURN_PENDING'].includes(status)) return 3;
+      if (['OVERDUE', 'RETURNED', 'RETURN_PENDING'].includes(status)) return 3;
       if (status === 'COMPLETED') return 4;
       return 0;
     }
@@ -188,7 +188,7 @@ export function BookingFlowStepper({
       if (['PENDING_PAYMENT', 'DRAFT'].includes(stage)) return 0;
       if (['DEPOSIT_PAID', 'PREPARING'].includes(stage)) return 1;
       if (['READY_NEEDS_HANDOVER_PHOTOS', 'HANDOVER_AWAITING_CUSTOMER'].includes(stage)) return 2;
-      if (['IN_RENTAL', 'CUSTOMER_RETURN_REQUESTED', 'INCIDENT_PENDING_CUSTOMER'].includes(stage)) return 3;
+      if (['IN_RENTAL', 'OVERDUE', 'CUSTOMER_RETURN_REQUESTED', 'INCIDENT_PENDING_CUSTOMER'].includes(stage)) return 3;
       if (['RETURNED_NEEDS_INSPECTION', 'CLEANING_AFTER_REFUND'].includes(stage)) return 4;
       if (stage === 'COMPLETED') return 5;
     }
@@ -197,7 +197,7 @@ export function BookingFlowStepper({
     if (['PENDING_PAYMENT', 'DRAFT'].includes(status)) return 0;
     if (['CONFIRMED', 'DEPOSIT_PAID'].includes(status)) return 1;
     if (status === 'PICKUP_PENDING') return 2;
-    if (['PICKED_UP', 'RETURN_PENDING'].includes(status)) return 3;
+    if (['PICKED_UP', 'OVERDUE', 'RETURN_PENDING'].includes(status)) return 3;
     if (status === 'RETURNED') return 4;
     if (status === 'COMPLETED') return 5;
     return 1;
@@ -206,31 +206,54 @@ export function BookingFlowStepper({
   if (isAbnormal) {
     const isCancelled = status === 'CANCELLED';
     const isDisputed = status === 'DISPUTED';
-    const bg = isCancelled ? '#FEF2F2' : isDisputed ? '#FFFBEB' : '#F0FDF4';
-    const border = isCancelled ? '#FCA5A5' : isDisputed ? '#FCD34D' : '#86EFAC';
-    const textCol = isCancelled ? Colors.error : isDisputed ? '#B45309' : Colors.success;
-    const iconName = isCancelled
+    const isLostItem = status === 'LOST_ITEM';
+    const bg = isLostItem
+      ? '#450A0A'
+      : isCancelled
+        ? '#FEF2F2'
+        : isDisputed
+          ? '#FFFBEB'
+          : '#F0FDF4';
+    const border = isLostItem
+      ? '#991B1B'
+      : isCancelled
+        ? '#FCA5A5'
+        : isDisputed
+          ? '#FCD34D'
+          : '#86EFAC';
+    const textCol = isLostItem
+      ? '#FECACA'
+      : isCancelled
+        ? Colors.error
+        : isDisputed
+          ? '#B45309'
+          : Colors.success;
+    const iconName = isLostItem || isCancelled
       ? 'close-circle-outline'
       : isDisputed
         ? 'alert-circle-outline'
         : 'checkmark-done-circle-outline';
-    const title = isCancelled
-      ? 'Đơn hàng đã hủy'
-      : isDisputed
-        ? 'Đơn hàng đang xử lý sự cố / tranh chấp'
-        : 'Đơn hàng đã hoàn tiền';
-    const subtitle = isCancelled
-      ? 'Đơn này đã dừng và hệ thống đã thực hiện đối soát hoàn cọc theo quy định.'
-      : isDisputed
-        ? 'Đội ngũ hỗ trợ và quản trị viên đang làm việc với các bên để xử lý bồi thường.'
-        : 'Các khoản thanh toán/tiền cọc đã được hoàn trả lại cho bạn.';
+    const title = isLostItem
+      ? 'Đã xác nhận mất trang phục (LOST_ITEM)'
+      : isCancelled
+        ? 'Đơn hàng đã hủy'
+        : isDisputed
+          ? 'Đơn hàng đang xử lý sự cố / tranh chấp'
+          : 'Đơn hàng đã hoàn tiền';
+    const subtitle = isLostItem
+      ? 'Trang phục quá hạn không hoàn trả. Toàn bộ tiền cọc đã được xử lý bồi hoàn cho cửa hàng theo quy định.'
+      : isCancelled
+        ? 'Đơn này đã dừng và hệ thống đã thực hiện đối soát hoàn cọc theo quy định.'
+        : isDisputed
+          ? 'Đội ngũ hỗ trợ và quản trị viên đang làm việc với các bên để xử lý bồi thường.'
+          : 'Các khoản thanh toán/tiền cọc đã được hoàn trả lại cho bạn.';
 
     return (
       <View style={[styles.abnormalContainer, { backgroundColor: bg, borderColor: border }, containerStyle]}>
         <Ionicons name={iconName} size={22} color={textCol} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.abnormalTitle, { color: textCol }]}>{title}</Text>
-          <Text style={styles.abnormalSubtitle}>{subtitle}</Text>
+          <Text style={[styles.abnormalSubtitle, isLostItem && { color: '#FCA5A5' }]}>{subtitle}</Text>
         </View>
       </View>
     );

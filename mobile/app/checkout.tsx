@@ -659,6 +659,17 @@ function CheckoutScreen() {
       </ScrollView>
 
       <View style={styles.bottom}>
+        {deposit > 0 ? (
+          <View style={styles.bottomEscrowRow}>
+            <Text style={styles.bottomServiceSplit}>
+              Phí dịch vụ: {money(Math.max(0, total - deposit))}
+            </Text>
+            <View style={styles.bottomEscrowPill}>
+              <Ionicons name="shield-checkmark" size={12} color="#059669" />
+              <Text style={styles.bottomEscrowText}>Hoàn cọc 100%: {money(deposit)}</Text>
+            </View>
+          </View>
+        ) : null}
         <AppButton
           title={`Thanh toán ${money(total)}  →`}
           loading={loading}
@@ -882,7 +893,7 @@ const styles = StyleSheet.create({
   progressNoActive: { color: Colors.white },
   progressLabel: { fontFamily: FontFamily.body, fontSize: 9.5, color: '#8F8E8E' },
   progressLabelActive: { fontFamily: FontFamily.bodyBold, color: Colors.primary },
-  content: { padding: 16, paddingBottom: 110, gap: 14 },
+  content: { padding: 16, paddingBottom: 132, gap: 14 },
   eyebrow: {
     fontFamily: FontFamily.bodyBold,
     fontSize: 9.5,
@@ -1134,7 +1145,33 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#EFECEB',
+    gap: 8,
     ...Shadow,
+  },
+  bottomEscrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bottomServiceSplit: {
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: 11.5,
+    color: '#5F5E5E',
+  },
+  bottomEscrowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: '#ECFDF5',
+  },
+  bottomEscrowText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 11,
+    color: '#059669',
   },
   modalBackdrop: {
     flex: 1,

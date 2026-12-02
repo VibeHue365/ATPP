@@ -1,5 +1,5 @@
 import React from 'react';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { type Href, router } from 'expo-router';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -19,7 +19,11 @@ export function BrandHeader() {
   return (
     <View style={styles.root}>
       <View style={styles.brandGroup}>
-        <Pressable onPress={() => router.push('/(tabs)' as Href)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Trang chủ TàGo"
+          onPress={() => router.push('/(tabs)' as Href)}
+        >
           <Image
             source={require('@/assets/images/logo-transparent.png')}
             style={styles.logoImage}
@@ -28,27 +32,23 @@ export function BrandHeader() {
         </Pressable>
 
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Đổi điểm đến, hiện tại ${destination.shortName}`}
           style={styles.locationBadge}
           onPress={openDestinationPicker}
           hitSlop={6}
         >
           <Ionicons name="compass-outline" size={13} color={Colors.primary} />
-          <Text style={styles.locationText}>{destination.name}</Text>
+          <Text style={styles.locationText} numberOfLines={1}>
+            {destination.shortName}
+          </Text>
           <Ionicons name="chevron-down" size={11} color={Colors.primary} />
         </Pressable>
       </View>
 
       <View style={styles.actions}>
         <Pressable
-          accessibilityLabel="Trợ lý AI Stylist"
-          onPress={() => router.push('/ai-assistant' as Href)}
-          style={styles.aiPillBtn}
-        >
-          <MaterialIcons name="auto-awesome" size={13} color="#FFFFFF" />
-          <Text style={styles.aiPillText}>AI Stylist</Text>
-        </Pressable>
-
-        <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Yêu thích"
           onPress={() =>
             router.push(isAuthenticated ? ('/favorites' as Href) : buildLoginHref('/favorites'))
@@ -59,6 +59,7 @@ export function BrandHeader() {
         </Pressable>
 
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Giỏ hàng"
           onPress={() => router.push('/cart' as Href)}
           style={styles.iconBtn}
@@ -72,6 +73,7 @@ export function BrandHeader() {
         </Pressable>
 
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Thông báo"
           onPress={() =>
             router.push(
@@ -83,7 +85,7 @@ export function BrandHeader() {
           <Ionicons name="notifications-outline" size={19} color={Colors.text} />
           {unreadCount > 0 && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{Math.min(unreadCount, 9)}</Text>
+              <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
             </View>
           )}
         </Pressable>
@@ -98,50 +100,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 10,
+    gap: 8,
   },
   brandGroup: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    minWidth: 0,
   },
   logoImage: {
-    width: 82,
-    height: 30,
+    width: 78,
+    height: 28,
   },
   locationBadge: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: '#FFF0F3',
     borderWidth: 1,
     borderColor: '#FFD9DE',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 999,
+    maxWidth: 136,
   },
   locationText: {
+    flexShrink: 1,
     fontFamily: FontFamily.bodyBold,
-    fontSize: 11,
+    fontSize: 11.5,
     color: Colors.primary,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  aiPillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  aiPillText: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: 11,
-    color: '#FFFFFF',
+    gap: 8,
+    paddingRight: 2,
   },
   iconBtn: {
     width: 36,
@@ -154,11 +149,11 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
-    right: -2,
-    top: -2,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+    right: -3,
+    top: -3,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
     paddingHorizontal: 3,
     backgroundColor: Colors.primary,
     borderWidth: 1.5,

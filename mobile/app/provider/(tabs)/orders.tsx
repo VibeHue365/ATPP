@@ -29,15 +29,28 @@ import {
   computeProviderOrderCounts,
   getRentalItems,
   isPhotographyItem,
-  matchesProviderOrderFilter,
   resolveBookingDisplayState,
 } from '@/utils/rentalState';
+import {
+  countActiveAdvancedFilters,
+  DEFAULT_PROVIDER_ORDER_FILTERS,
+  filterAndSortProviderOrders,
+  getAttentionFilterLabel,
+  getProviderSortLabel,
+  getTimeRangeLabel,
+  matchesAdvancedProviderFilters,
+  PROVIDER_SERVICE_TYPE_OPTIONS,
+  type ProviderAdvancedOrderFilters,
+  type ProviderAttentionFilter,
+  type ProviderOrderSortKey,
+} from '@/utils/providerOrderFilters';
 import { bookingStatus } from '@/utils/booking';
 
 import {
   OrderFilterTabs,
   type OrderFilterKey,
 } from '@/components/provider/orders/OrderFilterTabs';
+import { ProviderOrderFilterModal } from '@/components/provider/orders/ProviderOrderFilterModal';
 import { OrderCard } from '@/components/provider/orders/OrderCard';
 import { EscrowRefundModal } from '@/components/provider/orders/EscrowRefundModal';
 import {
@@ -56,9 +69,13 @@ import {
 export default function ProviderOrdersScreen() {
   const { user } = useAuth();
   const { show } = useToast();
-  const { bookingId: routeBookingId } = useLocalSearchParams<{
-    bookingId?: string;
-  }>();
+  const { bookingId: routeBookingId, filter: routeFilter, sort: routeSort, attention: routeAttention } =
+    useLocalSearchParams<{
+      bookingId?: string;
+      filter?: string;
+      sort?: string;
+      attention?: string;
+    }>();
   const { unreadCount, bookingSyncVersion, bumpBookingSync, pushLocalBanner } =
     useNotifications();
   const approveStaffPicker = useApproveStaffPicker();
@@ -77,6 +94,10 @@ export default function ProviderOrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<OrderFilterKey>('all');
+  const [advancedFilters, setAdvancedFilters] = useState<ProviderAdvancedOrderFilters>(
+    DEFAULT_PROVIDER_ORDER_FILTERS,
+  );
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
 
   // Modals state
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
@@ -130,6 +151,39 @@ export default function ProviderOrdersScreen() {
   );
 
   useEffect(() => {
+    if (
+      routeFilter &&
+      ['all', 'urgent', 'overdue', 'pickup', 'rented', 'refund', 'pending_payment', 'completed'].includes(
+        routeFilter,
+      )
+    ) {
+      setActiveFilter(routeFilter as OrderFilterKey);
+    }
+    if (
+      routeSort &&
+      ['PRIORITY', 'NEWEST', 'OLDEST', 'UPCOMING_SCHEDULE', 'MOST_OVERDUE', 'VALUE_DESC'].includes(
+        routeSort.toUpperCase(),
+      )
+    ) {
+      setAdvancedFilters((cur) => ({
+        ...cur,
+        sortBy: routeSort.toUpperCase() as ProviderOrderSortKey,
+      }));
+    }
+    if (
+      routeAttention &&
+      ['ALL', 'OVERDUE', 'RESCHEDULE', 'INCIDENT', 'UNASSIGNED_STAFF', 'DOMINO'].includes(
+        routeAttention.toUpperCase(),
+      )
+    ) {
+      setAdvancedFilters((cur) => ({
+        ...cur,
+        attentionFilter: routeAttention.toUpperCase() as ProviderAttentionFilter,
+      }));
+    }
+  }, [routeFilter, routeSort, routeAttention]);
+
+  useEffect(() => {
     if (!routeBookingId) {
       handledDeepLinkRef.current = null;
       return;
@@ -149,80 +203,36 @@ export default function ProviderOrdersScreen() {
     void loadOrders(true);
   }, [loadOrders]);
 
-  // Unified filter counts across all booking statuses
-  const counts = useMemo(() => computeProviderOrderCounts(orders), [orders]);
+  const activeAdvancedCount = useMemo(
+    () => countActiveAdvancedFilters(advancedFilters),
+    [advancedFilters],
+  );
 
-  // Filter & search orders
-  const filteredOrders = useMemo(() => {
-    return orders
-      .filter((o) => {
-        if (!matchesProviderOrderFilter(o, activeFilter)) return false;
+  // Unified filter counts computed over currently selected advanced filters (service/time/attention)
+  const counts = useMemo(
+    () =>
+      computeProviderOrderCounts(
+        orders.filter((o) => matchesAdvancedProviderFilters(o, advancedFilters)),
+      ),
+    [orders, advancedFilters],
+  );
 
-        if (searchQuery.trim()) {
-          const query = searchQuery.trim().toLowerCase().replace(/^#/, '');
-          const code = `${o.bookingCode || ''} ${o._id || ''} ${o._id ? o._id.slice(-6) : ''}`.toLowerCase();
-          const custName = (
-            o.customerId?.profile?.fullName ||
-            o.contactInfo?.fullName ||
-            ''
-          ).toLowerCase();
-          const phone = (
-            o.customerId?.auth?.phone ||
-            o.contactInfo?.phone ||
-            ''
-          ).toLowerCase();
-          const itemsText = Array.isArray(o.items)
-            ? o.items
-                .map(
-                  (it: any) =>
-                    `${it.name || ''} ${it.productName || ''} ${it.productId?.name || ''} ${it.photographyPackageId?.name || ''}`,
-                )
-                .join(' ')
-                .toLowerCase()
-            : '';
+  // Filter & sort orders
+  const filteredOrders = useMemo(
+    () =>
+      filterAndSortProviderOrders(orders, {
+        activeTab: activeFilter,
+        searchQuery,
+        advanced: advancedFilters,
+      }),
+    [orders, activeFilter, searchQuery, advancedFilters],
+  );
 
-          return (
-            code.includes(query) ||
-            custName.includes(query) ||
-            phone.includes(query) ||
-            itemsText.includes(query)
-          );
-        }
-
-        return true;
-      })
-      .sort((a, b) => {
-        const getPriority = (order: any): number => {
-          const stage = resolveBookingDisplayState(order, 'provider').stage;
-          switch (stage) {
-            case 'DISPUTED':
-            case 'INCIDENT_PENDING_CUSTOMER':
-            case 'CUSTOMER_RETURN_REQUESTED':
-            case 'RETURNED_NEEDS_INSPECTION':
-              return 1;
-            case 'CLEANING_AFTER_REFUND':
-            case 'DEPOSIT_PAID':
-            case 'PREPARING':
-            case 'READY_NEEDS_HANDOVER_PHOTOS':
-              return 2;
-            case 'HANDOVER_AWAITING_CUSTOMER':
-            case 'IN_RENTAL':
-            case 'IN_PROGRESS':
-            case 'AWAITING_REVIEW':
-            case 'COMBO_PHOTOS_APPROVED':
-              return 3;
-            case 'PENDING_PAYMENT':
-            case 'DRAFT':
-              return 4;
-            case 'COMPLETED':
-              return 5;
-            default:
-              return 6;
-          }
-        };
-        return getPriority(a) - getPriority(b);
-      });
-  }, [orders, activeFilter, searchQuery]);
+  const resetAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setActiveFilter('all');
+    setAdvancedFilters(DEFAULT_PROVIDER_ORDER_FILTERS);
+  }, []);
 
   // Open Detail Modal & enrich with full item SKU detail
   const handlePressDetail = (order: any) => {
@@ -617,24 +627,24 @@ export default function ProviderOrdersScreen() {
           </View>
 
           <Pressable
-            style={({ pressed }) => [styles.tuneBtn, pressed && styles.pressed]}
-            onPress={() => {
-              // Quick reset or toggle
-              if (activeFilter !== 'all') {
-                setActiveFilter('all');
-                show('Đã chuyển về xem tất cả đơn', 'info');
-              } else {
-                setActiveFilter('urgent');
-                show('Đang lọc đơn cần xử lý gấp', 'info');
-              }
-            }}
+            style={({ pressed }) => [
+              styles.tuneBtn,
+              activeAdvancedCount > 0 && styles.tuneBtnActive,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setFilterModalVisible(true)}
             accessibilityLabel="Bộ lọc nâng cao"
           >
             <Ionicons
-              name={activeFilter !== 'all' ? 'funnel' : 'options-outline'}
+              name={activeAdvancedCount > 0 ? 'funnel' : 'options-outline'}
               size={19}
-              color={activeFilter !== 'all' ? '#8C1D40' : '#5F6874'}
+              color={activeAdvancedCount > 0 ? '#FFFFFF' : '#5F6874'}
             />
+            {activeAdvancedCount > 0 && (
+              <View style={styles.tuneBadge}>
+                <Text style={styles.tuneBadgeText}>{activeAdvancedCount}</Text>
+              </View>
+            )}
           </Pressable>
         </View>
       </View>
@@ -645,6 +655,95 @@ export default function ProviderOrdersScreen() {
         onSelectFilter={setActiveFilter}
         counts={counts}
       />
+
+      {/* 3B. Compact Sort & Service / Time / Attention Filter Strip */}
+      <View style={styles.quickFilterStripWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.quickFilterStrip}
+        >
+          <Pressable
+            style={[
+              styles.sortTriggerChip,
+              advancedFilters.sortBy !== 'PRIORITY' && styles.quickChipHighlight,
+            ]}
+            onPress={() => setFilterModalVisible(true)}
+          >
+            <Ionicons
+              name="swap-vertical"
+              size={13}
+              color={advancedFilters.sortBy !== 'PRIORITY' ? '#8C1D40' : '#475569'}
+            />
+            <Text
+              style={[
+                styles.sortTriggerText,
+                advancedFilters.sortBy !== 'PRIORITY' && { color: '#8C1D40' },
+              ]}
+            >
+              {getProviderSortLabel(advancedFilters.sortBy)}
+            </Text>
+          </Pressable>
+
+          {PROVIDER_SERVICE_TYPE_OPTIONS.map((opt) => {
+            const active = advancedFilters.serviceType === opt.key;
+            return (
+              <Pressable
+                key={opt.key}
+                style={[styles.serviceFilterChip, active && styles.serviceFilterChipActive]}
+                onPress={() =>
+                  setAdvancedFilters((cur) => ({ ...cur, serviceType: opt.key }))
+                }
+              >
+                <Text
+                  style={[
+                    styles.serviceFilterText,
+                    active && styles.serviceFilterTextActive,
+                  ]}
+                >
+                  {opt.key === 'ALL' ? 'Mọi dịch vụ' : opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+
+          {advancedFilters.timeRange !== 'ALL' && (
+            <Pressable
+              style={styles.removableFilterChip}
+              onPress={() =>
+                setAdvancedFilters((cur) => ({ ...cur, timeRange: 'ALL' }))
+              }
+            >
+              <Ionicons name="calendar-outline" size={12} color="#8C1D40" />
+              <Text style={styles.removableFilterText}>
+                {getTimeRangeLabel(advancedFilters.timeRange)}
+              </Text>
+              <Ionicons name="close" size={13} color="#8C1D40" />
+            </Pressable>
+          )}
+
+          {advancedFilters.attentionFilter !== 'ALL' && (
+            <Pressable
+              style={styles.removableFilterChip}
+              onPress={() =>
+                setAdvancedFilters((cur) => ({ ...cur, attentionFilter: 'ALL' }))
+              }
+            >
+              <Ionicons name="alert-circle-outline" size={12} color="#8C1D40" />
+              <Text style={styles.removableFilterText}>
+                {getAttentionFilterLabel(advancedFilters.attentionFilter)}
+              </Text>
+              <Ionicons name="close" size={13} color="#8C1D40" />
+            </Pressable>
+          )}
+
+          {(activeAdvancedCount > 0 || activeFilter !== 'all' || searchQuery.trim().length > 0) && (
+            <Pressable style={styles.clearAllChip} onPress={resetAllFilters}>
+              <Text style={styles.clearAllText}>Xóa lọc</Text>
+            </Pressable>
+          )}
+        </ScrollView>
+      </View>
 
       {/* 4. Orders Feed */}
       {loading ? (
@@ -675,10 +774,16 @@ export default function ProviderOrdersScreen() {
                   : 'Chưa có đơn hàng trong mục này'}
               </Text>
               <Text style={styles.emptySub}>
-                {searchQuery
-                  ? 'Vui lòng kiểm tra lại từ khóa tìm kiếm mã đơn hoặc tên khách hàng.'
+                {searchQuery || activeFilter !== 'all' || activeAdvancedCount > 0
+                  ? 'Thử bỏ bớt bộ lọc hoặc xóa từ khóa tìm kiếm để xem thêm đơn hàng.'
                   : 'Các đơn thuê áo dài và ca chụp phát sinh sẽ tự động hiển thị tại đây.'}
               </Text>
+              {(searchQuery || activeFilter !== 'all' || activeAdvancedCount > 0) && (
+                <Pressable style={styles.emptyResetBtn} onPress={resetAllFilters}>
+                  <Ionicons name="refresh-outline" size={15} color="#8C1D40" />
+                  <Text style={styles.emptyResetBtnText}>Xóa toàn bộ bộ lọc</Text>
+                </Pressable>
+              )}
             </View>
           ) : (
             filteredOrders.map((order) => (
@@ -745,6 +850,7 @@ export default function ProviderOrdersScreen() {
         onOpenChat={() => void openOrderCustomerChat(selectedOrder)}
         onOrderUpdated={() => {
           if (selectedOrder?._id) {
+            bumpBookingSync(selectedOrder._id);
             void providerApi
               .getBookingDetail(selectedOrder._id)
               .then((detail) => {
@@ -784,6 +890,17 @@ export default function ProviderOrdersScreen() {
             );
           }
         }}
+      />
+
+      {/* 6C. Advanced Filter & Sort Modal */}
+      <ProviderOrderFilterModal
+        visible={filterModalVisible}
+        orders={orders}
+        activeTab={activeFilter}
+        searchQuery={searchQuery}
+        filters={advancedFilters}
+        onApply={setAdvancedFilters}
+        onClose={() => setFilterModalVisible(false)}
       />
 
       {/* 7. Unified Web-Synced Workflow Modal (Handover Photos / Drive Link / Incident / Cancel) */}
@@ -927,6 +1044,129 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 2,
     elevation: 1,
+    position: 'relative',
+  },
+  tuneBtnActive: {
+    backgroundColor: '#8C1D40',
+    borderColor: '#8C1D40',
+  },
+  tuneBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#DC2626',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  tuneBadgeText: {
+    fontSize: 9,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFFFFF',
+  },
+  quickFilterStripWrap: {
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#ECEEF1',
+  },
+  quickFilterStrip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  sortTriggerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  quickChipHighlight: {
+    backgroundColor: '#FFF0F3',
+    borderColor: '#FBCFE8',
+  },
+  sortTriggerText: {
+    fontSize: 11.5,
+    fontFamily: 'Inter_700Bold',
+    color: '#334155',
+  },
+  serviceFilterChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  serviceFilterChipActive: {
+    backgroundColor: '#8C1D40',
+    borderColor: '#8C1D40',
+  },
+  serviceFilterText: {
+    fontSize: 11.5,
+    fontFamily: 'Inter_500Medium',
+    color: '#475569',
+  },
+  serviceFilterTextActive: {
+    color: '#FFFFFF',
+    fontFamily: 'Inter_700Bold',
+  },
+  removableFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#FFF0F3',
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+  },
+  removableFilterText: {
+    fontSize: 11.5,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#8C1D40',
+  },
+  clearAllChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  clearAllText: {
+    fontSize: 11.5,
+    fontFamily: 'Inter_700Bold',
+    color: '#DC2626',
+  },
+  emptyResetBtn: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: '#FFF0F3',
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+  },
+  emptyResetBtnText: {
+    fontSize: 12.5,
+    fontFamily: 'Inter_700Bold',
+    color: '#8C1D40',
   },
   center: {
     flex: 1,

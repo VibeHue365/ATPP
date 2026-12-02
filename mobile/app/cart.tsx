@@ -20,8 +20,10 @@ import { EmptyState, LoadingState } from '@/components/ui/ScreenState';
 import { TagoAlert } from '@/components/ui/TagoAlertModal';
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
 import { useCart } from '@/contexts/CartContext';
+import { useDestination } from '@/contexts/DestinationContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { CartItem } from '@/types/cart';
+import { VIETNAM_CITIES } from '@/utils/geo';
 import { getMediaUrl } from '@/utils/media';
 
 const money = (value = 0) => new Intl.NumberFormat('vi-VN').format(value) + 'đ';
@@ -75,20 +77,19 @@ function formatRentalDates(from?: string | null, to?: string | null, rentalType?
   return `${fDisplay} – ${tDisplay} (${days} ngày)`;
 }
 
-const HERITAGE_LOCATIONS = [
-  'Đại Nội Huế',
-  'Lăng Khải Định',
-  'Chùa Thiên Mụ',
-  'Cung An Định',
-  'Cầu Tràng Tiền',
-  'Phố cổ Hội An',
-];
-
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { items, ready, removeItem, updateItem } = useCart();
+  const { destination } = useDestination();
   const { show } = useToast();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const suggestedShootLocations = useMemo(() => {
+    const activeCitySpots =
+      VIETNAM_CITIES.find((c) => c.code === destination.code)?.spots.map((s) => s.label) ?? [];
+    const fallbackSpots = VIETNAM_CITIES.flatMap((c) => c.spots.slice(0, 1).map((s) => s.label));
+    return [...new Set([...activeCitySpots, ...fallbackSpots])].slice(0, 8);
+  }, [destination.code]);
 
   // Inline Edit Modal state
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
@@ -215,7 +216,7 @@ export default function CartScreen() {
     setEditColor(item.color ?? 'RED');
     setEditFrom(item.rentalFrom ?? '');
     setEditTo(item.rentalTo ?? item.rentalFrom ?? '');
-    setEditLocation(item.shootLocation ?? 'Đại Nội Huế');
+    setEditLocation(item.shootLocation ?? suggestedShootLocations[0] ?? destination.heroSpot);
   };
 
   const saveEditItem = () => {
@@ -284,7 +285,9 @@ export default function CartScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Giỏ Hàng Dịch Vụ</Text>
           <Text style={styles.headerSub}>
-            {items.length > 0 ? `${items.length} dịch vụ · TàGo Cố Đô` : 'TàGo Cố Đô'}
+            {items.length > 0
+              ? `${items.length} dịch vụ · ${destination.shortName}`
+              : `TàGo · ${destination.shortName}`}
           </Text>
         </View>
 
@@ -307,7 +310,7 @@ export default function CartScreen() {
           </View>
           <Text style={styles.emptyTitle}>Giỏ hàng đang trống</Text>
           <Text style={styles.emptyMessage}>
-            Hãy chọn bộ cổ phục ưng ý hoặc gói chụp ảnh di sản để bắt đầu hành trình hóa thân tại Cố đô.
+            Hãy chọn bộ cổ phục ưng ý hoặc gói chụp ảnh đẹp tại {destination.name} để bắt đầu trải nghiệm cùng TàGo.
           </Text>
           <Pressable
             style={styles.emptyCtaBtn}
@@ -367,7 +370,7 @@ export default function CartScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.upsellTitle}>Mẹo tiết kiệm 10% đơn hàng</Text>
                   <Text style={styles.upsellDesc}>
-                    Đặt thêm Thợ ảnh Cố Đô để lưu trọn khoảnh khắc và nhận giảm 10% toàn bộ dịch vụ.
+                    Đặt thêm Thợ ảnh tại {destination.shortName} để lưu trọn khoảnh khắc và nhận giảm 10% toàn bộ dịch vụ.
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color="#D97706" />
@@ -510,13 +513,16 @@ export default function CartScreen() {
           <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             <View style={styles.bottomInfo}>
               <Text style={styles.bottomLabel}>
-                Tổng thanh toán ({selected.length} dịch vụ):
+                Tổng giữ lịch ({selected.length} mục) · Phí dịch vụ {money(Math.max(0, total - refundableDeposit))}
               </Text>
               <Text style={styles.bottomTotal}>{money(total)}</Text>
               {refundableDeposit > 0 && (
-                <Text style={styles.bottomDepositNote}>
-                  Đã gồm cọc: {money(refundableDeposit)}
-                </Text>
+                <View style={styles.escrowInlinePill}>
+                  <Ionicons name="shield-checkmark" size={11} color="#059669" />
+                  <Text style={styles.escrowInlineText}>
+                    Cọc hoàn 100%: {money(refundableDeposit)}
+                  </Text>
+                </View>
               )}
             </View>
 
@@ -629,7 +635,9 @@ export default function CartScreen() {
             ) : (
               <View style={{ gap: 16, paddingBottom: 24 }}>
                 <View>
-                  <Text style={styles.modalSectionLabel}>ĐỊA ĐIỂM CHỤP ẢNH TẠI CỐ ĐÔ</Text>
+                  <Text style={styles.modalSectionLabel}>
+                    ĐỊA ĐIỂM CHỤP ẢNH TẠI {destination.shortName.toUpperCase()}
+                  </Text>
                   <TextInput
                     value={editLocation}
                     onChangeText={setEditLocation}
@@ -639,9 +647,9 @@ export default function CartScreen() {
                 </View>
 
                 <View>
-                  <Text style={styles.modalSubLabel}>Gợi ý địa điểm danh thắng đẹp:</Text>
+                  <Text style={styles.modalSubLabel}>Gợi ý địa điểm chụp đẹp:</Text>
                   <View style={styles.locationTagRow}>
-                    {HERITAGE_LOCATIONS.map((loc) => (
+                    {suggestedShootLocations.map((loc) => (
                       <Pressable
                         key={loc}
                         onPress={() => setEditLocation(loc)}
@@ -1507,7 +1515,23 @@ const styles = StyleSheet.create({
   },
   bottomDepositNote: {
     fontFamily: FontFamily.body,
-    fontSize: 9.5,
+    fontSize: 10.5,
+    color: '#059669',
+  },
+  escrowInlinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: '#ECFDF5',
+  },
+  escrowInlineText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 10.5,
     color: '#059669',
   },
   checkoutBtn: {

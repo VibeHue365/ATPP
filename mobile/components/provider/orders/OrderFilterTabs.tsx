@@ -18,6 +18,7 @@ export function OrderFilterTabs({
   const tabs: Array<{ key: OrderFilterKey; label: string; count?: number; isUrgent?: boolean }> = [
     { key: 'all', label: 'Tất cả', count: counts.all },
     { key: 'urgent', label: 'Cần xử lý', count: counts.urgent, isUrgent: true },
+    { key: 'overdue', label: 'Quá hạn', count: counts.overdue, isUrgent: true },
     { key: 'pickup', label: 'Chuẩn bị & Giao áo', count: counts.pickup },
     { key: 'rented', label: 'Đang thuê / Chụp', count: counts.rented },
     { key: 'refund', label: 'Trả đồ & Hoàn cọc', count: counts.refund },

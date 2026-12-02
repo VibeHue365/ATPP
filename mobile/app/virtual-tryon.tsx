@@ -14,13 +14,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { aiApi } from '@/apis/aiApi';
 import { productApi } from '@/apis/productApi';
-import { RequireAuth } from '@/components/auth/RequireAuth';
 import { FontFamily, Radius, Shadow } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { AiRecommendedProduct } from '@/types/ai';
 import type { Product } from '@/types/product';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { getMediaUrl } from '@/utils/media';
+import { buildLoginHref } from '@/utils/navigation';
 
 type ViewMode = 'SPLIT' | 'OVERLAY';
 
@@ -35,15 +36,12 @@ const getProductImage = (p: Product) => getMediaUrl(p.images?.[0]);
 const getProductPrice = (p: Product) => p.discountedPrice ?? p.basePrice ?? 0;
 
 export default function VirtualTryOnRoute() {
-  return (
-    <RequireAuth>
-      <VirtualTryOnScreen />
-    </RequireAuth>
-  );
+  return <VirtualTryOnScreen />;
 }
 
 function VirtualTryOnScreen() {
   const { productId } = useLocalSearchParams<{ productId?: string }>();
+  const { isAuthenticated } = useAuth();
   const { show } = useToast();
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -135,6 +133,15 @@ function VirtualTryOnScreen() {
   };
 
   const runAiTryOnAnalysis = async () => {
+    if (!isAuthenticated) {
+      show('Đăng nhập để AI Stylist phân tích dáng & gợi ý phụ kiện cho bạn', 'info');
+      router.push(
+        buildLoginHref(
+          productId ? `/virtual-tryon?productId=${encodeURIComponent(productId)}` : '/virtual-tryon',
+        ),
+      );
+      return;
+    }
     if (!userPhoto) {
       show('Hãy tải lên ảnh chân dung hoặc toàn thân của bạn trước', 'error');
       return;
@@ -346,7 +353,7 @@ function VirtualTryOnScreen() {
 
         {/* Backdrop Picker */}
         <View style={s.sectionCard}>
-          <Text style={s.sectionLabel}>1. CHỌN BỐI CẢNH ÁNH SÁNG CỐ ĐÔ</Text>
+          <Text style={s.sectionLabel}>1. CHỌN BỐI CẢNH ÁNH SÁNG CHỤP</Text>
           <View style={s.backdropRow}>
             {BACKDROP_THEMES.map((item) => {
               const active = backdrop.id === item.id;

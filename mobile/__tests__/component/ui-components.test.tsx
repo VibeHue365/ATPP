@@ -2,6 +2,7 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { AppButton } from '@/components/ui/AppButton';
 import { ListPagination } from '@/components/ui/ListPagination';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenState';
+import { PhotographerListSkeleton, ProductGridSkeleton } from '@/components/ui/SkeletonCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { TagoAlert, TagoAlertHost, TagoConfirmOverlay } from '@/components/ui/TagoAlertModal';
 
@@ -46,10 +47,28 @@ describe('mobile UI primitives', () => {
     expect(loading.getByText('Đang tải booking...')).toBeTruthy();
   });
 
-  it('renders an empty state with supplied copy', async () => {
-    const empty = await render(<EmptyState title="Chưa có booking" message="Hãy đặt dịch vụ đầu tiên." />);
+  it('renders product and photographer skeleton placeholders', async () => {
+    const productSkel = await render(<ProductGridSkeleton count={2} />);
+    expect(productSkel.getByLabelText('Đang tải danh sách sản phẩm')).toBeTruthy();
+
+    const photoSkel = await render(<PhotographerListSkeleton count={2} />);
+    expect(photoSkel.getByLabelText('Đang tải danh sách nhiếp ảnh gia')).toBeTruthy();
+  });
+
+  it('renders an empty state with supplied copy and optional action button', async () => {
+    const onAction = jest.fn();
+    const empty = await render(
+      <EmptyState
+        title="Chưa có booking"
+        message="Hãy đặt dịch vụ đầu tiên."
+        actionLabel="Xem tất cả khu vực"
+        onAction={onAction}
+      />,
+    );
     expect(empty.getByText('Chưa có booking')).toBeTruthy();
     expect(empty.getByText('Hãy đặt dịch vụ đầu tiên.')).toBeTruthy();
+    await fireEvent.press(empty.getByRole('button', { name: 'Xem tất cả khu vực' }));
+    expect(onAction).toHaveBeenCalledTimes(1);
   });
 
   it('invokes retry from an error state', async () => {

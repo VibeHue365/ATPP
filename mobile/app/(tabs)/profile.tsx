@@ -6,10 +6,10 @@ import { type Href, router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { userApi, type AddressInput } from '@/apis/userApi';
-import { RequireAuth } from '@/components/auth/RequireAuth';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { AppModal } from '@/components/ui/AppModal';
+import { LoadingState } from '@/components/ui/ScreenState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { TagoAlert } from '@/components/ui/TagoAlertModal';
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
@@ -20,6 +20,7 @@ import type { UserAddress } from '@/types/auth';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { prepareImageUploadPart } from '@/utils/imageUpload';
 import { getMediaUrl } from '@/utils/media';
+import { buildLoginHref } from '@/utils/navigation';
 
 const emptyAddress: AddressInput = {
   label: 'Nhà riêng',
@@ -34,11 +35,69 @@ const emptyAddress: AddressInput = {
 };
 
 export default function Screen() {
-  return (
-    <RequireAuth preserveReturnTo={false}>
-      <Profile />
-    </RequireAuth>
-  );
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <LoadingState label="Đang tải hồ sơ..." />;
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View style={styles.topHeader}>
+          <View>
+            <Text style={styles.eyebrow}>TÀGO DI SẢN · THÀNH VIÊN</Text>
+            <Text style={styles.headerTitle}>Tài Khoản Cá Nhân</Text>
+          </View>
+        </View>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.guestHeroCard}>
+            <View style={styles.guestAvatarCircle}>
+              <Ionicons name="person-outline" size={30} color={Colors.primary} />
+            </View>
+            <Text style={styles.guestTitle}>Chào mừng bạn đến với TàGo</Text>
+            <Text style={styles.guestDesc}>
+              Đăng nhập để lưu bộ sưu tập yêu thích, theo dõi đơn thuê, nhận ưu đãi thành viên và trò chuyện trực tiếp cùng AI Stylist & các nhà may.
+            </Text>
+            <View style={styles.guestBtnRow}>
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  title="Đăng nhập"
+                  onPress={() => router.push(buildLoginHref('/(tabs)/profile'))}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  title="Đăng ký"
+                  variant="secondary"
+                  onPress={() => router.push('/(auth)/register' as Href)}
+                />
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.menuCard}>
+            <Text style={styles.menuSectionTitle}>KHÁM PHÁ NHANH KHÔNG CẦN ĐĂNG NHẬP</Text>
+            <MenuRow
+              icon="storefront-outline"
+              label="Danh bạ Tiệm Áo dài & Studio"
+              subtitle="Tìm tiệm uy tín gần bạn trên toàn quốc"
+              onPress={() => router.push('/stores' as Href)}
+            />
+            <MenuRow
+              icon="sparkles-outline"
+              label="Khám phá Trợ lý AI Stylist"
+              subtitle="Xem trước gợi ý chọn cổ phục & bối cảnh chụp"
+              onPress={() => router.push('/ai-assistant' as Href)}
+            />
+            <MenuRow
+              icon="camera-outline"
+              label="Tìm áo dài bằng hình ảnh"
+              subtitle="Tải ảnh mẫu để tìm thiết kế tương tự"
+              onPress={() => router.push('/visual-search' as Href)}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+  return <Profile />;
 }
 
 function Profile() {
@@ -301,7 +360,7 @@ function Profile() {
                   </View>
                 </View>
                 <Text style={styles.partnerSubtitle}>
-                  Mở Tiệm Áo dài, Cổ phục hoặc Studio Nhiếp ảnh chính thức tại Huế
+                  Mở Tiệm Áo dài, Cổ phục hoặc Studio Nhiếp ảnh chính thức cùng TàGo
                 </Text>
               </View>
             </View>
@@ -311,51 +370,55 @@ function Profile() {
           </Pressable>
         )}
 
-        {/* Quick Activity Shortcuts */}
+        {/* Group 1: Compact 4-Column Transaction Shortcuts */}
+        <View style={styles.shortcutCard}>
+          <Text style={styles.menuSectionTitle}>GIAO DỊCH CỦA TÔI</Text>
+          <View style={styles.shortcutGrid}>
+            <Pressable
+              style={styles.shortcutItem}
+              onPress={() => router.push('/(tabs)/bookings' as Href)}
+            >
+              <View style={styles.shortcutIconBox}>
+                <Ionicons name="calendar-outline" size={20} color={Colors.primary} />
+              </View>
+              <Text style={styles.shortcutLabel}>Đơn hàng</Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.shortcutItem}
+              onPress={() => router.push('/chat' as Href)}
+            >
+              <View style={styles.shortcutIconBox}>
+                <Ionicons name="chatbubble-ellipses-outline" size={20} color={Colors.primary} />
+              </View>
+              <Text style={styles.shortcutLabel}>Tin nhắn</Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.shortcutItem}
+              onPress={() => router.push('/contracts' as Href)}
+            >
+              <View style={styles.shortcutIconBox}>
+                <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
+              </View>
+              <Text style={styles.shortcutLabel}>Hợp đồng</Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.shortcutItem}
+              onPress={() => router.push('/payments' as Href)}
+            >
+              <View style={styles.shortcutIconBox}>
+                <Ionicons name="card-outline" size={20} color={Colors.primary} />
+              </View>
+              <Text style={styles.shortcutLabel}>Thanh toán</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Group 2: Personal Collection & Discovery */}
         <View style={styles.menuCard}>
-          <Text style={styles.menuSectionTitle}>HOẠT ĐỘNG & TIỆN ÍCH</Text>
-          <MenuRow
-            icon="sparkles-outline"
-            label="Trợ lý AI Stylist Tư vấn Áo dài"
-            subtitle="Tư vấn chọn kiểu dáng, màu sắc & phối cổ phục"
-            onPress={() => router.push('/ai-assistant' as Href)}
-          />
-          <MenuRow
-            icon="camera-reverse-outline"
-            label="Phòng Thử Đồ Ảo AI 2D"
-            subtitle="Ướm thử Cổ phục & Áo dài trực tiếp lên ảnh của bạn"
-            onPress={() => router.push('/virtual-tryon' as Href)}
-          />
-          <MenuRow
-            icon="storefront-outline"
-            label="Danh bạ Tiệm Áo dài & Studio"
-            subtitle="Khám phá tất cả nhà may cổ phục & nhiếp ảnh gia tại Huế"
-            onPress={() => router.push('/stores' as Href)}
-          />
-          <MenuRow
-            icon="calendar-outline"
-            label="Đơn hàng & Lịch hẹn của tôi"
-            subtitle="Theo dõi trạng thái đơn thuê, ca chụp & hoàn cọc"
-            onPress={() => router.push('/(tabs)/bookings' as Href)}
-          />
-          <MenuRow
-            icon="chatbubble-ellipses-outline"
-            label="Tin nhắn với Cửa hàng & Studio"
-            subtitle="Trao đổi trực tiếp về số đo, địa điểm chụp"
-            onPress={() => router.push('/chat' as Href)}
-          />
-          <MenuRow
-            icon="document-text-outline"
-            label="Hợp đồng điện tử của tôi"
-            subtitle="Xem hợp đồng đã ký, bản PDF & cam kết thuê đồ"
-            onPress={() => router.push('/contracts' as Href)}
-          />
-          <MenuRow
-            icon="card-outline"
-            label="Lịch sử giao dịch & Hoàn tiền"
-            subtitle="Biên lai thanh toán PayOS và đối soát cọc Escrow"
-            onPress={() => router.push('/payments' as Href)}
-          />
+          <Text style={styles.menuSectionTitle}>BỘ SƯU TẬP & KHÁM PHÁ</Text>
           <MenuRow
             icon="heart-outline"
             label="Bộ sưu tập Yêu thích"
@@ -372,6 +435,12 @@ function Profile() {
             icon="star-outline"
             label="Đánh giá dịch vụ của tôi"
             onPress={() => router.push('/reviews' as Href)}
+          />
+          <MenuRow
+            icon="storefront-outline"
+            label="Danh bạ Tiệm Áo dài & Studio"
+            subtitle="Khám phá các nhà may cổ phục & nhiếp ảnh gia toàn quốc"
+            onPress={() => router.push('/stores' as Href)}
           />
         </View>
 
@@ -1064,5 +1133,76 @@ const styles = StyleSheet.create({
   },
   genderBtnTextActive: {
     color: '#FFFFFF',
+  },
+  guestHeroCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    alignItems: 'center',
+    gap: 10,
+    ...Shadow,
+  },
+  guestAvatarCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FFF0F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestTitle: {
+    fontFamily: FontFamily.displayBold,
+    fontSize: 18,
+    color: '#1B1C1C',
+    textAlign: 'center',
+  },
+  guestDesc: {
+    fontFamily: FontFamily.body,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: '#5F5E5E',
+    textAlign: 'center',
+  },
+  guestBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    marginTop: 6,
+  },
+  shortcutCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    gap: 12,
+    ...Shadow,
+  },
+  shortcutGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  shortcutItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+  },
+  shortcutIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: '#FFF0F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shortcutLabel: {
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: 11.5,
+    color: '#1B1C1C',
+    textAlign: 'center',
   },
 });

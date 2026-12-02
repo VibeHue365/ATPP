@@ -32,6 +32,25 @@ export interface ProductCustomTag {
   mappedTagCode?: string | null;
 }
 
+export interface ProductCategory {
+  id: string;
+  _id?: string;
+  name: string;
+  slug: string;
+  type?: string;
+  description?: string | null;
+  iconUrl?: string | null;
+  coverImageUrl?: string | null;
+  displayOrder?: number;
+}
+
+export interface ProductCategoryRef {
+  _id?: string;
+  id?: string;
+  name?: string;
+  slug?: string;
+}
+
 export interface Product {
   _id: string;
   name: string;
@@ -46,7 +65,8 @@ export interface Product {
   colors: string[];
   materials?: string[];
   status?: string;
-  style?: string;
+  style?: string | null;
+  categoryId?: ProductCategoryRef | string | null;
   rating?: { averageRating: number; totalReviews: number };
   providerId?: ProductProvider | string;
   badges?: ProductBadge[];
@@ -64,11 +84,90 @@ export interface ProductFilters {
   search?: string;
   page?: number;
   limit?: number;
+  minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
   colors?: string[];
   sizes?: string[];
+  materials?: string[];
+  categoryId?: string;
   types?: string[];
   providerLocation?: string;
   providerId?: string;
+  startDate?: string;
+  endDate?: string;
   sort?: 'newest' | 'price_asc' | 'price_desc' | 'rating_desc';
+}
+
+export type BodyMeasurementKey =
+  | 'height'
+  | 'weight'
+  | 'chest'
+  | 'waist'
+  | 'hip'
+  | 'shoulder'
+  | 'bicep';
+
+export type FitPreference = 'SLIM' | 'REGULAR' | 'COMFORT';
+
+export type SizeMeasurementsInput = Partial<Record<BodyMeasurementKey, number | null>> & {
+  fitPreference?: FitPreference | null;
+};
+
+export interface SizeChartRange {
+  min: number;
+  max: number;
+}
+
+export type SizeChartRow = {
+  size: string;
+} & Partial<Record<BodyMeasurementKey | 'length', SizeChartRange>>;
+
+export interface PublicSizeChart {
+  version: number;
+  imageUrl?: string | null;
+  measurementType: 'BODY' | 'GARMENT';
+  lengthUnit: 'CM' | 'IN';
+  weightUnit: 'KG' | 'LB';
+  rows: SizeChartRow[];
+}
+
+export interface ProductSizeChartResponse {
+  status: 'READY' | 'UNAVAILABLE';
+  sizeChart: PublicSizeChart | null;
+}
+
+export interface SizeRecommendationViolation {
+  measurement: BodyMeasurementKey;
+  kind: 'BODY_RANGE' | 'GARMENT_EASE';
+  actual: number | SizeChartRange;
+  expected: SizeChartRange;
+  deviation: number;
+  unit: 'cm' | 'kg';
+  coverage?: 'PARTIAL_OVERLAP' | 'NO_FIT';
+}
+
+export interface SizeRecommendationResponse {
+  status:
+    | 'UNAVAILABLE'
+    | 'MATCH'
+    | 'MULTIPLE_MATCHES'
+    | 'PRELIMINARY'
+    | 'NO_MATCH'
+    | 'INSUFFICIENT_DATA';
+  chartVersion: number | null;
+  recommendedSize: string | null;
+  candidates: string[];
+  closestSizes: string[];
+  missingMeasurements: Array<BodyMeasurementKey | 'fitPreference'>;
+  missingChartMeasurements: BodyMeasurementKey[];
+  evaluations: Array<{
+    size: string;
+    outcome: 'MATCH' | 'PRELIMINARY' | 'REJECTED' | 'MISSING';
+    reasons: string[];
+    missing: string[];
+    violations: SizeRecommendationViolation[];
+    referenceOutliers: BodyMeasurementKey[];
+  }>;
+  warnings: string[];
 }

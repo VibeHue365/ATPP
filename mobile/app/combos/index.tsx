@@ -15,9 +15,15 @@ import { ComboCard } from '@/components/combo/ComboCard';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenState';
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
 import { useCart } from '@/contexts/CartContext';
+import {
+  DESTINATION_CITIES,
+  findDestinationByCode,
+  useDestination,
+} from '@/contexts/DestinationContext';
 import { useCombos } from '@/hooks/useCombos';
 import type { ComboSort } from '@/types/combo';
 import { comboPublishedPrice } from '@/types/combo';
+import { matchStoreToCity } from '@/utils/geo';
 
 const PAGE_SIZE = 6;
 const sorts: Array<{ key: ComboSort; label: string }> = [
@@ -31,11 +37,17 @@ const sorts: Array<{ key: ComboSort; label: string }> = [
 export default function ComboListScreen() {
   const { items, loading, error, reload } = useCombos();
   const { count } = useCart();
+  const { destination, selectionVersion, selectDestination } = useDestination();
   const [query, setQuery] = useState('');
-  const [city, setCity] = useState('Tất cả');
+  const [selectedCityCode, setSelectedCityCode] = useState<string>(destination.code);
   const [sort, setSort] = useState<ComboSort>('popular');
   const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    setSelectedCityCode(destination.code);
+    setPage(1);
+  }, [destination.code, selectionVersion]);
 
   const validItems = useMemo(
     () =>
@@ -45,23 +57,28 @@ export default function ComboListScreen() {
     [items]
   );
 
-  const cities = useMemo(
+  const cityOptions = useMemo(
     () => [
-      'Tất cả',
-      ...new Set(
-        validItems
-          .map((item) => item.providerId?.address?.city)
-          .filter((v): v is string => Boolean(v))
-      ),
+      { code: 'ALL', label: 'Tất cả khu vực' },
+      ...DESTINATION_CITIES.map((c) => ({ code: c.code, label: c.shortName })),
     ],
-    [validItems]
+    [],
+  );
+
+  const activeCity = useMemo(
+    () => (selectedCityCode === 'ALL' ? null : findDestinationByCode(selectedCityCode) ?? null),
+    [selectedCityCode],
   );
 
   const filtered = useMemo(() => {
     const key = query.trim().toLocaleLowerCase('vi');
     const result = validItems.filter(
       (item) =>
-        (city === 'Tất cả' || item.providerId?.address?.city === city) &&
+        (selectedCityCode === 'ALL' ||
+          matchStoreToCity(item.providerId, selectedCityCode) ||
+          (item.location
+            ? matchStoreToCity({ address: { city: item.location } }, selectedCityCode)
+            : false)) &&
         (!key ||
           [
             item.name,
@@ -82,12 +99,12 @@ export default function ComboListScreen() {
               ? new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime()
               : (b.usedCount ?? 0) - (a.usedCount ?? 0)
     );
-  }, [validItems, query, city, sort]);
+  }, [validItems, query, selectedCityCode, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const shown = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  useEffect(() => setPage(1), [query, city, sort]);
+  useEffect(() => setPage(1), [query, selectedCityCode, sort]);
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
@@ -206,8 +223,18 @@ export default function ComboListScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.chips}>
-          {cities.map((value) => (
-            <Chip key={value} label={value} active={city === value} onPress={() => setCity(value)} />
+          {cityOptions.map((opt) => (
+            <Chip
+              key={opt.code}
+              label={opt.label}
+              active={selectedCityCode === opt.code}
+              onPress={() => {
+                if (opt.code !== 'ALL') {
+                  selectDestination(opt.code);
+                }
+                setSelectedCityCode(opt.code);
+              }}
+            />
           ))}
         </ScrollView>
 
@@ -228,11 +255,11 @@ export default function ComboListScreen() {
 
         <View style={s.result}>
           <Text style={s.resultText}>Hiển thị {filtered.length} gói Combo</Text>
-          {(query || city !== 'Tất cả' || sort !== 'popular') && (
+          {(query || selectedCityCode !== 'ALL' || sort !== 'popular') && (
             <Pressable
               onPress={() => {
                 setQuery('');
-                setCity('Tất cả');
+                setSelectedCityCode('ALL');
                 setSort('popular');
               }}>
               <Text style={s.reset}>Xóa bộ lọc</Text>
@@ -244,11 +271,25 @@ export default function ComboListScreen() {
           shown.map((item) => <ComboCard key={item._id} combo={item} />)
         ) : (
           <EmptyState
-            title={items.length ? 'Không tìm thấy gói Combo phù hợp' : 'Chưa có Combo công khai'}
+            title={
+              items.length && activeCity
+                ? `Chưa có gói Combo tại ${activeCity.shortName}`
+                : items.length
+                  ? 'Không tìm thấy gói Combo phù hợp'
+                  : 'Chưa có Combo công khai'
+            }
             message={
-              items.length
-                ? 'Hãy thử thay đổi từ khóa hoặc chọn khu vực khác.'
-                : 'Hiện tại các tiệm đang cập nhật thêm gói Combo mới. Bạn vẫn có thể thuê áo và đặt thợ ảnh riêng và được giảm tự động 10%!'
+              items.length && activeCity
+                ? 'Bạn có thể mở rộng xem tất cả gói Combo trên toàn quốc hoặc chọn khu vực khác.'
+                : items.length
+                  ? 'Hãy thử thay đổi từ khóa hoặc chọn khu vực khác.'
+                  : 'Hiện tại các tiệm đang cập nhật thêm gói Combo mới. Bạn vẫn có thể thuê áo và đặt thợ ảnh riêng và được giảm tự động 10%!'
+            }
+            actionLabel={items.length && selectedCityCode !== 'ALL' ? 'Xem tất cả khu vực' : undefined}
+            onAction={
+              items.length && selectedCityCode !== 'ALL'
+                ? () => setSelectedCityCode('ALL')
+                : undefined
             }
           />
         )}

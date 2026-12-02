@@ -15,6 +15,8 @@ export const bookingStatus: Record<
   CONFIRMED: { label: 'Đã xác nhận', tone: 'success' },
   PICKUP_PENDING: { label: 'Chờ bàn giao / nhận áo', tone: 'info' },
   PICKED_UP: { label: 'Đang thuê cổ phục', tone: 'success' },
+  OVERDUE: { label: 'Quá hạn trả đồ', tone: 'error' },
+  LOST_ITEM: { label: 'Xác nhận mất đồ', tone: 'error' },
   RETURN_PENDING: { label: 'Chờ xác nhận trả đồ', tone: 'warning' },
   RETURNED: { label: 'Đã trả áo · Chờ hoàn cọc', tone: 'info' },
   IN_PROGRESS: { label: 'Đang thực hiện', tone: 'info' },
@@ -30,6 +32,7 @@ export const bookingStatus: Record<
 export const terminalStatuses = new Set([
   'COMPLETED',
   'CANCELLED',
+  'LOST_ITEM',
   'REFUNDED',
   'PARTIALLY_REFUNDED',
 ]);
@@ -37,6 +40,7 @@ export const terminalStatuses = new Set([
 export const attentionStatuses = new Set([
   'PENDING_PAYMENT',
   'PICKUP_PENDING',
+  'OVERDUE',
   'RETURN_PENDING',
   'AWAITING_REVIEW',
   'DISPUTED',

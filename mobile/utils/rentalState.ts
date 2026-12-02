@@ -8,6 +8,8 @@ export type RentalStageKey =
   | 'READY_NEEDS_HANDOVER_PHOTOS'
   | 'HANDOVER_AWAITING_CUSTOMER'
   | 'IN_RENTAL'
+  | 'OVERDUE'
+  | 'LOST_ITEM'
   | 'IN_PROGRESS'
   | 'AWAITING_REVIEW'
   | 'COMBO_PHOTOS_APPROVED'
@@ -26,6 +28,7 @@ export type StatusTone = 'neutral' | 'info' | 'warning' | 'success' | 'error';
 export type OrderFilterKey =
   | 'all'
   | 'urgent'
+  | 'overdue'
   | 'pickup'
   | 'rented'
   | 'refund'
@@ -35,6 +38,7 @@ export type OrderFilterKey =
 export interface OrderFilterCounts {
   all: number;
   urgent: number;
+  overdue: number;
   pickup: number;
   rented: number;
   refund: number;
@@ -82,6 +86,166 @@ export function getPhotoItems(booking?: Partial<Booking> | null, onlyMine = fals
   );
 }
 
+function parseItemDueMs(item?: Partial<BookingItem> | null): number | null {
+  if (!item) return null;
+  if (item.rentalFulfillment?.returnDueAt) {
+    const due = new Date(item.rentalFulfillment.returnDueAt).getTime();
+    if (Number.isFinite(due)) return due;
+  }
+  if (item.rentalType === 'HOURLY' && item.shootDate) {
+    const base = new Date(item.shootDate);
+    if (!Number.isNaN(base.getTime())) {
+      let endH = 20;
+      let endM = 0;
+      if (item.shootTimeSlot && item.shootTimeSlot.includes('-')) {
+        const endPart = item.shootTimeSlot.split('-')[1]?.trim() || '';
+        const [eh, em] = endPart.split(':').map(Number);
+        if (Number.isFinite(eh)) {
+          endH = eh;
+          endM = Number.isFinite(em) ? em : 0;
+        }
+      }
+      base.setHours(endH, endM, 0, 0);
+      return base.getTime();
+    }
+  }
+  if (item.rentalTo) {
+    const due = new Date(item.rentalTo).getTime();
+    if (Number.isFinite(due)) return due;
+  }
+  return null;
+}
+
+export function resolveBookingReturnDueMs(
+  booking?: Partial<Booking> | null,
+): number | null {
+  if (!booking) return null;
+  const rentalItems = getRentalItems(booking, false);
+  const unreturnedItems = rentalItems.filter((it) => {
+    const st = String(it.rentalFulfillment?.status || '').toUpperCase();
+    return !['RETURNED', 'COMPLETED', 'CANCELLED'].includes(st);
+  });
+  const candidates = (unreturnedItems.length > 0 ? unreturnedItems : rentalItems)
+    .map((it) => parseItemDueMs(it))
+    .filter((ms): ms is number => typeof ms === 'number' && Number.isFinite(ms));
+
+  if (candidates.length > 0) {
+    return Math.min(...candidates);
+  }
+
+  const schedEnds = (booking.schedules || [])
+    .filter((s) => s.scheduleType === 'RETURN' || s.scheduleType === 'RENTAL_PERIOD')
+    .map((s) => (s.endsAt ? new Date(s.endsAt).getTime() : NaN))
+    .filter((ms) => Number.isFinite(ms));
+
+  return schedEnds.length > 0 ? Math.min(...schedEnds) : null;
+}
+
+export function isBookingOverdue(
+  booking?: Partial<Booking> | null,
+  nowMs = Date.now(),
+): boolean {
+  if (!booking) return false;
+  const bStatus = String(booking.status || '').toUpperCase();
+  if (
+    [
+      'COMPLETED',
+      'CANCELLED',
+      'REFUNDED',
+      'PARTIALLY_REFUNDED',
+      'LOST_ITEM',
+      'RETURNED',
+    ].includes(bStatus)
+  ) {
+    return false;
+  }
+  if (bStatus === 'OVERDUE') return true;
+  if (booking.overdueTracking?.isOverdue && !booking.overdueTracking?.reversedAt) {
+    return true;
+  }
+  if (['PICKED_UP', 'IN_PROGRESS', 'COMBO_PHOTOS_APPROVED'].includes(bStatus)) {
+    const rentalItems = getRentalItems(booking, false);
+    const unreturned = rentalItems.filter((it) => {
+      const rf = String(it.rentalFulfillment?.status || '').toUpperCase();
+      return !['RETURNED', 'COMPLETED', 'CANCELLED', 'CUSTOMER_RETURN_REQUESTED'].includes(rf);
+    });
+    if (unreturned.length === 0) return false;
+    return unreturned.some((it) => {
+      const rf = String(it.rentalFulfillment?.status || '').toUpperCase();
+      if (rf === 'OVERDUE') return true;
+      const dueMs = parseItemDueMs(it);
+      return dueMs != null && dueMs < nowMs;
+    });
+  }
+  return false;
+}
+
+export function getBookingOverdueMinutes(
+  booking?: Partial<Booking> | null,
+  nowMs = Date.now(),
+): number {
+  if (!booking) return 0;
+  const tracked = Number(booking.overdueTracking?.minutesOverdue || 0);
+  if (tracked > 0) return Math.floor(tracked);
+  if (booking.overdueTracking?.overdueSince) {
+    const sinceMs = new Date(booking.overdueTracking.overdueSince).getTime();
+    if (Number.isFinite(sinceMs) && nowMs > sinceMs) {
+      return Math.max(1, Math.floor((nowMs - sinceMs) / 60_000));
+    }
+  }
+  const dueMs = resolveBookingReturnDueMs(booking);
+  if (dueMs != null && nowMs > dueMs && isBookingOverdue(booking, nowMs)) {
+    return Math.max(1, Math.floor((nowMs - dueMs) / 60_000));
+  }
+  return 0;
+}
+
+export function formatOverdueDuration(minutes?: number | null): string {
+  const mins = Math.max(0, Math.floor(Number(minutes || 0)));
+  if (mins <= 0) return 'Quá hạn';
+  const totalHours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  if (days > 0) {
+    return `${days} ngày${remHours > 0 ? ` ${remHours} giờ` : ''}`;
+  }
+  if (totalHours > 0) {
+    return `${totalHours} giờ${remMins > 0 ? ` ${remMins} phút` : ''}`;
+  }
+  return `${mins} phút`;
+}
+
+export function getBookingDueSoonInfo(
+  booking?: Partial<Booking> | null,
+  nowMs = Date.now(),
+): { isDueSoon: boolean; hoursLeft: number; minutesLeft: number; dueAt: string } | null {
+  if (!booking) return null;
+  if (isBookingOverdue(booking, nowMs)) return null;
+  const bStatus = String(booking.status || '').toUpperCase();
+  if (!['PICKED_UP', 'IN_PROGRESS', 'COMBO_PHOTOS_APPROVED'].includes(bStatus)) {
+    return null;
+  }
+  const rentalItems = getRentalItems(booking, false);
+  const hasUnreturned = rentalItems.some((it) => {
+    const rf = String(it.rentalFulfillment?.status || '').toUpperCase();
+    return !['RETURNED', 'COMPLETED', 'CANCELLED', 'CUSTOMER_RETURN_REQUESTED'].includes(rf);
+  });
+  if (!hasUnreturned) return null;
+
+  const dueMs = resolveBookingReturnDueMs(booking);
+  if (dueMs == null || dueMs <= nowMs) return null;
+  const diffMs = dueMs - nowMs;
+  const hoursLeft = diffMs / (1000 * 60 * 60);
+  if (hoursLeft > 24) return null;
+  return {
+    isDueSoon: true,
+    hoursLeft,
+    minutesLeft: Math.max(1, Math.round(diffMs / 60_000)),
+    dueAt: new Date(dueMs).toISOString(),
+  };
+}
+
 /**
  * Filter rental items eligible for a customer return request.
  * When per-item rentalFulfillment status exists, rely strictly on it so multi-item bookings
@@ -93,9 +257,9 @@ export function getReturnEligibleRentalItems(booking?: Partial<Booking> | null):
   return rentalItems.filter((item) => {
     const rfStatus = String(item.rentalFulfillment?.status || '').toUpperCase();
     if (rfStatus) {
-      return rfStatus === 'PICKED_UP';
+      return rfStatus === 'PICKED_UP' || rfStatus === 'OVERDUE';
     }
-    return bStatus === 'PICKED_UP' || bStatus === 'COMBO_PHOTOS_APPROVED';
+    return bStatus === 'PICKED_UP' || bStatus === 'OVERDUE' || bStatus === 'COMBO_PHOTOS_APPROVED';
   });
 }
 
@@ -154,6 +318,7 @@ export function resolveRentalItemStage(
   if (bStatus === 'DEPOSIT_PAID') return 'DEPOSIT_PAID';
   if (bStatus === 'CANCELLED') return 'CANCELLED';
   if (bStatus === 'DISPUTED') return 'DISPUTED';
+  if (bStatus === 'LOST_ITEM') return 'LOST_ITEM';
   if (bStatus === 'REFUNDED') return 'REFUNDED';
   if (bStatus === 'PARTIALLY_REFUNDED') return 'PARTIALLY_REFUNDED';
   if (bStatus === 'COMPLETED') return 'COMPLETED';
@@ -164,7 +329,7 @@ export function resolveRentalItemStage(
   const depStatus = String(rf?.depositSettlementStatus || '').toUpperCase();
   const incActive = hasActiveReturnIncident(booking, item, externalIncident);
 
-  if (incActive && ['RETURN_PENDING', 'RETURNED', 'PICKED_UP'].includes(bStatus)) {
+  if (incActive && ['RETURN_PENDING', 'RETURNED', 'PICKED_UP', 'OVERDUE'].includes(bStatus)) {
     return 'INCIDENT_PENDING_CUSTOMER';
   }
 
@@ -180,7 +345,13 @@ export function resolveRentalItemStage(
     if (rfStatus === 'CUSTOMER_RETURN_REQUESTED') {
       return 'CUSTOMER_RETURN_REQUESTED';
     }
+    if (rfStatus === 'OVERDUE') {
+      return 'OVERDUE';
+    }
     if (rfStatus === 'PICKED_UP') {
+      if (bStatus === 'OVERDUE' || isBookingOverdue(booking)) {
+        return 'OVERDUE';
+      }
       return 'IN_RENTAL';
     }
     if (rfStatus === 'READY_FOR_PICKUP') {
@@ -200,7 +371,8 @@ export function resolveRentalItemStage(
       ? 'HANDOVER_AWAITING_CUSTOMER'
       : 'READY_NEEDS_HANDOVER_PHOTOS';
   }
-  if (bStatus === 'PICKED_UP') return 'IN_RENTAL';
+  if (bStatus === 'OVERDUE') return 'OVERDUE';
+  if (bStatus === 'PICKED_UP') return isBookingOverdue(booking) ? 'OVERDUE' : 'IN_RENTAL';
   if (bStatus === 'IN_PROGRESS') return 'IN_PROGRESS';
   if (bStatus === 'AWAITING_REVIEW') return 'AWAITING_REVIEW';
   if (bStatus === 'COMBO_PHOTOS_APPROVED') return 'COMBO_PHOTOS_APPROVED';
@@ -221,6 +393,7 @@ const STAGE_PRIORITY_FOR_SUMMARY: RentalStageKey[] = [
   'INCIDENT_PENDING_CUSTOMER',
   'CUSTOMER_RETURN_REQUESTED',
   'RETURNED_NEEDS_INSPECTION',
+  'OVERDUE',
   'CLEANING_AFTER_REFUND',
   'HANDOVER_AWAITING_CUSTOMER',
   'READY_NEEDS_HANDOVER_PHOTOS',
@@ -245,9 +418,17 @@ export function resolveBookingDisplayState(
 
   let stage: RentalStageKey;
   if (
-    ['DRAFT', 'PENDING_PAYMENT', 'DEPOSIT_PAID', 'CANCELLED', 'DISPUTED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'COMPLETED'].includes(
-      bStatus,
-    )
+    [
+      'DRAFT',
+      'PENDING_PAYMENT',
+      'DEPOSIT_PAID',
+      'CANCELLED',
+      'DISPUTED',
+      'LOST_ITEM',
+      'REFUNDED',
+      'PARTIALLY_REFUNDED',
+      'COMPLETED',
+    ].includes(bStatus)
   ) {
     stage = bStatus as RentalStageKey;
   } else if (isPhotoshootOnly) {
@@ -260,7 +441,7 @@ export function resolveBookingDisplayState(
       resolveRentalItemStage(booking, it, externalIncident),
     );
     const hasPendingRentalItem = itemStages.some(
-      (s) => !['COMPLETED', 'CANCELLED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(s),
+      (s) => !['COMPLETED', 'CANCELLED', 'LOST_ITEM', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(s),
     );
     if (isCombo && bStatus === 'IN_PROGRESS') {
       stage = 'IN_PROGRESS';
@@ -385,6 +566,26 @@ function buildStageCopy(
           : 'Bạn đang giữ trang phục. Khi mang trả hãy bấm "Yêu cầu trả cổ phục".',
         actionRequired: false,
       };
+    case 'OVERDUE':
+      return {
+        label: 'Quá hạn trả cổ phục',
+        shortLabel: 'Quá hạn',
+        tone: 'error',
+        nextStepText: isProvider
+          ? 'Đơn đã quá giờ trả. Hãy liên hệ khách thu hồi áo để đối soát phí phạt hoặc xử lý mất đồ.'
+          : 'Đơn thuê đã quá hạn trả! Phí phạt tính +10% cọc/30 phút (tối đa 50% cọc). Vui lòng hoàn trả áo ngay.',
+        actionRequired: true,
+      };
+    case 'LOST_ITEM':
+      return {
+        label: 'Đã xác nhận mất đồ',
+        shortLabel: 'Mất đồ',
+        tone: 'error',
+        nextStepText: isProvider
+          ? 'Đã xác nhận mất trang phục, tịch thu 100% tiền cọc vào ví Shop và khóa tài khoản khách.'
+          : 'Đơn hàng đã xác nhận mất trang phục quá hạn. Toàn bộ tiền cọc đã bồi hoàn cho cửa hàng.',
+        actionRequired: false,
+      };
     case 'IN_PROGRESS':
       return {
         label: 'Đang thực hiện buổi chụp',
@@ -500,6 +701,7 @@ function buildStageCopy(
 
 export function classifyProviderOrderFilter(booking: Partial<Booking>): {
   isUrgent: boolean;
+  isOverdue: boolean;
   isPickup: boolean;
   isRented: boolean;
   isRefund: boolean;
@@ -508,11 +710,13 @@ export function classifyProviderOrderFilter(booking: Partial<Booking>): {
 } {
   const display = resolveBookingDisplayState(booking, 'provider');
   const stage = display.stage;
+  const overdue = stage === 'OVERDUE' || isBookingOverdue(booking);
 
   const isPendingPayment = stage === 'PENDING_PAYMENT' || stage === 'DRAFT';
   const isCompleted =
     stage === 'COMPLETED' ||
     stage === 'CANCELLED' ||
+    stage === 'LOST_ITEM' ||
     stage === 'REFUNDED' ||
     stage === 'PARTIALLY_REFUNDED';
 
@@ -523,7 +727,7 @@ export function classifyProviderOrderFilter(booking: Partial<Booking>): {
     );
 
   const isRented =
-    ['IN_RENTAL', 'IN_PROGRESS', 'AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED'].includes(stage) ||
+    ['IN_RENTAL', 'OVERDUE', 'IN_PROGRESS', 'AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED'].includes(stage) ||
     (display.isPhotoshootOnly && ['DEPOSIT_PAID', 'PREPARING'].includes(stage));
 
   const isRefund = [
@@ -535,6 +739,7 @@ export function classifyProviderOrderFilter(booking: Partial<Booking>): {
   ].includes(stage);
 
   const isUrgent =
+    overdue ||
     stage === 'DEPOSIT_PAID' ||
     stage === 'READY_NEEDS_HANDOVER_PHOTOS' ||
     stage === 'CUSTOMER_RETURN_REQUESTED' ||
@@ -545,6 +750,7 @@ export function classifyProviderOrderFilter(booking: Partial<Booking>): {
 
   return {
     isUrgent,
+    isOverdue: overdue,
     isPickup,
     isRented,
     isRefund,
@@ -557,6 +763,7 @@ export function computeProviderOrderCounts(orders: Partial<Booking>[]): OrderFil
   const counts: OrderFilterCounts = {
     all: orders.length,
     urgent: 0,
+    overdue: 0,
     pickup: 0,
     rented: 0,
     refund: 0,
@@ -567,6 +774,7 @@ export function computeProviderOrderCounts(orders: Partial<Booking>[]): OrderFil
   for (const order of orders) {
     const cls = classifyProviderOrderFilter(order);
     if (cls.isUrgent) counts.urgent += 1;
+    if (cls.isOverdue) counts.overdue += 1;
     if (cls.isPickup) counts.pickup += 1;
     if (cls.isRented) counts.rented += 1;
     if (cls.isRefund) counts.refund += 1;
@@ -584,6 +792,7 @@ export function matchesProviderOrderFilter(
   if (filter === 'all') return true;
   const cls = classifyProviderOrderFilter(booking);
   if (filter === 'urgent') return cls.isUrgent;
+  if (filter === 'overdue') return cls.isOverdue;
   if (filter === 'pickup') return cls.isPickup;
   if (filter === 'rented') return cls.isRented;
   if (filter === 'refund') return cls.isRefund;
@@ -603,5 +812,7 @@ export function getBookingStateSignature(booking: Partial<Booking>): string {
     })
     .join('|');
   const incStatus = String(getBookingIncident(booking)?.status || '');
-  return `${bStatus}::${itemSigs}::${incStatus}`;
+  const overdueSig = `${booking.overdueTracking?.isOverdue ? '1' : '0'}:${booking.overdueTracking?.reversedAt ? '1' : '0'}`;
+  const dominoSig = String(booking.dominoRecovery?.status || '');
+  return `${bStatus}::${itemSigs}::${incStatus}::${overdueSig}::${dominoSig}`;
 }

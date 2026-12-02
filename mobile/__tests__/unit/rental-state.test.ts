@@ -1,10 +1,14 @@
 import type { Booking } from '@/types/booking';
 import {
   computeProviderOrderCounts,
+  formatOverdueDuration,
+  getBookingDueSoonInfo,
+  getBookingOverdueMinutes,
   getBookingStateSignature,
   getItemSkuOrCode,
   getReturnEligibleRentalItems,
   hasPickupEvidence,
+  isBookingOverdue,
   matchesProviderOrderFilter,
   resolveBookingDisplayState,
   resolveRentalItemStage,
@@ -200,6 +204,7 @@ describe('rentalState helper', () => {
     expect(counts).toEqual({
       all: 7,
       urgent: 4, // DEPOSIT_PAID, PREPARING, CUSTOMER_RETURN_REQUESTED, CLEANING_AFTER_REFUND
+      overdue: 0,
       pickup: 2, // DEPOSIT_PAID, PREPARING
       rented: 1, // IN_RENTAL
       refund: 2, // CUSTOMER_RETURN_REQUESTED, CLEANING_AFTER_REFUND
@@ -315,5 +320,72 @@ describe('rentalState helper', () => {
 
     const eligible = getReturnEligibleRentalItems(multiDressPartialReturn);
     expect(eligible.map((it) => it._id)).toEqual(['dress-b']);
+  });
+
+  it('handles OVERDUE, LOST_ITEM, due-soon reminders, and overdue provider filtering accurately', () => {
+    const fixedNow = new Date('2026-12-02T12:00:00.000Z').getTime();
+    jest.useFakeTimers();
+    jest.setSystemTime(fixedNow);
+
+    try {
+      const overdueBooking = makeRentalBooking(
+        {
+          _id: 'ov-1',
+          status: 'OVERDUE',
+          overdueTracking: {
+            isOverdue: true,
+            minutesOverdue: 150,
+            calculatedLateFee: 200000,
+            maxLateFeeCap: 250000,
+          },
+        },
+        { _id: 'item-ov', rentalFulfillment: { status: 'PICKED_UP' } },
+      );
+
+      expect(isBookingOverdue(overdueBooking, fixedNow)).toBe(true);
+      expect(getBookingOverdueMinutes(overdueBooking, fixedNow)).toBe(150);
+      expect(formatOverdueDuration(150)).toBe('2 giờ 30 phút');
+      expect(resolveBookingDisplayState(overdueBooking, 'provider').stage).toBe('OVERDUE');
+      expect(resolveBookingDisplayState(overdueBooking, 'customer').actionRequired).toBe(true);
+      expect(getReturnEligibleRentalItems(overdueBooking).map((it) => it._id)).toEqual(['item-ov']);
+      expect(matchesProviderOrderFilter(overdueBooking, 'overdue')).toBe(true);
+      expect(matchesProviderOrderFilter(overdueBooking, 'urgent')).toBe(true);
+
+      const timeExpiredPickedUp = makeRentalBooking(
+        { _id: 'ov-2', status: 'PICKED_UP' },
+        {
+          _id: 'item-late',
+          rentalTo: '2026-12-02T10:30:00.000Z',
+          rentalFulfillment: { status: 'PICKED_UP' },
+        },
+      );
+      expect(isBookingOverdue(timeExpiredPickedUp, fixedNow)).toBe(true);
+      expect(getBookingOverdueMinutes(timeExpiredPickedUp, fixedNow)).toBe(90);
+      expect(resolveBookingDisplayState(timeExpiredPickedUp, 'provider').stage).toBe('OVERDUE');
+
+      const dueSoonBooking = makeRentalBooking(
+        { _id: 'due-1', status: 'PICKED_UP' },
+        {
+          _id: 'item-soon',
+          rentalTo: '2026-12-02T16:00:00.000Z',
+          rentalFulfillment: { status: 'PICKED_UP' },
+        },
+      );
+      expect(isBookingOverdue(dueSoonBooking, fixedNow)).toBe(false);
+      const dueSoon = getBookingDueSoonInfo(dueSoonBooking, fixedNow);
+      expect(dueSoon).not.toBeNull();
+      expect(dueSoon?.hoursLeft).toBe(4);
+
+      const lostBooking = makeRentalBooking({ _id: 'lost-1', status: 'LOST_ITEM' });
+      expect(isBookingOverdue(lostBooking, fixedNow)).toBe(false);
+      expect(resolveBookingDisplayState(lostBooking, 'provider').stage).toBe('LOST_ITEM');
+      expect(matchesProviderOrderFilter(lostBooking, 'completed')).toBe(true);
+
+      const counts = computeProviderOrderCounts([overdueBooking, dueSoonBooking, lostBooking]);
+      expect(counts.overdue).toBe(1);
+      expect(counts.completed).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

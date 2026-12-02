@@ -37,6 +37,8 @@ import { BookingContractsSection } from '@/components/contracts/BookingContracts
 import { ContractDetailModal } from '@/components/contracts/ContractDetailModal';
 import { ContractPdfModal } from '@/components/contracts/ContractPdfModal';
 import { OrderStaffAssignmentSection } from '@/components/provider/orders/OrderStaffAssignmentSection';
+import { ProviderOverdueSection } from '@/components/provider/orders/ProviderOverdueSection';
+import { isBookingOverdue } from '@/utils/rentalState';
 
 export type ProviderRentalActionType =
   | 'READY'
@@ -226,6 +228,14 @@ export function OrderDetailModal({
               booking={order}
               variant="provider"
             />
+
+            {/* Overdue Management, Late Fee Settlement, Lost Item & Domino Recovery */}
+            {(isRental ||
+              isBookingOverdue(order) ||
+              status === 'LOST_ITEM' ||
+              Boolean(order?.dominoRecovery?.hasConflict)) && (
+              <ProviderOverdueSection order={order} onOrderUpdated={onOrderUpdated} />
+            )}
 
             {/* Customer Contact Box */}
             <View style={styles.cardBox}>
@@ -929,46 +939,79 @@ export function OrderDetailModal({
               </View>
             )}
 
-            {stage === 'RETURNED_NEEDS_INSPECTION' && (
+            {stage === 'OVERDUE' && (
               <View style={styles.actionBtnGrid}>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.secondaryDangerBtn,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => {
-                    if (onOpenWorkflowModal) {
-                      onClose();
-                      onOpenWorkflowModal(order, 'REPORT_INCIDENT', targetRentalItemId);
-                    } else {
-                      onClose();
-                      onOpenChat?.(order._id);
-                    }
-                  }}
-                >
-                  <Ionicons name="warning-outline" size={16} color="#DC2626" />
-                  <Text style={styles.secondaryDangerBtnText}>Báo sự cố</Text>
-                </Pressable>
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => {
-                    onClose();
-                    if (onRefundEscrow) {
-                      onRefundEscrow(order);
-                    } else if (onRentalAction) {
-                      onRentalAction(order, 'CONFIRM_NO_INCIDENT', targetRentalItemId);
-                    }
-                  }}
-                  disabled={actionLoading}
-                >
-                  <Ionicons name="cash-outline" size={18} color="#FFFFFF" />
-                  <Text style={styles.primaryBtnText}>Không sự cố · Hoàn cọc</Text>
-                </Pressable>
+                {customerPhone ? (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.secondaryDangerBtn,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={handleCall}
+                  >
+                    <Ionicons name="call-outline" size={16} color="#DC2626" />
+                    <Text style={styles.secondaryDangerBtnText}>Gọi nhắc khách</Text>
+                  </Pressable>
+                ) : null}
+                <View style={[styles.completedNotice, { flex: 1, backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', borderWidth: 1 }]}>
+                  <Ionicons name="alarm-outline" size={18} color="#DC2626" />
+                  <Text style={[styles.completedNoticeText, { color: '#991B1B', flex: 1 }]}>
+                    Dùng mục Quá hạn phía trên để Đối soát cọc hoặc Xác nhận mất đồ
+                  </Text>
+                </View>
               </View>
+            )}
+
+            {stage === 'RETURNED_NEEDS_INSPECTION' && (
+              isBookingOverdue(order) ||
+              Number(order?.overdueTracking?.calculatedLateFee ?? order?.pricingSummary?.lateFee ?? 0) > 0 ? (
+                <View style={[styles.completedNotice, { backgroundColor: '#FFFBEB', borderColor: '#FCD34D', borderWidth: 1 }]}>
+                  <Ionicons name="warning-outline" size={18} color="#B45309" />
+                  <Text style={[styles.completedNoticeText, { color: '#92400E', flex: 1 }]}>
+                    Đơn có phát sinh trễ hạn · Vui lòng dùng nút &quot;Đối soát & Hoàn cọc dư&quot; ở mục Quá hạn phía trên để khấu trừ phí phạt đúng quy chế.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.actionBtnGrid}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.secondaryDangerBtn,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      if (onOpenWorkflowModal) {
+                        onClose();
+                        onOpenWorkflowModal(order, 'REPORT_INCIDENT', targetRentalItemId);
+                      } else {
+                        onClose();
+                        onOpenChat?.(order._id);
+                      }
+                    }}
+                  >
+                    <Ionicons name="warning-outline" size={16} color="#DC2626" />
+                    <Text style={styles.secondaryDangerBtnText}>Báo sự cố</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      onClose();
+                      if (onRefundEscrow) {
+                        onRefundEscrow(order);
+                      } else if (onRentalAction) {
+                        onRentalAction(order, 'CONFIRM_NO_INCIDENT', targetRentalItemId);
+                      }
+                    }}
+                    disabled={actionLoading}
+                  >
+                    <Ionicons name="cash-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.primaryBtnText}>Không sự cố · Hoàn cọc</Text>
+                  </Pressable>
+                </View>
+              )
             )}
 
             {stage === 'CLEANING_AFTER_REFUND' && (
@@ -1032,12 +1075,24 @@ export function OrderDetailModal({
             )}
 
             {(stage === 'CANCELLED' ||
+              stage === 'LOST_ITEM' ||
               stage === 'REFUNDED' ||
               stage === 'PARTIALLY_REFUNDED') && (
               <View style={styles.completedNotice}>
-                <Ionicons name="close-circle-outline" size={18} color="#64748B" />
-                <Text style={[styles.completedNoticeText, { color: '#64748B' }]}>
-                  {display.label}
+                <Ionicons
+                  name="close-circle-outline"
+                  size={18}
+                  color={stage === 'LOST_ITEM' ? '#DC2626' : '#64748B'}
+                />
+                <Text
+                  style={[
+                    styles.completedNoticeText,
+                    { color: stage === 'LOST_ITEM' ? '#DC2626' : '#64748B', flex: 1 },
+                  ]}
+                >
+                  {stage === 'LOST_ITEM'
+                    ? 'Đã xác nhận mất đồ (LOST_ITEM) · Đã tịch thu cọc vào ví Shop'
+                    : display.label}
                 </Text>
               </View>
             )}
