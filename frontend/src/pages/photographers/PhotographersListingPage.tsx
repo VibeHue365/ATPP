@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Camera, Check, ChevronDown, Map, MapPin, Search, Sparkles, Users } from 'lucide-react';
+import { CalendarDays, Camera, Check, ChevronDown, Map, MapPin, Search, Sparkles, Users } from 'lucide-react';
 import { ConfirmModal } from '../../utils/confirmModal';
 import { useToast } from '../../components/feedback/Toast';
 import { useCart } from '../../context/CartContext';
@@ -931,19 +931,8 @@ export const PhotographersListingPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Promotional Banner Strip */}
-            <div className="photo-promo-banner">
-              <div className="photo-promo-left">
-                <span className="photo-promo-tag">Ưu đãi đặt sớm</span>
-                <h4 className="photo-promo-headline">
-                  Gói chụp kỷ yếu & ngoại cảnh giảm 15% khi đặt lịch trước 7 ngày
-                </h4>
-              </div>
-              <Link to="/promotions" className="photo-promo-link">
-                <span>Xem chi tiết</span>
-                <ArrowRight size={14} />
-              </Link>
-            </div>
+            {/* The "early booking -15%" strip was removed: no such discount exists, and shop campaigns
+                only discount áo dài rental prices, never photography packages. */}
 
             {filtersError && <p className="photo-results__notice">{filtersError}</p>}
 

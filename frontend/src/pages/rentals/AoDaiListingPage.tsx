@@ -480,12 +480,16 @@ export const AoDaiListingPage: React.FC = () => {
 
 
   // 3. Featured campaign for the promo strip — chỉ chiến dịch giảm giá; phụ thu hiện trên thẻ sản phẩm.
-  const featuredCampaign = useMemo(() => {
-    const withCampaign = products.find(
-      (p) => p.activeCampaign && !isSurchargeCampaign(p.activeCampaign),
-    );
-    return withCampaign?.activeCampaign || null;
-  }, [products]);
+  const featuredCampaignProduct = useMemo(
+    () => products.find((p) => p.activeCampaign && !isSurchargeCampaign(p.activeCampaign)) || null,
+    [products],
+  );
+  const featuredCampaign = featuredCampaignProduct?.activeCampaign || null;
+  // "Xem chi tiết" opens the store running the campaign (there is no /promotions page).
+  const featuredCampaignStoreId = (() => {
+    const pid = featuredCampaignProduct?.providerId;
+    return typeof pid === "object" && pid ? pid._id : pid || null;
+  })();
 
   // Products are already filtered, sorted, and paginated by the API.
 
@@ -1221,23 +1225,23 @@ export const AoDaiListingPage: React.FC = () => {
               </div>
             )}
 
-            {/* Promotional Banner Strip */}
-            <div className="lume-promo-banner">
-              <div className="lume-promo-left">
-                <span className="lume-promo-tag">
-                  {featuredCampaign ? `Ưu đãi ${featuredCampaign.occasion}` : "Ưu đãi thuê theo ngày"}
-                </span>
-                <h4 className="lume-promo-headline">
-                  {featuredCampaign
-                    ? `Giảm ${featuredCampaign.discountPercent}% giá thuê cho ngày thuê ${formatCampaignRange(featuredCampaign)}`
-                    : "Gói thuê 3 ngày ưu đãi chỉ từ 390.000đ"}
-                </h4>
+            {/* Promotional Banner Strip: only for a real running shop campaign (no made-up fallback offer). */}
+            {featuredCampaign && (
+              <div className="lume-promo-banner">
+                <div className="lume-promo-left">
+                  <span className="lume-promo-tag">{`Ưu đãi ${featuredCampaign.occasion}`}</span>
+                  <h4 className="lume-promo-headline">
+                    {`Giảm ${featuredCampaign.discountPercent}% giá thuê cho ngày thuê ${formatCampaignRange(featuredCampaign)}`}
+                  </h4>
+                </div>
+                {featuredCampaignStoreId && (
+                  <Link to={ROUTES.PROVIDER_STORE.replace(":id", featuredCampaignStoreId)} className="lume-promo-link">
+                    <span>Xem chi tiết</span>
+                    <ArrowRight size={14} />
+                  </Link>
+                )}
               </div>
-              <Link to="/promotions" className="lume-promo-link">
-                <span>Xem chi tiết</span>
-                <ArrowRight size={14} />
-              </Link>
-            </div>
+            )}
 
             {/* Product Grid */}
             {loading ? (
