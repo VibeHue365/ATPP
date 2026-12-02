@@ -1,37 +1,46 @@
+import { Type } from 'class-transformer';
 import { BookingType } from '../schemas/booking.schema';
 import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsEnum,
-  IsNumber,
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 export class CreateBookingItemDto {
-  @IsString()
+  @IsMongoId()
   @IsOptional()
   productId?: string;
 
-  @IsString()
+  @IsMongoId()
   @IsOptional()
   photographyPackageId?: string;
 
-  @IsNumber()
+  @IsInt()
   @IsOptional()
   @Min(1)
+  @Max(10)
   quantity?: number;
 
-  @IsString()
+  @IsDateString()
   @IsOptional()
   rentalFrom?: string;
 
-  @IsString()
+  @IsDateString()
   @IsOptional()
   rentalTo?: string;
 
-  @IsString()
+  @IsDateString()
   @IsOptional()
   shootDate?: string;
 
@@ -55,7 +64,7 @@ export class CreateBookingItemDto {
   @IsOptional()
   selectedColor?: string;
 
-  @IsString()
+  @IsIn(['DAILY', 'HOURLY'])
   @IsOptional()
   rentalType?: string;
 }
@@ -65,7 +74,10 @@ export class CreateBookingDto {
   bookingType: BookingType;
 
   @IsArray()
-  @IsNotEmpty()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CreateBookingItemDto)
   items: CreateBookingItemDto[];
 
   @IsString()
@@ -73,10 +85,12 @@ export class CreateBookingDto {
   promoCode?: string;
 
   @IsNumber()
+  @Min(0)
   @IsOptional()
   travelFee?: number;
 
   @IsNumber()
+  @Min(0)
   @IsOptional()
   serviceFee?: number;
 }

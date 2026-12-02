@@ -50,11 +50,17 @@ import {
 import { ProviderContractConfigService } from './provider-contract-config.service';
 import { ContractTierEvaluator } from './contract-tier-evaluator';
 import { ContractSignedEmailService } from './contract-signed-email.service';
+import {
+  ContractAmendment,
+  ContractAmendmentSchema,
+} from './schemas/contract-amendment.schema';
+import { ContractAmendmentService } from './contract-amendment.service';
 
 export const contractModels = MongooseModule.forFeature([
   { name: DigitalContract.name, schema: DigitalContractSchema },
   { name: ContractVersion.name, schema: ContractVersionSchema },
   { name: ContractConsent.name, schema: ContractConsentSchema },
+  { name: ContractAmendment.name, schema: ContractAmendmentSchema },
   {
     name: ProviderContractAcceptance.name,
     schema: ProviderContractAcceptanceSchema,
@@ -92,6 +98,7 @@ export const contractModels = MongooseModule.forFeature([
     ContractCheckoutGuard,
     ContractEvidenceService,
     ContractSignedEmailService,
+    ContractAmendmentService,
     {
       provide: CONTRACTS_V2_ENABLED,
       inject: [ConfigService],
@@ -116,6 +123,8 @@ export const contractModels = MongooseModule.forFeature([
     ContractMechanismService,
     ContractCheckoutGuard,
     ContractEvidenceService,
+    ContractSignedEmailService,
+    ContractAmendmentService,
   ],
 })
 export class ContractsModule {}

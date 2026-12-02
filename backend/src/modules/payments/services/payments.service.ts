@@ -14,10 +14,18 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
+  ContractPaymentBinding,
   PaymentDocument,
   PaymentPurpose,
   PaymentStatus,
 } from '../schemas/payment.schema';
+import {
+  CheckoutAllocation,
+  CheckoutAllocationStatus,
+  CheckoutSession,
+  CheckoutSessionDocument,
+  CheckoutSessionStatus,
+} from '../schemas/checkout-session.schema';
 import {
   Booking,
   BookingStatus,
@@ -122,6 +130,9 @@ export class PaymentsService {
     private readonly v2Finalizer?: V2PaymentFinalizationService,
     @Optional()
     private readonly webhookEventRepository?: WebhookEventRepository,
+    @Optional()
+    @InjectModel(CheckoutSession.name)
+    private readonly checkoutSessionModel?: Model<CheckoutSession>,
   ) {}
 
   /** Release inventory slot leases immediately when an unpaid checkout ends. */
@@ -149,12 +160,55 @@ export class PaymentsService {
     purpose: PaymentPurpose,
     userIdStr?: string,
     allBookingIdsStr?: string[],
+    allocationsInput?: Array<{ bookingId: string; purpose: PaymentPurpose }>,
   ): Promise<PaymentDocument> {
-    const allIds = (
-      allBookingIdsStr && allBookingIdsStr.length > 0
-        ? allBookingIdsStr
-        : [bookingIdStr]
-    ).filter(Boolean);
+    const purposeByBookingId = new Map<string, PaymentPurpose>();
+    let rawIds: string[] = [];
+
+    if (allocationsInput && allocationsInput.length > 0) {
+      if (allocationsInput.length > 20) {
+        throw new BadRequestException(
+          'Mỗi lần thanh toán chỉ hỗ trợ tối đa 20 đơn hàng.',
+        );
+      }
+      const seenAllocationIds = new Set<string>();
+      for (const alloc of allocationsInput) {
+        if (!alloc?.bookingId || !Types.ObjectId.isValid(alloc.bookingId)) {
+          throw new BadRequestException(
+            `Mã đơn hàng không hợp lệ: ${alloc?.bookingId}`,
+          );
+        }
+        if (seenAllocationIds.has(alloc.bookingId)) {
+          throw new BadRequestException(
+            `Danh sách phân bổ bị trùng đơn hàng: ${alloc.bookingId}`,
+          );
+        }
+        seenAllocationIds.add(alloc.bookingId);
+        purposeByBookingId.set(alloc.bookingId, alloc.purpose);
+        rawIds.push(alloc.bookingId);
+      }
+    } else {
+      rawIds = (
+        allBookingIdsStr && allBookingIdsStr.length > 0
+          ? allBookingIdsStr
+          : [bookingIdStr]
+      ).filter(Boolean);
+    }
+
+    const allIds = Array.from(new Set(rawIds));
+    if (allIds.length === 0) {
+      throw new BadRequestException('Vui lòng cung cấp ít nhất một bookingId.');
+    }
+    if (allIds.length > 20) {
+      throw new BadRequestException(
+        'Mỗi lần thanh toán chỉ hỗ trợ tối đa 20 đơn hàng.',
+      );
+    }
+    for (const id of allIds) {
+      if (!Types.ObjectId.isValid(id)) {
+        throw new BadRequestException(`Mã đơn hàng không hợp lệ: ${id}`);
+      }
+    }
 
     const bookingId = new Types.ObjectId(allIds[0]);
     const relatedBookingIds = allIds
@@ -167,6 +221,13 @@ export class PaymentsService {
     if (bookings.length === 0) {
       throw new NotFoundException('Booking not found');
     }
+    if (bookings.length !== allIds.length) {
+      const foundIds = new Set(bookings.map((b) => b._id.toString()));
+      const missingIds = allIds.filter((id) => !foundIds.has(id));
+      throw new NotFoundException(
+        `Không tìm thấy đầy đủ đơn hàng để thanh toán: ${missingIds.join(', ')}`,
+      );
+    }
     const booking = bookings.find(
       (b) => b._id.toString() === bookingId.toString(),
     );
@@ -174,6 +235,14 @@ export class PaymentsService {
       throw new NotFoundException('Primary booking not found');
     }
 
+    const customerIds = new Set(
+      bookings.map((b) => b.customerId?.toString()).filter(Boolean),
+    );
+    if (customerIds.size > 1) {
+      throw new ForbiddenException(
+        'Không thể thanh toán gộp các đơn hàng thuộc nhiều tài khoản khác nhau.',
+      );
+    }
     if (userIdStr) {
       for (const b of bookings) {
         if (b.customerId.toString() !== userIdStr) {
@@ -184,9 +253,19 @@ export class PaymentsService {
       }
     }
 
+    const currencies = new Set(
+      bookings.map((b) => (b.pricingSummary as any)?.currency || 'VND'),
+    );
+    if (currencies.size > 1) {
+      throw new BadRequestException(
+        'Các đơn hàng thanh toán gộp phải có cùng đơn vị tiền tệ.',
+      );
+    }
+
     for (const b of bookings) {
+      const itemPurpose = purposeByBookingId.get(b._id.toString()) ?? purpose;
       if (
-        purpose !== PaymentPurpose.RemainingPayment &&
+        itemPurpose !== PaymentPurpose.RemainingPayment &&
         b.status !== BookingStatus.PendingPayment
       ) {
         throw new BadRequestException(
@@ -195,6 +274,31 @@ export class PaymentsService {
       }
     }
 
+    if (bookings.length > 1) {
+      if (this.checkoutSessionModel) {
+        return this.createCheckoutSessionPayment(
+          bookings,
+          purpose,
+          purposeByBookingId,
+          allIds,
+        );
+      }
+      if (
+        bookings.some(
+          (b) =>
+            b.contractFlowVersion === 2 &&
+            b.bookingType !== BookingType.Photography,
+        )
+      ) {
+        throw new BadRequestException(
+          'MULTI_BOOKING_V2_CHECKOUT_REQUIRES_SEPARATE_PAYMENT: Đơn hàng áp dụng hợp đồng điện tử V2 cần được thanh toán riêng theo từng đơn.',
+        );
+      }
+    }
+
+    const resolvedPurpose =
+      purposeByBookingId.get(booking._id.toString()) ?? purpose;
+
     if (
       bookings.length === 1 &&
       booking.contractFlowVersion === 2 &&
@@ -202,25 +306,31 @@ export class PaymentsService {
     ) {
       if (!this.contractsV2Enabled)
         throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
-      const v2Amount = await this.calculatePaymentAmount(booking, purpose);
-      return this.createV2PaymentIntent(booking, purpose, v2Amount);
+      const v2Amount = await this.calculatePaymentAmount(
+        booking,
+        resolvedPurpose,
+      );
+      return this.createV2PaymentIntent(booking, resolvedPurpose, v2Amount);
     }
 
-    // Check for existing PENDING payment for the same booking — reuse if found
-    const existingPendingPayment =
-      await this.paymentsRepository.findPendingPaymentByBooking(bookingId);
-    if (existingPendingPayment) {
-      if (existingPendingPayment.payos) {
-        existingPendingPayment.payos.checkoutUrl =
-          this.resolvePendingCheckoutUrl(existingPendingPayment);
+    if (bookings.length === 1) {
+      // Check for existing PENDING payment for the same single booking — reuse if found
+      const existingPendingPayment =
+        await this.paymentsRepository.findPendingPaymentByBooking(bookingId);
+      if (existingPendingPayment) {
+        if (existingPendingPayment.payos) {
+          existingPendingPayment.payos.checkoutUrl =
+            this.resolvePendingCheckoutUrl(existingPendingPayment);
+        }
+        return existingPendingPayment;
       }
-      return existingPendingPayment;
     }
 
     // Calculate total amount across all bookings
     let amount = 0;
     for (const b of bookings) {
-      amount += await this.calculatePaymentAmount(b, purpose);
+      const itemPurpose = purposeByBookingId.get(b._id.toString()) ?? purpose;
+      amount += await this.calculatePaymentAmount(b, itemPurpose);
     }
 
     const frontendBase = getPrimaryFrontendUrl(process.env.FRONTEND_URL);
@@ -236,7 +346,7 @@ export class PaymentsService {
         relatedBookingIds,
         paymentCode,
         amount: 0,
-        purpose,
+        purpose: resolvedPurpose,
         paymentMethod: 'PAYOS_SIMULATOR',
         status: PaymentStatus.Success,
         payos: {
@@ -266,7 +376,7 @@ export class PaymentsService {
       relatedBookingIds,
       paymentCode,
       amount,
-      purpose,
+      purpose: resolvedPurpose,
       paymentMethod: 'PAYOS_SIMULATOR',
       status: PaymentStatus.Pending,
       payos: {
@@ -566,6 +676,10 @@ export class PaymentsService {
       throw new ForbiddenException('Bạn không có quyền xem giao dịch này.');
     }
 
+    if (payment.checkoutSessionId && this.checkoutSessionModel) {
+      return this.getCheckoutSessionStatus(payment, booking);
+    }
+
     const needsManualReview = Boolean(
       payment.needsManualReview || booking.paymentReviewRequired,
     );
@@ -612,6 +726,44 @@ export class PaymentsService {
       );
     const visible: typeof payments = [];
     for (const payment of payments) {
+      if (payment.checkoutSessionId && this.checkoutSessionModel) {
+        const sessionDoc = (await this.checkoutSessionModel
+          .findById(payment.checkoutSessionId)
+          .lean()) as CheckoutSession | null;
+        if (!sessionDoc) continue;
+        let allValid = true;
+        for (const alloc of sessionDoc.allocations) {
+          if (alloc.contractFlowVersion === 2 && alloc.contractBinding) {
+            if (!this.contractsV2Enabled) {
+              allValid = false;
+              break;
+            }
+            try {
+              const decision = await this.contractCheckoutGuard.evaluate(
+                alloc.bookingId.toString(),
+                alloc.amount,
+                alloc.purpose,
+              );
+              if (
+                !decision.binding ||
+                !paymentMatchesBinding(
+                  { contractBinding: alloc.contractBinding } as any,
+                  decision.binding,
+                )
+              ) {
+                allValid = false;
+                break;
+              }
+            } catch {
+              allValid = false;
+              break;
+            }
+          }
+        }
+        if (allValid) visible.push(payment);
+        continue;
+      }
+
       const query = this.bookingModel.findById(payment.bookingId);
       const booking =
         query && typeof (query as any).lean === 'function'
@@ -726,6 +878,7 @@ export class PaymentsService {
         bookingId,
         status: PaymentStatus.Success,
         purpose: { $ne: PaymentPurpose.DepositRefund },
+        isCheckoutAnchor: { $ne: true },
       })
       .sort({ paidAt: -1, createdAt: -1 })
       .session(session || null)
@@ -965,7 +1118,7 @@ export class PaymentsService {
               continue;
             }
             const isV2 = payment.contractBinding?.flowVersion === 2;
-            if (isV2) {
+            if (isV2 || payment.checkoutSessionId) {
               await this.confirmPayment(payment.paymentCode, {
                 source: 'WEBHOOK',
                 orderCode,
@@ -996,6 +1149,9 @@ export class PaymentsService {
     const candidate =
       await this.paymentsRepository.findPaymentByCode(paymentCode);
     if (!candidate) throw new NotFoundException('Payment not found');
+    if (candidate.checkoutSessionId && this.checkoutSessionModel) {
+      return this.confirmCheckoutSession(candidate, evidence);
+    }
     const booking = await this.bookingModel.findById(candidate.bookingId);
     if (!booking) {
       throw new NotFoundException(
@@ -1264,7 +1420,11 @@ export class PaymentsService {
   async finalizeAfterPayment(payment: PaymentDocument): Promise<void> {
     const successfulPayments = (await this.bookingModel.db
       .model('Payment')
-      .find({ bookingId: payment.bookingId, status: PaymentStatus.Success })
+      .find({
+        bookingId: payment.bookingId,
+        status: PaymentStatus.Success,
+        isCheckoutAnchor: { $ne: true },
+      })
       .select('amount')
       .lean()
       .exec()) as Array<{ amount?: number }>;
@@ -1721,6 +1881,9 @@ export class PaymentsService {
     const candidate =
       await this.paymentsRepository.findPaymentByCode(paymentCode);
     if (!candidate) throw new NotFoundException('Payment not found');
+    if (candidate.checkoutSessionId && this.checkoutSessionModel) {
+      return this.failCheckoutSession(candidate, status);
+    }
     const candidateBooking = await this.bookingModel
       .findById(candidate.bookingId)
       .lean();
@@ -2324,5 +2487,673 @@ export class PaymentsService {
       bookingIdStr,
       'PAYMENT_CANCELLED',
     );
+  }
+
+  private async createCheckoutSessionPayment(
+    bookings: Array<Booking & { _id: Types.ObjectId }>,
+    fallbackPurpose: PaymentPurpose,
+    purposeByBookingId: Map<string, PaymentPurpose>,
+    orderedIds: string[],
+  ): Promise<PaymentDocument> {
+    const bookingById = new Map(bookings.map((b) => [b._id.toString(), b]));
+    const orderedBookings = orderedIds
+      .map((id) => bookingById.get(id))
+      .filter((b): b is Booking & { _id: Types.ObjectId } => Boolean(b));
+
+    const primaryBooking = orderedBookings[0];
+    const currency =
+      (primaryBooking.pricingSummary as any)?.currency || 'VND';
+
+    const allocations: CheckoutAllocation[] = [];
+    for (const b of orderedBookings) {
+      const itemPurpose =
+        purposeByBookingId.get(b._id.toString()) ?? fallbackPurpose;
+      const itemAmount = await this.calculatePaymentAmount(b, itemPurpose);
+      if (itemAmount < 0 || !Number.isFinite(itemAmount)) {
+        throw new BadRequestException(
+          `Số tiền thanh toán không hợp lệ cho đơn ${b.bookingCode || b._id}.`,
+        );
+      }
+
+      const isV2 =
+        b.contractFlowVersion === 2 && b.bookingType !== BookingType.Photography;
+      let contractBinding: ContractPaymentBinding | null = null;
+      let intentKey: string | undefined;
+
+      if (isV2) {
+        if (!this.contractsV2Enabled) {
+          throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
+        }
+        if (itemPurpose === PaymentPurpose.RemainingPayment) {
+          throw new ConflictException('V2_REMAINING_PAYMENT_NOT_IMPLEMENTED');
+        }
+        const decision = await this.contractCheckoutGuard.evaluate(
+          b._id.toString(),
+          itemAmount,
+          itemPurpose,
+        );
+        if (!decision.binding) {
+          throw new ConflictException('CONTRACT_BINDING_REQUIRED');
+        }
+        contractBinding = decision.binding;
+        intentKey = contractIntentKey(contractBinding);
+      }
+
+      allocations.push({
+        bookingId: b._id,
+        bookingCode: b.bookingCode,
+        purpose: itemPurpose,
+        amount: itemAmount,
+        contractFlowVersion: b.contractFlowVersion ?? null,
+        contractBinding,
+        contractIntentKey: intentKey,
+        status: CheckoutAllocationStatus.Pending,
+      });
+    }
+
+    const totalAmount = allocations.reduce((sum, a) => sum + a.amount, 0);
+    const allocationSum = allocations.reduce((s, a) => s + a.amount, 0);
+    if (allocationSum !== totalAmount) {
+      throw new ConflictException('ALLOCATION_TOTAL_MISMATCH');
+    }
+
+    // Reuse active PENDING checkout session with identical customer & allocations
+    const existingPendingSessions = (await this.checkoutSessionModel!.find({
+      customerId: primaryBooking.customerId,
+      status: CheckoutSessionStatus.Pending,
+      totalAmount,
+    })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .exec()) as CheckoutSessionDocument[];
+
+    const matchingSession = existingPendingSessions.find((s) => {
+      if (s.allocations.length !== allocations.length) return false;
+      return s.allocations.every((sa, idx) => {
+        const next = allocations[idx];
+        return (
+          sa.bookingId.toString() === next.bookingId.toString() &&
+          sa.purpose === next.purpose &&
+          sa.amount === next.amount &&
+          (sa.contractIntentKey || null) === (next.contractIntentKey || null)
+        );
+      });
+    });
+
+    if (matchingSession?.anchorPaymentId) {
+      const existingAnchor = await this.paymentsRepository.model.findById(
+        matchingSession.anchorPaymentId,
+      );
+      if (existingAnchor && existingAnchor.status === PaymentStatus.Pending) {
+        if (existingAnchor.payos) {
+          existingAnchor.payos.checkoutUrl =
+            this.resolvePendingCheckoutUrl(existingAnchor);
+        }
+        return existingAnchor;
+      }
+    }
+
+    const suffix = `${Date.now().toString().slice(-8)}${Math.floor(10 + Math.random() * 90)}`;
+    const sessionCode = `CS_${suffix}`;
+    const paymentCode =
+      totalAmount <= 0 ? `PAY0D_${suffix}` : `PAYCS_${suffix}`;
+    const orderCode = Math.floor(100000 + Math.random() * 900000);
+    const frontendBase = getPrimaryFrontendUrl(process.env.FRONTEND_URL);
+    const checkoutUrl =
+      totalAmount <= 0
+        ? `${frontendBase}/checkout/result?paymentCode=${paymentCode}`
+        : this.getSimulatorCheckoutUrl(paymentCode);
+    const description = `Thanh toan ${orderedBookings.length} don (${orderedBookings.map((b) => b.bookingCode).join(', ')})`;
+
+    const sessionDoc = (await this.checkoutSessionModel!.create({
+      sessionCode,
+      customerId: primaryBooking.customerId,
+      currency,
+      totalAmount,
+      allocations,
+      status:
+        totalAmount <= 0
+          ? CheckoutSessionStatus.Paid
+          : CheckoutSessionStatus.Pending,
+      payos: {
+        orderCode,
+        paymentLinkId: `link_${paymentCode}`,
+        checkoutUrl,
+        qrCode: totalAmount <= 0 ? `zero_${paymentCode}` : `mock_qr_${paymentCode}`,
+      },
+      paidAt: totalAmount <= 0 ? new Date() : undefined,
+    })) as CheckoutSessionDocument;
+
+    const anchorPayment = await this.paymentsRepository.createPayment({
+      bookingId: primaryBooking._id,
+      relatedBookingIds: [],
+      checkoutSessionId: sessionDoc._id,
+      isCheckoutAnchor: true,
+      paymentCode,
+      amount: totalAmount,
+      purpose: allocations[0].purpose,
+      paymentMethod: 'PAYOS_SIMULATOR',
+      status: totalAmount <= 0 ? PaymentStatus.Success : PaymentStatus.Pending,
+      paidAt: totalAmount <= 0 ? new Date() : null,
+      payos: {
+        orderCode,
+        paymentLinkId: `link_${paymentCode}`,
+        checkoutUrl,
+        qrCode: totalAmount <= 0 ? `zero_${paymentCode}` : `mock_qr_${paymentCode}`,
+        description,
+      },
+    });
+
+    sessionDoc.anchorPaymentId = anchorPayment._id;
+    await sessionDoc.save();
+
+    if (totalAmount <= 0) {
+      await this.confirmCheckoutSession(anchorPayment, {
+        source: 'SIMULATOR',
+      });
+    }
+
+    return anchorPayment;
+  }
+
+  private async confirmCheckoutSession(
+    anchorPayment: PaymentDocument,
+    evidence?: { source: 'WEBHOOK' | 'SIMULATOR'; orderCode?: number },
+  ): Promise<PaymentDocument> {
+    const sessionDoc = (await this.checkoutSessionModel!.findById(
+      anchorPayment.checkoutSessionId,
+    )) as CheckoutSessionDocument | null;
+    if (!sessionDoc) {
+      throw new NotFoundException('Checkout session not found');
+    }
+
+    const hasV2 = sessionDoc.allocations.some(
+      (a) => a.contractFlowVersion === 2 && Boolean(a.contractBinding),
+    );
+    if (hasV2 && !this.contractsV2Enabled) {
+      throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
+    }
+    if (
+      hasV2 &&
+      anchorPayment.status === PaymentStatus.Pending &&
+      !evidence
+    ) {
+      throw new ForbiddenException('V2_PAYMENT_EVIDENCE_REQUIRED');
+    }
+    if (
+      evidence?.source === 'WEBHOOK' &&
+      evidence.orderCode !== undefined &&
+      evidence.orderCode !== anchorPayment.payos?.orderCode
+    ) {
+      throw new ConflictException('PAYMENT_ORDER_MISMATCH');
+    }
+
+    if (
+      anchorPayment.status !== PaymentStatus.Pending &&
+      anchorPayment.status !== PaymentStatus.Success
+    ) {
+      throw new BadRequestException(
+        `Cannot confirm checkout session payment with status: ${anchorPayment.status}`,
+      );
+    }
+
+    const now = new Date();
+    if (anchorPayment.status === PaymentStatus.Pending) {
+      await this.paymentsRepository.model.updateOne(
+        { _id: anchorPayment._id, status: PaymentStatus.Pending },
+        { $set: { status: PaymentStatus.Success, paidAt: now } },
+      );
+    }
+    if (sessionDoc.status === CheckoutSessionStatus.Pending) {
+      sessionDoc.status = CheckoutSessionStatus.Paid;
+      sessionDoc.paidAt = now;
+    }
+
+    let anyReview = false;
+
+    for (let idx = 0; idx < sessionDoc.allocations.length; idx++) {
+      const alloc = sessionDoc.allocations[idx];
+      if (alloc.status === CheckoutAllocationStatus.Finalized) {
+        continue;
+      }
+
+      const childPaymentCode = `SUB_${sessionDoc.sessionCode}_${alloc.bookingId.toString().slice(-6)}`;
+      try {
+        const relBooking = await this.bookingModel.findById(alloc.bookingId);
+        if (!relBooking) {
+          alloc.status = CheckoutAllocationStatus.ReviewRequired;
+          alloc.errorCode = 'BOOKING_NOT_FOUND';
+          anyReview = true;
+          continue;
+        }
+
+        const isAllocV2 =
+          relBooking.contractFlowVersion === 2 &&
+          relBooking.bookingType !== BookingType.Photography &&
+          Boolean(alloc.contractBinding);
+
+        if (isAllocV2 && alloc.contractIntentKey) {
+          const duplicatePaid = await this.paymentsRepository.model.findOne({
+            _id: { $ne: alloc.childPaymentId },
+            bookingId: alloc.bookingId,
+            contractIntentKey: alloc.contractIntentKey,
+            status: PaymentStatus.Success,
+          });
+          if (
+            duplicatePaid &&
+            duplicatePaid.paymentCode !== childPaymentCode
+          ) {
+            alloc.status = CheckoutAllocationStatus.ReviewRequired;
+            alloc.errorCode = 'DUPLICATE_PAID_INTENT';
+            await this.bookingModel.updateOne(
+              { _id: alloc.bookingId },
+              {
+                $set: {
+                  paymentReviewRequired: true,
+                  paymentReviewReason:
+                    'Đơn hàng đã có giao dịch V2 thành công trước đó. Chờ đối soát hoàn tiền.',
+                },
+              },
+            );
+            anyReview = true;
+            continue;
+          }
+
+          await this.paymentsRepository.model.updateMany(
+            {
+              bookingId: alloc.bookingId,
+              contractIntentKey: alloc.contractIntentKey,
+              paymentCode: { $ne: childPaymentCode },
+              status: PaymentStatus.Pending,
+            },
+            {
+              $set: {
+                status: PaymentStatus.Cancelled,
+                supersededAt: now,
+                supersededReason: 'SUPERSEDED_BY_CHECKOUT_SESSION',
+              },
+              $unset: { contractIntentKey: 1 },
+            },
+          );
+        }
+
+        let childPayment =
+          await this.paymentsRepository.findPaymentByCode(childPaymentCode);
+
+        if (!childPayment) {
+          const childOrderCode = Math.floor(
+            100000 + Math.random() * 900000,
+          );
+          childPayment = await this.paymentsRepository.createPayment({
+            bookingId: alloc.bookingId,
+            relatedBookingIds: [],
+            checkoutSessionId: sessionDoc._id,
+            paymentCode: childPaymentCode,
+            amount: alloc.amount,
+            purpose: alloc.purpose,
+            paymentMethod: anchorPayment.paymentMethod,
+            status: isAllocV2 ? PaymentStatus.Pending : PaymentStatus.Success,
+            paidAt: isAllocV2 ? null : now,
+            contractBinding: isAllocV2 ? (alloc.contractBinding ?? null) : null,
+            contractIntentKey:
+              isAllocV2 && alloc.contractIntentKey
+                ? alloc.contractIntentKey
+                : null,
+            payos: {
+              orderCode: childOrderCode,
+              description: `Phan bo thanh toan don ${relBooking.bookingCode} (${sessionDoc.sessionCode})`,
+            },
+          });
+        }
+
+        alloc.childPaymentId = childPayment._id;
+
+        if (isAllocV2) {
+          const confirmedChild = await this.confirmV2Payment(
+            childPayment,
+            relBooking,
+          );
+          const refreshedBooking = await this.bookingModel
+            .findById(alloc.bookingId)
+            .lean();
+          if (
+            confirmedChild.needsManualReview ||
+            refreshedBooking?.paymentReviewRequired
+          ) {
+            alloc.status = CheckoutAllocationStatus.ReviewRequired;
+            alloc.errorCode =
+              refreshedBooking?.paymentReviewReason ||
+              confirmedChild.lastError ||
+              'V2_FINALIZATION_REVIEW';
+            anyReview = true;
+          } else {
+            alloc.status = CheckoutAllocationStatus.Finalized;
+            alloc.errorCode = undefined;
+          }
+        } else {
+          if (relBooking.status === BookingStatus.Cancelled) {
+            await this.paymentsRepository.model.updateOne(
+              { _id: childPayment._id },
+              {
+                $set: {
+                  status: PaymentStatus.Success,
+                  needsManualReview: true,
+                  paidAt: now,
+                },
+              },
+            );
+            await this.bookingModel.updateOne(
+              { _id: alloc.bookingId },
+              {
+                $set: {
+                  paymentReviewRequired: true,
+                  paymentReviewReason:
+                    'Thanh toán ghi nhận sau khi đơn đã hủy. Hệ thống tự động xếp hàng hoàn tiền.',
+                },
+              },
+            );
+            try {
+              const intents = await this.createRefundIntents(
+                alloc.bookingId,
+                alloc.amount,
+                'LATE_PAYMENT_CLOSED_BOOKING',
+              );
+              for (const intent of intents) {
+                this.executeRefundIntent(intent.paymentCode).catch((err) =>
+                  this.logger.warn(
+                    `Thực thi hoàn tiền trễ ${intent.paymentCode} lỗi: ${err}`,
+                  ),
+                );
+              }
+            } catch (refundErr) {
+              this.logger.error(
+                `Lỗi tạo refund intent cho allocation ${alloc.bookingId}:`,
+                refundErr,
+              );
+            }
+            alloc.status = CheckoutAllocationStatus.ReviewRequired;
+            alloc.errorCode = 'LATE_PAYMENT_CLOSED_BOOKING';
+            anyReview = true;
+          } else {
+            if (childPayment.status !== PaymentStatus.Success) {
+              childPayment =
+                (await this.paymentsRepository.confirmPayment(
+                  childPayment.paymentCode,
+                )) || childPayment;
+            }
+            await this.finalizeAfterPayment(childPayment);
+            const refreshedBooking = await this.bookingModel
+              .findById(alloc.bookingId)
+              .lean();
+            if (refreshedBooking?.paymentReviewRequired) {
+              alloc.status = CheckoutAllocationStatus.ReviewRequired;
+              alloc.errorCode =
+                refreshedBooking.paymentReviewReason || 'FINALIZATION_REVIEW';
+              anyReview = true;
+            } else {
+              alloc.status = CheckoutAllocationStatus.Finalized;
+              alloc.errorCode = undefined;
+            }
+          }
+        }
+      } catch (err: any) {
+        anyReview = true;
+        const errMsg =
+          typeof err?.message === 'string' && err.message.trim()
+            ? err.message.slice(0, 160)
+            : 'ALLOCATION_FINALIZATION_FAILED';
+        alloc.status = CheckoutAllocationStatus.ReviewRequired;
+        alloc.errorCode = errMsg;
+        await this.bookingModel.updateOne(
+          { _id: alloc.bookingId },
+          {
+            $set: {
+              paymentReviewRequired: true,
+              paymentReviewReason: errMsg,
+            },
+          },
+        );
+        this.logger.error(
+          `Allocation ${alloc.bookingId} trong CheckoutSession ${sessionDoc.sessionCode} cần kiểm tra thủ công: ${errMsg}`,
+        );
+      }
+    }
+
+    sessionDoc.status = anyReview
+      ? CheckoutSessionStatus.PartialReview
+      : CheckoutSessionStatus.Finalized;
+    await sessionDoc.save();
+
+    const updatedAnchor = await this.paymentsRepository.model.findOneAndUpdate(
+      { _id: anchorPayment._id },
+      { $set: { needsManualReview: anyReview } },
+      { new: true },
+    );
+
+    return updatedAnchor || anchorPayment;
+  }
+
+  private async failCheckoutSession(
+    anchorPayment: PaymentDocument,
+    status: PaymentStatus.Failed | PaymentStatus.Cancelled,
+  ): Promise<PaymentDocument> {
+    const sessionDoc = (await this.checkoutSessionModel!.findById(
+      anchorPayment.checkoutSessionId,
+    )) as CheckoutSessionDocument | null;
+
+    const existing = await this.paymentsRepository.findPaymentByCode(
+      anchorPayment.paymentCode,
+    );
+    if (!existing) throw new NotFoundException('Payment not found');
+    if (existing.status === status) return existing;
+    if (existing.status !== PaymentStatus.Pending) {
+      throw new BadRequestException(
+        `Cannot fail payment with status: ${existing.status}`,
+      );
+    }
+
+    const updatedPayment = await this.paymentsRepository.updatePendingStatus(
+      anchorPayment.paymentCode,
+      status,
+    );
+    const releasedStatus =
+      status === PaymentStatus.Cancelled ? 'CANCELLED' : 'EXPIRED';
+    const now = new Date();
+
+    if (sessionDoc) {
+      for (const alloc of sessionDoc.allocations) {
+        try {
+          const booking = await this.bookingModel.findById(alloc.bookingId);
+          if (!booking || booking.status !== BookingStatus.PendingPayment) {
+            alloc.status = CheckoutAllocationStatus.Failed;
+            continue;
+          }
+          const txSession = await this.bookingModel.db.startSession();
+          try {
+            await txSession.withTransaction(async () => {
+              await this.bookingModel.updateOne(
+                { _id: booking._id, status: BookingStatus.PendingPayment },
+                {
+                  $set: { status: BookingStatus.Cancelled },
+                  $push: {
+                    statusTimeline: {
+                      status: BookingStatus.Cancelled,
+                      changedAt: now,
+                      note:
+                        status === PaymentStatus.Cancelled
+                          ? 'Thanh toán gộp đã bị hủy'
+                          : 'Thanh toán gộp thất bại hoặc hết hạn',
+                    },
+                  },
+                },
+                { session: txSession },
+              );
+              await this.bookingModel.db
+                .model('BookingSchedule')
+                .updateMany(
+                  { bookingId: booking._id, status: 'HELD' },
+                  { $set: { status: releasedStatus } },
+                  { session: txSession },
+                );
+              await this.bookingModel.db
+                .model('InventoryReservation')
+                .updateMany(
+                  { bookingId: booking._id, status: 'TEMP_RESERVED' },
+                  { $set: { status: releasedStatus }, $unset: { expiresAt: 1 } },
+                  { session: txSession },
+                );
+              await this.releaseBookingSlotLeases(
+                booking._id,
+                txSession,
+                status === PaymentStatus.Cancelled ? 'CANCELLED' : 'EXPIRED',
+              );
+              await this.promotionsService.releaseVoucher(
+                booking._id,
+                txSession,
+              );
+            });
+          } finally {
+            await txSession.endSession();
+          }
+          alloc.status = CheckoutAllocationStatus.Failed;
+        } catch (err) {
+          this.logger.warn(
+            `Không thể giải phóng booking ${alloc.bookingId} khi fail CheckoutSession:`,
+            err,
+          );
+        }
+      }
+      sessionDoc.status =
+        status === PaymentStatus.Cancelled
+          ? CheckoutSessionStatus.Cancelled
+          : CheckoutSessionStatus.Failed;
+      await sessionDoc.save();
+    }
+
+    return updatedPayment || existing;
+  }
+
+  private async getCheckoutSessionStatus(
+    payment: PaymentDocument,
+    primaryBooking: Booking & { _id: Types.ObjectId },
+  ) {
+    const sessionDoc = (await this.checkoutSessionModel!.findById(
+      payment.checkoutSessionId,
+    ).lean()) as CheckoutSession | null;
+
+    if (!sessionDoc) {
+      const needsManualReview = Boolean(
+        payment.needsManualReview || primaryBooking.paymentReviewRequired,
+      );
+      return {
+        paymentCode: payment.paymentCode,
+        paymentStatus: payment.status,
+        bookingId: primaryBooking._id.toString(),
+        bookingCode: primaryBooking.bookingCode ?? '',
+        bookingType: primaryBooking.bookingType,
+        bookingStatus: primaryBooking.status,
+        bookingPaymentStatus: primaryBooking.paymentSummary?.paymentStatus,
+        confirmed:
+          (primaryBooking.status === BookingStatus.Confirmed ||
+            primaryBooking.status === BookingStatus.DepositPaid) &&
+          !needsManualReview,
+        needsManualReview,
+        reviewReason:
+          primaryBooking.paymentReviewReason ?? payment.lastError ?? null,
+        contractFlowVersion: primaryBooking.contractFlowVersion ?? null,
+        paymentMethod: payment.paymentMethod,
+        amount: payment.amount,
+        checkoutUrl:
+          payment.status === PaymentStatus.Pending
+            ? this.resolvePendingCheckoutUrl(payment)
+            : null,
+      };
+    }
+
+    const bookingIds = sessionDoc.allocations.map((a) => a.bookingId);
+    const bookings = (await this.bookingModel
+      .find({ _id: { $in: bookingIds } })
+      .lean()) as Array<Booking & { _id: Types.ObjectId }>;
+    const bookingMap = new Map(bookings.map((b) => [b._id.toString(), b]));
+
+    const allocationDetails = sessionDoc.allocations.map((a) => {
+      const b = bookingMap.get(a.bookingId.toString());
+      const allocReview =
+        a.status === CheckoutAllocationStatus.ReviewRequired ||
+        Boolean(b?.paymentReviewRequired);
+      const allocConfirmed =
+        a.status === CheckoutAllocationStatus.Finalized &&
+        (b?.status === BookingStatus.Confirmed ||
+          b?.status === BookingStatus.DepositPaid) &&
+        !allocReview;
+      return {
+        bookingId: a.bookingId.toString(),
+        bookingCode: b?.bookingCode ?? a.bookingCode ?? '',
+        bookingType: b?.bookingType ?? null,
+        bookingStatus: b?.status ?? BookingStatus.PendingPayment,
+        purpose: a.purpose,
+        amount: a.amount,
+        status: a.status,
+        confirmed: allocConfirmed,
+        needsManualReview: allocReview,
+        reviewReason: b?.paymentReviewReason ?? a.errorCode ?? null,
+        contractFlowVersion: b?.contractFlowVersion ?? a.contractFlowVersion ?? null,
+      };
+    });
+
+    const anyReview = Boolean(
+      payment.needsManualReview ||
+        sessionDoc.status === CheckoutSessionStatus.PartialReview ||
+        allocationDetails.some((d) => d.needsManualReview),
+    );
+    const allConfirmed =
+      allocationDetails.length > 0 &&
+      allocationDetails.every((d) => d.confirmed);
+    const firstReviewReason =
+      allocationDetails.find((d) => d.reviewReason)?.reviewReason ??
+      payment.lastError ??
+      null;
+
+    return {
+      paymentCode: payment.paymentCode,
+      paymentStatus: payment.status,
+      checkoutSessionId: sessionDoc.sessionCode,
+      checkoutSessionStatus: sessionDoc.status,
+      bookingId: primaryBooking._id.toString(),
+      bookingCode: allocationDetails
+        .map((d) => d.bookingCode)
+        .filter(Boolean)
+        .join(', '),
+      bookingType: primaryBooking.bookingType,
+      bookingStatus: primaryBooking.status,
+      bookingPaymentStatus: primaryBooking.paymentSummary?.paymentStatus,
+      confirmed: allConfirmed && !anyReview,
+      needsManualReview: anyReview,
+      reviewReason: firstReviewReason,
+      contractFlowVersion: primaryBooking.contractFlowVersion ?? null,
+      paymentMethod: payment.paymentMethod,
+      amount: payment.amount,
+      allocations: allocationDetails,
+      checkoutUrl:
+        payment.status === PaymentStatus.Pending
+          ? this.resolvePendingCheckoutUrl(payment)
+          : null,
+    };
+  }
+
+  async isCheckoutSessionV2(
+    checkoutSessionId?: Types.ObjectId | string | null,
+  ): Promise<{ isV2: boolean; currency: string }> {
+    if (!checkoutSessionId || !this.checkoutSessionModel) {
+      return { isV2: false, currency: 'VND' };
+    }
+    const sessionDoc = (await this.checkoutSessionModel
+      .findById(checkoutSessionId)
+      .lean()) as CheckoutSession | null;
+    if (!sessionDoc) return { isV2: false, currency: 'VND' };
+    const isV2 = sessionDoc.allocations.some(
+      (a) => a.contractFlowVersion === 2 && Boolean(a.contractBinding),
+    );
+    return { isV2, currency: sessionDoc.currency || 'VND' };
   }
 }

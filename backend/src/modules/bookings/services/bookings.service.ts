@@ -89,14 +89,22 @@ import {
 } from '../../products/schemas/inventory-reservation.schema';
 import { ContractPolicyService } from '../../contracts/contract-policy.service';
 import { BookingCreationService } from './booking-creation.service';
+import { BookingStatusService } from './booking-status.service';
+import { BookingRescheduleService } from './booking-reschedule.service';
+import { ContractAmendmentService } from '../../contracts/contract-amendment.service';
+import {
+  CreateBookingDto,
+  CreateBookingItemDto,
+} from '../dto/create-booking.dto';
+export { CreateBookingDto, CreateBookingItemDto };
 import {
   IsString,
   IsNotEmpty,
   IsOptional,
   IsEnum,
-  IsNumber,
-  IsArray,
   IsInt,
+  IsMongoId,
+  IsDateString,
   Min,
   Max,
 } from 'class-validator';
@@ -118,83 +126,9 @@ import {
 
 // ─── DTOs (dùng chung với controller) ────────────────────────────────────────
 
-/** Dùng cho createBooking tổng hợp (nhiều items, hỗ trợ promo) */
-export class CreateBookingItemDto {
-  @IsString()
-  @IsOptional()
-  productId?: string;
-
-  @IsString()
-  @IsOptional()
-  photographyPackageId?: string;
-
-  @IsInt()
-  @IsOptional()
-  @Min(1)
-  @Max(10)
-  quantity?: number;
-
-  @IsString()
-  @IsOptional()
-  rentalFrom?: string;
-
-  @IsString()
-  @IsOptional()
-  rentalTo?: string;
-
-  @IsString()
-  @IsOptional()
-  shootDate?: string;
-
-  @IsString()
-  @IsOptional()
-  shootTimeSlot?: string;
-
-  @IsString()
-  @IsOptional()
-  customRequests?: string;
-
-  @IsString()
-  @IsOptional()
-  referenceImage?: string;
-
-  @IsString()
-  @IsOptional()
-  selectedSize?: string;
-
-  @IsString()
-  @IsOptional()
-  selectedColor?: string;
-
-  @IsString()
-  @IsOptional()
-  rentalType?: string;
-}
-
-export class CreateBookingDto {
-  @IsEnum(BookingType)
-  bookingType: BookingType;
-
-  @IsArray()
-  @IsNotEmpty()
-  items: CreateBookingItemDto[];
-
-  @IsString()
-  @IsOptional()
-  promoCode?: string;
-
-  @IsNumber()
-  @IsOptional()
-  travelFee?: number;
-
-  @IsNumber()
-  @IsOptional()
-  serviceFee?: number;
-}
-
 /** Dùng cho createProductBooking (thuê áo dài theo ngày/giờ) */
 export class CreateProductBookingDto {
-  @IsString()
+  @IsMongoId()
   @IsNotEmpty()
   productId: string;
 
@@ -203,11 +137,11 @@ export class CreateProductBookingDto {
   @IsEnum(['DAILY', 'HOURLY'])
   rentalType: 'DAILY' | 'HOURLY';
 
-  @IsString()
+  @IsDateString()
   @IsNotEmpty()
   startDate: string; // YYYY-MM-DD — dùng cho cả DAILY (bắt đầu) và HOURLY (ngày thuê)
 
-  @IsString()
+  @IsDateString()
   @IsOptional()
   endDate?: string; // YYYY-MM-DD — chỉ dùng cho DAILY (ngày kết thúc)
 
@@ -362,6 +296,12 @@ export class BookingsService implements OnApplicationBootstrap {
     private readonly providerScheduleModel?: Model<ProviderSchedule>,
     @Optional()
     private readonly staffAvailabilityService?: StaffAvailabilityService,
+    @Optional()
+    private readonly bookingStatusService?: BookingStatusService,
+    @Optional()
+    private readonly bookingRescheduleService?: BookingRescheduleService,
+    @Optional()
+    private readonly contractAmendmentService?: ContractAmendmentService,
   ) {}
 
   private async getProviderScheduleConfig(
@@ -1168,6 +1108,14 @@ export class BookingsService implements OnApplicationBootstrap {
         .findById(bookingId)
         .lean()) as any;
       if (!booking) throw new NotFoundException('Không tìm thấy đơn hàng');
+      const oldSchedule = {
+        rentalFrom: item.rentalFrom ?? null,
+        rentalTo: item.rentalTo ?? null,
+        shootDate: item.shootDate
+          ? new Date(item.shootDate).toISOString().slice(0, 10)
+          : null,
+        shootTimeSlot: item.shootTimeSlot ?? null,
+      };
       await this.applyApprovedReschedule(
         bookingId,
         this.getCustomerIdStr(booking),
@@ -1195,6 +1143,30 @@ export class BookingsService implements OnApplicationBootstrap {
           },
         },
       );
+      if (this.contractAmendmentService) {
+        const newSchedule = {
+          rentalFrom: request.newRentalFrom
+            ? new Date(request.newRentalFrom)
+            : null,
+          rentalTo: request.newRentalTo ? new Date(request.newRentalTo) : null,
+          shootDate: request.newShootDate ?? null,
+          shootTimeSlot: request.newShootTimeSlot ?? null,
+        };
+        await this.contractAmendmentService.recordRescheduleAmendment({
+          bookingId,
+          bookingItemId: item._id.toString(),
+          requestedBy: this.getCustomerIdStr(booking),
+          approvedBy: provider._id.toString(),
+          requestedAt: request.requestedAt
+            ? new Date(request.requestedAt)
+            : undefined,
+          approvedAt: resolvedAt,
+          oldSchedule,
+          newSchedule,
+          reason: request.customerReason ?? null,
+          providerNote: note?.trim() || null,
+        });
+      }
       return { status: 'APPROVED' };
     } catch (error) {
       await this.bookingItemModel.updateOne(
@@ -1243,6 +1215,18 @@ export class BookingsService implements OnApplicationBootstrap {
     });
     if (!bookingItem)
       throw new NotFoundException('Không tìm thấy mục đặt lịch');
+
+    const isSlotLeasedHourly =
+      (bookingItem as any).itemType === 'PRODUCT' &&
+      (bookingItem as any).rentalType === 'HOURLY' &&
+      Boolean((bookingItem as any).slotLeaseRequired);
+    if (!isSlotLeasedHourly && this.bookingRescheduleService) {
+      return this.bookingRescheduleService.rescheduleBooking(
+        bookingId,
+        userId,
+        dto,
+      );
+    }
 
     // Must reschedule at least 24h before current start
     const itemType = (bookingItem as any).itemType;
@@ -1999,12 +1983,42 @@ export class BookingsService implements OnApplicationBootstrap {
       const providerIdsSet = new Set<string>();
       let booking: any = null;
 
+      if (!Array.isArray(dto?.items) || dto.items.length === 0) {
+        throw new BadRequestException('Đơn hàng phải có ít nhất 1 sản phẩm.');
+      }
       const todayStr = new Date().toISOString().split('T')[0];
       for (const item of dto.items) {
+        if (item.quantity !== undefined) {
+          if (
+            typeof item.quantity !== 'number' ||
+            !Number.isInteger(item.quantity) ||
+            item.quantity < 1 ||
+            item.quantity > 10
+          ) {
+            throw new BadRequestException(
+              'Số lượng sản phẩm phải là số nguyên từ 1 đến 10.',
+            );
+          }
+        }
+        if (item.productId && !Types.ObjectId.isValid(item.productId)) {
+          throw new BadRequestException(
+            `Mã sản phẩm không hợp lệ: ${item.productId}`,
+          );
+        }
+        if (
+          item.photographyPackageId &&
+          !Types.ObjectId.isValid(item.photographyPackageId)
+        ) {
+          throw new BadRequestException(
+            `Mã gói chụp không hợp lệ: ${item.photographyPackageId}`,
+          );
+        }
         if (item.rentalFrom) {
-          const itemDateStr = new Date(item.rentalFrom)
-            .toISOString()
-            .split('T')[0];
+          const parsedFrom = new Date(item.rentalFrom);
+          if (Number.isNaN(parsedFrom.getTime())) {
+            throw new BadRequestException('Ngày nhận đồ không hợp lệ.');
+          }
+          const itemDateStr = parsedFrom.toISOString().split('T')[0];
           if (itemDateStr < todayStr) {
             throw new BadRequestException(
               'Ngày bắt đầu thuê áo dài không thể nằm trong quá khứ.',
@@ -2012,9 +2026,11 @@ export class BookingsService implements OnApplicationBootstrap {
           }
         }
         if (item.shootDate) {
-          const itemDateStr = new Date(item.shootDate)
-            .toISOString()
-            .split('T')[0];
+          const parsedShoot = new Date(item.shootDate);
+          if (Number.isNaN(parsedShoot.getTime())) {
+            throw new BadRequestException('Ngày chụp ảnh không hợp lệ.');
+          }
+          const itemDateStr = parsedShoot.toISOString().split('T')[0];
           if (itemDateStr < todayStr) {
             throw new BadRequestException(
               'Ngày đặt lịch chụp ảnh không thể nằm trong quá khứ.',
@@ -2337,7 +2353,8 @@ export class BookingsService implements OnApplicationBootstrap {
         }
       }
 
-      const travelFee = dto.travelFee || 0;
+      // Do not trust client-supplied travelFee/serviceFee; server sets fees from verified policies only.
+      const travelFee = 0;
       const comboDiscountTotal = itemDetails.reduce(
         (sum, item) => sum + (item.comboDiscountAmount || 0),
         0,
@@ -3980,6 +3997,13 @@ export class BookingsService implements OnApplicationBootstrap {
     userId?: string,
     roles?: string[],
   ): Promise<BookingDocument> {
+    if (this.bookingStatusService) {
+      return this.bookingStatusService.completeBooking(
+        bookingIdStr,
+        userId,
+        roles,
+      );
+    }
     const bookingId = new Types.ObjectId(bookingIdStr);
     const booking = await this.bookingModel.findById(bookingId);
     if (!booking) throw new NotFoundException('Booking not found');
@@ -5110,6 +5134,14 @@ export class BookingsService implements OnApplicationBootstrap {
     rolesOrCancelledByUserId?: string | string[],
     maybeReason?: string,
   ): Promise<any> {
+    if (this.bookingStatusService) {
+      return this.bookingStatusService.cancelBooking(
+        bookingId,
+        userIdOrReason,
+        rolesOrCancelledByUserId,
+        maybeReason,
+      );
+    }
     const booking = await this.bookingModel.findById(bookingId);
     if (!booking) {
       throw new NotFoundException('Không tìm thấy đơn đặt lịch');
@@ -5366,7 +5398,159 @@ export class BookingsService implements OnApplicationBootstrap {
       refundAmount = Math.max(0, grandTotal - penaltyAmount);
     }
 
-    // Chuyển tiền phạt bồi thường cho Provider ở tất cả các mức hủy trễ (<12h, 12-24h, 24-72h)
+    const cancellationData = {
+      cancelledBy: new Types.ObjectId(userId || undefined),
+      reason:
+        reason ||
+        (isProvider ? 'Nhà cung cấp chủ động hủy lịch' : 'Khách hàng hủy đơn'),
+      cancelledAt: now,
+      refundAmount,
+    };
+    const timelineEntry = {
+      status: BookingStatus.Cancelled,
+      changedAt: now,
+      note: wasPendingPayment
+        ? 'Đơn hàng đã được hủy trước khi thanh toán.'
+        : isFreeCancel
+          ? `Đơn hàng đã được hủy thành công. Hoàn tiền 100% (${refundAmount.toLocaleString('vi-VN')}đ).`
+          : `Đơn hàng đã bị hủy. Khách bị phạt mất cọc dịch vụ (${penaltyAmount.toLocaleString('vi-VN')}đ). Hoàn cọc giữ đồ & số dư (${refundAmount.toLocaleString('vi-VN')}đ). Lý do phạt: ${penaltyReason}`,
+      changedBy: userId ? new Types.ObjectId(userId) : null,
+    };
+
+    let savedBooking: any;
+    if (typeof this.bookingModel.findOneAndUpdate === 'function') {
+      savedBooking = await this.bookingModel.findOneAndUpdate(
+        {
+          _id: booking._id,
+          status: {
+            $nin: [...nonCancellableStatuses, BookingStatus.Cancelled],
+          },
+        },
+        {
+          $set: {
+            status: BookingStatus.Cancelled,
+            cancellation: cancellationData,
+          },
+          $inc: { revision: 1 },
+          $push: { statusTimeline: timelineEntry },
+        },
+        { returnDocument: 'after' },
+      );
+      if (!savedBooking) {
+        const latest = await this.bookingModel.findById(booking._id);
+        if (latest?.status === BookingStatus.Cancelled) {
+          return Array.isArray(rolesOrCancelledByUserId)
+            ? {
+                success: true,
+                booking: latest,
+                isFreeCancel,
+                refundAmount,
+                penaltyReason,
+              }
+            : latest;
+        }
+        throw new ConflictException(
+          'Trạng thái đơn hàng vừa thay đổi, không thể hủy.',
+        );
+      }
+    } else {
+      booking.status = BookingStatus.Cancelled;
+      booking.cancellation = cancellationData;
+      booking.statusTimeline.push(timelineEntry);
+      savedBooking = await booking.save();
+    }
+
+    // Hủy các BookingSchedule liên quan
+    await this.bookingScheduleModel.updateMany(
+      { bookingId: booking._id },
+      { status: BookingScheduleStatus.Cancelled },
+    );
+
+    // Giải phóng các Reservation trong kho để tránh khóa lịch vĩnh viễn
+    await this.inventoryReservationModel.updateMany(
+      { bookingId: booking._id },
+      { $set: { status: ReservationStatus.Cancelled } },
+    );
+
+    // Giải phóng slot leases liên quan
+    if (this.slotLeaseService) {
+      await this.slotLeaseService.releaseBookingLeases(
+        booking._id,
+        'CANCELLED',
+      );
+    } else {
+      try {
+        const leaseColl = this.bookingModel?.db?.collection(
+          'inventory_slot_leases',
+        );
+        if (leaseColl) {
+          await leaseColl.updateMany(
+            {
+              bookingId: booking._id,
+              status: { $in: ['TEMP', 'CONFIRMED'] },
+            },
+            {
+              $set: {
+                status: 'RELEASED',
+                releasedAt: now,
+                releaseReason: 'CANCELLED',
+              },
+            },
+          );
+        }
+      } catch (_) {}
+    }
+
+    // Cập nhật trạng thái ContractVersion V2 khi booking bị hủy
+    try {
+      const contractsColl = this.bookingModel?.db?.collection('digital_contracts');
+      const versionsColl = this.bookingModel?.db?.collection('contract_versions');
+      if (
+        contractsColl &&
+        typeof contractsColl.find === 'function' &&
+        versionsColl &&
+        typeof versionsColl.updateMany === 'function'
+      ) {
+        const contractDocs = await contractsColl
+          .find({ bookingId: booking._id, flowVersion: 2 })
+          .project({ _id: 1 })
+          .toArray();
+        const contractIds = contractDocs.map((c: any) => c._id);
+        if (contractIds.length > 0) {
+          await versionsColl.updateMany(
+            {
+              contractId: { $in: contractIds },
+              state: { $in: ['EFFECTIVE', 'ACCEPTED'] },
+            },
+            { $set: { state: 'TERMINATED', endedAt: now } },
+          );
+          await versionsColl.updateMany(
+            {
+              contractId: { $in: contractIds },
+              state: { $in: ['DRAFT', 'PENDING_PROVIDER', 'OFFERED'] },
+            },
+            { $set: { state: 'EXPIRED', endedAt: now } },
+          );
+        }
+      }
+    } catch (err) {
+      console.error('Failed to terminate contract versions on cancel:', err);
+    }
+
+    // Invalidate product busy cache cho các sản phẩm trong đơn
+    try {
+      const bItems = await this.bookingItemModel
+        .find({ bookingId: booking._id })
+        .select('productId')
+        .lean();
+      bItems.forEach((it) => {
+        if (it.productId) {
+          this.invalidateProductBusyCache(it.productId.toString());
+        }
+      });
+    } catch (_) {}
+
+    // Chuyển tiền phạt bồi thường cho Provider CHỈ SAU KHI booking đã hủy & nhả kho thành công
     if (!wasPendingPayment && penaltyAmount > 0) {
       const items = await this.bookingItemModel.find({
         bookingId: booking._id,
@@ -5430,29 +5614,6 @@ export class BookingsService implements OnApplicationBootstrap {
       }
     }
 
-    booking.status = BookingStatus.Cancelled;
-    booking.cancellation = {
-      cancelledBy: new Types.ObjectId(userId || undefined),
-      reason:
-        reason ||
-        (isProvider ? 'Nhà cung cấp chủ động hủy lịch' : 'Khách hàng hủy đơn'),
-      cancelledAt: now,
-      refundAmount,
-    };
-
-    booking.statusTimeline.push({
-      status: BookingStatus.Cancelled,
-      changedAt: now,
-      note: wasPendingPayment
-        ? 'Đơn hàng đã được hủy trước khi thanh toán.'
-        : isFreeCancel
-          ? `Đơn hàng đã được hủy thành công. Hoàn tiền 100% (${refundAmount.toLocaleString('vi-VN')}đ).`
-          : `Đơn hàng đã bị hủy. Khách bị phạt mất cọc dịch vụ (${penaltyAmount.toLocaleString('vi-VN')}đ). Hoàn cọc giữ đồ & số dư (${refundAmount.toLocaleString('vi-VN')}đ). Lý do phạt: ${penaltyReason}`,
-      changedBy: userId ? new Types.ObjectId(userId) : null,
-    });
-
-    const savedBooking = await booking.save();
-
     try {
       await this.notificationsService.createNotification(
         this.getCustomerIdStr(booking),
@@ -5464,60 +5625,6 @@ export class BookingsService implements OnApplicationBootstrap {
     } catch (e) {
       console.error('Failed to create cancelBooking notification:', e);
     }
-
-    // Hủy các BookingSchedule liên quan
-    await this.bookingScheduleModel.updateMany(
-      { bookingId: booking._id },
-      { status: BookingScheduleStatus.Cancelled },
-    );
-
-    // Giải phóng các Reservation trong kho để tránh khóa lịch vĩnh viễn
-    await this.inventoryReservationModel.updateMany(
-      { bookingId: booking._id },
-      { $set: { status: ReservationStatus.Cancelled } },
-    );
-
-    // Giải phóng slot leases liên quan
-    if (this.slotLeaseService) {
-      await this.slotLeaseService.releaseBookingLeases(
-        booking._id,
-        'CANCELLED',
-      );
-    } else {
-      try {
-        const leaseColl = this.bookingModel?.db?.collection(
-          'inventory_slot_leases',
-        );
-        if (leaseColl) {
-          await leaseColl.updateMany(
-            {
-              bookingId: booking._id,
-              status: { $in: ['TEMP', 'CONFIRMED'] },
-            },
-            {
-              $set: {
-                status: 'RELEASED',
-                releasedAt: now,
-                releaseReason: 'CANCELLED',
-              },
-            },
-          );
-        }
-      } catch (_) {}
-    }
-
-    // Invalidate product busy cache cho các sản phẩm trong đơn
-    try {
-      const bItems = await this.bookingItemModel
-        .find({ bookingId: booking._id })
-        .select('productId')
-        .lean();
-      bItems.forEach((it) => {
-        if (it.productId) {
-          this.invalidateProductBusyCache(it.productId.toString());
-        }
-      });
-    } catch (_) {}
 
     // Kích hoạt hoàn tiền cọc / hoàn tiền dịch vụ cho khách hàng
     if (refundAmount > 0) {

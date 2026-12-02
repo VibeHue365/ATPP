@@ -70,7 +70,10 @@ describe('V2PaymentFinalizationService unit tests', () => {
     mockEscrows = { updateOne: jest.fn() };
     mockNotifications = { updateOne: jest.fn() };
     mockContracts = { findById: jest.fn() };
-    mockVersions = { findById: jest.fn() };
+    mockVersions = {
+      findById: jest.fn(),
+      updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+    };
     mockConsents = { findOne: jest.fn() };
 
     mockPhotoHolds = {
@@ -987,5 +990,208 @@ describe('V2PaymentFinalizationService unit tests', () => {
 
     await expect(service3.processDue()).resolves.toBe(0);
     expect(mockRecoveries.find).not.toHaveBeenCalled();
+  });
+
+  it('transitions ContractVersion from ACCEPTED to EFFECTIVE with formedAt & effectiveAt and sends signed email after commit', async () => {
+    const paymentId = oid();
+    const bookingId = oid();
+    const providerId = oid();
+    const contractId = oid();
+    const contractVersionId = oid();
+    const customerId = oid();
+    const token = 'lease-effective-token';
+
+    const template = { templateId: 'v1', version: 1, text: 'Policy' };
+    const snapshot = {
+      bookingId: bookingId.toString(),
+      customerId: customerId.toString(),
+      providerId: providerId.toString(),
+      bookingType: 'AODAI_RENTAL',
+      bookingItemIds: [oid().toString()],
+      booking: { bookingCode: 'V2-EFF-001' },
+      customer: { name: 'Cus' },
+      provider: { name: 'Prov' },
+      providerItems: [{ name: 'Ao Dai' }],
+      pricing: { grandTotal: 100 },
+      policies: { late: 10 },
+      template: { version: 1 },
+    };
+    const bookingFingerprint = hashContract({
+      booking: snapshot.booking,
+      providerItems: snapshot.providerItems,
+      pricing: snapshot.pricing,
+    });
+    mockTemplates.getApproved.mockReturnValue(template);
+    mockSnapshots.build.mockResolvedValue(snapshot);
+    const contentHash = hashContract({ template, snapshot });
+
+    const binding: any = {
+      bindingVersion: 1,
+      flowVersion: 2,
+      bookingId,
+      amount: 100,
+      currency: 'VND',
+      purpose: 'FULL_PAYMENT',
+      bookingFingerprint,
+      versions: [
+        {
+          providerId,
+          contractId,
+          contractVersionId,
+          contentHash,
+          bookingFingerprint,
+        },
+      ],
+    };
+    const bindingKey = contractIntentKey(binding);
+
+    const mockEvidence = {
+      generateAndStorePdf: jest.fn().mockResolvedValue({ status: 'READY' }),
+    };
+    const mockSignedEmail = {
+      sendAfterPaymentFinalization: jest
+        .fn()
+        .mockResolvedValue({ status: 'SENT' }),
+    };
+
+    const serviceWithEmail = new V2PaymentFinalizationService(
+      enabled,
+      mockBookings,
+      mockItems,
+      mockSchedules,
+      mockReservations,
+      mockPayments,
+      mockRecoveries,
+      mockEscrows,
+      mockNotifications,
+      mockContracts,
+      mockVersions,
+      mockConsents,
+      mockPhotoHolds,
+      mockPromotions,
+      mockRecoveryService,
+      mockContractPolicy,
+      mockPreparation,
+      mockSnapshots,
+      mockTemplates,
+      mockLeases,
+      mockEvidence as any,
+      mockSignedEmail as any,
+    );
+
+    mockRecoveries.findOne.mockReturnValue({
+      session: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          paymentId,
+          bookingId,
+          bindingKey,
+          state: PaymentRecoveryState.Finalizing,
+          leaseToken: token,
+          leaseUntil: new Date(Date.now() + 60000),
+        }),
+      }),
+    });
+    mockPayments.findById.mockImplementation(() => ({
+      session: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          _id: paymentId,
+          bookingId,
+          status: PaymentStatus.Success,
+          contractBinding: binding,
+          contractIntentKey: bindingKey,
+        }),
+      }),
+      lean: jest.fn().mockResolvedValue({
+        _id: paymentId,
+        bookingId,
+        status: PaymentStatus.Success,
+        contractBinding: binding,
+        contractIntentKey: bindingKey,
+      }),
+    }));
+    mockPayments.find.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        session: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue([{ amount: 100 }]),
+        }),
+      }),
+    });
+    mockItems.find.mockReturnValue({
+      session: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue([{ _id: oid(), providerId }]),
+      }),
+    });
+    mockReservations.countDocuments.mockReturnValue({
+      session: jest.fn().mockResolvedValue(1),
+    });
+    mockBookings.findById.mockReturnValue({
+      session: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          _id: bookingId,
+          bookingCode: 'V2-EFF-001',
+          customerId,
+          contractFlowVersion: 2,
+          status: BookingStatus.PendingPayment,
+          paymentExpiryClaim: { phase: 'FINALIZING', paymentId },
+          bookingType: BookingType.AoDaiRental,
+          pricingSummary: { grandTotal: 100, depositTotal: 50 },
+        }),
+      }),
+    });
+    mockContractPolicy.getContext.mockResolvedValue({
+      rentalProviderIds: [providerId],
+    });
+    mockContracts.findById.mockReturnValue({
+      session: jest.fn().mockReturnValue({
+        lean: jest
+          .fn()
+          .mockResolvedValue({ currentVersionId: contractVersionId }),
+      }),
+    });
+    mockVersions.findById.mockReturnValue({
+      session: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          _id: contractVersionId,
+          contractId,
+          state: ContractVersionState.Accepted,
+          contentHash,
+          bookingFingerprint,
+        }),
+      }),
+    });
+    mockConsents.findOne.mockReturnValue({
+      session: jest.fn().mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          contractVersionId,
+          action: ContractConsentAction.Accept,
+          actorUserId: customerId,
+          contentHash,
+          bookingFingerprint,
+        }),
+      }),
+    });
+    mockBookings.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    mockEscrows.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    mockNotifications.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    mockRecoveries.updateOne.mockResolvedValue({ modifiedCount: 1 });
+
+    await serviceWithEmail.finalize(paymentId, token);
+
+    expect(mockVersions.updateOne).toHaveBeenCalledWith(
+      { _id: contractVersionId, state: ContractVersionState.Accepted },
+      {
+        $set: {
+          state: ContractVersionState.Effective,
+          formedAt: expect.any(Date),
+          effectiveAt: expect.any(Date),
+        },
+      },
+      { session: mockSession },
+    );
+    expect(mockSignedEmail.sendAfterPaymentFinalization).toHaveBeenCalledWith(
+      customerId,
+      contractId.toString(),
+      contractVersionId.toString(),
+    );
   });
 });

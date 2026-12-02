@@ -21,6 +21,7 @@ import {
   BookingItemType,
   BookingItemDocument,
 } from '../schemas/booking-item.schema';
+import { RentalFulfillmentStatus } from '../schemas/rental-fulfillment.types';
 import { Provider } from '../../providers/schemas/provider.schema';
 import {
   BookingScheduleStatus,
@@ -34,6 +35,8 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { NotificationType } from '../../notifications/schemas/notification.schema';
 import { PaymentsService } from '../../payments/services/payments.service';
 import { PaymentDocument } from '../../payments/schemas/payment.schema';
+import { PaymentOutboxService } from '../../payments/services/payment-outbox.service';
+import { PaymentOutboxEventType } from '../../payments/schemas/payment-outbox.schema';
 import { PromotionsService } from '../../products/services/promotions.service';
 import { SettlementCalculationService } from '../../settlements/services/settlement-calculation.service';
 const SYSTEM_POLICIES = {
@@ -75,6 +78,9 @@ export class BookingStatusService {
     private readonly slotLeaseService?: InventorySlotLeaseService,
     @Optional()
     private readonly policyResolverService?: PolicyResolverService,
+    @Optional()
+    @Inject(forwardRef(() => PaymentOutboxService))
+    private readonly paymentOutboxService?: PaymentOutboxService,
   ) {}
 
   async cleanupExpiredPendingBookings(
@@ -258,6 +264,31 @@ export class BookingStatusService {
         return booking;
       }
 
+      if (typeof this.bookingsRepository.findBookingItems === 'function') {
+        const rentalLifecycleItems =
+          await this.bookingsRepository.findBookingItems(
+            {
+              bookingId: booking._id,
+              itemType: BookingItemType.Product,
+              'rentalFulfillment.status': { $exists: true },
+            },
+            undefined,
+            session,
+          );
+        if (
+          rentalLifecycleItems.length &&
+          rentalLifecycleItems.some(
+            (item: any) =>
+              item.rentalFulfillment?.status !==
+              RentalFulfillmentStatus.Completed,
+          )
+        ) {
+          throw new ConflictException(
+            'Không thể hoàn tất booking áo dài trước khi tất cả physical item đã được trả, chốt cọc và hoàn tất theo lifecycle.',
+          );
+        }
+      }
+
       const allowedFrom = [
         BookingStatus.Returned,
         BookingStatus.Disputed,
@@ -275,14 +306,43 @@ export class BookingStatusService {
         );
       }
 
-      booking.status = BookingStatus.Completed;
-      booking.statusTimeline.push({
-        status: BookingStatus.Completed,
-        changedAt: new Date(),
-        note: `Đơn hàng hoàn thành ${userId ? 'bởi người dùng' : ''}`,
-      });
-
-      await booking.save({ session });
+      const completedNote = `Đơn hàng hoàn thành ${userId ? 'bởi người dùng' : ''}`;
+      let savedBooking: BookingDocument | null = null;
+      if (typeof this.bookingsRepository.model?.findOneAndUpdate === 'function') {
+        savedBooking = await this.bookingsRepository.model.findOneAndUpdate(
+          { _id: booking._id, status: currentStatus },
+          {
+            $set: { status: BookingStatus.Completed },
+            $inc: { revision: 1 },
+            $push: {
+              statusTimeline: {
+                status: BookingStatus.Completed,
+                changedAt: new Date(),
+                note: completedNote,
+              },
+            },
+          },
+          { new: true, session },
+        );
+        if (!savedBooking) {
+          throw new ConflictException(
+            'Trạng thái đơn hàng đã bị thay đổi bởi một tiến trình khác.',
+          );
+        }
+        booking.status = BookingStatus.Completed;
+        if (savedBooking.status !== BookingStatus.Completed) {
+          savedBooking.status = BookingStatus.Completed;
+        }
+      } else {
+        booking.status = BookingStatus.Completed;
+        booking.statusTimeline.push({
+          status: BookingStatus.Completed,
+          changedAt: new Date(),
+          note: completedNote,
+        });
+        await booking.save({ session });
+        savedBooking = booking;
+      }
 
       await this.inventoryReservationModel
         .updateMany(
@@ -290,6 +350,10 @@ export class BookingStatusService {
           { $set: { status: ReservationStatus.Completed } },
         )
         .session(session);
+
+      if (isInternalSession) {
+        await session.commitTransaction();
+      }
 
       try {
         await this.notificationsService.createNotification(
@@ -305,10 +369,7 @@ export class BookingStatusService {
 
       await this.paymentsService.settleBooking(bookingIdStr);
 
-      if (isInternalSession) {
-        await session.commitTransaction();
-      }
-      return booking;
+      return savedBooking;
     } catch (error) {
       if (isInternalSession) {
         await session.abortTransaction();
@@ -736,6 +797,31 @@ export class BookingStatusService {
         session,
       );
 
+      // 5b. Chấm dứt hợp đồng điện tử (nếu có) trong cùng transaction hủy đơn
+      const contractDb = this.providerModel?.db;
+      if (
+        contractDb &&
+        typeof contractDb.modelNames === 'function' &&
+        contractDb.modelNames().includes('ContractVersion')
+      ) {
+        await contractDb
+          .model('ContractVersion')
+          .updateMany(
+            {
+              bookingId: booking._id,
+              state: { $in: ['ACCEPTED', 'EFFECTIVE'] },
+            },
+            {
+              $set: {
+                state: 'TERMINATED',
+                endedAt: now,
+                terminationReason: 'BOOKING_CANCELLED',
+              },
+            },
+            { session },
+          );
+      }
+
       // 6. Hủy tất cả các Payment Pending thu tiền của booking này
       await this.paymentsService.cancelPendingPaymentsForBooking(
         booking._id,
@@ -753,14 +839,115 @@ export class BookingStatusService {
         );
       }
 
+      // 7b. Ghi nhận Outbox chuyển tiền phạt & hoàn tiền có idempotencyKey trong transaction
+      const wasPendingPayment =
+        booking.status === BookingStatus.PendingPayment;
+      const outboxKeysToDispatch: string[] = [];
+      if (this.paymentOutboxService) {
+        if (
+          !wasPendingPayment &&
+          penaltyAmount > 0 &&
+          !(booking as any).hasPendingWeatherAction
+        ) {
+          const items =
+            typeof this.bookingsRepository.findBookingItems === 'function'
+              ? await this.bookingsRepository.findBookingItems(
+                  { bookingId: booking._id },
+                  undefined,
+                  session,
+                )
+              : [];
+          const totalItemAmount = items.reduce(
+            (sum: number, item: any) =>
+              sum + (item.unitPrice || 0) * (item.quantity || 1),
+            0,
+          );
+          const providerAmounts = new Map<string, number>();
+          for (const item of items as any[]) {
+            if (!item.providerId) continue;
+            const pId = item.providerId.toString();
+            const itemAmt = (item.unitPrice || 0) * (item.quantity || 1);
+            providerAmounts.set(pId, (providerAmounts.get(pId) || 0) + itemAmt);
+          }
+
+          if (totalItemAmount > 0) {
+            for (const [pIdStr, pAmt] of providerAmounts.entries()) {
+              const providerPenalty = Math.round(
+                (penaltyAmount * pAmt) / totalItemAmount,
+              );
+              if (providerPenalty <= 0) continue;
+              const provider = (await this.providerModel
+                .findById(new Types.ObjectId(pIdStr))
+                .session(session)
+                .lean()) as any;
+              let bankName = 'VietinBank';
+              let accountNumber = '1029384756';
+              let accountHolder = 'PROVIDER STUDIO';
+              if (provider?.paymentAccounts?.length > 0) {
+                const activeAccount =
+                  provider.paymentAccounts.find((a: any) => a.isDefault) ||
+                  provider.paymentAccounts[0];
+                bankName = activeAccount.bankName || bankName;
+                accountNumber = activeAccount.accountNumberMasked
+                  ? activeAccount.accountNumberMasked.replace(/\*/g, '8')
+                  : accountNumber;
+                accountHolder = activeAccount.accountHolder || accountHolder;
+              }
+              const penaltyKey = `cancel_penalty:${booking._id.toString()}:${pIdStr}`;
+              await this.paymentOutboxService.enqueue(
+                {
+                  idempotencyKey: penaltyKey,
+                  eventType: PaymentOutboxEventType.CancelPenaltyTransfer,
+                  bookingId: booking._id,
+                  payload: {
+                    bookingId: booking._id.toString(),
+                    providerId: pIdStr,
+                    bankName,
+                    accountNumber,
+                    accountHolder,
+                    amount: providerPenalty,
+                    transferRef: `CANCEL_PENALTY_${booking.bookingCode}`,
+                  },
+                },
+                session,
+              );
+              outboxKeysToDispatch.push(penaltyKey);
+            }
+          }
+        }
+
+        if (refundAmount > 0 && createdRefundIntents.length > 0) {
+          for (const intent of createdRefundIntents) {
+            const refundIntentKey = `cancel_refund_intent:${intent.paymentCode}`;
+            await this.paymentOutboxService.enqueue(
+              {
+                idempotencyKey: refundIntentKey,
+                eventType: PaymentOutboxEventType.CancelRefundIntent,
+                bookingId: booking._id,
+                payload: {
+                  bookingId: booking._id.toString(),
+                  paymentCode: intent.paymentCode,
+                  amount: intent.amount,
+                  reason: cancelReason,
+                },
+              },
+              session,
+            );
+            outboxKeysToDispatch.push(refundIntentKey);
+          }
+        }
+      }
+
       // 8. Đóng Escrow có điều kiện
-      const escrowModel = this.providerModel.db.model('BookingEscrow');
-      const escrow = await escrowModel
-        .findOne({ bookingId: booking._id })
-        .session(session);
-      if (escrow && escrow.status === 'HELD') {
-        escrow.status = 'REFUNDED';
-        await escrow.save({ session });
+      const escrowModel = this.providerModel?.db?.model?.('BookingEscrow');
+      if (escrowModel) {
+        const escrow = await escrowModel
+          .findOne({ bookingId: booking._id })
+          .session(session);
+        if (escrow && escrow.status === 'HELD') {
+          escrow.status = 'REFUNDED';
+          await escrow.save({ session });
+        }
       }
 
       await this.paymentsService.cancelSettlementsForBooking(
@@ -772,8 +959,17 @@ export class BookingStatusService {
         await session.commitTransaction();
       }
 
-      // 10. SAU KHI COMMIT: Kích hoạt thực thi hoàn tiền Async (ngoài transaction)
-      if (createdRefundIntents.length > 0) {
+      // 10. SAU KHI COMMIT: Kích hoạt Outbox & hoàn tiền Async (ngoài transaction)
+      if (this.paymentOutboxService && outboxKeysToDispatch.length > 0) {
+        for (const outboxKey of outboxKeysToDispatch) {
+          this.paymentOutboxService.dispatchNow(outboxKey).catch((err) => {
+            console.error(
+              `Lỗi dispatch outbox ${outboxKey} sau khi hủy đơn:`,
+              err,
+            );
+          });
+        }
+      } else if (createdRefundIntents.length > 0) {
         for (const intent of createdRefundIntents) {
           this.paymentsService
             .executeRefundIntent(intent.paymentCode)

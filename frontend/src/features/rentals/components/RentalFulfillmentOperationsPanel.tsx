@@ -106,6 +106,7 @@ export const RentalFulfillmentOperationsPanel = ({ bookingId, item, viewerRole, 
   const [frontBlobUrl, setFrontBlobUrl] = useState<string | null>(null);
   const [backBlobUrl, setBackBlobUrl] = useState<string | null>(null);
   const [isLoadingBlob, setIsLoadingBlob] = useState(false);
+  const [isCleaningCompleting, setIsCleaningCompleting] = useState(false);
 
   const isOperator = viewerRole === 'provider' || viewerRole === 'admin';
   const status = fulfillment?.status ?? 'PENDING';
@@ -295,7 +296,6 @@ export const RentalFulfillmentOperationsPanel = ({ bookingId, item, viewerRole, 
     }
   };
   const isSettled = ['FULLY_RELEASED', 'PARTIALLY_DEDUCTED', 'FULLY_DEDUCTED'].includes(fulfillment.depositSettlementStatus || '');
-  const [isCleaningCompleting, setIsCleaningCompleting] = useState(false);
 
   const handleCleaningCompleted = async () => {
     const isConfirmed = window.confirm(

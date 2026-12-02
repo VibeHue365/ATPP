@@ -3,6 +3,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigModule } from '@nestjs/config';
 import { Payment, PaymentSchema } from './schemas/payment.schema';
 import {
+  CheckoutSession,
+  CheckoutSessionSchema,
+} from './schemas/checkout-session.schema';
+import {
   PaymentRecovery,
   PaymentRecoverySchema,
 } from './schemas/payment-recovery.schema';
@@ -59,9 +63,16 @@ import { ContractsModule } from '../contracts/contracts.module';
 import { PaymentExpiryClaimService } from './services/payment-expiry-claim.service';
 import { PaymentRecoveryService } from './services/payment-recovery.service';
 import { V2PaymentFinalizationService } from './services/v2-payment-finalization.service';
+import {
+  PaymentOutbox,
+  PaymentOutboxSchema,
+} from './schemas/payment-outbox.schema';
+import { PaymentOutboxService } from './services/payment-outbox.service';
 
 export const paymentModels = MongooseModule.forFeature([
   { name: Payment.name, schema: PaymentSchema },
+  { name: CheckoutSession.name, schema: CheckoutSessionSchema },
+  { name: PaymentOutbox.name, schema: PaymentOutboxSchema },
   { name: PaymentRecovery.name, schema: PaymentRecoverySchema },
   { name: PaymentWebhookEvent.name, schema: PaymentWebhookEventSchema },
   { name: RefundRequest.name, schema: RefundRequestSchema },
@@ -99,6 +110,7 @@ export const paymentModels = MongooseModule.forFeature([
     PaymentExpiryClaimService,
     PaymentRecoveryService,
     V2PaymentFinalizationService,
+    PaymentOutboxService,
   ],
   exports: [
     paymentModels,
@@ -115,6 +127,7 @@ export const paymentModels = MongooseModule.forFeature([
     PaymentExpiryClaimService,
     PaymentRecoveryService,
     V2PaymentFinalizationService,
+    PaymentOutboxService,
   ],
 })
 export class PaymentsModule {}

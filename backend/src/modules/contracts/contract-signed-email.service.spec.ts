@@ -139,4 +139,27 @@ describe('ContractSignedEmailService', () => {
       }),
     );
   });
+
+  it('sendAfterPaymentFinalization looks up customer email and sends official PDF', async () => {
+    const { service, consents, mail } = setup(
+      ContractEmailDeliveryStatus.Pending,
+    );
+    (consents as any).db = {
+      collection: jest.fn().mockReturnValue({
+        findOne: jest.fn().mockResolvedValue({
+          email: 'Customer@Example.com',
+          roles: ['CUSTOMER'],
+        }),
+      }),
+    };
+
+    const result = await service.sendAfterPaymentFinalization(
+      user.sub,
+      contractId,
+      versionId,
+    );
+
+    expect(result.status).toBe('SENT');
+    expect(mail.sendMail).toHaveBeenCalledTimes(1);
+  });
 });

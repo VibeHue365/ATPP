@@ -89,7 +89,12 @@ const escapeHtml = (value: unknown) =>
 const getRentalItemName = (item: any, index: number) =>
   item?.name || item?.productId?.name || `Áo dài #${index + 1}`;
 
-export function OrderDetailDrawer({
+export function OrderDetailDrawer(props: OrderDetailDrawerProps) {
+  if (!props.order) return null;
+  return <OrderDetailDrawerContent {...props} order={props.order} />;
+}
+
+function OrderDetailDrawerContent({
   order,
   orders,
   onClose,
@@ -101,7 +106,7 @@ export function OrderDetailDrawer({
   onOpenFulfillmentModal,
   toast,
   fetchOrders,
-}: OrderDetailDrawerProps) {
+}: OrderDetailDrawerProps & { order: Order }) {
   void onOpenFulfillmentModal;
   const [isMaximized, setIsMaximized] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'details' | 'schedule' | 'payment' | 'incidents'>('overview');
@@ -249,8 +254,6 @@ export function OrderDetailDrawer({
   // between customer and provider tabs, which used to flood this endpoint and
   // hide a successful fulfillment action behind a 429 response. Socket events
   // and explicit post-action refreshes already keep this drawer current.
-
-  if (!order) return null;
 
   const currentIndex = orders.findIndex((o) => o._id === order._id);
   const prevOrder = currentIndex > 0 ? orders[currentIndex - 1] : null;

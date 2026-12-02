@@ -456,38 +456,72 @@ export class BookingCreationService {
     userIdStr: string,
     dto: CreateBookingDto,
   ): Promise<BookingDocument> {
-    const session = await this.bookingsRepository.startSession();
-    session.startTransaction();
-
-    const customerId = new Types.ObjectId(userIdStr);
-    await this.assertCustomerNotRestricted(customerId);
-    const bookingCode = `B${Date.now().toString().slice(-8)}${Math.floor(10 + Math.random() * 90)}`;
-
-    let subTotal = 0;
-    const itemDetails: Array<Partial<BookingItem>> = [];
-    const providerIdsSet = new Set<string>();
-    const rentalProviderIdsSet = new Set<string>();
-    const reservationsCreated: InventoryReservationDocument[] = [];
-    let booking: BookingDocument | null = null;
-    const promotionId: Types.ObjectId | null = null;
+    if (!Array.isArray(dto?.items) || dto.items.length === 0) {
+      throw new BadRequestException('Đơn hàng phải có ít nhất 1 sản phẩm.');
+    }
+    if (dto.items.length > 20) {
+      throw new BadRequestException(
+        'Mỗi đơn hàng chỉ hỗ trợ tối đa 20 mục sản phẩm.',
+      );
+    }
 
     const todayStr = new Date().toISOString().split('T')[0];
     const rentalDateRanges = new Set<string>();
     for (const item of dto.items) {
+      if (item.quantity !== undefined) {
+        if (
+          typeof item.quantity !== 'number' ||
+          !Number.isInteger(item.quantity) ||
+          item.quantity < 1 ||
+          item.quantity > 10
+        ) {
+          throw new BadRequestException(
+            'Số lượng sản phẩm phải là số nguyên từ 1 đến 10.',
+          );
+        }
+      }
+      if (item.productId && !Types.ObjectId.isValid(item.productId)) {
+        throw new BadRequestException(
+          `Mã sản phẩm không hợp lệ: ${item.productId}`,
+        );
+      }
+      if (
+        item.photographyPackageId &&
+        !Types.ObjectId.isValid(item.photographyPackageId)
+      ) {
+        throw new BadRequestException(
+          `Mã gói chụp không hợp lệ: ${item.photographyPackageId}`,
+        );
+      }
       if (item.rentalFrom) {
-        const itemDateStr = new Date(item.rentalFrom)
-          .toISOString()
-          .split('T')[0];
+        const parsedFrom = new Date(item.rentalFrom);
+        if (Number.isNaN(parsedFrom.getTime())) {
+          throw new BadRequestException('Ngày nhận đồ không hợp lệ.');
+        }
+        const itemDateStr = parsedFrom.toISOString().split('T')[0];
         if (itemDateStr < todayStr) {
           throw new BadRequestException(
             'Ngày bắt đầu thuê áo dài không thể nằm trong quá khứ.',
           );
         }
       }
+      if (item.rentalTo) {
+        const parsedTo = new Date(item.rentalTo);
+        if (Number.isNaN(parsedTo.getTime())) {
+          throw new BadRequestException('Ngày trả đồ không hợp lệ.');
+        }
+        if (item.rentalFrom && parsedTo < new Date(item.rentalFrom)) {
+          throw new BadRequestException(
+            'Ngày trả đồ không thể nhỏ hơn ngày nhận đồ.',
+          );
+        }
+      }
       if (item.shootDate) {
-        const itemDateStr = new Date(item.shootDate)
-          .toISOString()
-          .split('T')[0];
+        const parsedShoot = new Date(item.shootDate);
+        if (Number.isNaN(parsedShoot.getTime())) {
+          throw new BadRequestException('Ngày chụp ảnh không hợp lệ.');
+        }
+        const itemDateStr = parsedShoot.toISOString().split('T')[0];
         if (itemDateStr < todayStr) {
           throw new BadRequestException(
             'Ngày đặt lịch chụp ảnh không thể nằm trong quá khứ.',
@@ -510,6 +544,22 @@ export class BookingCreationService {
         'Tất cả trang phục trong cùng một đơn thuê phải có cùng thời gian nhận và trả đồ. Vui lòng tạo đơn riêng cho từng đợt thuê để đảm bảo lịch trình và hợp đồng chính xác.',
       );
     }
+
+    const customerId = new Types.ObjectId(userIdStr);
+    await this.assertCustomerNotRestricted(customerId);
+
+    const session = await this.bookingsRepository.startSession();
+    session.startTransaction();
+
+    const bookingCode = `B${Date.now().toString().slice(-8)}${Math.floor(10 + Math.random() * 90)}`;
+
+    let subTotal = 0;
+    const itemDetails: Array<Partial<BookingItem>> = [];
+    const providerIdsSet = new Set<string>();
+    const rentalProviderIdsSet = new Set<string>();
+    const reservationsCreated: InventoryReservationDocument[] = [];
+    let booking: BookingDocument | null = null;
+    const promotionId: Types.ObjectId | null = null;
 
     try {
       for (const item of dto.items) {
@@ -1114,7 +1164,8 @@ export class BookingCreationService {
         }
       }
 
-      const travelFee = dto.travelFee || 0;
+      // Do not trust client-supplied travelFee/serviceFee; server sets fees from verified policies only.
+      const travelFee = 0;
       const comboDiscountTotal = itemDetails.reduce(
         (sum, item) => sum + (item.comboDiscountAmount || 0),
         0,
