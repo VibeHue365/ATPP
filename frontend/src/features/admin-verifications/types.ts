@@ -42,7 +42,10 @@ export interface AdminVerificationDocument {
 export interface AdminVerificationSummary {
   verificationId: string;
   status: AdminVerificationStatus;
+  verificationType?: string;
   requestedCapabilities: ProviderCapability[];
+  existingCapabilities?: ProviderCapability[];
+  requiredDocumentsCount?: number;
   businessProfile: {
     businessName?: string;
     ownerName?: string;
@@ -59,7 +62,21 @@ export interface AdminVerificationDetail extends AdminVerificationSummary {
     province?: string;
     description?: string;
   };
+  aodaiInfo?: {
+    shopName?: string | null;
+    rentalPolicy?: string | null;
+    depositPolicy?: string | null;
+    pickupAddress?: string | null;
+    sizeSupport?: string | null;
+  };
+  photographyInfo?: {
+    studioName?: string | null;
+    workingArea?: string | null;
+    photographyStyles?: string[];
+    portfolioUrls?: string[];
+  };
   verificationRevision?: number;
+  requiredDocuments?: ProviderDocumentType[];
   missingDocuments?: ProviderDocumentType[];
   review?: {
     decision?: string | null;
@@ -72,7 +89,14 @@ export interface AdminReviewDecisionPayload {
   reason?: string;
   note?: string;
   changeRequests?: Array<{
-    target: 'IDENTITY_CARD_FRONT' | 'IDENTITY_CARD_BACK' | 'BUSINESS_PROFILE' | 'PORTFOLIO' | 'OTHER';
+    target:
+      | 'IDENTITY_CARD_FRONT'
+      | 'IDENTITY_CARD_BACK'
+      | 'SHOP_PHOTO_PROOF'
+      | 'STUDIO_PORTFOLIO_PROOF'
+      | 'BUSINESS_PROFILE'
+      | 'PORTFOLIO'
+      | 'OTHER';
     action: 'REUPLOAD' | 'UPDATE_PROFILE' | 'PROVIDE_MORE_INFO';
     reasonCode: string;
     note?: string;

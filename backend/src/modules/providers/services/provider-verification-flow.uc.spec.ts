@@ -250,11 +250,15 @@ describe('UC-08 Upgrade Provider Account (HuyLDN)', () => {
     const { service, verificationModel } = createService({
       activeProvider: {
         _id: new Types.ObjectId(),
+        status: ProviderStatus.Active,
+        businessName: 'Cố Đô Áo Dài',
         capabilities: [ProviderCapability.AoDaiRental],
+        contact: { email: 'shop@example.com', phone: '0901234567' },
+        address: { addressLine: '12 Lê Lợi', city: 'Thừa Thiên Huế' },
       },
     });
 
-    await service.createVerification(
+    const result = await service.createVerification(
       { ...customer, roles: ['PROVIDER'] },
       { requestedCapabilities: [ProviderCapability.Photography] },
       meta,
@@ -263,7 +267,97 @@ describe('UC-08 Upgrade Provider Account (HuyLDN)', () => {
     expect(verificationModel.create.mock.calls[0][0]).toMatchObject({
       verificationType: VerificationType.AddCapability,
       requestedCapabilities: [ProviderCapability.Photography],
+      businessProfile: expect.objectContaining({
+        businessName: 'Cố Đô Áo Dài',
+        phone: '0901234567',
+        email: 'shop@example.com',
+      }),
     });
+    // Existing KYC is inherited: only STUDIO_PORTFOLIO_PROOF is required, not CCCD
+    expect(result.requiredDocuments).toEqual([
+      ProviderDocumentType.StudioPortfolioProof,
+    ]);
+  });
+
+  it('UT-08 UTCID09b blocks capability upgrade when provider is suspended', async () => {
+    const { service, verificationModel } = createService({
+      activeProvider: {
+        _id: new Types.ObjectId(),
+        status: ProviderStatus.Suspended,
+        capabilities: [ProviderCapability.AoDaiRental],
+      },
+    });
+
+    await expect(
+      service.createVerification(
+        { ...customer, roles: ['PROVIDER'] },
+        { requestedCapabilities: [ProviderCapability.Photography] },
+        meta,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(verificationModel.create).not.toHaveBeenCalled();
+  });
+
+  it('UT-08 UTCID09c allows submitting ADD_CAPABILITY with only capability proof (no CCCD re-upload)', async () => {
+    const upgradeDraft = verification({
+      verificationType: VerificationType.AddCapability,
+      requestedCapabilities: [ProviderCapability.Photography],
+      photographyInfo: {
+        studioName: 'Cố Đô Studio',
+        workingArea: 'TP. Huế',
+        photographyStyles: ['Cổ phục'],
+      },
+      documents: [uploadedDocument(ProviderDocumentType.StudioPortfolioProof)],
+    });
+    const { service, notificationModel } = createService({
+      current: upgradeDraft,
+    });
+
+    const result = await service.submitVerification(
+      { ...customer, roles: ['PROVIDER'] },
+      upgradeDraft._id.toString(),
+      meta,
+    );
+
+    expect(result.status).toBe(VerificationStatus.Submitted);
+    expect(notificationModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Yêu cầu mở rộng vai trò đã được gửi',
+      }),
+    );
+  });
+
+  it('UT-08 UTCID09d blocks patching requestedCapabilities to an already-owned capability on ADD_CAPABILITY', async () => {
+    const upgradeDraft = verification({
+      verificationType: VerificationType.AddCapability,
+      requestedCapabilities: [ProviderCapability.Photography],
+      documents: [
+        {
+          documentType: ProviderDocumentType.StudioPortfolioProof,
+          required: true,
+          versions: [],
+        },
+      ],
+    });
+    const { service } = createService({
+      current: upgradeDraft,
+      activeProvider: {
+        _id: new Types.ObjectId(),
+        status: ProviderStatus.Active,
+        capabilities: [ProviderCapability.AoDaiRental],
+      },
+    });
+
+    await expect(
+      service.updateVerification(
+        { ...customer, roles: ['PROVIDER'] },
+        upgradeDraft._id.toString(),
+        { requestedCapabilities: [ProviderCapability.AoDaiRental] },
+        meta,
+      ),
+    ).rejects.toThrow(
+      new BadRequestException('Bạn đã sở hữu vai trò dịch vụ này rồi.'),
+    );
   });
 
   it('UT-08 UTCID10 blocks a second active application of the same type', async () => {
@@ -450,7 +544,7 @@ describe('UC-09 Verify Provider (HuyLDN)', () => {
       status: VerificationStatus.UnderReview,
       verificationType: VerificationType.AddCapability,
     });
-    const { service, providerModel } = createService({
+    const { service, providerModel, notificationModel } = createService({
       current: upgrade,
       activeProvider: existing,
     });
@@ -462,6 +556,15 @@ describe('UC-09 Verify Provider (HuyLDN)', () => {
       ProviderCapability.AoDaiRental,
     ]);
     expect(existing.policies).toEqual({ rentalPolicy: '3 days' });
+    expect((existing as any).rentalSettings).toMatchObject({
+      useBusinessAddressForPickup: false,
+      pickupLocation: expect.objectContaining({ addressLine: '12 Le Loi' }),
+    });
+    expect(notificationModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Yêu cầu mở rộng vai trò đã được phê duyệt',
+      }),
+    );
     expect(providerModel.create).not.toHaveBeenCalled();
   });
 

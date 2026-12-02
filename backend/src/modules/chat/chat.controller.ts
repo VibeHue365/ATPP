@@ -70,6 +70,14 @@ export class ChatController {
     return this.chatService.getOrCreateRoom(user.sub, otherUserId, user.roles);
   }
 
+  @Post('support-room')
+  async getOrCreateSupportRoom(@CurrentUser() user: AuthUser) {
+    return this.chatService.getOrCreateSupportRoom(
+      user.sub,
+      user.roles,
+    );
+  }
+
   /**
    * Read-only supervision endpoint allowing the Studio Owner (or Admin) to view
    * the 1-1 chat history between a customer and the assigned staff photographer for a booking.

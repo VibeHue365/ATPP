@@ -482,6 +482,18 @@ describe('Provider Ao Dai catalog use cases (DaiBLL)', () => {
       expect(reservationModel.deleteMany).not.toHaveBeenCalled();
       expect(inventoryItemModel.deleteMany).not.toHaveBeenCalled();
     });
+
+    it('does not wait for slow media cleanup', async () => {
+      const { service, publicMedia } = createService();
+      publicMedia.deleteByUrl.mockImplementation(() => new Promise(() => {}));
+
+      await expect(
+        service.deleteProduct(userId, productId.toString()),
+      ).resolves.toEqual({
+        message: 'Product deleted successfully',
+      });
+      expect(publicMedia.deleteByUrl).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('UC-19 Set Costume Deposit', () => {

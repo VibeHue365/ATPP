@@ -25,6 +25,10 @@ import {
   AdminNotificationRecipientsQueryDto,
   AdminSendNotificationDto,
 } from './dto/admin-send-notification.dto';
+import {
+  DerivedNotificationReadStateDto,
+  MarkAllNotificationsReadDto,
+} from './dto/notification-read-state.dto';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
@@ -118,10 +122,27 @@ export class NotificationsController {
     return this.notificationsService.markAsRead(id, user.sub);
   }
 
+  @Get('read-state')
+  async getDerivedReadState(@CurrentUser() user: AuthUser) {
+    return this.notificationsService.getDerivedReadState(user.sub);
+  }
+
+  @Post('read-state')
+  async markDerivedAsRead(
+    @Body() dto: DerivedNotificationReadStateDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.notificationsService.markDerivedAsRead(user.sub, dto.ids);
+  }
+
   @Post('read-all')
   async markAllAsRead(
     @CurrentUser() user: AuthUser,
+    @Body() dto?: MarkAllNotificationsReadDto,
   ): Promise<{ modifiedCount: number }> {
-    return this.notificationsService.markAllAsRead(user.sub);
+    return this.notificationsService.markAllAsRead(
+      user.sub,
+      dto?.derivedIds ?? [],
+    );
   }
 }

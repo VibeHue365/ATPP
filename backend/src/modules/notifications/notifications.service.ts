@@ -179,7 +179,9 @@ export class NotificationsService {
       }
 
       if (audienceFilters.length === 0) {
-        throw new BadRequestException('Vui lòng chọn ít nhất một nhóm người nhận');
+        throw new BadRequestException(
+          'Vui lòng chọn ít nhất một nhóm người nhận',
+        );
       }
 
       recipientFilter.$or = audienceFilters;
@@ -561,7 +563,35 @@ export class NotificationsService {
       .exec();
   }
 
-  async markAllAsRead(userId: string): Promise<{ modifiedCount: number }> {
+  async getDerivedReadState(userId: string): Promise<{ ids: string[] }> {
+    const user = await this.userModel
+      .findById(new Types.ObjectId(userId))
+      .select('derivedNotificationReadIds')
+      .lean()
+      .exec();
+    return { ids: user?.derivedNotificationReadIds ?? [] };
+  }
+
+  async markDerivedAsRead(
+    userId: string,
+    ids: string[],
+  ): Promise<{ ids: string[] }> {
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length > 0) {
+      await this.userModel
+        .updateOne(
+          { _id: new Types.ObjectId(userId) },
+          { $addToSet: { derivedNotificationReadIds: { $each: uniqueIds } } },
+        )
+        .exec();
+    }
+    return { ids: uniqueIds };
+  }
+
+  async markAllAsRead(
+    userId: string,
+    derivedIds: string[] = [],
+  ): Promise<{ modifiedCount: number }> {
     const result = await this.notificationModel
       .updateMany(
         {
@@ -576,6 +606,7 @@ export class NotificationsService {
         },
       )
       .exec();
+    await this.markDerivedAsRead(userId, derivedIds);
     return { modifiedCount: result.modifiedCount };
   }
 

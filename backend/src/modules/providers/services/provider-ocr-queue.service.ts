@@ -39,7 +39,7 @@ export class ProviderOcrQueueService implements OnModuleInit, OnModuleDestroy {
           job.data,
           job.attemptsMade + 1 < (job.opts.attempts ?? 1),
         ),
-      { connection, concurrency: this.number('OCR_WORKER_CONCURRENCY', 1) },
+      { connection, concurrency: this.number('OCR_WORKER_CONCURRENCY', 2) },
     );
     this.worker.on('failed', (job, error) =>
       this.logger.error(

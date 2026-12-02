@@ -422,6 +422,7 @@
   height: 100vh;
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .admin-refactor-header {
@@ -676,6 +677,11 @@
 }
 
 .admin-refactor-content {
+  container-name: admin-content;
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 32px;
 }
 
@@ -763,6 +769,17 @@
     padding-right: 16px;
     padding-left: 16px;
   }
+
+  .admin-refactor-profile--header .admin-profile-info,
+  .admin-refactor-header__divider,
+  .admin-search-kbd {
+    display: none;
+  }
+
+  .admin-global-search {
+    flex: 1;
+    width: auto;
+  }
 }
 
 @media (max-width: 640px) {
@@ -808,7 +825,18 @@
 
   .admin-refactor-header {
     min-height: 62px;
+    height: auto;
+    gap: 8px;
     padding: 0 16px;
+  }
+
+  .admin-header-toggle-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .admin-global-search {
+    padding: 7px 10px;
   }
 
   .admin-refactor-header h1 {

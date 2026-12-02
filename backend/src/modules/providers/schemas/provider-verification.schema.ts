@@ -175,6 +175,8 @@ export interface ProviderVerificationDocumentItem {
 export enum ProviderChangeRequestTarget {
   IdentityCardFront = 'IDENTITY_CARD_FRONT',
   IdentityCardBack = 'IDENTITY_CARD_BACK',
+  ShopPhotoProof = 'SHOP_PHOTO_PROOF',
+  StudioPortfolioProof = 'STUDIO_PORTFOLIO_PROOF',
   BusinessProfile = 'BUSINESS_PROFILE',
   Portfolio = 'PORTFOLIO',
   Other = 'OTHER',

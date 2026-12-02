@@ -1,3 +1,4 @@
+import asyncio
 import os
 import subprocess
 import tempfile
@@ -12,6 +13,53 @@ EXTENSIONS = {
     "image/jpeg": ".jpg",
     "image/png": ".png",
 }
+
+MAX_CONCURRENCY = max(1, int(os.getenv("OCR_MAX_CONCURRENCY", "2")))
+_ocr_semaphore = asyncio.Semaphore(MAX_CONCURRENCY)
+
+
+def _run_tesseract_sync(content: bytes, suffix: str) -> dict[str, object]:
+    with tempfile.TemporaryDirectory(prefix="vibehue-ocr-") as temp_dir:
+        input_path = Path(temp_dir) / f"input{suffix}"
+        output_base = Path(temp_dir) / "output"
+        output_tsv = Path(temp_dir) / "output.tsv"
+        input_path.write_bytes(content)
+
+        command = [
+            "tesseract",
+            str(input_path),
+            str(output_base),
+            "-l",
+            os.getenv("TESSERACT_LANG", "vie+eng"),
+            "--oem",
+            os.getenv("TESSERACT_OEM", "1"),
+            "--psm",
+            os.getenv("TESSERACT_PSM", "6"),
+            "tsv",
+        ]
+
+        # Restrict OpenMP threads per process to avoid thread contention under concurrent jobs
+        env = os.environ.copy()
+        env.setdefault("OMP_THREAD_LIMIT", "1")
+
+        try:
+            subprocess.run(
+                command,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=int(os.getenv("OCR_TIMEOUT_SECONDS", "30")),
+                env=env,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise HTTPException(status_code=504, detail="OCR timed out") from exc
+        except subprocess.CalledProcessError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=exc.stderr.strip() or "OCR processing failed",
+            ) from exc
+
+        return parse_tesseract_tsv(output_tsv.read_text(encoding="utf-8"))
 
 
 @app.get("/health")
@@ -32,40 +80,9 @@ async def run_ocr(file: UploadFile = File(...)) -> dict[str, object]:
         raise HTTPException(status_code=400, detail="File is empty")
 
     suffix = EXTENSIONS[file.content_type]
-    with tempfile.TemporaryDirectory(prefix="vibehue-ocr-") as temp_dir:
-        input_path = Path(temp_dir) / f"input{suffix}"
-        output_base = Path(temp_dir) / "output"
-        output_tsv = Path(temp_dir) / "output.tsv"
-        input_path.write_bytes(content)
-
-        command = [
-            "tesseract",
-            str(input_path),
-            str(output_base),
-            "-l",
-            os.getenv("TESSERACT_LANG", "vie+eng"),
-            "--psm",
-            os.getenv("TESSERACT_PSM", "6"),
-            "tsv",
-        ]
-
-        try:
-            subprocess.run(
-                command,
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=int(os.getenv("OCR_TIMEOUT_SECONDS", "30")),
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise HTTPException(status_code=504, detail="OCR timed out") from exc
-        except subprocess.CalledProcessError as exc:
-            raise HTTPException(
-                status_code=500,
-                detail=exc.stderr.strip() or "OCR processing failed",
-            ) from exc
-
-        return parse_tesseract_tsv(output_tsv.read_text(encoding="utf-8"))
+    # Run blocking Tesseract subprocess in worker thread so FastAPI event loop & /health stay responsive
+    async with _ocr_semaphore:
+        return await asyncio.to_thread(_run_tesseract_sync, content, suffix)
 
 
 def parse_tesseract_tsv(tsv: str) -> dict[str, object]:
@@ -126,6 +143,7 @@ def parse_tesseract_tsv(tsv: str) -> dict[str, object]:
     for words in line_groups.values():
         if not words:
             continue
+        words.sort(key=lambda w: w["left"])
         line_text = " ".join(w["text"] for w in words)
         min_left = min(w["left"] for w in words)
         min_top = min(w["top"] for w in words)
@@ -138,6 +156,9 @@ def parse_tesseract_tsv(tsv: str) -> dict[str, object]:
             "bbox": [min_left, min_top, max_right - min_left, max_bottom - min_top],
         })
 
+    # Ensure deterministic top-to-bottom reading order
+    formatted_lines.sort(key=lambda item: (item["bbox"][1], item["bbox"][0]))
+
     if valid_confidences:
         avg_conf = sum(valid_confidences) / len(valid_confidences)
     elif all_words:
@@ -146,7 +167,7 @@ def parse_tesseract_tsv(tsv: str) -> dict[str, object]:
     else:
         avg_conf = 0.0
 
-    multiline_text = "\n".join(l["text"] for l in formatted_lines) if formatted_lines else " ".join(all_words)
+    multiline_text = "\n".join(str(l["text"]) for l in formatted_lines) if formatted_lines else " ".join(all_words)
     return {
         "text": multiline_text,
         "confidence": round(avg_conf, 2),

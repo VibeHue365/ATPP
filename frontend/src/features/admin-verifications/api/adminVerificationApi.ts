@@ -58,6 +58,7 @@ export const adminVerificationApi = {
     search?: string;
     capability?: string;
     province?: string;
+    verificationType?: string;
     page?: number;
     limit?: number;
   }): Promise<AdminVerificationListResult> {
@@ -66,6 +67,7 @@ export const adminVerificationApi = {
     if (params?.search) query.set('search', params.search);
     if (params?.capability) query.set('capability', params.capability);
     if (params?.province) query.set('province', params.province);
+    if (params?.verificationType) query.set('verificationType', params.verificationType);
     if (params?.page) query.set('page', String(params.page));
     if (params?.limit) query.set('limit', String(params.limit));
 
@@ -117,7 +119,9 @@ export const adminVerificationApi = {
     );
   },
 
-  runOcr(verificationId: string, documentType: ProviderDocumentType): Promise<void> {
-    return httpClient.post<void>(`/provider-verifications/${verificationId}/documents/${documentType}/ocr`);
+  runOcr(verificationId: string, documentType: ProviderDocumentType): Promise<Record<string, unknown>> {
+    return httpClient.post<Record<string, unknown>>(
+      `/provider-verifications/${verificationId}/documents/${documentType}/ocr`,
+    );
   },
 };

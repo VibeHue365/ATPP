@@ -40,6 +40,17 @@ export class ProviderOcrOutboxService implements OnModuleInit {
     return this.enabled();
   }
 
+  /** Immediately trigger outbox dispatch after commit instead of waiting for the 10s cron tick. */
+  triggerDispatch(): void {
+    if (!this.enabled()) return;
+    setImmediate(() => {
+      void this.dispatchPending().catch((error: unknown) => {
+        const msg = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`Immediate OCR outbox dispatch failed: ${msg}`);
+      });
+    });
+  }
+
   async createRequest(
     verificationId: Types.ObjectId,
     documentType: ProviderDocumentType,

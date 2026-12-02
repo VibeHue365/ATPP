@@ -43,6 +43,7 @@ export class AdminProviderVerificationsController {
     @Query('search') search?: string,
     @Query('capability') capability?: string,
     @Query('province') province?: string,
+    @Query('verificationType') verificationType?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
@@ -51,6 +52,7 @@ export class AdminProviderVerificationsController {
       search,
       capability,
       province,
+      verificationType,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });

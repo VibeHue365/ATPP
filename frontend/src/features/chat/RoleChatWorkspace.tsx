@@ -20,7 +20,7 @@ import { chatService, type AvailableChatPartner } from '../../services/chatServi
 import type { ChatMessage, ChatPartner, ChatRoom } from '../../types/chat.types';
 import './roleChatWorkspace.css';
 
-export type RoleChatMode = 'customer' | 'provider' | 'staff';
+export type RoleChatMode = 'customer' | 'provider' | 'staff' | 'admin';
 
 export interface RoleChatWorkspaceProps {
   mode: RoleChatMode;
@@ -42,6 +42,7 @@ interface ModeCopy {
   subtitle: string;
   searchPlaceholder: string;
   newButtonLabel: string | null;
+  supportButtonLabel?: string | null;
   modalTitle: string;
   modalEmptyText: string;
   emptyInboxText: string;
@@ -58,6 +59,7 @@ const MODE_CONFIG: Record<RoleChatMode, ModeCopy> = {
     subtitle: 'Trao đổi với Studio, Tiệm Áo Dài & Thợ chụp',
     searchPlaceholder: 'Tìm tên Studio, Thợ chụp hoặc mã đơn...',
     newButtonLabel: 'Nhắn Studio',
+    supportButtonLabel: 'Hỗ trợ TàGo',
     modalTitle: 'Chọn Studio / Tiệm Áo Dài',
     modalEmptyText: 'Bạn đã tạo hội thoại với tất cả đối tác đang hoạt động.',
     emptyInboxText:
@@ -68,8 +70,11 @@ const MODE_CONFIG: Record<RoleChatMode, ModeCopy> = {
     composerPlaceholder: 'Nhập tin nhắn gửi Studio hoặc Thợ chụp...',
     filterTabs: [
       { id: 'ALL', label: 'Tất cả' },
-      { id: 'STUDIOS', label: 'Studio / Tiệm Áo Dài' },
+      { id: 'AODAI', label: 'Tiệm Áo Dài' },
+      { id: 'PHOTOGRAPHY', label: 'Studio chụp ảnh' },
+      { id: 'BOTH', label: 'Kết hợp' },
       { id: 'STAFF', label: 'Thợ chụp phụ trách' },
+      { id: 'SUPPORT', label: 'Hỗ trợ' },
     ],
     quickReplies: [
       'Cho mình hỏi lịch chụp & size Áo Dài còn trống ạ',
@@ -82,6 +87,7 @@ const MODE_CONFIG: Record<RoleChatMode, ModeCopy> = {
     subtitle: 'Chăm sóc khách hàng & điều phối đội ngũ Thợ chụp',
     searchPlaceholder: 'Tìm tên khách hàng, Thợ chụp hoặc mã đơn...',
     newButtonLabel: 'Nhắn Thợ chụp',
+    supportButtonLabel: 'Hỗ trợ TàGo',
     modalTitle: 'Chọn Thợ chụp trong Studio',
     modalEmptyText: 'Toàn bộ Thợ chụp có tài khoản đã có kênh chat với bạn.',
     emptyInboxText:
@@ -94,6 +100,7 @@ const MODE_CONFIG: Record<RoleChatMode, ModeCopy> = {
       { id: 'ALL', label: 'Tất cả' },
       { id: 'CUSTOMERS', label: 'Khách hàng' },
       { id: 'STAFF', label: 'Đội ngũ Thợ chụp' },
+      { id: 'SUPPORT', label: 'Hỗ trợ' },
     ],
     quickReplies: [
       'Studio đã tiếp nhận và xác nhận lịch hẹn của bạn!',
@@ -123,6 +130,30 @@ const MODE_CONFIG: Record<RoleChatMode, ModeCopy> = {
       'Mình đã có mặt tại điểm chụp rồi ạ',
       'Mình đang di chuyển tới điểm hẹn, khoảng 10 phút nữa tới',
       'Đã hoàn thành buổi chụp hôm nay!',
+    ],
+  },
+  admin: {
+    title: 'Hộp thư hỗ trợ',
+    subtitle: 'Trao đổi trực tiếp với khách hàng, Studio & Thợ chụp',
+    searchPlaceholder: 'Tìm người dùng hoặc nội dung tin nhắn...',
+    newButtonLabel: 'Nhắn người dùng',
+    modalTitle: 'Chọn người dùng cần hỗ trợ',
+    modalEmptyText: 'Tất cả người dùng phù hợp đã có kênh chat với bạn.',
+    emptyInboxText: 'Chưa có cuộc trò chuyện hỗ trợ nào.',
+    emptyActiveTitle: 'Chọn một hội thoại để hỗ trợ',
+    emptyActiveSubtitle:
+      'Admin có thể trao đổi trực tiếp với khách hàng, Studio và Thợ chụp.',
+    composerPlaceholder: 'Nhập nội dung hỗ trợ...',
+    filterTabs: [
+      { id: 'ALL', label: 'Tất cả' },
+      { id: 'CUSTOMERS', label: 'Khách hàng' },
+      { id: 'PROVIDERS', label: 'Studio' },
+      { id: 'STAFF', label: 'Thợ chụp' },
+    ],
+    quickReplies: [
+      'TàGo đã tiếp nhận yêu cầu hỗ trợ của bạn.',
+      'Bạn vui lòng cung cấp thêm mã đơn để TàGo kiểm tra.',
+      'Cảm ơn bạn, TàGo sẽ phản hồi ngay khi có kết quả.',
     ],
   },
 };
@@ -204,6 +235,58 @@ const resolveParticipantMeta = (
   };
 };
 
+export const roomMatchesChatFilter = (
+  room: ChatRoom,
+  mode: RoleChatMode,
+  activeFilter: string,
+): boolean => {
+  if (activeFilter === 'ALL') return true;
+
+  const meta = resolveParticipantMeta(room.otherParticipant, mode);
+  if (activeFilter === 'SUPPORT') {
+    return room.roomCategory === 'SUPPORT' || meta.tone === 'admin';
+  }
+  if (mode === 'customer') {
+    const capabilities = (room.otherParticipant?.providerCapabilities || []).map(
+      (capability) => String(capability).toUpperCase(),
+    );
+    const hasAoDai = capabilities.includes('AODAI_RENTAL');
+    const hasPhotography = capabilities.includes('PHOTOGRAPHY');
+    if (activeFilter === 'AODAI') {
+      return meta.tone === 'provider' && hasAoDai && !hasPhotography;
+    }
+    if (activeFilter === 'PHOTOGRAPHY') {
+      return meta.tone === 'provider' && hasPhotography && !hasAoDai;
+    }
+    if (activeFilter === 'BOTH') {
+      return meta.tone === 'provider' && hasAoDai && hasPhotography;
+    }
+    if (activeFilter === 'STAFF') {
+      return room.roomCategory === 'CUSTOMER_TO_STAFF' || meta.tone === 'staff';
+    }
+  } else if (mode === 'provider') {
+    if (activeFilter === 'STAFF') {
+      return room.roomCategory === 'OWNER_TO_STAFF' || meta.tone === 'staff';
+    }
+    if (activeFilter === 'CUSTOMERS') {
+      return room.roomCategory === 'CUSTOMER_TO_PROVIDER' || meta.tone === 'customer';
+    }
+  } else if (mode === 'staff') {
+    if (activeFilter === 'OWNER') {
+      return room.roomCategory === 'STAFF_TO_OWNER' || meta.tone === 'provider';
+    }
+    if (activeFilter === 'CUSTOMERS') {
+      return room.roomCategory === 'STAFF_TO_CUSTOMER' || meta.tone === 'customer';
+    }
+  } else if (mode === 'admin') {
+    if (activeFilter === 'CUSTOMERS') return meta.tone === 'customer';
+    if (activeFilter === 'PROVIDERS') return meta.tone === 'provider';
+    if (activeFilter === 'STAFF') return meta.tone === 'staff';
+  }
+
+  return true;
+};
+
 const formatRelativeTime = (iso?: string | null): string => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -273,6 +356,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   const [potentialPartners, setPotentialPartners] = useState<AvailableChatPartner[]>([]);
   const [loadingPartners, setLoadingPartners] = useState(false);
   const [openingStudioChat, setOpeningStudioChat] = useState(false);
+  const [openingSupportChat, setOpeningSupportChat] = useState(false);
 
   const messagesRequestIdRef = useRef(0);
   const activeRoomRef = useRef<ChatRoom | null>(null);
@@ -438,31 +522,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   const filteredRooms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return rooms.filter((room) => {
-      if (activeFilter !== 'ALL') {
-        const meta = resolveParticipantMeta(room.otherParticipant, mode);
-        if (mode === 'customer') {
-          if (activeFilter === 'STUDIOS' && room.roomCategory !== 'CUSTOMER_TO_PROVIDER' && meta.tone !== 'provider') {
-            return false;
-          }
-          if (activeFilter === 'STAFF' && room.roomCategory !== 'CUSTOMER_TO_STAFF' && meta.tone !== 'staff') {
-            return false;
-          }
-        } else if (mode === 'provider') {
-          if (activeFilter === 'STAFF' && room.roomCategory !== 'OWNER_TO_STAFF' && meta.tone !== 'staff') {
-            return false;
-          }
-          if (activeFilter === 'CUSTOMERS' && room.roomCategory === 'OWNER_TO_STAFF') {
-            return false;
-          }
-        } else if (mode === 'staff') {
-          if (activeFilter === 'OWNER' && room.roomCategory !== 'STAFF_TO_OWNER' && meta.tone !== 'provider') {
-            return false;
-          }
-          if (activeFilter === 'CUSTOMERS' && room.roomCategory === 'STAFF_TO_OWNER') {
-            return false;
-          }
-        }
-      }
+      if (!roomMatchesChatFilter(room, mode, activeFilter)) return false;
 
       if (!q) return true;
       const haystack = [
@@ -588,6 +648,19 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
     }
   };
 
+  const handleOpenSupportChat = async () => {
+    try {
+      setOpeningSupportChat(true);
+      const room = await chatService.getOrCreateSupportRoom();
+      setActiveRoom(room);
+      await fetchRooms(room.id, true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể mở kênh hỗ trợ TàGo');
+    } finally {
+      setOpeningSupportChat(false);
+    }
+  };
+
   const activePartnerMeta = activeRoom
     ? resolveParticipantMeta(activeRoom.otherParticipant, mode)
     : null;
@@ -609,16 +682,29 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
               <h2 className="rcw-sidebar-title">{copy.title}</h2>
               <p className="rcw-sidebar-subtitle">{copy.subtitle}</p>
             </div>
-            {copy.newButtonLabel && (
-              <button
-                type="button"
-                className="rcw-new-btn"
-                onClick={handleOpenNewChatModal}
-              >
-                <Plus size={14} />
-                <span>{copy.newButtonLabel}</span>
-              </button>
-            )}
+            <div className="rcw-header-actions">
+              {copy.supportButtonLabel && (
+                <button
+                  type="button"
+                  className="rcw-new-btn rcw-support-btn"
+                  onClick={handleOpenSupportChat}
+                  disabled={openingSupportChat}
+                >
+                  <MessageSquare size={14} />
+                  <span>{copy.supportButtonLabel}</span>
+                </button>
+              )}
+              {copy.newButtonLabel && (
+                <button
+                  type="button"
+                  className="rcw-new-btn"
+                  onClick={handleOpenNewChatModal}
+                >
+                  <Plus size={14} />
+                  <span>{copy.newButtonLabel}</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="rcw-search-wrap">

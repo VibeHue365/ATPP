@@ -70,6 +70,7 @@ type AdminTab =
   | 'contract-policies'
   | 'users-roles'
   | 'notifications'
+  | 'messages'
   | 'ai-analytics';
 
 type TabDefinition = {
@@ -114,6 +115,7 @@ const FULL_BLEED_TABS = new Set<AdminTab>([
   'disputes',
   'reported-reviews',
   'users-roles',
+  'messages',
 ]);
 
 const OverviewPanel = lazy(() => import('../../features/admin-dashboard/components/OverviewPanel'));
@@ -137,6 +139,7 @@ const PolicyManagement = lazy(() => import('./components/PolicyManagement').then
 const AdminContractPolicyReviewPanel = lazy(() => import('../../features/admin-contract-policy/components/AdminContractPolicyReviewPanel').then((module) => ({ default: module.AdminContractPolicyReviewPanel })));
 const AccessControl = lazy(() => import('./components/AccessControl').then((module) => ({ default: module.AccessControl })));
 const NotificationsPage = lazy(() => import('../notifications/NotificationsPage'));
+const ChatPage = lazy(() => import('../chat/ChatPage'));
 const AiAnalyticsPanel = lazy(() => import('../../features/admin-dashboard/components/AiAnalyticsPanel').then(m => ({ default: m.AiAnalyticsPanel })));
 
 export const navGroups: NavGroupDef[] = [
@@ -226,6 +229,7 @@ export const navGroups: NavGroupDef[] = [
       { id: 'contract-policies', label: 'Duyệt chính sách thuê', title: 'Phê duyệt chính sách hợp đồng Shop', icon: FileCheck2 },
       { id: 'disputes', label: 'Giải quyết tranh chấp', title: 'Giải quyết tranh chấp sự cố', icon: MessageSquare },
       { id: 'reported-reviews', label: 'Báo cáo đánh giá (Spam)', title: 'Báo cáo vi phạm & Spam Đánh giá', icon: AlertOctagon },
+      { id: 'messages', label: 'Tin nhắn hỗ trợ', title: 'Hộp thư hỗ trợ người dùng', icon: MessageSquare },
     ],
   },
   {
@@ -352,6 +356,7 @@ function TabPanel({
     case 'users-roles': return <AccessControl />;
     case 'ai-analytics': return <AiAnalyticsPanel />;
     case 'notifications': return <NotificationsPage hideBreadcrumb variant="admin" />;
+    case 'messages': return <ChatPage embedded mode="admin" />;
   }
 }
 
@@ -626,6 +631,7 @@ export default function AdminDashboard() {
               />
             ) : (
               <div
+                className="admin-header-overview-range"
                 style={{
                   width: "36px",
                   height: "36px",
