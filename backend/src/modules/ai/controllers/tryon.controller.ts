@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
+  HttpStatus,
   Post,
   Res,
   StreamableFile,
@@ -22,6 +24,7 @@ import { TryonService } from '../services/tryon.service';
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_CATEGORIES = new Set(['one-pieces', 'tops', 'bottoms']);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const DAY_WINDOW_SECONDS = 86_400;
 
 @Controller('ai')
 @UseGuards(JwtAuthGuard)
@@ -30,6 +33,28 @@ export class TryonController {
     private readonly tryonService: TryonService,
     private readonly rateLimitService: RateLimitService,
   ) {}
+
+  private async enforceQuota(
+    key: string,
+    limit: number,
+    windowSeconds: number,
+    exceededMessage: string,
+  ): Promise<void> {
+    if (limit <= 0) {
+      return;
+    }
+    try {
+      await this.rateLimitService.assertRateLimit(key, limit, windowSeconds);
+    } catch (error) {
+      if (
+        error instanceof HttpException &&
+        error.getStatus() === HttpStatus.TOO_MANY_REQUESTS
+      ) {
+        throw new HttpException(exceededMessage, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      throw error;
+    }
+  }
 
   @Get('tryon-2d/health')
   async checkHealth() {
@@ -59,7 +84,7 @@ export class TryonController {
     @Body() body: { category?: string; num_timesteps?: string },
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    await this.rateLimitService.assertRateLimit(`ai_tryon_${user.sub}`, 10, 60);
+    this.tryonService.assertEnabled();
 
     const personFile = files?.person_image?.[0];
     const clothFile = files?.cloth_image?.[0];
@@ -70,6 +95,29 @@ export class TryonController {
     if (!ALLOWED_IMAGE_MIMES.has(personFile.mimetype) || !ALLOWED_IMAGE_MIMES.has(clothFile.mimetype)) {
       throw new BadRequestException('Chỉ hỗ trợ ảnh định dạng JPG, PNG hoặc WEBP.');
     }
+
+    const { perMinuteUserLimit, dailyUserLimit, dailyGlobalLimit } =
+      this.tryonService.getQuotaLimits();
+    const dateKey = this.tryonService.getVietnamDateKey();
+
+    await this.enforceQuota(
+      `ai_tryon_${user.sub}`,
+      perMinuteUserLimit,
+      60,
+      `Bạn thao tác quá nhanh (tối đa ${perMinuteUserLimit} lượt/phút). Vui lòng thử lại sau 1 phút.`,
+    );
+    await this.enforceQuota(
+      `ai_tryon_day_${dateKey}_${user.sub}`,
+      dailyUserLimit,
+      DAY_WINDOW_SECONDS,
+      `Bạn đã sử dụng hết hạn mức thử đồ AI hôm nay (tối đa ${dailyUserLimit} lượt/ngày). Vui lòng quay lại vào ngày mai.`,
+    );
+    await this.enforceQuota(
+      `ai_tryon_global_${dateKey}`,
+      dailyGlobalLimit,
+      DAY_WINDOW_SECONDS,
+      'Hệ thống thử đồ AI đã đạt giới hạn lượt xử lý trong ngày để bảo vệ tài nguyên GPU. Vui lòng quay lại vào ngày mai.',
+    );
 
     const category = ALLOWED_CATEGORIES.has(body?.category ?? '')
       ? (body.category as string)
