@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -28,10 +28,25 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen]);
 
+  // Close on a backdrop click only when the press also started on the backdrop. A drag that starts
+  // inside the dialog (selecting text, resizing a textarea) and ends outside fires "click" on the
+  // backdrop too, which used to close the modal mid-typing.
+  const pressStartedOnBackdropRef = useRef(false);
+
   if (!isOpen) return null;
 
   return (
-    <div className="vh-modal-backdrop" onClick={onClose}>
+    <div
+      className="vh-modal-backdrop"
+      onMouseDown={(e) => {
+        pressStartedOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = pressStartedOnBackdropRef.current;
+        pressStartedOnBackdropRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) onClose();
+      }}
+    >
       <div 
         className="vh-modal-content-wrapper" 
         style={{ maxWidth }} 
