@@ -33,7 +33,7 @@ export const SpecialOffersSection: React.FC<SpecialOffersSectionProps> = ({
   };
 
   return (
-    <div className="lume-offers-section">
+    <div className="lume-offers-section" id="profile-special-offers">
       <div className="lume-offers-header">
         <h3 className="lume-offers-title">Ưu đãi dành riêng cho bạn</h3>
         {onViewAll && (

@@ -3,11 +3,11 @@ import { Camera, User } from 'lucide-react';
 import { useAuth } from '../../../auth/hooks/useAuth';
 import { useToast } from '../../../../components/feedback/Toast';
 import { API_BASE_URL } from '../../../../config/env';
-import type { QuickStatsData, ProfileTab } from '../../types/profile.types';
+import type { QuickStatsData, ProfileNavigateTab } from '../../types/profile.types';
 
 interface ProfileUserCardHeaderProps {
   stats: QuickStatsData;
-  onNavigateTab: (tabKey: ProfileTab) => void;
+  onNavigateTab: ProfileNavigateTab;
 }
 
 export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
@@ -184,21 +184,21 @@ export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
         <button
           type="button"
           className="lume-personal-subnav-btn"
-          onClick={() => onNavigateTab('schedule')}
+          onClick={() => onNavigateTab('schedule', 'PHOTOSHOOT')}
         >
           Lịch sử đặt chụp
         </button>
         <button
           type="button"
           className="lume-personal-subnav-btn"
-          onClick={() => onNavigateTab('schedule')}
+          onClick={() => onNavigateTab('schedule', undefined, { scheduleStatus: 'completed' })}
         >
           Đánh giá của tôi
         </button>
         <button
           type="button"
           className="lume-personal-subnav-btn"
-          onClick={() => onNavigateTab('overview')}
+          onClick={() => onNavigateTab('overview', undefined, { scrollTo: 'offers' })}
         >
           Ưu đãi của tôi
         </button>

@@ -6,12 +6,12 @@ import { RecentActivitiesCard } from '../personal/RecentActivitiesCard';
 import { MembershipTierCard } from '../personal/MembershipTierCard';
 import { SavedAddressesCard } from '../personal/SavedAddressesCard';
 import { NotificationPreferencesCard } from '../personal/NotificationPreferencesCard';
-import type { QuickStatsData, ProfileTab } from '../../types/profile.types';
+import type { QuickStatsData, ProfileNavigateTab } from '../../types/profile.types';
 
 interface ProfilePersonalInfoTabProps {
   stats?: QuickStatsData;
   bookings?: any[];
-  onNavigateTab?: (tabKey: ProfileTab) => void;
+  onNavigateTab?: ProfileNavigateTab;
 }
 
 export const ProfilePersonalInfoTab: React.FC<ProfilePersonalInfoTabProps> = ({
