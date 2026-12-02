@@ -370,6 +370,61 @@ describe('UC-49 Online Payment (HoangLVM)', () => {
     expect(res.needsManualReview).toBe(false);
     expect(res.reviewReason).toBeNull();
   });
+
+  it('rejects multi-booking createPaymentLink when any booking is missing, currency mismatches, or V2 contract is included', async () => {
+    const id1 = new Types.ObjectId();
+    const id2 = new Types.ObjectId();
+
+    // Missing booking (only 1 of 2 returned)
+    const missingFixture = createService({
+      booking: {
+        _id: id1,
+        bookingCode: 'BK-1',
+        customerId,
+        status: BookingStatus.PendingPayment,
+        pricingSummary: { amountDueNow: 100000, grandTotal: 100000, currency: 'VND' },
+      },
+    });
+    await expect(
+      missingFixture.service.createPaymentLink(
+        id1.toString(),
+        PaymentPurpose.FullPayment,
+        customerId.toString(),
+        [id1.toString(), id2.toString()],
+      ),
+    ).rejects.toThrow(NotFoundException);
+
+    // Multi-booking with V2 contract booking rejected cleanly instead of silently bypassing V2 guard
+    const v2Fixture = createService();
+    (v2Fixture.bookingModel.find as jest.Mock).mockResolvedValueOnce([
+      {
+        _id: id1,
+        bookingCode: 'BK-V2-1',
+        bookingType: BookingType.AoDaiRental,
+        contractFlowVersion: 2,
+        customerId,
+        status: BookingStatus.PendingPayment,
+        pricingSummary: { amountDueNow: 100000, grandTotal: 100000, currency: 'VND' },
+      },
+      {
+        _id: id2,
+        bookingCode: 'BK-LEG-2',
+        bookingType: BookingType.AoDaiRental,
+        contractFlowVersion: null,
+        customerId,
+        status: BookingStatus.PendingPayment,
+        pricingSummary: { amountDueNow: 100000, grandTotal: 100000, currency: 'VND' },
+      },
+    ]);
+    await expect(
+      v2Fixture.service.createPaymentLink(
+        id1.toString(),
+        PaymentPurpose.FullPayment,
+        customerId.toString(),
+        [id1.toString(), id2.toString()],
+      ),
+    ).rejects.toThrow('MULTI_BOOKING_V2_CHECKOUT_REQUIRES_SEPARATE_PAYMENT');
+  });
 });
 
 describe('UC-48 View Transaction (HoangLVM)', () => {

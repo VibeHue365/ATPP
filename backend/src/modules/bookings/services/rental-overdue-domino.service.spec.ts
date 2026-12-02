@@ -22,8 +22,8 @@ describe('RentalOverdueDominoService return settlement', () => {
     const bookingItemModel = {
       find: jest.fn(() =>
         query([
-          { rentalFulfillment: { status: 'RETURNED' } },
-          { rentalFulfillment: { status: 'RETURNED' } },
+          { rentalFulfillment: { status: 'COMPLETED' } },
+          { rentalFulfillment: { status: 'COMPLETED' } },
         ]),
       ),
     };

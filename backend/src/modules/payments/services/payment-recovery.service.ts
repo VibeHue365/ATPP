@@ -217,6 +217,7 @@ export class PaymentRecoveryService {
         $match: {
           status: PaymentStatus.Success,
           'contractBinding.flowVersion': 2,
+          isCheckoutAnchor: { $ne: true },
         },
       },
       {

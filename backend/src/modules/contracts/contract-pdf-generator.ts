@@ -14,6 +14,22 @@ import {
   formatShortDateVn,
 } from './contract-consistency-validator';
 
+export interface ContractPdfAmendment {
+  amendmentNumber: number;
+  requestedAt: Date | string;
+  approvedAt: Date | string;
+  requestedBy: string;
+  approvedBy: string;
+  oldScheduleLabel: string;
+  newScheduleLabel: string;
+  reason?: string | null;
+  providerNote?: string | null;
+  priceDelta?: number;
+  depositDelta?: number;
+  status: string;
+  contentHash: string;
+}
+
 export interface ContractPdfInput {
   contractCode: string;
   versionNumber: number;
@@ -28,6 +44,7 @@ export interface ContractPdfInput {
     customerUserId?: string | null;
     providerAcceptanceRegulation?: string | null;
   } | null;
+  amendments?: ContractPdfAmendment[];
 }
 
 /** Legacy diacritics sanitizer kept for backward compatibility */
@@ -1588,6 +1605,81 @@ export class ContractPdfGenerator {
     );
 
     layout.currentY -= auditBoxHeight + 8;
+
+    // =========================================================================
+    // 8. CONTRACT AMENDMENTS (APPENDED ADDENDA — ORIGINAL CONTRACT PRESERVED)
+    // =========================================================================
+    if (input.amendments && input.amendments.length > 0) {
+      layout.ensureSpace(45);
+      layout.drawSectionHeader('VI. PHỤ LỤC ĐIỀU CHỈNH HỢP ĐỒNG (ADDENDA)');
+      for (const amendment of input.amendments) {
+        const cardH = 84;
+        layout.ensureSpace(cardH + 10);
+        const cardY = layout.currentY - cardH;
+        layout.currentPage.drawRectangle({
+          x: layout.margin,
+          y: cardY,
+          width: layout.contentWidth,
+          height: cardH,
+          color: COLOR_BG_BOX,
+          borderColor: COLOR_BORDER,
+          borderWidth: 0.6,
+        });
+
+        layout.currentPage.drawText(
+          `Phụ lục #${amendment.amendmentNumber} — Trạng thái: ${amendment.status}`,
+          {
+            x: layout.margin + 8,
+            y: cardY + cardH - 14,
+            size: 8,
+            font: boldFont,
+            color: COLOR_PRIMARY,
+          },
+        );
+        layout.currentPage.drawText(
+          `Lịch cũ: ${amendment.oldScheduleLabel}  →  Lịch mới: ${amendment.newScheduleLabel}`,
+          {
+            x: layout.margin + 8,
+            y: cardY + cardH - 27,
+            size: 7.5,
+            font: regularFont,
+            color: COLOR_TEXT_MAIN,
+          },
+        );
+        layout.currentPage.drawText(
+          `Người yêu cầu: ${amendment.requestedBy} (${formatDate(amendment.requestedAt)})  |  Người duyệt: ${amendment.approvedBy} (${formatDate(amendment.approvedAt)})`,
+          {
+            x: layout.margin + 8,
+            y: cardY + cardH - 40,
+            size: 7,
+            font: regularFont,
+            color: COLOR_TEXT_MUTED,
+          },
+        );
+        layout.currentPage.drawText(
+          `Chênh lệch giá: ${formatVnd(amendment.priceDelta || 0)}  |  Chênh lệch cọc: ${formatVnd(amendment.depositDelta || 0)}${amendment.reason ? `  |  Lý do: ${String(amendment.reason).slice(0, 60)}` : ''}`,
+          {
+            x: layout.margin + 8,
+            y: cardY + cardH - 53,
+            size: 7,
+            font: regularFont,
+            color: COLOR_TEXT_MUTED,
+          },
+        );
+        layout.currentPage.drawText(
+          `• Amendment Hash: ${amendment.contentHash}`,
+          {
+            x: layout.margin + 8,
+            y: cardY + cardH - 66,
+            size: 6.8,
+            font: regularFont,
+            color: COLOR_TEXT_MUTED,
+          },
+        );
+
+        layout.currentY = cardY - 8;
+      }
+    }
 
     // Finalize running footers and page numbering on all pages
     layout.finalizeFooters();

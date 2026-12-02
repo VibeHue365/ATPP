@@ -71,23 +71,38 @@ export class PaymentsController {
     @Body() dto: CreatePaymentLinkDto,
   ) {
     const rawIds = (
-      dto.bookingIds && dto.bookingIds.length > 0
-        ? dto.bookingIds
-        : dto.bookingId
-          ? [dto.bookingId]
-          : []
+      dto.allocations && dto.allocations.length > 0
+        ? dto.allocations.map((a) => a.bookingId)
+        : dto.bookingIds && dto.bookingIds.length > 0
+          ? dto.bookingIds
+          : dto.bookingId
+            ? [dto.bookingId]
+            : []
     ).filter(Boolean);
 
     if (rawIds.length === 0) {
       throw new BadRequestException('Vui lòng cung cấp ít nhất một bookingId.');
     }
 
-    return this.paymentsService.createPaymentLink(
-      rawIds[0],
-      dto.purpose,
-      user.sub,
-      rawIds,
-    );
+    const resolvedPurpose = dto.purpose ?? dto.allocations?.[0]?.purpose;
+    if (!resolvedPurpose) {
+      throw new BadRequestException('Vui lòng cung cấp mục đích thanh toán.');
+    }
+
+    return dto.allocations && dto.allocations.length > 0
+      ? this.paymentsService.createPaymentLink(
+          rawIds[0],
+          resolvedPurpose,
+          user.sub,
+          rawIds,
+          dto.allocations,
+        )
+      : this.paymentsService.createPaymentLink(
+          rawIds[0],
+          resolvedPurpose,
+          user.sub,
+          rawIds,
+        );
   }
 
   @Get(':code/status')
@@ -151,7 +166,18 @@ export class PaymentsController {
 
     const matchedPayment =
       await this.paymentsRepository.findByOrderCode(orderCode);
-    const isV2 = matchedPayment?.contractBinding?.flowVersion === 2;
+    const isCheckoutSession = Boolean(matchedPayment?.checkoutSessionId);
+    const sessionMeta =
+      isCheckoutSession &&
+      typeof this.paymentsService?.isCheckoutSessionV2 === 'function'
+        ? await this.paymentsService.isCheckoutSessionV2(
+            matchedPayment?.checkoutSessionId,
+          )
+        : { isV2: false, currency: 'VND' };
+    const isV2 =
+      matchedPayment?.contractBinding?.flowVersion === 2 || sessionMeta.isV2;
+    const expectedV2Currency =
+      matchedPayment?.contractBinding?.currency ?? sessionMeta.currency;
 
     const checksumKey = this.configService.get<string>(
       'PAYOS_CHECKSUM_KEY',
@@ -163,7 +189,7 @@ export class PaymentsController {
       if (
         !matchedPayment ||
         webhookData.amount !== matchedPayment.amount ||
-        webhookData.currency !== matchedPayment.contractBinding?.currency ||
+        webhookData.currency !== expectedV2Currency ||
         webhookData.orderCode !== matchedPayment.payos?.orderCode ||
         !['PAID', 'FAILED', 'EXPIRED', 'CANCELLED'].includes(status)
       )
@@ -220,7 +246,7 @@ export class PaymentsController {
             'Số tiền webhook không khớp giao dịch.',
           );
         }
-        if (isV2)
+        if (isV2 || isCheckoutSession)
           await this.paymentsService.confirmPayment(payment.paymentCode, {
             source: 'WEBHOOK',
             orderCode,

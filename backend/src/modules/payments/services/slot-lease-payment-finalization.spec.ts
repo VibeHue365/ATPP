@@ -244,6 +244,7 @@ describe('Slot Lease Payment Finalization Unit Tests (V2 & Legacy)', () => {
             }),
           }),
         }),
+        updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
       };
       mockConsents = {
         findOne: jest.fn().mockReturnValue({

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../common/decorators/current-user.decorator';
 import { MailService } from '../auth/services/mail.service';
 import { ContractEvidenceService } from './contract-evidence.service';
@@ -152,6 +152,32 @@ export class ContractSignedEmailService {
       );
       return { status: 'FAILED', recipient, sentAt: null };
     }
+  }
+
+  async sendAfterPaymentFinalization(
+    customerId: string | Types.ObjectId,
+    contractId: string,
+    versionId: string,
+  ): Promise<ContractEmailDeliveryResult> {
+    const customerIdStr = customerId.toString();
+    const userDoc = (await this.consents.db
+      ?.collection('users')
+      .findOne(
+        { _id: contractObjectId(customerIdStr) },
+        { projection: { email: 1, roles: 1 } },
+      )) as { email?: string; roles?: string[] } | null;
+    const email = userDoc?.email?.trim().toLowerCase() || '';
+    if (!email) {
+      return { status: 'FAILED', recipient: '', sentAt: null };
+    }
+    const systemUser: AuthUser = {
+      sub: customerIdStr,
+      email,
+      roles: Array.isArray(userDoc?.roles) ? userDoc.roles : ['CUSTOMER'],
+      permissions: [],
+      sessionId: 'system-payment-finalization',
+    };
+    return this.sendAfterAcceptance(systemUser, contractId, versionId);
   }
 
   private async readBuffer(stream: Readable): Promise<Buffer> {

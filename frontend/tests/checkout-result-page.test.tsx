@@ -289,4 +289,56 @@ describe('P0: CheckoutResultPage Terminal States & Anti-Stuck Verification', () 
       );
     }
   });
+
+  it('11. Multi-booking CheckoutSession renders per-booking allocation status & isolates REVIEW_REQUIRED without clearing cart', async () => {
+    localStorage.setItem(
+      'vh_pending_checkout_PAYCS_MULTI01',
+      JSON.stringify({ cartItemIds: ['item_v2', 'item_legacy'] }),
+    );
+    vi.mocked(httpClient.get).mockResolvedValueOnce({
+      paymentCode: 'PAYCS_MULTI01',
+      paymentStatus: 'SUCCESS',
+      bookingStatus: 'PENDING_PAYMENT',
+      confirmed: false,
+      needsManualReview: true,
+      checkoutSessionId: 'CS_MULTI01',
+      checkoutSessionStatus: 'PARTIAL_REVIEW',
+      allocations: [
+        {
+          bookingId: 'b1',
+          bookingCode: 'BK_V2_SHOP1',
+          bookingStatus: 'CONFIRMED',
+          purpose: 'FULL_PAYMENT',
+          amount: 450000,
+          status: 'FINALIZED',
+          confirmed: true,
+          needsManualReview: false,
+        },
+        {
+          bookingId: 'b2',
+          bookingCode: 'BK_LEGACY_SHOP2',
+          bookingStatus: 'PENDING_PAYMENT',
+          purpose: 'DEPOSIT_PAYMENT',
+          amount: 300000,
+          status: 'REVIEW_REQUIRED',
+          confirmed: false,
+          needsManualReview: true,
+        },
+      ],
+    });
+
+    renderWithCode('PAYCS_MULTI01');
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText('Chi tiết phân bổ 2 đơn hàng')).toBeTruthy();
+    expect(screen.getByText('BK_V2_SHOP1')).toBeTruthy();
+    expect(screen.getByText('BK_LEGACY_SHOP2')).toBeTruthy();
+    expect(screen.getByText('Đã xác nhận')).toBeTruthy();
+    expect(screen.getByText('Chờ đối soát')).toBeTruthy();
+    expect(screen.getByText('Giao dịch đang được xác thực')).toBeTruthy();
+    expect(mockRemoveFromCart).not.toHaveBeenCalled();
+  });
 });

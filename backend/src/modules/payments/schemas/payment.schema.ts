@@ -60,6 +60,12 @@ export class Payment {
   @Prop({ type: [{ type: Types.ObjectId, ref: 'Booking' }], default: [] })
   relatedBookingIds?: Types.ObjectId[];
 
+  @Prop({ type: Types.ObjectId, ref: 'CheckoutSession', default: null, index: true })
+  checkoutSessionId?: Types.ObjectId | null;
+
+  @Prop({ type: Boolean, default: false })
+  isCheckoutAnchor?: boolean;
+
   @Prop({
     required: true,
     unique: true,

@@ -117,6 +117,12 @@ export const ComboModal: React.FC<ComboModalProps> = ({
   packageSearch,
   setPackageSearch,
 }) => {
+  const toast = useToast();
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<any | null>(null);
+  const [selectedVibe, setSelectedVibe] = useState('Tự động phân tích');
+  const [hasAppliedAi, setHasAppliedAi] = useState(false);
+
   // ESC key to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -179,12 +185,6 @@ export const ComboModal: React.FC<ComboModalProps> = ({
       : Number(cDiscount) || 0;
 
   const QUICK_DISCOUNTS = [10, 15, 20, 25, 30, 40, 50];
-
-  const toast = useToast();
-  const [isAiGenerating, setIsAiGenerating] = useState(false);
-  const [aiSuggestion, setAiSuggestion] = useState<any | null>(null);
-  const [selectedVibe, setSelectedVibe] = useState('Tự động phân tích');
-  const [hasAppliedAi, setHasAppliedAi] = useState(false);
 
   const VIBE_OPTIONS = [
     'Tự động phân tích',

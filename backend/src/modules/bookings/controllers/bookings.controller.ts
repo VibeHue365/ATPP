@@ -13,6 +13,8 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { plainToInstance } from 'class-transformer';
+import { validate, ValidationError } from 'class-validator';
 import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -72,24 +74,50 @@ export class BookingsController {
     return { url: upload.url };
   }
 
+  private collectValidationMessages(errors: ValidationError[]): string[] {
+    const messages: string[] = [];
+    for (const err of errors) {
+      if (err.constraints) {
+        messages.push(...Object.values(err.constraints));
+      }
+      if (err.children && err.children.length > 0) {
+        messages.push(...this.collectValidationMessages(err.children));
+      }
+    }
+    return messages;
+  }
+
   /** POST /bookings hoặc POST /api/bookings — Tạo booking tổng hợp hoặc booking đơn lẻ */
   @Post()
   async create(
     @CurrentUser() user: AuthUser,
-    @Body() body: CreateBookingDto | CreateProductBookingDto,
+    @Body() body: Record<string, unknown>,
   ): Promise<BookingDocument> {
-    if ('items' in body && Array.isArray(body.items)) {
-      if (body.bookingType !== BookingType.AoDaiRental) {
+    if (body && 'items' in body && Array.isArray(body.items)) {
+      const dto = plainToInstance(CreateBookingDto, body);
+      const errors = await validate(dto, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      });
+      if (errors.length > 0) {
+        throw new BadRequestException(this.collectValidationMessages(errors));
+      }
+      if (dto.bookingType !== BookingType.AoDaiRental) {
         throw new BadRequestException(
           'Photography và combo phải được tạo qua API giữ lịch chuyên dụng.',
         );
       }
-      return this.bookingsService.createBooking(user.sub, body);
+      return this.bookingsService.createBooking(user.sub, dto);
     } else {
-      return this.bookingsService.createProductBooking(
-        user.sub,
-        body as CreateProductBookingDto,
-      );
+      const dto = plainToInstance(CreateProductBookingDto, body || {});
+      const errors = await validate(dto, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      });
+      if (errors.length > 0) {
+        throw new BadRequestException(this.collectValidationMessages(errors));
+      }
+      return this.bookingsService.createProductBooking(user.sub, dto);
     }
   }
 

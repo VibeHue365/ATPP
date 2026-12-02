@@ -21,6 +21,7 @@ export class PaymentsRepository {
       bookingId,
       status: PaymentStatus.Pending,
       purpose: { $ne: PaymentPurpose.DepositRefund },
+      isCheckoutAnchor: { $ne: true },
     });
   }
 
@@ -48,6 +49,7 @@ export class PaymentsRepository {
       .find({
         bookingId: { $in: bookingIds },
         status: { $in: [PaymentStatus.Success, PaymentStatus.Processing] },
+        isCheckoutAnchor: { $ne: true },
       })
       .sort({ createdAt: -1 })
       .populate('bookingId')
@@ -111,7 +113,11 @@ export class PaymentsRepository {
 
   async completedRefundedAmount(bookingId: Types.ObjectId): Promise<number> {
     const payments = await this.paymentModel
-      .find({ bookingId, status: PaymentStatus.Success })
+      .find({
+        bookingId,
+        status: PaymentStatus.Success,
+        isCheckoutAnchor: { $ne: true },
+      })
       .lean()
       .exec();
     return payments.reduce(
@@ -162,6 +168,7 @@ export class PaymentsRepository {
                   $and: [
                     { $eq: ['$status', PaymentStatus.Success] },
                     { $ne: ['$purpose', PaymentPurpose.DepositRefund] },
+                    { $ne: ['$isCheckoutAnchor', true] },
                   ],
                 },
                 '$amount',

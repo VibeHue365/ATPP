@@ -176,7 +176,12 @@ describe('Finance, review and Admin direct use-case contracts', () => {
     };
     const controller = new AdminStatsController(service as any, {} as any);
     await controller.getProviders(admin, 1, 10);
-    expect(service.getAllProviders).toHaveBeenCalledWith(1, 10, undefined);
+    expect(service.getAllProviders).toHaveBeenCalledWith(
+      1,
+      10,
+      undefined,
+      undefined,
+    );
   });
 
   it('UC-70 exposes photographer totals in the platform dashboard', async () => {
