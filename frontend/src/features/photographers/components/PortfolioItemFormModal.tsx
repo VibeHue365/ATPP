@@ -45,8 +45,14 @@ export const PortfolioItemFormModal: React.FC<PortfolioItemFormModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  // Fill the form once when the modal opens. The parent re-renders while the modal is open (orders
+  // refetch on window focus, notification polling) and passes a new initialValues object each time;
+  // re-filling on that wiped the title, images and description being edited.
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (isOpen) {
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (justOpened) {
       if (initialValues) {
         setTitle(initialValues.title || '');
         setDescription(initialValues.description || '');

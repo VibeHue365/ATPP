@@ -48,6 +48,7 @@ const ProfileTabLoader: React.FC = () => (
 
 import type {
   ProfileTab,
+  ProfileNavigateTab,
   QuickStatsData,
   UpcomingScheduleItem,
   RecentOrderItem,
@@ -194,6 +195,25 @@ export const ProfilePage: React.FC = () => {
     return 'RENTAL';
   }, []);
 
+  // Section to scroll to after a tab switch (e.g. "Ưu đãi của tôi" -> offers on the overview tab).
+  const [pendingScrollTarget, setPendingScrollTarget] = useState<'offers' | null>(null);
+  useEffect(() => {
+    if (!pendingScrollTarget) return;
+    const elementId = pendingScrollTarget === 'offers' ? 'profile-special-offers' : '';
+    let attempts = 0;
+    // The target tab may still be loading, so retry for a short while.
+    const timer = window.setInterval(() => {
+      const el = document.getElementById(elementId);
+      attempts += 1;
+      if (el || attempts > 30) {
+        window.clearInterval(timer);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setPendingScrollTarget(null);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [pendingScrollTarget, activeTab]);
+
   const clearBookingIdParam = React.useCallback(() => {
     if (!searchParams.has('bookingId')) return;
     const next = new URLSearchParams(searchParams);
@@ -201,15 +221,20 @@ export const ProfilePage: React.FC = () => {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const handleSelectTab = (tab: ProfileTab, category?: 'RENTAL' | 'PHOTOSHOOT' | 'COMBO') => {
+  const handleSelectTab: ProfileNavigateTab = (tab, category, options) => {
     setActiveTab(tab);
     setViewingRentalBooking(null);
     setActiveDetailBooking(null);
     handledBookingParamRef.current = null;
+    setPendingScrollTarget(options?.scrollTo ?? null);
     if (tab === 'schedule') {
       const nextCategory = category || scheduleCategory || 'RENTAL';
       setScheduleCategory(nextCategory);
-      setSearchParams({ tab: 'schedule', category: nextCategory.toLowerCase() });
+      setSearchParams({
+        tab: 'schedule',
+        category: nextCategory.toLowerCase(),
+        ...(options?.scheduleStatus ? { status: options.scheduleStatus } : {}),
+      });
     } else if (tab === 'overview') {
       setSearchParams({});
     } else {
@@ -945,6 +970,7 @@ export const ProfilePage: React.FC = () => {
                 <ProfileScheduleTab
                   bookings={bookings}
                   isLoading={isLoadingBookings}
+                  initialStatus={searchParams.get('status') === 'completed' ? 'RETURNED' : 'ALL'}
                   activeCategory={scheduleCategory}
                   onCategoryChange={(cat) => handleSelectTab('schedule', cat)}
                   onViewDetails={(b) => setViewingRentalBooking(b)}

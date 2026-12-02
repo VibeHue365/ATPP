@@ -262,7 +262,7 @@ describe('RentalFulfillmentWorkflowService', () => {
 
     // Since 28/11/2026 the overdue fee is settled when the shop confirms the returned item has no incident,
     // not when the item is only handed back.
-    it('settles overdue fees after the shop confirms the returned item has no incident', async () => {
+    it('settles overdue fees after the shop inspects and confirms no incident on the final returned item', async () => {
       const overdueDomino = {
         settleIfFullyReturned: jest.fn().mockResolvedValue(true),
       };
@@ -285,6 +285,7 @@ describe('RentalFulfillmentWorkflowService', () => {
         bookingId.toString(),
         itemId.toString(),
         providerUser,
+        'Đồ nguyên vẹn',
       );
       expect(overdueDomino.settleIfFullyReturned).toHaveBeenCalledWith(
         bookingId.toString(),

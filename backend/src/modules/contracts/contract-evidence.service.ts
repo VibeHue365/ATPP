@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -24,6 +25,7 @@ import {
 import { ContractAccessService } from './contract-access.service';
 import { ContractPdfGenerator } from './contract-pdf-generator';
 import { contractObjectId } from './contract-source.types';
+import { ContractAmendmentService } from './contract-amendment.service';
 
 export interface ContractEvidenceSummary {
   contractId: string;
@@ -59,6 +61,8 @@ export class ContractEvidenceService {
     private readonly consents: Model<ContractConsent>,
     private readonly storage: PrivateStorageService,
     private readonly access: ContractAccessService,
+    @Optional()
+    private readonly amendmentService?: ContractAmendmentService,
   ) {}
 
   /**
@@ -297,8 +301,77 @@ export class ContractEvidenceService {
       .lean();
 
     const isOfficial = Boolean(
-      customerConsent || version.state === ContractVersionState.Accepted,
+      customerConsent ||
+        version.state === ContractVersionState.Accepted ||
+        version.state === ContractVersionState.Effective ||
+        version.state === ContractVersionState.Terminated,
     );
+
+    const amendmentsList =
+      isOfficial && this.amendmentService
+        ? await this.amendmentService.listForContract(contract._id.toString())
+        : [];
+
+    if (isOfficial && amendmentsList.length > 0) {
+      const formatSchedule = (s: any): string => {
+        if (!s) return 'N/A';
+        if (s.label) return String(s.label);
+        if (s.shootDate) {
+          return `${s.shootDate}${s.shootTimeSlot ? ` (${s.shootTimeSlot})` : ''}`;
+        }
+        const fromStr = s.rentalFrom
+          ? new Date(s.rentalFrom).toISOString().slice(0, 10)
+          : '';
+        const toStr = s.rentalTo
+          ? new Date(s.rentalTo).toISOString().slice(0, 10)
+          : '';
+        return fromStr && toStr
+          ? `${fromStr} -> ${toStr}`
+          : fromStr || toStr || 'N/A';
+      };
+
+      const { buffer, sha256 } = await ContractPdfGenerator.generate({
+        contractCode: contract.contractCode,
+        versionNumber: version.version,
+        versionId: version._id.toString(),
+        contentHash: version.contentHash,
+        bookingFingerprint: version.bookingFingerprint,
+        renderedText: version.renderedText,
+        snapshot: version.snapshot,
+        consent: customerConsent
+          ? {
+              customerConsentAt: customerConsent.occurredAt,
+              customerAuthMethod: customerConsent.authenticationMethod,
+              customerUserId: customerConsent.actorUserId.toString(),
+              providerAcceptanceRegulation:
+                'AUTO_ACCEPTANCE_REGULATION_AO_DAI_RENTAL',
+            }
+          : null,
+        amendments: amendmentsList.map((a: any) => ({
+          amendmentNumber: a.amendmentNumber,
+          requestedAt: a.requestedAt,
+          approvedAt: a.approvedAt,
+          requestedBy: a.requestedBy?.toString?.() ?? '',
+          approvedBy: a.approvedBy?.toString?.() ?? '',
+          oldScheduleLabel: formatSchedule(a.oldSchedule),
+          newScheduleLabel: formatSchedule(a.newSchedule),
+          reason: a.reason ?? null,
+          providerNote: a.providerNote ?? null,
+          priceDelta: a.priceDelta ?? 0,
+          depositDelta: a.depositDelta ?? 0,
+          status: a.status,
+          contentHash: a.contentHash,
+        })),
+      });
+
+      const filename = `${contract.contractCode}-v${version.version}-with-amendments.pdf`;
+      return {
+        stream: Readable.from(buffer),
+        filename,
+        sha256,
+        contentHash: version.contentHash,
+      };
+    }
 
     // 1. If document is already READY in storage:
     // Check if it was generated before customer consented (i.e. was a draft that needs upgrading to signed evidence)

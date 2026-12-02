@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
+  Optional,
   Param,
   Post,
   Put,
@@ -19,6 +21,7 @@ import { ContractConsentService } from './contract-consent.service';
 import { ProviderContractApprovalService } from './provider-contract-approval.service';
 import { ContractEvidenceService } from './contract-evidence.service';
 import { ContractSignedEmailService } from './contract-signed-email.service';
+import { ContractAmendmentService } from './contract-amendment.service';
 import { ProviderContractPolicyService } from './provider-contract-policy.service';
 import { ProviderContractConfigService } from './provider-contract-config.service';
 import {
@@ -43,6 +46,8 @@ export class ContractsController {
     private readonly providerConfigService: ProviderContractConfigService,
     private readonly evidence: ContractEvidenceService,
     private readonly signedEmail: ContractSignedEmailService,
+    @Optional()
+    private readonly amendmentService?: ContractAmendmentService,
   ) {}
 
   @Get('provider/config')
@@ -250,14 +255,18 @@ export class ContractsController {
       ipAddress: request.ip ?? null,
       userAgent: request.get('user-agent') ?? null,
     });
-    const emailDelivery =
-      body.action === 'ACCEPT'
-        ? await this.signedEmail.sendAfterAcceptance(
-            user,
-            contractId,
-            body.contractVersionId,
-          )
-        : null;
-    return { ...consent, emailDelivery };
+    // Signed contract email is deferred until payment finalization forms the EFFECTIVE contract.
+    return { ...consent, emailDelivery: null };
+  }
+
+  @Post('amendments/:amendmentId/confirm')
+  confirmAmendment(
+    @CurrentUser() user: AuthUser,
+    @Param('amendmentId') amendmentId: string,
+  ) {
+    if (!this.amendmentService) {
+      return { status: 'UNAVAILABLE' };
+    }
+    return this.amendmentService.confirmAmendment(user.sub, amendmentId);
   }
 }

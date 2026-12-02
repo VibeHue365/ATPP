@@ -429,7 +429,11 @@ export class ProductsService implements OnModuleInit {
     limit: number = 10,
     sizes?: string,
     colors?: string,
-  ): Promise<{ items: any[]; total: number }> {
+  ): Promise<{
+    items: any[];
+    total: number;
+    summary: { total: number; active: number; hidden: number; pending: number };
+  }> {
     const user = await this.usersRepository.findUserById(
       new Types.ObjectId(userId),
     );
@@ -464,7 +468,7 @@ export class ProductsService implements OnModuleInit {
       return this.attachCampaign(plain, campaign);
     });
 
-    return { items, total: result.total };
+    return { items, total: result.total, summary: result.summary };
   }
 
   async getMyProduct(userId: string, productId: string): Promise<any> {
@@ -1393,16 +1397,15 @@ export class ProductsService implements OnModuleInit {
     userId: string,
     productId: string,
   ): Promise<Record<string, unknown>> {
-    const user = await this.usersRepository.findUserById(
-      new Types.ObjectId(userId),
-    );
+    const productObjectId = new Types.ObjectId(productId);
+    const [user, product] = await Promise.all([
+      this.usersRepository.findUserById(new Types.ObjectId(userId)),
+      this.productsRepository.findById(productObjectId),
+    ]);
     if (!user || !user.provider || !user.provider.providerId) {
       throw new BadRequestException('User is not a provider');
     }
 
-    const product = await this.productsRepository.findById(
-      new Types.ObjectId(productId),
-    );
     if (!product) {
       throw new NotFoundException('Product not found');
     }
@@ -1421,7 +1424,7 @@ export class ProductsService implements OnModuleInit {
     // Check if product belongs to any active booking
     const activeBookingItems = await this.connection
       .db!.collection('booking_items')
-      .find({ productId: new Types.ObjectId(productId) })
+      .find({ productId: productObjectId })
       .toArray();
 
     if (activeBookingItems.length > 0) {
@@ -1446,7 +1449,7 @@ export class ProductsService implements OnModuleInit {
     // orphaned stock behind. Active bookings were already rejected above.
     const inventoryItemModel = this.connection.model('InventoryItem');
     const ownedItems = await inventoryItemModel
-      .find({ productId: new Types.ObjectId(productId) })
+      .find({ productId: productObjectId })
       .select({ _id: 1 })
       .lean()
       .exec();
@@ -1456,12 +1459,15 @@ export class ProductsService implements OnModuleInit {
         .model('InventoryReservation')
         .deleteMany({ inventoryItemId: { $in: itemIds } });
       await inventoryItemModel.deleteMany({
-        productId: new Types.ObjectId(productId),
+        productId: productObjectId,
       });
     }
 
-    await this.productsRepository.delete(new Types.ObjectId(productId));
-    await Promise.all(
+    await this.productsRepository.delete(productObjectId);
+
+    // Storage cleanup must not keep the delete request open. The product and
+    // its inventory are already gone, so media can be reclaimed in background.
+    void Promise.all(
       [...product.images, ...(product.videos || [])].map((media) =>
         this.publicMedia.deleteByUrl(media).catch(() => undefined),
       ),

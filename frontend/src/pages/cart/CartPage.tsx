@@ -65,6 +65,12 @@ export const CartPage: React.FC = () => {
 
   // Contract states
   const [pendingContractBookingId, setPendingContractBookingId] = useState<string | null>(null);
+  const [pendingContractQueue, setPendingContractQueue] = useState<
+    Array<{ bookingId: string; bookingCode?: string }>
+  >([]);
+  const [pendingCheckoutBookings, setPendingCheckoutBookings] = useState<
+    Array<{ bookingId: string; paymentPurpose: string }>
+  >([]);
   const [pendingPaymentPurpose, setPendingPaymentPurpose] = useState<string>('FULL_PAYMENT');
   const [isContractModalOpen, setIsContractModalOpen] = useState(false);
 
@@ -920,30 +926,6 @@ export const CartPage: React.FC = () => {
 
       const rentalItemsPayload = productItems.map(mapItemToRentalPayload);
 
-      // Early Contract Eligibility Check (BEFORE creating booking or holding inventory)
-      if (CONTRACTS_V2_ENABLED && rentalItemsPayload.length > 0 && typeof contractService.checkEligibility === 'function') {
-        try {
-          const eligibilityItems = rentalItemsPayload
-            .filter((it) => it.productId && /^[0-9a-fA-F]{24}$/.test(it.productId))
-            .map((it) => ({ productId: it.productId }));
-
-          if (eligibilityItems.length > 0) {
-            const eligRes = await contractService.checkEligibility(eligibilityItems);
-            if (!eligRes.eligible && eligRes.ineligibleItems.length > 0) {
-              const firstFail = eligRes.ineligibleItems[0];
-              toast.error(firstFail.message);
-              setIsLoading(false);
-              return; // Stop early: do NOT create booking or hold inventory!
-            }
-          }
-        } catch (eligErr: any) {
-          console.warn('Early contract eligibility check warning:', eligErr);
-          toast.error(translateError(eligErr?.message) || 'Không thể kiểm tra điều kiện hợp đồng điện tử.');
-          setIsLoading(false);
-          return;
-        }
-      }
-
       // 1. Phân loại các mục được chọn: Combo vs Thuê riêng lẻ
       const comboItems = selectedItems.filter((item) => Boolean(item.comboPromotionId));
       const standaloneItems = selectedItems.filter((item) => !item.comboPromotionId);
@@ -1005,6 +987,43 @@ export const CartPage: React.FC = () => {
         list.push({ ...it, providerId, providerName } as any);
         rentalBatchesMap.set(key, list);
       });
+
+      // Early Contract Eligibility Check per booking unit/shop (allows multi-shop Legacy + V2 carts)
+      if (CONTRACTS_V2_ENABLED && rentalItemsPayload.length > 0 && typeof contractService.checkEligibility === 'function') {
+        try {
+          const eligibilityGroups: Array<Array<{ productId: string }>> = [];
+          comboGroupsMap.forEach((group) => {
+            const groupProdIds = group
+              .filter((it) => it.itemType === 'PRODUCT')
+              .map(mapItemToRentalPayload)
+              .filter((it) => it.productId && /^[0-9a-fA-F]{24}$/.test(it.productId))
+              .map((it) => ({ productId: it.productId }));
+            if (groupProdIds.length > 0) eligibilityGroups.push(groupProdIds);
+          });
+          rentalBatchesMap.forEach((batch) => {
+            const batchProdIds = batch
+              .map(mapItemToRentalPayload)
+              .filter((it) => it.productId && /^[0-9a-fA-F]{24}$/.test(it.productId))
+              .map((it) => ({ productId: it.productId }));
+            if (batchProdIds.length > 0) eligibilityGroups.push(batchProdIds);
+          });
+
+          for (const groupItems of eligibilityGroups) {
+            const eligRes = await contractService.checkEligibility(groupItems);
+            if (!eligRes.eligible && eligRes.ineligibleItems.length > 0) {
+              const firstFail = eligRes.ineligibleItems[0];
+              toast.error(firstFail.message);
+              setIsLoading(false);
+              return; // Stop early: do NOT create booking or hold inventory!
+            }
+          }
+        } catch (eligErr: any) {
+          console.warn('Early contract eligibility check warning:', eligErr);
+          toast.error(translateError(eligErr?.message) || 'Không thể kiểm tra điều kiện hợp đồng điện tử.');
+          setIsLoading(false);
+          return;
+        }
+      }
 
       // Xây dựng danh sách các đơn hàng độc lập sẽ được tạo
       interface BookingPlanUnit {
@@ -1306,25 +1325,33 @@ export const CartPage: React.FC = () => {
         }
       }
 
-      // Xóa tất cả các mục đã đặt khỏi giỏ hàng
-      selectedItems.forEach((it) => removeFromCart(it.id));
-
-      const allBookingIds = createdBookings.map((b) => b.bookingId);
-      const primaryBooking = createdBookings[0];
       const targetPaymentPurpose = createdBookings.some((b) => b.paymentPurpose === 'DEPOSIT_PAYMENT')
         ? 'DEPOSIT_PAYMENT'
         : 'FULL_PAYMENT';
+      const plannedBookings = createdBookings.map((b) => ({
+        bookingId: b.bookingId,
+        paymentPurpose: b.paymentPurpose,
+      }));
+      setPendingCheckoutBookings(plannedBookings);
 
-      // Kiểm tra hợp đồng điện tử nếu chỉ có 1 đơn
-      if (
-        allBookingIds.length === 1 &&
-        CONTRACTS_V2_ENABLED &&
-        primaryBooking.contractFlowVersion !== null
-      ) {
+      // Kiểm tra hợp đồng điện tử cho TẤT CẢ đơn V2 trong checkout (xếp hàng ký lần lượt nếu có nhiều shop V2)
+      if (CONTRACTS_V2_ENABLED) {
+        const unreadyQueue: Array<{ bookingId: string; bookingCode?: string }> = [];
         try {
-          const readiness = await contractService.getBookingReadiness(primaryBooking.bookingId);
-          if (readiness.requirement === 'REQUIRED' && !readiness.ready) {
-            setPendingContractBookingId(primaryBooking.bookingId);
+          for (const created of createdBookings) {
+            if (created.contractFlowVersion !== null) {
+              const readiness = await contractService.getBookingReadiness(created.bookingId);
+              if (readiness.requirement === 'REQUIRED' && !readiness.ready) {
+                unreadyQueue.push({
+                  bookingId: created.bookingId,
+                  bookingCode: created.bookingCode,
+                });
+              }
+            }
+          }
+          if (unreadyQueue.length > 0) {
+            setPendingContractBookingId(unreadyQueue[0].bookingId);
+            setPendingContractQueue(unreadyQueue.slice(1));
             setPendingPaymentPurpose(targetPaymentPurpose);
             setIsContractModalOpen(true);
             setIsLoading(false);
@@ -1337,7 +1364,10 @@ export const CartPage: React.FC = () => {
         }
       }
 
-      await proceedToPayment(allBookingIds, targetPaymentPurpose);
+      await proceedToPayment(
+        plannedBookings.map((b) => ({ bookingId: b.bookingId, purpose: b.paymentPurpose })),
+        targetPaymentPurpose,
+      );
       return;
     } catch (err: any) {
       const errMsg = err?.message || err?.response?.data?.message || '';
@@ -1357,28 +1387,38 @@ export const CartPage: React.FC = () => {
   };
 
   const proceedToPayment = async (
-    targetBookingId: string | string[],
+    targetBookingInput: string | string[] | Array<{ bookingId: string; purpose: string }>,
     purpose: string,
   ) => {
     setIsLoading(true);
     try {
       toast.info('Đang chuyển đến cổng thanh toán…');
-      const primaryId = Array.isArray(targetBookingId) ? targetBookingId[0] : targetBookingId;
-      const allIds = Array.isArray(targetBookingId) ? targetBookingId : [targetBookingId];
+      const allocations = Array.isArray(targetBookingInput)
+        ? targetBookingInput.map((item) =>
+            typeof item === 'string'
+              ? { bookingId: item, purpose }
+              : { bookingId: item.bookingId, purpose: item.purpose },
+          )
+        : [{ bookingId: targetBookingInput, purpose }];
+      const allIds = allocations.map((a) => a.bookingId);
+      const primaryId = allIds[0];
 
       const paymentRes: any = await httpClient.post('/payments/create-link', {
         bookingId: primaryId,
         bookingIds: allIds,
+        allocations,
         purpose,
       });
 
       if (paymentRes.payos && paymentRes.payos.checkoutUrl) {
+        const checkedOutIds = selectedItems.map((item) => item.id);
         localStorage.setItem(
           `vh_pending_checkout_${paymentRes.paymentCode}`,
           JSON.stringify({
             bookingId: primaryId,
             bookingIds: allIds,
-            cartItemIds: selectedItems.map((item) => item.id),
+            allocations,
+            cartItemIds: checkedOutIds,
           }),
         );
         setTimeout(() => {
@@ -1637,31 +1677,51 @@ export const CartPage: React.FC = () => {
       {/* Electronic Contract Review Modal */}
       {CONTRACTS_V2_ENABLED && pendingContractBookingId && (
         <ContractReviewModal
+          key={pendingContractBookingId}
           isOpen={isContractModalOpen}
           bookingId={pendingContractBookingId}
           onClose={async () => {
-            const bId = pendingContractBookingId;
+            const toCancel =
+              pendingCheckoutBookings.length > 0
+                ? pendingCheckoutBookings.map((b) => b.bookingId)
+                : [pendingContractBookingId];
             setIsContractModalOpen(false);
             setPendingContractBookingId(null);
-            if (bId) {
-              try {
-                await httpClient.post(`/bookings/${bId}/cancel`, {
-                  reason: 'Khách hàng đóng giao diện chấp thuận hợp đồng',
-                });
-                toast.info('Đã hủy giữ chỗ. Số lượng sản phẩm đã được mở lại cho giỏ hàng.');
-              } catch (e) {
-                console.warn('Failed to auto-cancel unaccepted contract booking:', e);
-              }
+            setPendingContractQueue([]);
+            setPendingCheckoutBookings([]);
+            try {
+              await Promise.allSettled(
+                toCancel.map((bId) =>
+                  httpClient.post(`/bookings/${bId}/cancel`, {
+                    reason: 'Khách hàng đóng giao diện chấp thuận hợp đồng',
+                  }),
+                ),
+              );
+              toast.info('Đã hủy giữ chỗ. Số lượng sản phẩm đã được mở lại cho giỏ hàng.');
+            } catch (e) {
+              console.warn('Failed to auto-cancel unaccepted contract booking:', e);
             }
           }}
           onAllAccepted={() => {
-            const bId = pendingContractBookingId;
+            if (pendingContractQueue.length > 0) {
+              const [nextContract, ...rest] = pendingContractQueue;
+              setPendingContractBookingId(nextContract.bookingId);
+              setPendingContractQueue(rest);
+              return;
+            }
+            const checkoutTargets =
+              pendingCheckoutBookings.length > 0
+                ? pendingCheckoutBookings.map((b) => ({
+                    bookingId: b.bookingId,
+                    purpose: b.paymentPurpose,
+                  }))
+                : [{ bookingId: pendingContractBookingId, purpose: pendingPaymentPurpose }];
             const purpose = pendingPaymentPurpose;
             setIsContractModalOpen(false);
             setPendingContractBookingId(null);
-            if (bId) {
-              void proceedToPayment(bId, purpose);
-            }
+            setPendingContractQueue([]);
+            setPendingCheckoutBookings([]);
+            void proceedToPayment(checkoutTargets, purpose);
           }}
         />
       )}

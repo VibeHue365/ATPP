@@ -134,7 +134,7 @@ export const LandingFooter: React.FC = () => {
               </li>
               <li>
                 <Link 
-                  to={ROUTES.NOTIFICATIONS} 
+                  to={`${ROUTES.PROFILE}?tab=notifications`} 
                   className="text-stone-100 hover:text-white transition-colors text-decoration-none"
                 >
                   Thông báo

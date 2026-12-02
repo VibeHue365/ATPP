@@ -6,7 +6,7 @@ import type { useProductWizardState } from './useProductWizardState';
 import type { useProviderProductsState } from './useProviderProductsState';
 
 type Dependencies = Pick<ReturnType<typeof useProviderProductsState>,
-  'setLoadingProducts' | 'debouncedProdSearch' | 'prodSortBy' | 'prodPage' | 'prodLimit' | 'prodSizeFilter' | 'prodColorFilter' | 'setProducts' | 'setProdTotal' | 'setCategories' | 'setStyleCategories' | 'setEventCategories'
+  'setLoadingProducts' | 'debouncedProdSearch' | 'prodSortBy' | 'prodPage' | 'prodLimit' | 'prodSizeFilter' | 'prodColorFilter' | 'products' | 'setProducts' | 'setProdTotal' | 'setProdSummary' | 'setCategories' | 'setStyleCategories' | 'setEventCategories'
 > &
   Pick<ReturnType<typeof useProductWizardState>,
     'prodCategoryId' | 'setProdCategoryId'
@@ -18,7 +18,7 @@ type Dependencies = Pick<ReturnType<typeof useProviderProductsState>,
 /** Recreated each render so handlers retain the dashboard's existing closure semantics. */
 export function createProductDataActions({
   setLoadingProducts, debouncedProdSearch, prodSortBy, prodPage, prodLimit, prodSizeFilter,
-  prodColorFilter, setProducts, setProdTotal, toast, setCategories, prodCategoryId, setProdCategoryId,
+  prodColorFilter, products, setProducts, setProdTotal, setProdSummary, toast, setCategories, prodCategoryId, setProdCategoryId,
   setStyleCategories, setEventCategories,
 }: Dependencies) {
   const fetchProducts = async () => {
@@ -27,6 +27,12 @@ export function createProductDataActions({
       const res: any = await productsApi.listFiltered(encodeURIComponent(debouncedProdSearch), prodSortBy, prodPage, prodLimit, prodSizeFilter, prodColorFilter);
       setProducts(res?.items || []);
       setProdTotal(res?.total || 0);
+      setProdSummary({
+        total: Number(res?.summary?.total) || 0,
+        active: Number(res?.summary?.active) || 0,
+        hidden: Number(res?.summary?.hidden) || 0,
+        pending: Number(res?.summary?.pending) || 0,
+      });
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Lỗi tải danh sách sản phẩm');
@@ -60,7 +66,7 @@ export function createProductDataActions({
     }
   };
 
-  const handleDeleteProduct = async (id: string, name: string) => {
+  const handleDeleteProduct = async (id: string, name: string): Promise<boolean> => {
     const result = await ConfirmModal.delete(
       'Xóa sản phẩm Áo Dài?',
       `Bạn có chắc chắn muốn xóa áo dài "${name}" không? Sản phẩm sẽ bị gỡ bỏ hoàn toàn khỏi cửa hàng.`,
@@ -71,15 +77,31 @@ export function createProductDataActions({
     );
 
     if (!result.isConfirmed) {
-      return;
+      return false;
     }
 
     try {
+      const deletedProduct = products.find((product) => product._id === id);
       await productsApi.remove(id);
+      setProducts((current) => current.filter((product) => product._id !== id));
+      setProdTotal((current) => Math.max(0, current - 1));
+      setProdSummary((current) => {
+        const wasActive = deletedProduct?.status === 'ACTIVE'
+          && deletedProduct?.moderationStatus === 'APPROVED';
+        const wasPending = deletedProduct?.moderationStatus === 'PENDING_REVIEW';
+        return {
+          total: Math.max(0, current.total - 1),
+          active: Math.max(0, current.active - (wasActive ? 1 : 0)),
+          hidden: Math.max(0, current.hidden - (wasActive ? 0 : 1)),
+          pending: Math.max(0, current.pending - (wasPending ? 1 : 0)),
+        };
+      });
       toast.success(`Đã xóa thành công sản phẩm "${name}".`);
-      fetchProducts();
+      void fetchProducts();
+      return true;
     } catch (err: any) {
       toast.error(err.message || 'Xóa sản phẩm thất bại.');
+      return false;
     }
   };
 

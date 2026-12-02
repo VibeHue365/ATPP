@@ -1,5 +1,5 @@
 import React from 'react';
-import { Crown, CheckCircle2, ChevronRight } from 'lucide-react';
+import { Crown, ChevronRight } from 'lucide-react';
 import { useToast } from '../../../../components/feedback/Toast';
 import type { QuickStatsData } from '../../types/profile.types';
 
@@ -18,7 +18,6 @@ export const MembershipTierCard: React.FC<MembershipTierCardProps> = ({ stats })
   let progressPercent = 0;
   let targetLabel = '';
   let subtextMessage = '';
-  let benefits: string[] = [];
 
   if (totalSpent >= 5000000) {
     tierName = 'DIAMOND MEMBER';
@@ -26,12 +25,6 @@ export const MembershipTierCard: React.FC<MembershipTierCardProps> = ({ stats })
     progressPercent = 100;
     targetLabel = `${totalSpent.toLocaleString('vi-VN')}đ / 5.000.000đ`;
     subtextMessage = `Bạn đang sở hữu hạng Diamond VIP cao nhất đến hết 31/12/${currentYear}.`;
-    benefits = [
-      'Đặc quyền giảm 15% cho mọi dịch vụ thuê áo & chụp ảnh',
-      'Ưu tiên hàng đầu khi đặt lịch thợ ảnh & thử đồ',
-      'Miễn phí giao nhận tận nơi & hỗ trợ hậu kỳ riêng',
-      'Chuyên viên chăm sóc khách hàng VIP 24/7'
-    ];
   } else if (totalSpent >= 1000000) {
     tierName = 'GOLD MEMBER';
     tierBadgeColor = '#F59E0B';
@@ -39,12 +32,6 @@ export const MembershipTierCard: React.FC<MembershipTierCardProps> = ({ stats })
     const remaining = 5000000 - totalSpent;
     targetLabel = `${totalSpent.toLocaleString('vi-VN')}đ / 5.000.000đ`;
     subtextMessage = `Còn ${remaining.toLocaleString('vi-VN')}đ chi tiêu trước 31/12/${currentYear} để thăng hạng Diamond.`;
-    benefits = [
-      'Giảm 10% cho tất cả dịch vụ thuê áo dài & gói chụp',
-      'Ưu tiên giữ lịch hẹn vào các dịp lễ & cuối tuần',
-      'Tích lũy điểm thưởng đổi voucher quà tặng',
-      'Hỗ trợ đổi lịch linh hoạt miễn phí'
-    ];
   } else {
     tierName = 'SILVER MEMBER';
     tierBadgeColor = '#64748B';
@@ -52,11 +39,6 @@ export const MembershipTierCard: React.FC<MembershipTierCardProps> = ({ stats })
     const remaining = 1000000 - totalSpent;
     targetLabel = `${totalSpent.toLocaleString('vi-VN')}đ / 1.000.000đ`;
     subtextMessage = `Còn ${remaining.toLocaleString('vi-VN')}đ chi tiêu để đạt hạng Gold Member.`;
-    benefits = [
-      'Tích lũy điểm thưởng khi hoàn tất đơn hàng',
-      'Nhận thông báo sớm về các bộ sưu tập áo dài mới',
-      'Trải nghiệm dịch vụ thử áo tại studio'
-    ];
   }
 
   return (
@@ -90,16 +72,6 @@ export const MembershipTierCard: React.FC<MembershipTierCardProps> = ({ stats })
         <p style={{ margin: 0, fontSize: '11.5px', color: '#8C6D1F', fontWeight: 600 }}>
           {subtextMessage}
         </p>
-      </div>
-
-      {/* Benefits checklist */}
-      <div className="lume-membership-benefits-list">
-        {benefits.map((b, idx) => (
-          <div key={idx} className="lume-membership-benefit-item">
-            <CheckCircle2 size={15} className="lume-membership-check-icon" />
-            <span>{b}</span>
-          </div>
-        ))}
       </div>
 
       {/* Action button */}

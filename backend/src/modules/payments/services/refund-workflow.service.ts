@@ -543,7 +543,12 @@ export class RefundWorkflowService {
   private async buildAllocations(bookingId: string, amount: number) {
     let remaining = amount;
     const payments = await this.paymentModel
-      .find({ bookingId: this.id(bookingId), status: PaymentStatus.Success })
+      .find({
+        bookingId: this.id(bookingId),
+        status: PaymentStatus.Success,
+        purpose: { $ne: PaymentPurpose.DepositRefund },
+        isCheckoutAnchor: { $ne: true },
+      })
       .sort({ paidAt: 1, createdAt: 1 })
       .lean();
     const allocations: Array<{ paymentId: Types.ObjectId; amount: number }> =

@@ -30,6 +30,7 @@ export interface ChatPartner {
   roleBadge?: string;
   studioName?: string | null;
   staffSpecialty?: string | null;
+  providerCapabilities?: string[];
 }
 
 export interface ChatRoomMessageSummary {

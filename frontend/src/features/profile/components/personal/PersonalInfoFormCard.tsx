@@ -76,9 +76,13 @@ export const PersonalInfoFormCard: React.FC = () => {
 
     setIsSaving(true);
     try {
+      // Send the phone only when it changed: an unchanged (often empty) phone used to be re-checked
+      // for duplicates on every save.
+      const trimmedPhone = phone.trim();
+      const phoneChanged = trimmedPhone !== (user?.phone || '').trim();
       await updateProfile({
         fullName: fullName.trim(),
-        phone: phone.trim(),
+        ...(phoneChanged ? { phone: trimmedPhone } : {}),
         gender: gender || undefined,
         dateOfBirth: dateOfBirth || undefined
       });
@@ -175,9 +179,12 @@ export const PersonalInfoFormCard: React.FC = () => {
               onChange={(e) => setPhone(e.target.value)}
               placeholder="0901 xxx xxx"
             />
-            <span className="lume-verified-badge">
-              <CheckCircle2 size={12} /> Đã xác thực
-            </span>
+            {/* Only for a phone that was really verified (there is no phone verification flow yet). */}
+            {user?.isPhoneVerified && phone.trim() && (
+              <span className="lume-verified-badge">
+                <CheckCircle2 size={12} /> Đã xác thực
+              </span>
+            )}
           </div>
         </div>
 

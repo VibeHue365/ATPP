@@ -28,16 +28,34 @@ export type CheckoutResultState =
   | 'TIMEOUT'
   | 'ERROR';
 
+export interface PaymentAllocationStatusItem {
+  bookingId: string;
+  bookingCode: string;
+  bookingType?: string | null;
+  bookingStatus: string;
+  purpose: string;
+  amount: number;
+  status: string;
+  confirmed: boolean;
+  needsManualReview: boolean;
+  reviewReason?: string | null;
+  contractFlowVersion?: number | null;
+}
+
 export interface PaymentStatusResponse {
   paymentCode: string;
   paymentStatus: 'PENDING' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | string;
   bookingStatus: string;
   confirmed: boolean;
   needsManualReview?: boolean;
+  reviewReason?: string | null;
   bookingId?: string;
   bookingCode?: string;
   bookingType?: string;
   contractFlowVersion?: number | null;
+  checkoutSessionId?: string;
+  checkoutSessionStatus?: string;
+  allocations?: PaymentAllocationStatusItem[];
 }
 
 const MAX_POLL_COUNT = 30;
@@ -305,6 +323,64 @@ export const CheckoutResultPage: React.FC = () => {
           <span>Mã giao dịch</span>
           <strong>{code ? code.slice(-12).toUpperCase() : 'CHƯA CÓ'}</strong>
         </div>
+
+        {paymentData?.allocations && paymentData.allocations.length > 1 && (
+          <div
+            style={{
+              marginTop: '14px',
+              padding: '12px 14px',
+              borderRadius: '10px',
+              backgroundColor: '#F8FAFC',
+              border: '1px solid #E2E8F0',
+              textAlign: 'left',
+              fontSize: '13px',
+            }}
+          >
+            <div style={{ fontWeight: 700, marginBottom: '8px', color: '#1E293B' }}>
+              Chi tiết phân bổ {paymentData.allocations.length} đơn hàng
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {paymentData.allocations.map((alloc) => (
+                <div
+                  key={alloc.bookingId}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '8px',
+                    color: '#334155',
+                  }}
+                >
+                  <span>
+                    <strong>{alloc.bookingCode || alloc.bookingId.slice(-6)}</strong>
+                    {' · '}
+                    {alloc.purpose === 'DEPOSIT_PAYMENT' ? 'Đặt cọc' : 'Thanh toán đủ'}
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span>{alloc.amount.toLocaleString('vi-VN')}đ</span>
+                    <span
+                      style={{
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        color: alloc.confirmed
+                          ? '#15803D'
+                          : alloc.needsManualReview
+                            ? '#B45309'
+                            : '#475569',
+                      }}
+                    >
+                      {alloc.confirmed
+                        ? 'Đã xác nhận'
+                        : alloc.needsManualReview
+                          ? 'Chờ đối soát'
+                          : 'Đang xử lý'}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {success && (
           <div className="checkout-result-steps">

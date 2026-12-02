@@ -5,7 +5,6 @@ import {
   Star,
   Eye,
   Plus,
-  Download,
   Search,
   LayoutGrid,
   List,
@@ -32,13 +31,13 @@ type CollectionsPanelProps = Pick<ReturnType<typeof useProviderNavigationState>,
   'collectionTab' | 'setCollectionTab'
 > &
   Pick<ReturnType<typeof useProviderProductsState>,
-    'prodSearch' | 'setProdSearch' | 'setProdPage' | 'prodSizeFilter' | 'setProdSizeFilter' | 'prodColorFilter' | 'setProdColorFilter' | 'prodSortBy' | 'setProdSortBy' | 'loadingProducts' | 'products' | 'prodTotal' | 'prodLimit' | 'prodPage'
+    'prodSearch' | 'setProdSearch' | 'setProdPage' | 'prodSizeFilter' | 'setProdSizeFilter' | 'prodColorFilter' | 'setProdColorFilter' | 'prodSortBy' | 'setProdSortBy' | 'loadingProducts' | 'products' | 'prodTotal' | 'prodSummary' | 'prodLimit' | 'prodPage'
   > &
 {
   openAddModal: () => void;
   openEditModal: (p: Product) => void;
   handleDuplicateProduct: (p: Product) => void;
-  handleDeleteProduct: (id: string, name: string) => Promise<void>;
+  handleDeleteProduct: (id: string, name: string) => Promise<boolean>;
   renderInventoryView: () => JSX.Element;
   categories?: any[];
   fetchProducts?: () => Promise<void>;
@@ -66,6 +65,7 @@ export function CollectionsPanel({
   handleDuplicateProduct,
   handleDeleteProduct,
   prodTotal,
+  prodSummary,
   prodLimit,
   prodPage,
   renderInventoryView,
@@ -174,35 +174,28 @@ export function CollectionsPanel({
 
   // 4 Metric calculations
   const metrics = useMemo(() => {
-    const totalProd = prodTotal || products.length;
-    let active = 0;
-    let draft = 0;
-    let hidden = 0;
-
-    products.forEach((p) => {
-      const isApproved = p.moderationStatus === 'APPROVED' || !p.moderationStatus;
-      if (p.status === 'ACTIVE' && isApproved) active++;
-      else if (p.status === 'DRAFT') draft++;
-      else hidden++;
-    });
+    const totalProd = prodSummary.total;
+    const active = prodSummary.active;
+    const hidden = prodSummary.hidden;
 
     // Calculate total inventory items count from inventorySummary
     const totalStock = inventorySummary.reduce((acc, row: any) => {
       return acc + (Number(row.totalCount) || Number(row.quantity) || 1);
-    }, 0) || (totalProd > 0 ? totalProd * 5 : 156);
+    }, 0);
 
-    const activePercent = totalProd > 0 ? ((active / totalProd) * 100).toFixed(1) : '85.7';
-    const hiddenPercent = totalProd > 0 ? (((draft + hidden) / totalProd) * 100).toFixed(1) : '10.7';
+    const activePercent = totalProd > 0 ? ((active / totalProd) * 100).toFixed(1) : '0.0';
+    const hiddenPercent = totalProd > 0 ? ((hidden / totalProd) * 100).toFixed(1) : '0.0';
 
     return {
-      totalProd: totalProd || 28,
+      totalProd,
       totalStock,
-      activeProd: active || 24,
-      hiddenProd: (draft + hidden) || 3,
+      activeProd: active,
+      hiddenProd: hidden,
+      pendingProd: prodSummary.pending,
       activePercent,
       hiddenPercent,
     };
-  }, [products, prodTotal, inventorySummary]);
+  }, [prodSummary, inventorySummary]);
 
   // Filter products by category locally if selected
   const displayProducts = useMemo(() => {
@@ -333,16 +326,6 @@ export function CollectionsPanel({
           <div className="ps-actions-group">
             <button
               type="button"
-              onClick={() => {
-                toast?.info?.('Tính năng nhập dữ liệu file Excel/CSV đang được chuẩn bị.');
-              }}
-              className="ps-btn-import"
-            >
-              <Download size={15} />
-              <span>Nhập dữ liệu</span>
-            </button>
-            <button
-              type="button"
               onClick={openAddModal}
               className="ps-btn-add"
             >
@@ -368,6 +351,7 @@ export function CollectionsPanel({
                   <div className="ps-metric-title">Tổng sản phẩm</div>
                   <div className="ps-metric-sub" style={{ color: '#64748B', fontWeight: 600 }}>
                     {metrics.activeProd} đang bán · {metrics.hiddenProd} đang ẩn
+                    {metrics.pendingProd > 0 ? ` (${metrics.pendingProd} chờ duyệt)` : ''}
                   </div>
                 </div>
               </div>
@@ -1330,7 +1314,13 @@ export function CollectionsPanel({
 
               <button
                 type="button"
-                onClick={() => handleDeleteProduct(selectedProduct._id, selectedProduct.name)}
+                onClick={async () => {
+                  const deleted = await handleDeleteProduct(selectedProduct._id, selectedProduct.name);
+                  if (deleted) {
+                    setIsDrawerOpen(false);
+                    setSelectedProductId(null);
+                  }
+                }}
                 className="ps-btn-footer ps-btn-delete"
               >
                 <Trash2 size={13} />

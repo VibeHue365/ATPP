@@ -46,6 +46,7 @@ import { ContractsModule } from '../contracts/contracts.module';
 
 import { BookingStatusService } from './services/booking-status.service';
 import { BookingCreationService } from './services/booking-creation.service';
+import { BookingRescheduleService } from './services/booking-reschedule.service';
 import { BookingsRepository } from './repositories/bookings.repository';
 import {
   InventorySlotLease,
@@ -93,6 +94,7 @@ export const bookingModels = MongooseModule.forFeature([
     BookingsService,
     BookingStatusService,
     BookingCreationService,
+    BookingRescheduleService,
     BookingsSchedulerService,
     StaffAvailabilityService,
     StaffSchedulesService,
@@ -111,6 +113,7 @@ export const bookingModels = MongooseModule.forFeature([
     bookingModels,
     BookingsService,
     BookingStatusService,
+    BookingRescheduleService,
     StaffAvailabilityService,
     StaffSchedulesService,
     PhotographyQuoteService,

@@ -71,6 +71,27 @@ function stripMarkdownForDisplay(text: string): string {
     .trim();
 }
 
+function getCategoryBadgeLabel(category?: string): string {
+  switch (category) {
+    case 'product_recommendation':
+      return 'GỢI Ý MẪU';
+    case 'availability':
+      return 'KIỂM TRA LỊCH';
+    case 'store_info':
+      return 'CỬA HÀNG';
+    case 'size_guidance':
+      return 'CHỌN SIZE';
+    case 'pricing':
+      return 'GIÁ THUÊ';
+    case 'image_guidance':
+      return 'TÌM BẰNG ẢNH';
+    case 'faq':
+      return 'HỎI ĐÁP';
+    default:
+      return (category || '').replace(/_/g, ' ').toUpperCase();
+  }
+}
+
 function getSourceBadgeLabel(source?: string): string {
   switch (source) {
     case 'product_search_v2':
@@ -735,35 +756,54 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
 
             {/* Smart badges for AI answers */}
             {msg.sender === 'ai' && (msg.category || msg.source) && (
-              <div style={{ display: 'flex', gap: '6px', marginTop: '6px', fontSize: '10px', color: '#78716C' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '6px',
+                  marginTop: '8px',
+                  fontSize: '10px',
+                  lineHeight: 1.2,
+                  color: '#78716C',
+                }}
+              >
                 {msg.category && msg.category !== 'general' && (
                   <span
                     style={{
-                      padding: '2px 7px',
+                      padding: '4px 8px',
                       background: 'rgba(0, 0, 0, 0.04)',
                       borderRadius: '999px',
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '3px',
+                      gap: '4px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                     }}
                   >
-                    <Cpu size={10} />
-                    <span>{msg.category.toUpperCase()}</span>
+                    <Cpu size={10} style={{ flexShrink: 0 }} />
+                    <span>
+                      {IS_CHATBOT_V2_UI || msg.chatbot_v2
+                        ? getCategoryBadgeLabel(msg.category)
+                        : msg.category.toUpperCase()}
+                    </span>
                   </span>
                 )}
                 {msg.source && (
                   <span
                     style={{
-                      padding: '2px 7px',
+                      padding: '4px 8px',
                       borderRadius: '999px',
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '3px',
+                      gap: '4px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                       background: msg.source === 'gemini_learned' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(0, 0, 0, 0.04)',
                       color: msg.source === 'gemini_learned' ? '#065F46' : '#78716C',
                     }}
                   >
-                    <Brain size={10} />
+                    <Brain size={10} style={{ flexShrink: 0 }} />
                     <span>
                       {IS_CHATBOT_V2_UI || msg.chatbot_v2
                         ? getSourceBadgeLabel(msg.source)
@@ -774,7 +814,15 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                   </span>
                 )}
                 {(IS_CHATBOT_V2_UI || msg.chatbot_v2) && msg.turn_id && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '4px' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      marginLeft: 'auto',
+                      flexShrink: 0,
+                    }}
+                  >
                     <button
                       type="button"
                       title="Hữu ích"

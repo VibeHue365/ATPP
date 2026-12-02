@@ -12,7 +12,6 @@ import {
   ShoppingBag,
   User as UserIcon,
   LogOut,
-  Settings,
   CheckCheck,
   Check,
   ShieldCheck,
@@ -447,7 +446,7 @@ export const LandingHeader: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setIsNotiOpen(false);
-                        navigate(ROUTES.NOTIFICATIONS);
+                        navigate(`${ROUTES.PROFILE}?tab=notifications`);
                       }}
                       className="lume-noti__footer-link"
                     >
@@ -555,14 +554,8 @@ export const LandingHeader: React.FC = () => {
                       <Link to={ROUTES.ONBOARDING} onClick={() => setIsDropdownOpen(false)} className="lume-account__item">
                         <Sparkles size={16} style={{ color: 'var(--landing-primary)' }} /><span>Khảo sát phong cách & Số đo</span>
                       </Link>
-                      <Link to={ROUTES.SETTINGS} onClick={() => setIsDropdownOpen(false)} className="lume-account__item">
-                        <Settings size={16} /><span>Cài đặt</span>
-                      </Link>
                       <Link to="/dashboard/profile?tab=schedule&category=rental" onClick={() => setIsDropdownOpen(false)} className="lume-account__item">
                         <ShoppingBag size={16} /><span>Đơn hàng của tôi</span>
-                      </Link>
-                      <Link to={ROUTES.NOTIFICATIONS} onClick={() => setIsDropdownOpen(false)} className="lume-account__item">
-                        <Bell size={16} /><span>Thông báo</span>
                       </Link>
                       <Link to={ROUTES.CHAT} onClick={() => setIsDropdownOpen(false)} className="lume-account__item">
                         <MessageSquare size={16} /><span>Tin nhắn</span>

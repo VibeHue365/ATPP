@@ -21,6 +21,8 @@ interface ProfileScheduleTabProps {
   onOpenReview: (item: any) => void;
   onContinuePayment: (bookingId: string) => void;
   onNavigateTab?: (tabKey: any) => void;
+  /** Status filter to start with (e.g. 'RETURNED' = finished bookings, opened from "Đánh giá của tôi"). */
+  initialStatus?: SubStatusFilterType;
 }
 
 export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
@@ -32,7 +34,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
   onOpenCancel,
   onOpenReview,
   onContinuePayment,
-  onNavigateTab
+  onNavigateTab,
+  initialStatus = 'ALL'
 }) => {
   const { user } = useAuth();
 
@@ -50,7 +53,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
     onCategoryChange?.(cat);
   };
 
-  const [activeStatus, setActiveStatus] = useState<SubStatusFilterType>('ALL');
+  const [activeStatus, setActiveStatus] = useState<SubStatusFilterType>(initialStatus);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'NEAR_DUE' | 'NEWEST' | 'OLDEST'>('NEAR_DUE');
 

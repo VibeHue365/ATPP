@@ -158,8 +158,12 @@ describe('RoleChatWorkspace & Role-Aware Web Chat', () => {
     });
 
     expect(screen.getByRole('tab', { name: 'Tất cả' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Studio / Tiệm Áo Dài' })).toBeTruthy();
+    // Role-based filters: the former "Studio / Tiệm Áo Dài" tab is split by provider type.
+    expect(screen.getByRole('tab', { name: 'Tiệm Áo Dài' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Studio chụp ảnh' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Kết hợp' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Thợ chụp phụ trách' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Hỗ trợ' })).toBeTruthy();
     expect(screen.getByText(/Đơn #5BEC4A/)).toBeTruthy();
     expect(screen.getByText(/Ngọ Môn, Đại Nội Huế/)).toBeTruthy();
     expect(

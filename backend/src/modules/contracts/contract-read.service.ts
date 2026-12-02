@@ -18,6 +18,7 @@ import {
   ContractConsentAction,
 } from './schemas/contract-consent.schema';
 import { ContractVersionState } from './schemas/contract-version.schema';
+import { ContractAmendment } from './schemas/contract-amendment.schema';
 import { ContractAccessService } from './contract-access.service';
 import { ContractPolicyService } from './contract-policy.service';
 import { ContractTemplate, ContractTemplateService } from './contract-template';
@@ -31,6 +32,8 @@ import {
   parseValidReplacementValue,
 } from './contract-source.types';
 import { resolveDamageCompensationRules } from './schemas/provider-contract-policy.schema';
+
+import { Optional } from '@nestjs/common';
 
 @Injectable()
 export class ContractReadService {
@@ -48,6 +51,9 @@ export class ContractReadService {
     private readonly snapshots: ContractSnapshotService,
     private readonly preparation: ContractPreparationService,
     @InjectConnection() private readonly connection?: Connection,
+    @Optional()
+    @InjectModel(ContractAmendment.name)
+    private readonly amendments?: Model<ContractAmendment>,
   ) {}
 
   async listForBooking(user: AuthUser, bookingId: string) {
@@ -157,12 +163,19 @@ export class ContractReadService {
       : null;
     if (version && version.contractId.toString() !== contract._id.toString())
       throw new NotFoundException('CONTRACT_VERSION_NOT_FOUND');
+    const amendmentList = this.amendments
+      ? await this.amendments
+          .find({ contractId: contract._id })
+          .sort({ amendmentNumber: 1 })
+          .lean()
+      : [];
     return {
       ...(await this.summary(contract)),
       renderedText: version?.renderedText ?? contract.contractTerms ?? null,
       versionState: version?.state ?? null,
       expiresAt: version?.expiresAt ?? null,
       snapshot: version?.snapshot ?? null,
+      amendments: amendmentList,
     };
   }
 
@@ -290,7 +303,8 @@ export class ContractReadService {
           .lean();
         let status =
           consent?.action === ContractConsentAction.Accept &&
-          version.state === ContractVersionState.Accepted
+          (version.state === ContractVersionState.Accepted ||
+            version.state === ContractVersionState.Effective)
             ? 'ACCEPTED'
             : consent?.action === ContractConsentAction.Decline
               ? 'DECLINED'

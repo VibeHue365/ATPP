@@ -35,7 +35,6 @@ const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage')
 const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
 const OAuthCallback = lazy(() => import('../pages/auth/OAuthCallback'));
 const ProfilePage = lazy(() => import('../pages/dashboard/ProfilePage'));
-const SettingsPage = lazy(() => import('../pages/dashboard/SettingsPage'));
 const NotFoundPage = lazy(() => import('../pages/errors/NotFoundPage'));
 const OnboardingPage = lazy(() => import('../pages/onboarding/OnboardingPage'));
 const ProviderDashboard = lazy(() => import('../pages/providerdashboard/ProviderDashboard'));
@@ -51,7 +50,6 @@ const ComboDetailPage = lazy(() => import('../pages/combos/ComboDetailPage'));
 const CheckoutResultPage = lazy(() => import('../pages/checkout/CheckoutResultPage'));
 const ProviderStorePage = lazy(() => import('../pages/store/ProviderStorePage'));
 const StoresListingPage = lazy(() => import('../pages/store/StoresListingPage'));
-const NotificationsPage = lazy(() => import('../pages/notifications/NotificationsPage'));
 const ChatPage = lazy(() => import('../pages/chat/ChatPage'));
 const VirtualTryOn2DPage = lazy(() => import('../pages/virtual-tryon/VirtualTryOn2DPage'));
 
@@ -136,8 +134,10 @@ export const AppRouter: React.FC = () => {
             {/* Redirect /dashboard to /dashboard/profile */}
             <Route path={ROUTES.DASHBOARD} element={<Navigate to={ROUTES.PROFILE} replace />} />
             <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
-            <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
-            <Route path={ROUTES.NOTIFICATIONS} element={<NotificationsPage />} />
+            {/* Settings and notifications now live only inside the profile page; old links redirect there.
+                (NotificationsPage itself is still used by the admin and provider dashboards.) */}
+            <Route path={ROUTES.SETTINGS} element={<Navigate to={`${ROUTES.PROFILE}?tab=personal`} replace />} />
+            <Route path={ROUTES.NOTIFICATIONS} element={<Navigate to={`${ROUTES.PROFILE}?tab=notifications`} replace />} />
             <Route path={ROUTES.CHAT} element={<ChatPage />} />
             <Route path="/chat" element={<Navigate to={ROUTES.CHAT} replace />} />
             <Route path={ROUTES.CHECKOUT_RESULT} element={<CheckoutResultPage />} />

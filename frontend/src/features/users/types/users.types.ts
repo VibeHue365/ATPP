@@ -21,6 +21,7 @@ export interface UserProfile {
   avatar?: string;
   avatarUrl?: string;
   isEmailVerified: boolean;
+  isPhoneVerified?: boolean;
   roles?: string[];
   status?: string;
   hasCompletedOnboarding?: boolean;
@@ -35,6 +36,7 @@ export interface BackendUserProfileResponse {
   email: string;
   emailVerified?: boolean;
   isEmailVerified?: boolean;
+  phoneVerified?: boolean;
   status?: string;
   roles?: string[];
   hasCompletedOnboarding?: boolean;

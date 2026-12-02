@@ -36,6 +36,7 @@ import { ContractPreparationService } from '../../contracts/contract-preparation
 import { ContractSnapshotService } from '../../contracts/contract-snapshot.service';
 import { ContractTemplateService } from '../../contracts/contract-template';
 import { ContractEvidenceService } from '../../contracts/contract-evidence.service';
+import { ContractSignedEmailService } from '../../contracts/contract-signed-email.service';
 import { hashContract } from '../../contracts/canonical-contract';
 import { DigitalContract } from '../../bookings/schemas/digital-contract.schema';
 import {
@@ -109,6 +110,8 @@ export class V2PaymentFinalizationService
     private readonly slotLeases: Model<InventorySlotLeaseDocument>,
     @Optional()
     private readonly contractEvidence?: ContractEvidenceService,
+    @Optional()
+    private readonly signedEmail?: ContractSignedEmailService,
   ) {}
 
   onModuleDestroy(): void {
@@ -186,6 +189,7 @@ export class V2PaymentFinalizationService
   async finalize(paymentId: Types.ObjectId, token: string): Promise<void> {
     if (!this.enabled)
       throw new FinalizationReviewError('CONTRACTS_V2_DISABLED');
+    let finalizedCustomerId: Types.ObjectId | null = null;
     const session = await this.bookings.db.startSession();
     try {
       await session.withTransaction(async () => {
@@ -232,6 +236,7 @@ export class V2PaymentFinalizationService
               !booking.paymentExpiryClaim.paymentId?.equals(paymentId)))
         )
           throw new FinalizationReviewError('BOOKING_CLAIM_INVALID');
+        finalizedCustomerId = booking.customerId;
 
         const context = await this.contractPolicy.getContext(
           booking._id.toString(),
@@ -278,9 +283,16 @@ export class V2PaymentFinalizationService
             providerItems: snapshot.providerItems,
             pricing: snapshot.pricing,
           });
+          const versionStateValid =
+            Boolean(version) &&
+            (isAlreadyConfirmed
+              ? version?.state === ContractVersionState.Accepted ||
+                version?.state === ContractVersionState.Effective
+              : version?.state === ContractVersionState.Accepted);
           if (
             !contract?.currentVersionId?.equals(bound.contractVersionId) ||
-            version?.state !== ContractVersionState.Accepted ||
+            !version ||
+            !versionStateValid ||
             version.contentHash !== bound.contentHash ||
             version.bookingFingerprint !== bound.bookingFingerprint ||
             consent?.contentHash !== bound.contentHash ||
@@ -474,6 +486,23 @@ export class V2PaymentFinalizationService
           if (moved.modifiedCount !== 1)
             throw new FinalizationReviewError('BOOKING_CLAIM_LOST');
         }
+        // Transition bound ContractVersion(s) from ACCEPTED -> EFFECTIVE with legal formation timestamps
+        for (const bound of payment.contractBinding.versions) {
+          await this.versions.updateOne(
+            {
+              _id: bound.contractVersionId,
+              state: ContractVersionState.Accepted,
+            },
+            {
+              $set: {
+                state: ContractVersionState.Effective,
+                formedAt: now,
+                effectiveAt: now,
+              },
+            },
+            { session },
+          );
+        }
         await this.reservations.updateMany(
           { bookingId: booking._id, status: ReservationStatus.TempReserved },
           {
@@ -578,20 +607,35 @@ export class V2PaymentFinalizationService
       await session.endSession();
     }
 
-    // Decoupled asynchronous PDF evidence generation (out-of-transaction)
-    if (this.contractEvidence) {
+    // Decoupled asynchronous PDF evidence generation and signed email delivery (out-of-transaction)
+    if (this.contractEvidence || this.signedEmail) {
       try {
         const paymentDoc = await this.payments.findById(paymentId).lean();
         if (paymentDoc?.contractBinding?.versions) {
           for (const bound of paymentDoc.contractBinding.versions) {
-            try {
-              await this.contractEvidence.generateAndStorePdf(
-                bound.contractVersionId,
-              );
-            } catch (err: any) {
-              console.warn(
-                `[Phase6] Deferred PDF generation for version ${bound.contractVersionId.toString()} logged error: ${err?.message}`,
-              );
+            if (this.contractEvidence) {
+              try {
+                await this.contractEvidence.generateAndStorePdf(
+                  bound.contractVersionId,
+                );
+              } catch (err: any) {
+                console.warn(
+                  `[Phase6] Deferred PDF generation for version ${bound.contractVersionId.toString()} logged error: ${err?.message}`,
+                );
+              }
+            }
+            if (this.signedEmail && finalizedCustomerId) {
+              try {
+                await this.signedEmail.sendAfterPaymentFinalization(
+                  finalizedCustomerId,
+                  bound.contractId.toString(),
+                  bound.contractVersionId.toString(),
+                );
+              } catch (err: any) {
+                console.warn(
+                  `[Phase6] Deferred signed contract email for version ${bound.contractVersionId.toString()} logged error: ${err?.message}`,
+                );
+              }
             }
           }
         }

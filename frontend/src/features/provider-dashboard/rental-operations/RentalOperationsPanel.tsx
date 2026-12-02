@@ -180,7 +180,11 @@ export function RentalOperationsPanel({
         const query = searchQuery.toLowerCase();
         const orderId = (order.id || order._id || '').toLowerCase();
         const custName = (order.customerName || '').toLowerCase();
-        const prodName = (typeof item.productId === 'object' ? item.productId?.name : item.name || '').toLowerCase();
+        const prodName = (
+          (typeof item.productId === 'object' && item.productId !== null
+            ? item.productId.name
+            : item.name) || ''
+        ).toLowerCase();
         if (!orderId.includes(query) && !custName.includes(query) && !prodName.includes(query)) {
           return false;
         }

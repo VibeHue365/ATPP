@@ -45,6 +45,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -78,6 +79,29 @@
   white-space: nowrap;
   flex-shrink: 0;
   transition: background-color 0.15s ease;
+}
+
+.rcw-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rcw-support-btn {
+  background: #ffffff;
+  color: #8e1b2e;
+  border: 1px solid #8e1b2e;
+}
+
+.rcw-support-btn:hover:not(:disabled) {
+  background: #fdf3f4;
+}
+
+.rcw-new-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .rcw-new-btn:hover {

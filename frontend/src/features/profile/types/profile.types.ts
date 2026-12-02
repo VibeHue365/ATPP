@@ -9,6 +9,20 @@ export type ProfileTab =
   | 'security'
   | 'notifications';
 
+/** Extra hints when switching profile tabs from a shortcut (e.g. the personal-info sub tabs). */
+export interface ProfileTabNavigateOptions {
+  /** Open the schedule tab on its completed bookings (where reviews are written). */
+  scheduleStatus?: 'completed';
+  /** Scroll to a section of the target tab once it is shown. */
+  scrollTo?: 'offers';
+}
+
+export type ProfileNavigateTab = (
+  tab: ProfileTab,
+  category?: 'RENTAL' | 'PHOTOSHOOT' | 'COMBO',
+  options?: ProfileTabNavigateOptions,
+) => void;
+
 export interface QuickStatsData {
   photoshootsCount: number;
   favoritesCount: number;
