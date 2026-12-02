@@ -32,7 +32,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({
 
   const resolvedMode: RoleChatMode =
     mode ??
-    (isStaffOnly
+    (normalizedRoles.includes('ADMIN')
+      ? 'admin'
+      : isStaffOnly
       ? 'staff'
       : normalizedRoles.includes('PROVIDER')
         ? 'provider'

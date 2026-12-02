@@ -149,7 +149,7 @@ export const ProviderDashboard: React.FC = () => {
 
   const {
     prodSearch, setProdSearch, prodSortBy, setProdSortBy, prodPage, setProdPage, prodLimit, prodTotal,
-    setProdTotal, prodSizeFilter, setProdSizeFilter, prodColorFilter, setProdColorFilter,
+    setProdTotal, prodSummary, setProdSummary, prodSizeFilter, setProdSizeFilter, prodColorFilter, setProdColorFilter,
     debouncedProdSearch, setDebouncedProdSearch, products, setProducts, categories, setCategories,
     loadingProducts, setLoadingProducts, styleCategories, setStyleCategories, eventCategories,
     setEventCategories,
@@ -606,8 +606,10 @@ export const ProviderDashboard: React.FC = () => {
     prodLimit,
     prodSizeFilter,
     prodColorFilter,
+    products,
     setProducts,
     setProdTotal,
+    setProdSummary,
     toast,
     setCategories,
     prodCategoryId,
@@ -1029,7 +1031,7 @@ export const ProviderDashboard: React.FC = () => {
           />
         )}
         {currentView === 'collections' && (
-          <CollectionsPanel {...{ collectionTab, openAddModal, setCollectionTab, prodSearch, setProdSearch, setProdPage, prodSizeFilter, setProdSizeFilter, prodColorFilter, setProdColorFilter, prodSortBy, setProdSortBy, loadingProducts, products, openEditModal, handleDuplicateProduct, handleDeleteProduct, prodTotal, prodLimit, prodPage, renderInventoryView, categories, fetchProducts, inventorySummary, toast, provider }} />
+          <CollectionsPanel {...{ collectionTab, openAddModal, setCollectionTab, prodSearch, setProdSearch, setProdPage, prodSizeFilter, setProdSizeFilter, prodColorFilter, setProdColorFilter, prodSortBy, setProdSortBy, loadingProducts, products, openEditModal, handleDuplicateProduct, handleDeleteProduct, prodTotal, prodSummary, prodLimit, prodPage, renderInventoryView, categories, fetchProducts, inventorySummary, toast, provider }} />
         )}
 
         {currentView === 'profile' && (

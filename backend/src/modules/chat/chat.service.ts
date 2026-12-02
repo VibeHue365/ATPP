@@ -12,7 +12,7 @@ import {
   ChatMessage,
   ChatMessageDocument,
 } from './schemas/chat-message.schema';
-import { User } from '../users/schemas/user.schema';
+import { User, UserStatus } from '../users/schemas/user.schema';
 import {
   Provider,
   ProviderCapability,
@@ -184,7 +184,8 @@ export class ChatService {
       unreadRows.map((row) => [row._id.toString(), row.count]),
     );
 
-    const { isProvider, isStaffOnly } = this.getRolePerspective(userRoles);
+    const { isAdmin, isProvider, isStaffOnly } =
+      this.getRolePerspective(userRoles);
 
     const otherByRoomId = new Map<string, any>();
     const otherObjectIds: Types.ObjectId[] = [];
@@ -396,7 +397,7 @@ export class ChatService {
             if (ctx) bookingContextByOtherUserId.set(custId, ctx);
           }
         }
-      } else if (!isStaffOnly && !isProvider) {
+      } else if (!isAdmin && !isStaffOnly && !isProvider) {
         const custBookings = await this.bookingModel
           .find({
             customerId: userObjectId,
@@ -536,7 +537,22 @@ export class ChatService {
       const staffSpecialty: string | null = staffDoc?.specialty || null;
 
       if (otherParticipant) {
-        if (isStaffOnly) {
+        if (isAdmin) {
+          roomCategory = 'SUPPORT';
+          if (otherIsAdmin) {
+            participantRole = 'ADMIN';
+            roleBadge = 'Quản trị viên';
+          } else if (otherIsStaff) {
+            participantRole = 'STAFF';
+            roleBadge = 'Thợ chụp';
+          } else if (otherIsProvider) {
+            participantRole = 'PROVIDER';
+            roleBadge = 'Studio / Đối tác';
+          } else {
+            participantRole = 'CUSTOMER';
+            roleBadge = 'Khách hàng';
+          }
+        } else if (isStaffOnly) {
           if (myStudioOwnerUserIds.has(otherId) || otherIsProvider) {
             roomCategory = 'STAFF_TO_OWNER';
             isPinned = true;
@@ -588,7 +604,13 @@ export class ChatService {
               caps.includes(ProviderCapability.AoDaiRental) &&
               !caps.includes(ProviderCapability.Photography)
                 ? 'Tiệm Áo Dài'
-                : 'Studio / Đối tác';
+                : caps.includes(ProviderCapability.Photography) &&
+                    !caps.includes(ProviderCapability.AoDaiRental)
+                  ? 'Studio chụp ảnh'
+                  : caps.includes(ProviderCapability.Photography) &&
+                      caps.includes(ProviderCapability.AoDaiRental)
+                    ? 'Studio & Tiệm Áo Dài'
+                    : 'Đối tác';
           } else {
             roomCategory = 'GENERAL';
             participantRole = 'CUSTOMER';
@@ -628,6 +650,7 @@ export class ChatService {
               roleBadge,
               studioName,
               staffSpecialty,
+              providerCapabilities: providerDoc?.capabilities || [],
             }
           : null,
         lastMessage: room.lastMessage
@@ -664,7 +687,58 @@ export class ChatService {
       }
     }
 
-    const { isProvider, isStaffOnly } = this.getRolePerspective(userRoles);
+    const { isAdmin, isProvider, isStaffOnly } =
+      this.getRolePerspective(userRoles);
+
+    if (isAdmin) {
+      const users = await this.userModel
+        .find({
+          _id: {
+            $nin: Array.from(excludedUserIds).map((id) => new Types.ObjectId(id)),
+          },
+          accountStatus: UserStatus.Active,
+          roles: { $nin: ['ADMIN'] },
+        })
+        .select('_id profile.fullName profile.avatarUrl roles defaultRole')
+        .sort({ 'profile.fullName': 1 })
+        .limit(200)
+        .lean()
+        .exec();
+
+      return users.map((candidate: any) => {
+        const roles = (candidate.roles || []).map((role: string) =>
+          String(role).toUpperCase(),
+        );
+        const defaultRole = String(candidate.defaultRole || '').toUpperCase();
+        const isCandidateProvider =
+          roles.some((role: string) =>
+            ['PROVIDER', 'PHOTOGRAPHER', 'MERCHANT', 'STORE_OWNER'].includes(role),
+          ) || defaultRole === 'PROVIDER';
+        const isCandidateStaff =
+          !isCandidateProvider &&
+          (roles.includes('STAFF') || defaultRole === 'STAFF');
+        const partnerType = isCandidateProvider
+          ? 'PROVIDER'
+          : isCandidateStaff
+            ? 'STAFF'
+            : 'CUSTOMER';
+
+        return {
+          _id: candidate._id,
+          userId: candidate._id,
+          businessName: candidate.profile?.fullName || 'Người dùng',
+          capabilities: [],
+          avatarUrl: candidate.profile?.avatarUrl || null,
+          partnerType,
+          subtitle:
+            partnerType === 'PROVIDER'
+              ? 'Studio / Đối tác'
+              : partnerType === 'STAFF'
+                ? 'Thợ chụp'
+                : 'Khách hàng',
+        };
+      });
+    }
 
     if (isStaffOnly) {
       if (typeof this.providerStaffModel?.find !== 'function') return [];
@@ -1125,6 +1199,39 @@ export class ChatService {
       lastMessage: null,
       lastMessageAt: populatedRoom.lastMessageAt,
     };
+  }
+
+  async getOrCreateSupportRoom(userId: string, userRoles: string[] = []) {
+    const isAdmin = (userRoles || []).some(
+      (role) => String(role).toUpperCase() === 'ADMIN',
+    );
+    if (isAdmin) {
+      throw new BadRequestException(
+        'Admin vui lòng mở hội thoại hỗ trợ từ danh sách người dùng.',
+      );
+    }
+
+    const supportAdmin = await this.userModel
+      .findOne({
+        _id: { $ne: new Types.ObjectId(userId) },
+        accountStatus: UserStatus.Active,
+        roles: 'ADMIN',
+      })
+      .select('_id')
+      .sort({ createdAt: 1 })
+      .exec();
+
+    if (!supportAdmin?._id) {
+      throw new NotFoundException(
+        'Hiện chưa có quản trị viên trực hỗ trợ. Vui lòng thử lại sau.',
+      );
+    }
+
+    return this.getOrCreateRoom(
+      userId,
+      supportAdmin._id.toString(),
+      userRoles,
+    );
   }
 
   async createMessage(

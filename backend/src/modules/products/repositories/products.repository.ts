@@ -503,8 +503,12 @@ export class ProductsRepository {
     limit: number = 10,
     sizes?: string,
     colors?: string,
-  ): Promise<{ items: ProductDocument[]; total: number }> {
-    const filter: any = { providerId, status: { $ne: ProductStatus.Inactive } };
+  ): Promise<{
+    items: ProductDocument[];
+    total: number;
+    summary: { total: number; active: number; hidden: number; pending: number };
+  }> {
+    const filter: any = { providerId };
     if (search) {
       const searchRegex = createSafeRegex(search);
       if (searchRegex) {
@@ -535,7 +539,19 @@ export class ProductsRepository {
       20,
       100,
     );
-    const total = await this.productModel.countDocuments(filter);
+    const [total, summaryTotal, active, pending] = await Promise.all([
+      this.productModel.countDocuments(filter),
+      this.productModel.countDocuments({ providerId }),
+      this.productModel.countDocuments({
+        providerId,
+        status: ProductStatus.Active,
+        moderationStatus: ProductModerationStatus.Approved,
+      }),
+      this.productModel.countDocuments({
+        providerId,
+        moderationStatus: ProductModerationStatus.PendingReview,
+      }),
+    ]);
 
     let query = this.productModel
       .find(filter)
@@ -552,7 +568,18 @@ export class ProductsRepository {
     }
 
     const items = await query.exec();
-    return { items, total };
+    return {
+      items,
+      total,
+      summary: {
+        total: summaryTotal,
+        active,
+        pending,
+        // Anything not publicly selling is hidden from the customer catalogue.
+        // Pending products are therefore included in this total as a subset.
+        hidden: Math.max(0, summaryTotal - active),
+      },
+    };
   }
 
   async update(

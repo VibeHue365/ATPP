@@ -7,7 +7,12 @@ export interface AvailableChatPartner {
   businessName: string;
   capabilities: string[];
   avatarUrl: string | null;
-  partnerType?: 'STUDIO_OWNER' | 'ASSIGNED_CUSTOMER' | 'STAFF' | 'PROVIDER';
+  partnerType?:
+    | 'STUDIO_OWNER'
+    | 'ASSIGNED_CUSTOMER'
+    | 'STAFF'
+    | 'PROVIDER'
+    | 'CUSTOMER';
   subtitle?: string;
 }
 
@@ -26,6 +31,10 @@ export const chatService = {
 
   async getOrCreateRoom(otherUserId: string): Promise<ChatRoom> {
     return httpClient.post<ChatRoom>('/chat/rooms', { otherUserId });
+  },
+
+  async getOrCreateSupportRoom(): Promise<ChatRoom> {
+    return httpClient.post<ChatRoom>('/chat/support-room', {});
   },
 
   async sendMessage(roomId: string, messageText: string, attachments: string[] = []): Promise<ChatMessage> {
