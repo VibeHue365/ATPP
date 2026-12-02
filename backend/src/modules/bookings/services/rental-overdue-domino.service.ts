@@ -455,14 +455,24 @@ export class RentalOverdueDominoService {
     const booking = await this.bookingModel.findById(bookingId).exec();
     if (!booking) throw new NotFoundException('Không tìm thấy đơn hàng.');
 
-    const isProvider = (booking.providerIds || []).some(
+    const isDirectProviderId = (booking.providerIds || []).some(
       (p) => p.toString() === user.sub,
     );
     const isAdmin =
       (user.roles || []).includes('ADMIN') ||
       (user.roles || []).includes('admin');
+    const providerModel = this.bookingModel.db.model('Provider');
+    const provider = Types.ObjectId.isValid(user.sub)
+      ? await providerModel
+          .findOne({
+            _id: { $in: booking.providerIds || [] },
+            userId: new Types.ObjectId(user.sub),
+          })
+          .lean()
+          .exec()
+      : null;
 
-    if (!isProvider && !isAdmin) {
+    if (!provider && !isDirectProviderId && !isAdmin) {
       throw new ForbiddenException(
         'Chỉ Nhà cung cấp sở hữu đơn hoặc Admin mới có quyền xác nhận mất đồ.',
       );
