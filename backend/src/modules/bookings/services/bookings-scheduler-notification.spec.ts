@@ -300,6 +300,11 @@ describe('BookingsSchedulerService - Notification & Reminders', () => {
           lean: jest.fn().mockResolvedValue({ userId: mockPhotographerUserId }),
         }),
       });
+      mockBookingModel.findOneAndUpdate.mockResolvedValue(booking);
+      mockBookingModel.db.model.mockReturnValue({
+        findOne: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      });
 
       await (service as any).handleRentalItemReminders(
         item,
@@ -323,6 +328,108 @@ describe('BookingsSchedulerService - Notification & Reminders', () => {
         expect.stringContaining('BKG-NO-SHOW'),
         NotificationType.Booking,
         expect.objectContaining({ bookingId: mockBookingId }),
+      );
+      expect(mockBookingModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _id: mockBookingId,
+          status: BookingStatus.PickupPending,
+        }),
+        expect.objectContaining({
+          $set: { status: BookingStatus.Disputed },
+        }),
+        { new: false },
+      );
+    });
+
+    it('keeps the booking unchanged during the 60-minute pickup grace period', async () => {
+      const now = new Date(2026, 0, 10, 10, 0, 0);
+      const booking = {
+        _id: mockBookingId,
+        bookingCode: 'BKG-GRACE',
+        customerId: mockCustomerId,
+        status: BookingStatus.PickupPending,
+      };
+      const item = {
+        _id: new Types.ObjectId(),
+        itemType: BookingItemType.Product,
+        rentalType: 'DAILY',
+        rentalFrom: new Date(now.getTime() - 30 * 60 * 1000),
+      };
+
+      await (service as any).handleRentalItemReminders(
+        item,
+        booking,
+        mockCustomerId,
+        now,
+      );
+
+      expect(mockBookingModel.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(
+        notificationsService.createNotificationOnce,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('does not process stale missed pickups outside the 48-hour automation window', async () => {
+      const now = new Date(2026, 0, 10, 10, 0, 0);
+      const booking = {
+        _id: mockBookingId,
+        bookingCode: 'BKG-STALE',
+        customerId: mockCustomerId,
+        status: BookingStatus.PickupPending,
+      };
+      const item = {
+        _id: new Types.ObjectId(),
+        itemType: BookingItemType.Product,
+        rentalType: 'DAILY',
+        rentalFrom: new Date(now.getTime() - 49 * 60 * 60 * 1000),
+      };
+
+      await (service as any).handleRentalItemReminders(
+        item,
+        booking,
+        mockCustomerId,
+        now,
+      );
+
+      expect(mockBookingModel.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(
+        notificationsService.createNotificationOnce,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('uses rentalFrom for hourly pickup reminders and still reminds PICKUP_PENDING customers', async () => {
+      const now = new Date(2026, 0, 10, 8, 0, 0);
+      const itemId = new Types.ObjectId();
+      const booking = {
+        _id: mockBookingId,
+        bookingCode: 'BKG-HOURLY',
+        customerId: mockCustomerId,
+        status: BookingStatus.PickupPending,
+      };
+      const item = {
+        _id: itemId,
+        itemType: BookingItemType.Product,
+        rentalType: 'HOURLY',
+        rentalFrom: new Date(now.getTime() + 2 * 60 * 60 * 1000),
+        rentalTo: new Date(now.getTime() + 6 * 60 * 60 * 1000),
+        shootDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+        shootTimeSlot: '15:00 - 17:00',
+      };
+      mockNotificationModel.findOne.mockResolvedValue(null);
+
+      await (service as any).handleRentalItemReminders(
+        item,
+        booking,
+        mockCustomerId,
+        now,
+      );
+
+      expect(notificationsService.createNotification).toHaveBeenCalledWith(
+        mockCustomerId,
+        expect.stringContaining('2 tiếng'),
+        expect.stringContaining('BKG-HOURLY'),
+        NotificationType.Booking,
+        expect.objectContaining({ reminderKey: `pickup_2h_${itemId}` }),
       );
     });
 

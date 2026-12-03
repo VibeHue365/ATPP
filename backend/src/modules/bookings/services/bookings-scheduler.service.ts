@@ -39,6 +39,9 @@ import { BookingStatusService } from './booking-status.service';
 import { RentalOverdueDominoService } from './rental-overdue-domino.service';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
 
+const RENTAL_PICKUP_GRACE_MS = 60 * 60 * 1000;
+const RENTAL_PICKUP_AUTOMATION_WINDOW_MS = 48 * 60 * 60 * 1000;
+
 @Injectable()
 export class BookingsSchedulerService {
   private readonly logger = new Logger(BookingsSchedulerService.name);
@@ -615,7 +618,12 @@ export class BookingsSchedulerService {
       let returnTime: Date | null = null;
 
       if (item.rentalType === 'HOURLY') {
-        if (item.shootDate) {
+        // Hourly rentals own their exact interval in rentalFrom/rentalTo.
+        // shootDate/shootTimeSlot is only a legacy fallback for old records.
+        if (item.rentalFrom || item.rentalTo) {
+          pickupTime = item.rentalFrom ? new Date(item.rentalFrom) : null;
+          returnTime = item.rentalTo ? new Date(item.rentalTo) : null;
+        } else if (item.shootDate) {
           const d = new Date(item.shootDate);
           let startH = 8;
           let startM = 0;
@@ -671,7 +679,8 @@ export class BookingsSchedulerService {
       if (
         pickupTime &&
         (booking.status === BookingStatus.Confirmed ||
-          booking.status === BookingStatus.DepositPaid)
+          booking.status === BookingStatus.DepositPaid ||
+          booking.status === BookingStatus.PickupPending)
       ) {
         const msUntilPickup = pickupTime.getTime() - now.getTime();
         const hoursUntilPickup = msUntilPickup / (1000 * 60 * 60);
@@ -693,7 +702,10 @@ export class BookingsSchedulerService {
             );
           }
 
-          if (providerUserId) {
+          if (
+            providerUserId &&
+            booking.status !== BookingStatus.PickupPending
+          ) {
             await this.notificationsService.createNotificationOnce(
               providerUserId,
               `provider_pickup_prepare_24h_${item._id}`,
@@ -725,7 +737,10 @@ export class BookingsSchedulerService {
             );
           }
 
-          if (providerUserId) {
+          if (
+            providerUserId &&
+            booking.status !== BookingStatus.PickupPending
+          ) {
             await this.notificationsService.createNotificationOnce(
               providerUserId,
               `provider_pickup_prepare_2h_${item._id}`,
@@ -742,8 +757,85 @@ export class BookingsSchedulerService {
       }
 
       // --- A2. Pickup deadline passed ---
-      if (pickupTime && now.getTime() > pickupTime.getTime()) {
-        if (booking.status === BookingStatus.PickupPending) {
+      const pickupOverdueMs = pickupTime
+        ? now.getTime() - pickupTime.getTime()
+        : 0;
+      if (
+        pickupTime &&
+        pickupOverdueMs >= RENTAL_PICKUP_GRACE_MS &&
+        pickupOverdueMs <= RENTAL_PICKUP_AUTOMATION_WINDOW_MS &&
+        [
+          BookingStatus.Confirmed,
+          BookingStatus.DepositPaid,
+          BookingStatus.PickupPending,
+        ].includes(booking.status)
+      ) {
+        const missedPickupStatus = booking.status as BookingStatus;
+        const locked = await this.bookingModel.findOneAndUpdate(
+          {
+            _id: booking._id,
+            status: missedPickupStatus,
+          },
+          {
+            $set: { status: BookingStatus.Disputed },
+            $push: {
+              statusTimeline: {
+                status: BookingStatus.Disputed,
+                changedAt: now,
+                note:
+                  missedPickupStatus === BookingStatus.PickupPending
+                    ? 'Hệ thống chuyển sang tranh chấp vì khách chưa đến nhận áo sau thời gian ân hạn 60 phút.'
+                    : 'Hệ thống chuyển sang tranh chấp vì Shop chưa xác nhận sẵn sàng bàn giao sau thời gian ân hạn 60 phút.',
+              },
+            },
+          },
+          { new: false },
+        );
+
+        if (!locked) return;
+
+        this.notificationsService.emitBookingUpdate(
+          {
+            bookingId: booking._id.toString(),
+            bookingCode: booking.bookingCode,
+            status: BookingStatus.Disputed,
+          },
+          [customerId, providerUserId].filter(Boolean) as string[],
+        );
+
+        if (providerId) {
+          try {
+            const disputeModel = this.bookingModel.db.model('Dispute');
+            const existing = await disputeModel.findOne({
+              bookingId: booking._id,
+            });
+            if (!existing) {
+              await disputeModel.create({
+                bookingId: booking._id,
+                bookingItemId: item._id,
+                openedBy:
+                  missedPickupStatus === BookingStatus.PickupPending &&
+                  providerUserId
+                    ? new Types.ObjectId(providerUserId)
+                    : booking.customerId,
+                againstProviderId: providerId,
+                reason:
+                  missedPickupStatus === BookingStatus.PickupPending
+                    ? 'Hệ thống ghi nhận khách hàng chưa đến nhận áo sau thời gian ân hạn 60 phút.'
+                    : 'Hệ thống ghi nhận Shop chưa chuẩn bị/bàn giao đơn thuê sau thời gian ân hạn 60 phút.',
+                evidencePhotos: [],
+                status: 'OPEN',
+              });
+            }
+          } catch (error) {
+            this.logger.warn(
+              `Failed to create missed-pickup dispute for ${booking.bookingCode}`,
+              error,
+            );
+          }
+        }
+
+        if (missedPickupStatus === BookingStatus.PickupPending) {
           await this.notificationsService.createNotificationOnce(
             customerId,
             `customer_pickup_overdue_${item._id}`,
@@ -769,8 +861,8 @@ export class BookingsSchedulerService {
             );
           }
         } else if (
-          booking.status === BookingStatus.Confirmed ||
-          booking.status === BookingStatus.DepositPaid
+          missedPickupStatus === BookingStatus.Confirmed ||
+          missedPickupStatus === BookingStatus.DepositPaid
         ) {
           await this.notificationsService.createNotificationOnce(
             customerId,

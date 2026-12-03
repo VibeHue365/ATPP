@@ -70,6 +70,7 @@ export const RentalMainCard: React.FC<RentalMainCardProps> = ({
 
   // Compute step active/completed states
   const rawStatus = rentalData.status;
+  const isPrePickupStatus = ['CONFIRMED', 'DEPOSIT_PAID', 'PICKUP_PENDING', 'READY_FOR_PICKUP'].includes(rawStatus);
   let activeStep = rentalData.currentStepIndex || 1;
   if (['RETURNED', 'COMPLETED', 'COMBO_PHOTOS_APPROVED'].includes(rawStatus)) {
     activeStep = 4;
@@ -486,14 +487,14 @@ export const RentalMainCard: React.FC<RentalMainCardProps> = ({
             }}
           >
             <div>
-              <span style={{ fontSize: '11px', color: '#9A3412', fontWeight: 600, display: 'block' }}>Hạn trả</span>
+              <span style={{ fontSize: '11px', color: '#9A3412', fontWeight: 600, display: 'block' }}>{isPrePickupStatus ? 'Lịch nhận' : 'Hạn trả'}</span>
               <span style={{ fontSize: '14.5px', fontWeight: 800, color: '#231F20' }}>
-                {rentalData.dueTime}
+                {isPrePickupStatus ? rentalData.pickupTime : rentalData.dueTime}
               </span>
             </div>
 
             <div style={{ textAlign: 'right' }}>
-              <span style={{ fontSize: '11px', color: '#C2410C', fontWeight: 700, display: 'block' }}>Còn lại</span>
+              <span style={{ fontSize: '11px', color: '#C2410C', fontWeight: 700, display: 'block' }}>{isPrePickupStatus ? 'Trạng thái' : 'Còn lại'}</span>
               <span style={{ fontSize: '17px', fontWeight: 900, color: '#EA580C' }}>
                 {rentalData.remainingTime}
               </span>
