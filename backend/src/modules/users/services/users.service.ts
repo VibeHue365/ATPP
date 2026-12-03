@@ -726,6 +726,73 @@ export class UsersService {
     };
   }
 
+  /**
+   * Details of every favorite, in the order they were added. Hidden products (in review, paused)
+   * are kept with `isPublic: false`; favorites whose target no longer exists come back as
+   * `missing: true`, so the page can show them and the user can remove them.
+   */
+  async getFavoriteDetails(userId: string): Promise<{
+    products: Record<string, unknown>[];
+    providers: Record<string, unknown>[];
+  }> {
+    const user = await this.usersRepository.findUserById(this.toObjectId(userId));
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const favorites = user.favorites || [];
+    const isProduct = (type: string) => String(type).toUpperCase() === 'PRODUCT';
+    const isProvider = (type: string) =>
+      ['PROVIDER', 'PHOTOGRAPHER'].includes(String(type).toUpperCase());
+    const validIds = (list: typeof favorites) =>
+      list
+        .map((f) => String(f.targetId))
+        .filter((id) => Types.ObjectId.isValid(id))
+        .map((id) => new Types.ObjectId(id));
+
+    const productFavs = favorites.filter((f) => isProduct(f.targetType));
+    const providerFavs = favorites.filter((f) => isProvider(f.targetType));
+    const { products, providers } = await this.usersRepository.findFavoriteTargets(
+      validIds(productFavs),
+      validIds(providerFavs),
+    );
+    const productById = new Map(products.map((p) => [String(p._id), p]));
+    const providerById = new Map(providers.map((p) => [String(p._id), p]));
+
+    return {
+      products: productFavs.map((f) => {
+        const id = String(f.targetId);
+        const product = productById.get(id);
+        if (!product) return { _id: id, targetType: f.targetType, missing: true };
+        return {
+          _id: id,
+          targetType: f.targetType,
+          name: product.name,
+          images: product.images || [],
+          basePrice: product.basePrice,
+          materials: product.materials || [],
+          providerId: product.providerId ? String(product.providerId) : null,
+          isPublic:
+            product.status === 'ACTIVE' && product.moderationStatus === 'APPROVED',
+        };
+      }),
+      providers: providerFavs.map((f) => {
+        const id = String(f.targetId);
+        const provider = providerById.get(id);
+        if (!provider) return { _id: id, targetType: f.targetType, missing: true };
+        return {
+          _id: id,
+          targetType: f.targetType,
+          businessName: provider.businessName,
+          capabilities: provider.capabilities || [],
+          media: provider.media || null,
+          city: provider.address?.city || null,
+          rating: provider.rating ?? null,
+          isPublic: provider.status === 'ACTIVE',
+        };
+      }),
+    };
+  }
+
   async toggleFavorite(
     userId: string,
     targetType: string,

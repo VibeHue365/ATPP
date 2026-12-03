@@ -93,6 +93,37 @@ export class UsersRepository {
     return this.userModel.findOne({ _id: userId, deletedAt: null });
   }
 
+  /**
+   * Products and providers a user has favorited, whatever their public visibility, so the
+   * favorites page can show items that are hidden for now (e.g. a product back in review).
+   * Models are read from the shared connection: they belong to the products/providers modules.
+   */
+  async findFavoriteTargets(
+    productIds: Types.ObjectId[],
+    providerIds: Types.ObjectId[],
+  ): Promise<{ products: any[]; providers: any[] }> {
+    const db = this.userModel.db;
+    const [products, providers] = await Promise.all([
+      productIds.length > 0
+        ? db
+            .model('Product')
+            .find({ _id: { $in: productIds }, deletedAt: null })
+            .select('name images basePrice materials status moderationStatus providerId')
+            .lean()
+            .exec()
+        : Promise.resolve([]),
+      providerIds.length > 0
+        ? db
+            .model('Provider')
+            .find({ _id: { $in: providerIds }, deletedAt: null })
+            .select('businessName capabilities status media address rating')
+            .lean()
+            .exec()
+        : Promise.resolve([]),
+    ]);
+    return { products: products as any[], providers: providers as any[] };
+  }
+
   findUserByIdWithPassword(
     userId: Types.ObjectId,
   ): Promise<UserDocument | null> {
