@@ -181,6 +181,46 @@ describe('ProfileRentalDetailPage address object regression test', () => {
       expect(screen.getByText('B7318383185')).toBeDefined();
     }, { timeout: 5000 });
   });
+
+  it('does not show return-overdue time before the rental is picked up', () => {
+    const pastPickup = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const pastReturn = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    render(
+      <ProfileRentalDetailPage
+        booking={{
+          ...mockBookingWithObjectAddress,
+          status: 'CONFIRMED',
+          overdueTracking: null,
+          items: [{
+            ...mockBookingWithObjectAddress.items[0],
+            rentalFrom: pastPickup,
+            rentalTo: pastReturn,
+            shootDate: null,
+          }],
+        }}
+        onBack={() => {}}
+      />
+    );
+
+    expect(screen.getByText('Đã qua giờ nhận · Đang chờ xử lý')).toBeDefined();
+    expect(screen.queryByText(/Quá hạn \d+ (ngày|giờ|phút)/i)).toBeNull();
+  });
+
+  it('shows the real completed deposit refund state for RETURNED', () => {
+    render(
+      <ProfileRentalDetailPage
+        booking={{
+          ...mockBookingWithObjectAddress,
+          status: 'RETURNED',
+          rentalDepositRefund: { status: 'REFUNDED', amount: 500000 },
+        }}
+        onBack={() => {}}
+      />
+    );
+
+    expect(screen.getByText('Đã hoàn tiền cọc áo dài')).toBeDefined();
+    expect(screen.queryByText(/Shop đang kiểm tra áo và đối soát tiền cọc/i)).toBeNull();
+  });
 });
 
 describe('Customer Pickup Inspection and Reporting Workflow Suite', () => {

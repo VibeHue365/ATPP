@@ -260,17 +260,17 @@ export const payoutsApi = {
       accountNumber: string;
       accountHolder: string;
     },
-    ...args: Tail<Parameters<typeof httpClient.patch<T>>>
+    options?: Parameters<typeof httpClient.patch<T>>[2]
   ) {
-    return httpClient.patch<T>(`/providers/me/bank-accounts`, payload, ...args);
+    return httpClient.patch<T>(`/providers/me/bank-accounts`, payload, options);
   },
   getPayoutRequests<T = unknown>(...args: Tail<Parameters<typeof httpClient.get<T>>>) {
     return httpClient.get<T>(`/provider/settlements/payout-requests`, ...args);
   },
   requestAllPayout<T = unknown>(
     payload?: { note?: string },
-    ...args: Tail<Parameters<typeof httpClient.post<T>>>
+    options?: Parameters<typeof httpClient.post<T>>[2]
   ) {
-    return httpClient.post<T>(`/provider/settlements/request-all-payout`, payload || {}, ...args);
+    return httpClient.post<T>(`/provider/settlements/request-all-payout`, payload || {}, options);
   },
 };

@@ -74,6 +74,24 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
     return '';
   };
 
+  const getPickupTimingText = (targetDateStr?: string | null) => {
+    if (!targetDateStr) return 'Đã xác nhận lịch nhận';
+    const target = new Date(targetDateStr).getTime();
+    if (Number.isNaN(target)) return 'Đã xác nhận lịch nhận';
+    if (target < Date.now()) return 'Đã qua lịch nhận · Đang chờ xử lý';
+    return getDaysDiffText(targetDateStr, 'Nhận sau') || 'Đã xác nhận lịch nhận';
+  };
+
+  const getReturnedDepositText = (booking: any) => {
+    switch (booking?.rentalDepositRefund?.status) {
+      case 'REFUNDED': return 'Đã trả đồ · Đã hoàn cọc';
+      case 'NO_REFUND': return 'Đã trả đồ · Đã tất toán cọc';
+      case 'REQUESTED': return 'Đã trả đồ · Đang xử lý hoàn cọc';
+      case 'FAILED': return 'Đã trả đồ · Hoàn cọc cần hỗ trợ';
+      default: return 'Đã trả đồ · Chờ Shop kiểm tra cọc';
+    }
+  };
+
   // Convert real bookings into table items (100% Dynamic)
   const tableItems: ScheduleRowItem[] = useMemo(() => {
     if (!bookings || bookings.length === 0) {
@@ -153,7 +171,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
         let statusSubtext = meta.label;
 
         if (b.status === 'CONFIRMED') {
-          statusSubtext = getDaysDiffText(rawStart, 'Bắt đầu sau') || 'Đã xác nhận lịch combo';
+          statusSubtext = getPickupTimingText(rawStart);
         } else if (b.status === 'PICKUP_PENDING') {
           statusSubtext = 'Trang phục sẵn sàng, chờ nhận';
         } else if (b.status === 'PICKED_UP') {
@@ -167,7 +185,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
         } else if (b.status === 'COMBO_PHOTOS_APPROVED') {
           statusSubtext = 'Chờ hoàn tất trả đồ';
         } else if (b.status === 'RETURNED') {
-          statusSubtext = 'Đã trả đồ, chờ hoàn cọc';
+          statusSubtext = getReturnedDepositText(b);
         } else if (b.status === 'COMPLETED') {
           statusSubtext = 'Đã hoàn tất trải nghiệm';
         } else if (b.status === 'DISPUTED') {
@@ -326,7 +344,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
           }
         } else {
           if (b.status === 'CONFIRMED') {
-            statusSubtext = getDaysDiffText(rawStart, 'Nhận sau') || 'Đã xác nhận lịch';
+            statusSubtext = getPickupTimingText(rawStart);
           } else if (b.status === 'PICKUP_PENDING') {
             statusSubtext = 'Đã chuẩn bị đồ, chờ nhận';
           } else if (b.status === 'PICKED_UP' || b.status === 'IN_PROGRESS') {
@@ -334,7 +352,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
           } else if (b.status === 'RETURN_PENDING') {
             statusSubtext = hasIncident ? 'Shop yêu cầu đền bù hư hỏng' : 'Đang kiểm tra trả đồ';
           } else if (b.status === 'RETURNED') {
-            statusSubtext = 'Đã trả đồ · Chờ hoàn cọc';
+            statusSubtext = getReturnedDepositText(b);
           } else if (b.status === 'COMPLETED') {
             statusSubtext = 'Đã hoàn tất đơn thuê';
           }

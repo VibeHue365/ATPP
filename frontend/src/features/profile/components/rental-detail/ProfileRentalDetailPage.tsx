@@ -607,6 +607,22 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
 
   // Remaining time calculation
   const calculateRemaining = () => {
+    const prePickupStatuses = ['CONFIRMED', 'DEPOSIT_PAID', 'PICKUP_PENDING', 'READY_FOR_PICKUP'];
+    if (prePickupStatuses.includes(booking?.status)) {
+      if (!rawPickup) return 'Chưa có lịch nhận';
+      const pickupMs = new Date(rawPickup).getTime();
+      if (Number.isNaN(pickupMs)) return 'Chưa có lịch nhận';
+      const pickupDiff = pickupMs - Date.now();
+      if (pickupDiff <= 0) {
+        return ['PICKUP_PENDING', 'READY_FOR_PICKUP'].includes(booking?.status)
+          ? 'Đang chờ bạn đến nhận áo'
+          : 'Đã qua giờ nhận · Đang chờ xử lý';
+      }
+      const pickupHours = Math.max(1, Math.ceil(pickupDiff / (1000 * 60 * 60)));
+      const pickupDays = Math.floor(pickupHours / 24);
+      return pickupDays > 0 ? `Còn ${pickupDays} ngày đến lịch nhận` : `Còn ${pickupHours} giờ đến lịch nhận`;
+    }
+
     const trackedMinutes = booking?.overdueTracking?.minutesOverdue;
     if (
       (booking?.status === 'OVERDUE' || booking?.overdueTracking?.isOverdue) &&
@@ -654,6 +670,17 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
     hasPendingIncident: isPendingCustomerIncident,
     uppercase: true,
   });
+  const depositRefundStatus = booking?.rentalDepositRefund?.status;
+  const isDepositFinalized = ['REFUNDED', 'NO_REFUND'].includes(depositRefundStatus);
+  const returnedDepositDescription = depositRefundStatus === 'REFUNDED'
+    ? 'Đã hoàn tiền cọc áo dài'
+    : depositRefundStatus === 'NO_REFUND'
+      ? 'Đã tất toán tiền cọc theo kết quả đối soát'
+      : depositRefundStatus === 'REQUESTED'
+        ? 'Yêu cầu hoàn cọc đã được tạo và đang xử lý'
+        : depositRefundStatus === 'FAILED'
+          ? 'Hoàn cọc gặp lỗi, vui lòng liên hệ hỗ trợ'
+          : 'Shop đang kiểm tra áo và đối soát tiền cọc';
 
   // Financial values
   const rentalPrice = (item.unitPrice || 0) * (item.quantity || 1) || booking?.pricingSummary?.subTotal || 0;
@@ -1095,15 +1122,17 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
       {
         id: 'step-4',
         title: 'Trả áo & Hoàn cọc',
-        description: ['RETURNED', 'COMBO_PHOTOS_APPROVED', 'COMPLETED'].includes(currentStatus)
+        description: currentStatus === 'RETURNED'
+          ? returnedDepositDescription
+          : ['COMBO_PHOTOS_APPROVED', 'COMPLETED'].includes(currentStatus)
           ? 'Đã hoàn tất kiểm tra và hoàn cọc'
           : currentStatus === 'RETURN_PENDING'
             ? 'Đang kiểm tra áo và đối soát hoàn cọc'
             : `Trả áo tại ${storeAddress} để nhận lại tiền cọc`,
         timestamp: ['RETURNED', 'COMBO_PHOTOS_APPROVED', 'COMPLETED'].includes(currentStatus) && rawReturn ? new Date(rawReturn).toLocaleDateString('vi-VN') : undefined,
-        status: ['RETURNED', 'COMBO_PHOTOS_APPROVED', 'COMPLETED'].includes(currentStatus)
+        status: ['COMBO_PHOTOS_APPROVED', 'COMPLETED'].includes(currentStatus) || (currentStatus === 'RETURNED' && isDepositFinalized)
           ? 'COMPLETED'
-          : currentStatus === 'RETURN_PENDING'
+          : ['RETURN_PENDING', 'RETURNED'].includes(currentStatus)
             ? 'ACTIVE'
             : 'PENDING'
       }
