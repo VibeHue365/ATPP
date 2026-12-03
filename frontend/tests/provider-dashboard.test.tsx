@@ -237,7 +237,7 @@ describe('Provider dashboard behavior', () => {
         const view = render(<Dashboard />);
         await settle();
         const sidebar = within(view.container.querySelector('aside')!);
-        fireEvent.click(sidebar.getByRole('button', { name: 'Mã khuyến mãi & Combo', exact: true }));
+        fireEvent.click(sidebar.getByRole('button', { name: 'Khuyến mãi & Combo', exact: true }));
         await settle();
         fireEvent.click(view.getByRole('button', { name: /Voucher & Mã giảm giá/ }));
         fireEvent.click(view.getByRole('button', { name: 'Tạo voucher mới', exact: true }));
@@ -245,7 +245,7 @@ describe('Provider dashboard behavior', () => {
         fireEvent.change(input, { target: { value: 'KEEP-DRAFT' } });
         fireEvent.click(sidebar.getByRole('button', { name: 'Quản lý vai trò', exact: true }));
         await settle();
-        fireEvent.click(sidebar.getByRole('button', { name: 'Mã khuyến mãi & Combo', exact: true }));
+        fireEvent.click(sidebar.getByRole('button', { name: 'Khuyến mãi & Combo', exact: true }));
         await settle();
         fireEvent.click(view.getByRole('button', { name: /Voucher & Mã giảm giá/ }));
         expect((view.getByPlaceholderText('VD: TAGOTET26') as HTMLInputElement).value).toBe('KEEP-DRAFT');

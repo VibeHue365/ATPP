@@ -74,17 +74,18 @@ describe('P1B — Provider Policy Management Form Suite (No Accessories)', () =>
     vi.clearAllMocks();
   });
 
-  it('1. Renders 4 core groups and explicitly DOES NOT contain any accessory fields', async () => {
+  it('1. Renders 3 core groups and explicitly DOES NOT contain any accessory fields', async () => {
     vi.mocked(contractService.getProviderCurrentPolicy).mockResolvedValue(mockInitialPolicy);
 
     render(<ProviderPolicyForm />);
 
     await waitFor(() => {
-      // 4 groups present
+      // 3 groups present. Deposit refunds / cancellation are managed by the platform since 03/12/2026,
+      // so the shop form no longer has that group.
       expect(screen.getByText(/Quy định Bảo quản Áo dài/i)).toBeTruthy();
       expect(screen.getByText(/Quy định Trả trễ & Phí phát sinh/i)).toBeTruthy();
       expect(screen.getByText(/Quy định Bồi thường Hư hỏng & Mất đồ/i)).toBeTruthy();
-      expect(screen.getByText(/Chính sách Hủy thuê & Hoàn tiền cọc/i)).toBeTruthy();
+      expect(screen.queryByText(/Chính sách Hủy thuê & Hoàn tiền cọc/i)).toBeNull();
 
       // STRICT CHECK: NO accessories/phụ kiện fields or headings anywhere in the form
       expect(screen.queryByText(/Phụ kiện/i)).toBeNull();
