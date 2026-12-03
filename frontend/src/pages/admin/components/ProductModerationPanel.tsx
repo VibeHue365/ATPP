@@ -30,7 +30,7 @@ import './productModerationFigma.css';
 
 type ModerationStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED';
 type ModerationItemType = 'AODAI' | 'PHOTOGRAPHY';
-type TabKey = 'ALL' | 'PENDING' | 'AODAI' | 'PHOTOGRAPHY' | 'APPROVED' | 'CHANGES_REQUESTED';
+type TabKey = 'ALL' | 'PENDING' | 'AODAI' | 'PHOTOGRAPHY' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';
 
 interface ModerationItem {
   _id: string;
@@ -347,6 +347,8 @@ export const ProductModerationPanel: React.FC = () => {
         effectiveStatus = 'APPROVED';
       } else if (activeTab === 'CHANGES_REQUESTED') {
         effectiveStatus = 'CHANGES_REQUESTED';
+      } else if (activeTab === 'REJECTED') {
+        effectiveStatus = 'REJECTED';
       }
 
       if (effectiveStatus) params.set('status', effectiveStatus);
@@ -862,6 +864,10 @@ export const ProductModerationPanel: React.FC = () => {
           <span className="lume-mod-tab-count">{metrics.totalPending}</span>
         </button>
 
+        {/* Tabs 3-4 split "Chờ duyệt" by type (8 + 11 = 19): shown in brackets so they do not look like
+            separate groups to add up with the others. */}
+        <span className="lume-mod-tab-paren" aria-hidden="true">(</span>
+
         {/* Tab 3: Áo dài */}
         <button
           type="button"
@@ -874,7 +880,7 @@ export const ProductModerationPanel: React.FC = () => {
           }}
         >
           <Sparkles size={14} style={{ marginRight: 2 }} />
-          <span>Áo dài</span>
+          <span title="Áo dài đang chờ duyệt">Áo dài</span>
           <span className="lume-mod-tab-count">{metrics.pendingAodai}</span>
         </button>
 
@@ -890,9 +896,12 @@ export const ProductModerationPanel: React.FC = () => {
           }}
         >
           <Camera size={14} style={{ marginRight: 2 }} />
-          <span>Chụp ảnh</span>
+          <span title="Gói chụp ảnh đang chờ duyệt">Chụp ảnh</span>
           <span className="lume-mod-tab-count">{metrics.pendingPhotography}</span>
         </button>
+        <span className="lume-mod-tab-paren" aria-hidden="true">)</span>
+
+        <span className="lume-mod-tab-divider" aria-hidden="true" />
 
         {/* Tab 5: Đã phê duyệt */}
         <button
@@ -922,6 +931,21 @@ export const ProductModerationPanel: React.FC = () => {
         >
           <span>Cần bổ sung</span>
           <span className="lume-mod-tab-count">{metrics.totalChangesRequested}</span>
+        </button>
+
+        {/* Tab 7: Đã từ chối — with it the status tabs add up to "Tất cả". */}
+        <button
+          type="button"
+          className={`lume-mod-tab-item ${activeTab === 'REJECTED' ? 'active' : ''}`}
+          onClick={() => {
+            setActiveTab('REJECTED');
+            setItemTypeFilter('ALL');
+            setStatusFilter('REJECTED');
+            setPage(1);
+          }}
+        >
+          <span>Đã từ chối</span>
+          <span className="lume-mod-tab-count">{metrics.totalRejected}</span>
         </button>
       </div>
 

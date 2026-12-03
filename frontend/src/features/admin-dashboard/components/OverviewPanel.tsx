@@ -171,6 +171,9 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               value={formatNumber(data.kpis.pendingApprovals.total)}
               growth={data.kpis.pendingApprovals.growth}
               growthType="up-red"
+              // No month-over-month figure exists for a queue (the API always sent 0): show what it is instead.
+              hideGrowth
+              growthDesc="đang chờ Admin xử lý"
               breakdown={`${data.kpis.pendingApprovals.partners} hồ sơ đối tác · ${data.kpis.pendingApprovals.products} sản phẩm · ${data.kpis.pendingApprovals.combos} dịch vụ`}
               icon={FileCheck}
               iconBg="#FEF2F2"
@@ -184,6 +187,8 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               value={formatNumber(data.kpis.pendingRefunds.value)}
               growth={data.kpis.pendingRefunds.growth}
               growthType="up-green"
+              hideGrowth
+              growthDesc="yêu cầu hoàn tiền đang chờ"
               icon={RotateCcw}
               iconBg="#FEF2F2"
               iconColor="#DC2626"
@@ -196,6 +201,8 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               value={formatNumber(data.kpis.openDisputes.value)}
               growth={data.kpis.openDisputes.growth}
               growthType="up-red"
+              hideGrowth
+              growthDesc="tranh chấp chưa giải quyết"
               icon={AlertTriangle}
               iconBg="#FEF2F2"
               iconColor="#DC2626"

@@ -440,6 +440,7 @@ export class AdminStatsService {
     const bookingGrowthPct = periodComparison.bookingGrowthPct;
     const revenueGrowthPct = periodComparison.gmvGrowthPct;
     const customerGrowthPct = extractGrowthPercentage(registrationGrowth);
+    const activePartnerStats = await this.getActivePartnerStats();
     const chartSummaryBookings = chartPoints.reduce((sum, point) => sum + point.bookings, 0);
     const chartSummaryGmv = chartPoints.reduce((sum, point) => sum + point.rawGmv, 0);
 
@@ -482,8 +483,8 @@ export class AdminStatsService {
           growth: revenueGrowthPct,
         },
         activePartners: {
-          value: totalShops + totalPhotographers,
-          growth: customerGrowthPct,
+          value: activePartnerStats.active,
+          growth: activePartnerStats.growth,
         },
         pendingApprovals: {
           total:
@@ -1161,6 +1162,43 @@ export class AdminStatsService {
     }));
   }
 
+  /** Pending áo dài products plus pending photography packages (packages live in their own collection). */
+  private async countPendingProductsAndPackages(): Promise<number> {
+    const products = await this.productModel.countDocuments({
+      moderationStatus: ProductModerationStatus.PendingReview,
+    });
+    let packages = 0;
+    try {
+      packages = await (this.productModel as any).db
+        .model('PhotographyPackage')
+        .countDocuments({ moderationStatus: ProductModerationStatus.PendingReview });
+    } catch {
+      // Package model not available (isolated tests): count products only.
+    }
+    return products + packages;
+  }
+
+  /** Active providers (each counted once) and partner sign-ups this month vs last month. */
+  private async getActivePartnerStats(): Promise<{ active: number; growth: number }> {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const [active, thisMonth, lastMonth] = await Promise.all([
+      this.providerModel.countDocuments({ status: ProviderStatus.Active } as any),
+      this.providerModel.countDocuments({ createdAt: { $gte: monthStart } } as any),
+      this.providerModel.countDocuments({
+        createdAt: { $gte: prevMonthStart, $lt: monthStart },
+      } as any),
+    ]);
+    const growth =
+      lastMonth > 0
+        ? Math.round(((thisMonth - lastMonth) / lastMonth) * 1000) / 10
+        : thisMonth > 0
+          ? 100
+          : 0;
+    return { active: Number(active) || 0, growth };
+  }
+
   private async getPendingTasks() {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const [
@@ -1180,9 +1218,8 @@ export class AdminStatsService {
           $in: [VerificationStatus.Submitted, VerificationStatus.UnderReview],
         },
       }),
-      this.productModel.countDocuments({
-        moderationStatus: ProductModerationStatus.PendingReview,
-      }),
+      // Áo dài + photography packages waiting for review: the moderation page counts both.
+      this.countPendingProductsAndPackages(),
       this.comboPromotionModel.countDocuments({
         status: ComboPromotionStatus.PendingReview,
       }),
@@ -3566,7 +3603,10 @@ export class AdminStatsService {
         status: ProviderStatus.Active,
         capabilities: ProviderCapability.AoDaiRental,
       }),
-      this.productModel.countDocuments({ status: 'ACTIVE' } as any),
+      this.productModel.countDocuments({
+        status: 'ACTIVE',
+        moderationStatus: ProductModerationStatus.Approved,
+      } as any),
     ]);
     return {
       totalShops,

@@ -761,7 +761,7 @@ export function PartnerVerificationManagement() {
           <div className="pv-kpi-val">{metrics.total}</div>
           <div className="pv-kpi-badge pv-kpi-badge-green">
             <TrendingUp size={12} />
-            <span>+12% vs tháng trước</span>
+            <span>{metrics.approved + metrics.rejected} hồ sơ đã xử lý xong</span>
           </div>
         </div>
 
@@ -789,7 +789,7 @@ export function PartnerVerificationManagement() {
           </div>
           <div className="pv-kpi-val">{metrics.underReview}</div>
           <div className="pv-kpi-badge pv-kpi-badge-neutral">
-            <span>Trung bình: 1.5 ngày</span>
+            <span>Admin đang thẩm định</span>
           </div>
         </div>
 
@@ -803,7 +803,12 @@ export function PartnerVerificationManagement() {
           </div>
           <div className="pv-kpi-val">{metrics.approved}</div>
           <div className="pv-kpi-badge pv-kpi-badge-green">
-            <span>Tỷ lệ: 78.5%</span>
+            <span>
+              Tỷ lệ:{' '}
+              {metrics.approved + metrics.rejected > 0
+                ? `${Math.round((metrics.approved / (metrics.approved + metrics.rejected)) * 1000) / 10}%`
+                : '—'}
+            </span>
           </div>
         </div>
 
@@ -817,7 +822,11 @@ export function PartnerVerificationManagement() {
           </div>
           <div className="pv-kpi-val">{metrics.rejected}</div>
           <div className="pv-kpi-badge pv-kpi-badge-rose">
-            <span>Chủ yếu: thiếu GPKD</span>
+            <span>
+              {metrics.approved + metrics.rejected > 0
+                ? `${Math.round((metrics.rejected / (metrics.approved + metrics.rejected)) * 1000) / 10}% hồ sơ đã xử lý`
+                : 'Chưa có hồ sơ bị từ chối'}
+            </span>
           </div>
         </div>
       </div>
