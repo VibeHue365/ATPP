@@ -341,6 +341,20 @@ export class BookingsController {
     );
   }
 
+  /** POST /bookings/:id/customer-refund-unprepared */
+  @Post(':id/customer-refund-unprepared')
+  async customerRefundUnprepared(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body?: { reason?: string },
+  ) {
+    return this.bookingsService.customerRefundUnpreparedRental(
+      id,
+      user.sub,
+      body?.reason,
+    );
+  }
+
   /** PATCH /bookings/:id/reschedule — Khách hàng gửi yêu cầu đổi lịch; provider phải duyệt. */
   @Patch(':id/reschedule')
   async reschedule(

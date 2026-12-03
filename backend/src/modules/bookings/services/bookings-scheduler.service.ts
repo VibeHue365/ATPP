@@ -38,6 +38,13 @@ import { PhotographyHoldService } from './photography-hold.service';
 import { BookingStatusService } from './booking-status.service';
 import { RentalOverdueDominoService } from './rental-overdue-domino.service';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
+import { RentalFulfillmentStatus } from '../schemas/rental-fulfillment.types';
+import {
+  evaluateUnpreparedRentalSla,
+  isRentalItemAwaitingHandover,
+  resolveRentalItemPickupTime,
+  resolveRentalItemReturnTime,
+} from '../utils/rental-handover-sla.util';
 
 @Injectable()
 export class BookingsSchedulerService {
@@ -559,7 +566,9 @@ export class BookingsSchedulerService {
             ],
           },
         })
-        .select('_id bookingCode customerId providerIds status pricingSummary')
+        .select(
+          '_id bookingCode customerId providerIds status pricingSummary createdAt handoverPhotos',
+        )
         .lean();
 
       if (!activeBookings || activeBookings.length === 0) return;
@@ -600,6 +609,45 @@ export class BookingsSchedulerService {
     }
   }
 
+  private async resolveProviderUserId(
+    providerId: any,
+  ): Promise<string | null> {
+    if (!providerId) return null;
+    try {
+      const query: any = this.providerModel.findById(providerId);
+      const prov =
+        typeof query?.select === 'function'
+          ? await query.select('userId').lean()
+          : await query;
+      return prov?.userId ? prov.userId.toString() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async notifyOnce(
+    userId: string,
+    reminderKey: string,
+    title: string,
+    message: string,
+    bookingId: any,
+  ): Promise<void> {
+    if (!userId || !Types.ObjectId.isValid(userId)) return;
+    const exists = await this.notificationModel.findOne({
+      userId: new Types.ObjectId(userId),
+      'metadata.reminderKey': reminderKey,
+    });
+    if (!exists) {
+      await this.notificationsService.createNotification(
+        userId,
+        title,
+        message,
+        NotificationType.Booking,
+        { bookingId, reminderKey },
+      );
+    }
+  }
+
   private async handleRentalItemReminders(
     item: any,
     booking: any,
@@ -607,168 +655,125 @@ export class BookingsSchedulerService {
     now: Date,
   ) {
     try {
-      // Determine pickup time & return time
-      let pickupTime: Date | null = null;
-      let returnTime: Date | null = null;
+      const pickupTime = resolveRentalItemPickupTime(item);
+      const returnTime = resolveRentalItemReturnTime(item);
 
-      if (item.rentalType === 'HOURLY') {
-        if (item.shootDate) {
-          const d = new Date(item.shootDate);
-          let startH = 8;
-          let startM = 0;
-          let endH = 12;
-          let endM = 0;
-          if (item.shootTimeSlot && item.shootTimeSlot.includes('-')) {
-            const parts = item.shootTimeSlot.split('-');
-            const [sh, sm] = parts[0].trim().split(':').map(Number);
-            if (!isNaN(sh)) {
-              startH = sh;
-              startM = sm || 0;
-            }
-            const [eh, em] = parts[1].trim().split(':').map(Number);
-            if (!isNaN(eh)) {
-              endH = eh;
-              endM = em || 0;
-            }
-          }
-          pickupTime = new Date(d);
-          pickupTime.setHours(startH, startM, 0, 0);
-          returnTime = new Date(d);
-          returnTime.setHours(endH, endM, 0, 0);
-        }
-      } else {
-        // DAILY
-        if (item.rentalFrom) {
-          const fromObj = new Date(item.rentalFrom);
-          pickupTime = new Date(item.rentalFrom);
-          if (fromObj.getHours() === 0 && fromObj.getMinutes() === 0) {
-            pickupTime.setHours(8, 0, 0, 0);
-          }
-        }
-        if (item.rentalTo) {
-          const toObj = new Date(item.rentalTo);
-          returnTime = new Date(item.rentalTo);
-          if (toObj.getHours() === 0 && toObj.getMinutes() === 0) {
-            returnTime.setHours(20, 0, 0, 0);
-          }
-        }
-      }
-
-      // --- A. Pickup Reminders (24h and 2h before pickupTime) ---
+      // --- A. Pickup & Shop Preparation Reminders (24h and 2h before pickupTime) ---
       if (
         pickupTime &&
         (booking.status === BookingStatus.Confirmed ||
-          booking.status === BookingStatus.DepositPaid)
+          booking.status === BookingStatus.DepositPaid ||
+          booking.status === BookingStatus.PickupPending)
       ) {
         const msUntilPickup = pickupTime.getTime() - now.getTime();
         const hoursUntilPickup = msUntilPickup / (1000 * 60 * 60);
+        const isCustomerPrePickupStatus =
+          booking.status === BookingStatus.Confirmed ||
+          booking.status === BookingStatus.DepositPaid;
+        const needsShopPrepReminder =
+          Boolean(item.providerId) &&
+          isRentalItemAwaitingHandover(item, booking) &&
+          item.rentalFulfillment?.status === RentalFulfillmentStatus.Pending;
 
         // 24h pickup reminder (18h to 36h window)
         if (hoursUntilPickup >= 18 && hoursUntilPickup <= 36) {
-          const key = `pickup_24h_${item._id}`;
-          const exists = await this.notificationModel.findOne({
-            userId: new Types.ObjectId(customerId),
-            'metadata.reminderKey': key,
-          });
-          if (!exists) {
-            await this.notificationsService.createNotification(
+          if (isCustomerPrePickupStatus) {
+            await this.notifyOnce(
               customerId,
+              `pickup_24h_${item._id}`,
               'Nhắc nhở: Lịch nhận áo dài ngày mai',
               `Bạn có lịch nhận áo dài cho đơn hàng ${booking.bookingCode} vào ngày ${pickupTime.toLocaleDateString('vi-VN')}. Vui lòng đến cửa hàng đúng hẹn để nhận trang phục!`,
-              NotificationType.Booking,
-              { bookingId: booking._id, reminderKey: key },
+              booking._id,
             );
+          }
+          if (needsShopPrepReminder) {
+            const shopUserId = await this.resolveProviderUserId(
+              item.providerId,
+            );
+            if (shopUserId) {
+              await this.notifyOnce(
+                shopUserId,
+                `provider_prep_24h_${item._id}`,
+                'Nhắc nhở: Chuẩn bị áo dài cho khách ngày mai',
+                `Đơn hàng ${booking.bookingCode} có lịch khách nhận áo vào ngày ${pickupTime.toLocaleDateString('vi-VN')}. Vui lòng kiểm tra trang phục và bấm "Áo đã chuẩn bị xong" trước giờ hẹn.`,
+                booking._id,
+              );
+            }
           }
         }
 
         // 2h pickup reminder (1h to 3h window)
         if (hoursUntilPickup >= 1.0 && hoursUntilPickup <= 3.0) {
-          const key = `pickup_2h_${item._id}`;
-          const exists = await this.notificationModel.findOne({
-            userId: new Types.ObjectId(customerId),
-            'metadata.reminderKey': key,
-          });
-          if (!exists) {
-            await this.notificationsService.createNotification(
+          if (isCustomerPrePickupStatus) {
+            await this.notifyOnce(
               customerId,
+              `pickup_2h_${item._id}`,
               'Nhắc nhở: Sắp đến giờ nhận áo dài (còn 2 tiếng)',
               `Chỉ còn 2 tiếng nữa là đến giờ nhận áo dài cho đơn hàng ${booking.bookingCode}. Vui lòng chuẩn bị đến cửa hàng nhận trang phục!`,
-              NotificationType.Booking,
-              { bookingId: booking._id, reminderKey: key },
+              booking._id,
             );
+          }
+          if (needsShopPrepReminder) {
+            const shopUserId = await this.resolveProviderUserId(
+              item.providerId,
+            );
+            if (shopUserId) {
+              await this.notifyOnce(
+                shopUserId,
+                `provider_prep_2h_${item._id}`,
+                'Khẩn: Sắp đến giờ khách nhận áo dài (còn 2 tiếng)',
+                `Chỉ còn 2 tiếng nữa là đến giờ khách đến nhận áo dài cho đơn hàng ${booking.bookingCode}. Vui lòng hoàn tất chuẩn bị và bấm xác nhận sẵn sàng bàn giao ngay!`,
+                booking._id,
+              );
+            }
           }
         }
       }
 
-      // --- B. Return Reminders (24h and 2h before returnTime) ---
+      // --- B. Return Reminders (24h and 2h before returnTime, ONLY when actually picked up/in progress) ---
       if (
         returnTime &&
         (booking.status === BookingStatus.PickedUp ||
-          booking.status === BookingStatus.InProgress ||
-          booking.status === BookingStatus.Confirmed)
+          booking.status === BookingStatus.InProgress)
       ) {
         const msUntilReturn = returnTime.getTime() - now.getTime();
         const hoursUntilReturn = msUntilReturn / (1000 * 60 * 60);
 
         // 24h return reminder (18h to 36h window)
         if (hoursUntilReturn >= 18 && hoursUntilReturn <= 36) {
-          const key = `return_24h_${item._id}`;
-          const exists = await this.notificationModel.findOne({
-            userId: new Types.ObjectId(customerId),
-            'metadata.reminderKey': key,
-          });
-          if (!exists) {
-            const depositStr = (
-              booking.pricingSummary?.depositTotal || 0
-            ).toLocaleString('vi-VN');
-            await this.notificationsService.createNotification(
-              customerId,
-              'Nhắc nhở: Hạn trả áo dài ngày mai',
-              `Đơn hàng ${booking.bookingCode} sẽ đến hạn trả áo dài vào ngày ${returnTime.toLocaleDateString('vi-VN')}. Vui lòng hoàn trả áo đúng hạn để nhận lại 100% tiền cọc (${depositStr}đ)!`,
-              NotificationType.Booking,
-              { bookingId: booking._id, reminderKey: key },
-            );
-          }
+          const depositStr = (
+            booking.pricingSummary?.depositTotal || 0
+          ).toLocaleString('vi-VN');
+          await this.notifyOnce(
+            customerId,
+            `return_24h_${item._id}`,
+            'Nhắc nhở: Hạn trả áo dài ngày mai',
+            `Đơn hàng ${booking.bookingCode} sẽ đến hạn trả áo dài vào ngày ${returnTime.toLocaleDateString('vi-VN')}. Vui lòng hoàn trả áo đúng hạn để nhận lại 100% tiền cọc (${depositStr}đ)!`,
+            booking._id,
+          );
         }
 
         // 2h return reminder (1h to 3h window)
         if (hoursUntilReturn >= 1.0 && hoursUntilReturn <= 3.0) {
-          const key = `return_2h_${item._id}`;
-          const exists = await this.notificationModel.findOne({
-            userId: new Types.ObjectId(customerId),
-            'metadata.reminderKey': key,
-          });
-          if (!exists) {
-            await this.notificationsService.createNotification(
-              customerId,
-              'Nhắc nhở: Sắp hết hạn thuê áo dài (còn 2 tiếng)',
-              `Đơn hàng ${booking.bookingCode} chỉ còn 2 tiếng nữa là đến hạn hoàn trả áo dài. Vui lòng hoàn trả trước giờ hẹn để tránh phát sinh phụ phí trễ hạn!`,
-              NotificationType.Booking,
-              { bookingId: booking._id, reminderKey: key },
-            );
-          }
+          await this.notifyOnce(
+            customerId,
+            `return_2h_${item._id}`,
+            'Nhắc nhở: Sắp hết hạn thuê áo dài (còn 2 tiếng)',
+            `Đơn hàng ${booking.bookingCode} chỉ còn 2 tiếng nữa là đến hạn hoàn trả áo dài. Vui lòng hoàn trả trước giờ hẹn để tránh phát sinh phụ phí trễ hạn!`,
+            booking._id,
+          );
         }
 
         // --- C. Overdue Return Alert (Quá hạn trả áo) ---
-        if (
-          (booking.status === BookingStatus.PickedUp ||
-            booking.status === BookingStatus.InProgress) &&
-          now.getTime() > returnTime.getTime()
-        ) {
+        if (now.getTime() > returnTime.getTime()) {
           const todayKey = `overdue_return_${item._id}_${now.toISOString().split('T')[0]}`;
-          const exists = await this.notificationModel.findOne({
-            userId: new Types.ObjectId(customerId),
-            'metadata.reminderKey': todayKey,
-          });
-          if (!exists) {
-            await this.notificationsService.createNotification(
-              customerId,
-              'Cảnh báo: Đơn hàng quá hạn trả áo dài',
-              `Đơn hàng ${booking.bookingCode} đã quá thời hạn trả áo dài. Vui lòng liên hệ cửa hàng hoặc hoàn trả ngay hôm nay để tránh bị trừ phí trễ hạn từ tiền cọc.`,
-              NotificationType.Booking,
-              { bookingId: booking._id, reminderKey: todayKey },
-            );
-          }
+          await this.notifyOnce(
+            customerId,
+            todayKey,
+            'Cảnh báo: Đơn hàng quá hạn trả áo dài',
+            `Đơn hàng ${booking.bookingCode} đã quá thời hạn trả áo dài. Vui lòng liên hệ cửa hàng hoặc hoàn trả ngay hôm nay để tránh bị trừ phí trễ hạn từ tiền cọc.`,
+            booking._id,
+          );
         }
       }
     } catch (e) {
@@ -1047,6 +1052,133 @@ export class BookingsSchedulerService {
         'autoDisputeUnstartedPastBookings cron job failed:',
         err,
       );
+    }
+  }
+
+  /**
+   * Monitors Ao Dai rentals past their pickup SLA where the shop still has not
+   * prepared (`PENDING`) or uploaded handover photos:
+   * - After warning grace (+30m): alerts both customer (with self-refund option) and provider.
+   * - After hard pickup SLA expires: auto-cancels and triggers 100% refund without admin intervention.
+   */
+  @Cron('0 */15 * * * *')
+  async processUnpreparedOverdueRentals() {
+    this.logger.log(
+      'Running SLA sweeper for unprepared / unhanded-over Ao Dai rental bookings...',
+    );
+    const now = new Date();
+
+    try {
+      const candidates = await this.bookingModel
+        .find({
+          status: {
+            $in: [
+              BookingStatus.Confirmed,
+              BookingStatus.DepositPaid,
+              BookingStatus.PickupPending,
+            ],
+          },
+        })
+        .select(
+          '_id bookingCode customerId providerIds status createdAt handoverPhotos hasPendingWeatherAction disputeDeferredUntil',
+        )
+        .lean();
+
+      if (!candidates || candidates.length === 0) return;
+
+      const bookingIds = candidates.map((b) => b._id);
+      const items = await this.bookingItemModel
+        .find({
+          bookingId: { $in: bookingIds },
+          itemType: BookingItemType.Product,
+        })
+        .lean();
+
+      const itemsByBooking = new Map<string, any[]>();
+      for (const item of items || []) {
+        const key = item.bookingId?.toString();
+        if (!key) continue;
+        const arr = itemsByBooking.get(key) || [];
+        arr.push(item);
+        itemsByBooking.set(key, arr);
+      }
+
+      for (const booking of candidates) {
+        if (
+          booking.hasPendingWeatherAction ||
+          (booking.disputeDeferredUntil &&
+            now < new Date(booking.disputeDeferredUntil))
+        ) {
+          continue;
+        }
+
+        const bookingItems = itemsByBooking.get(booking._id.toString()) || [];
+        if (bookingItems.length === 0) continue;
+
+        const sla = evaluateUnpreparedRentalSla(booking, bookingItems, now);
+        if (!sla.hasRentalItems || !sla.allItemsUnprepared) continue;
+
+        if (sla.isHardOverdueForAutoRefund) {
+          try {
+            await this.bookingStatusService.autoRefundUnpreparedOverdueRental(
+              booking._id.toString(),
+            );
+            this.logger.log(
+              `Auto-refunded unprepared overdue rental booking ${booking.bookingCode}.`,
+            );
+          } catch (refundErr) {
+            this.logger.error(
+              `Failed auto-refund for unprepared overdue booking ${booking.bookingCode}:`,
+              refundErr,
+            );
+          }
+          continue;
+        }
+
+        if (sla.isProviderWarningDue) {
+          const customerId = (
+            (booking.customerId as any)?._id || booking.customerId
+          )?.toString();
+          if (customerId) {
+            try {
+              await this.notifyOnce(
+                customerId,
+                `unprepared_warn_customer_${booking._id}`,
+                'Cảnh báo: Shop chưa chuẩn bị áo dài đúng hẹn',
+                `Đơn hàng ${booking.bookingCode} đã quá giờ nhận đồ nhưng Cửa hàng chưa xác nhận chuẩn bị / bàn giao. Bạn có thể bấm "Yêu cầu hoàn tiền 100%" ngay trong trang chi tiết đơn hàng nếu không muốn chờ thêm.`,
+                booking._id,
+              );
+            } catch (e) {
+              this.logger.warn(
+                `Failed unprepared warning notification to customer for ${booking.bookingCode}:`,
+                e,
+              );
+            }
+          }
+
+          for (const pId of sla.awaitingProviderIds) {
+            const shopUserId = await this.resolveProviderUserId(pId);
+            if (shopUserId) {
+              try {
+                await this.notifyOnce(
+                  shopUserId,
+                  `unprepared_warn_provider_${booking._id}_${pId}`,
+                  'Khẩn: Đơn hàng quá giờ nhận nhưng chưa chuẩn bị áo dài',
+                  `Đơn hàng ${booking.bookingCode} đã quá giờ hẹn nhận đồ nhưng bạn chưa xác nhận chuẩn bị / gửi ảnh bàn giao. Khách hàng hiện có quyền bấm tự hoàn tiền 100% bất cứ lúc nào.`,
+                  booking._id,
+                );
+              } catch (e) {
+                this.logger.warn(
+                  `Failed unprepared warning notification to provider for ${booking.bookingCode}:`,
+                  e,
+                );
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.error('processUnpreparedOverdueRentals cron job failed:', err);
     }
   }
 }

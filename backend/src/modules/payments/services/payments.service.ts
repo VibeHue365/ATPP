@@ -977,6 +977,23 @@ export class PaymentsService {
       return this.paymentsRepository.findPaymentByCode(paymentCode);
     }
 
+    if (
+      intent.bookingId &&
+      typeof this.bookingModel?.updateOne === 'function'
+    ) {
+      await this.bookingModel
+        .updateOne(
+          {
+            _id: intent.bookingId,
+            'cancellation.refundStatus': {
+              $in: ['REFUND_PENDING', 'PROCESSING', 'MANUAL_REVIEW'],
+            },
+          },
+          { $set: { 'cancellation.refundStatus': 'PROCESSING' } },
+        )
+        .catch(() => undefined);
+    }
+
     const originalPayment = intent.originalPaymentId
       ? await this.paymentsRepository.model.findById(intent.originalPaymentId)
       : null;
@@ -1054,6 +1071,86 @@ export class PaymentsService {
             await escrow.save();
           }
         }
+
+        if (typeof this.bookingModel?.updateOne === 'function') {
+          try {
+            let pendingIntentsCount = 0;
+            if (typeof this.paymentsRepository.model?.find === 'function') {
+              const remainingIntents = await this.paymentsRepository.model
+                .find({
+                  bookingId: updated.bookingId,
+                  purpose: PaymentPurpose.DepositRefund,
+                  status: { $in: [PaymentStatus.Pending, PaymentStatus.Processing] },
+                })
+                .select('_id')
+                .lean();
+              pendingIntentsCount = Array.isArray(remainingIntents)
+                ? remainingIntents.length
+                : 0;
+            }
+            const nextRefundStatus =
+              pendingIntentsCount === 0 ? 'COMPLETED' : 'PROCESSING';
+            const now = new Date();
+            await this.bookingModel.updateOne(
+              {
+                _id: updated.bookingId,
+                'cancellation.refundStatus': {
+                  $in: [
+                    'REFUND_PENDING',
+                    'PROCESSING',
+                    'MANUAL_REVIEW',
+                    'COMPLETED',
+                  ],
+                },
+              },
+              {
+                $set: {
+                  'cancellation.refundStatus': nextRefundStatus,
+                  ...(nextRefundStatus === 'COMPLETED'
+                    ? { 'cancellation.refundCompletedAt': now }
+                    : {}),
+                  'paymentSummary.paymentStatus':
+                    remainingRefundable <= 0
+                      ? BookingPaymentStatus.Refunded
+                      : BookingPaymentStatus.PartiallyPaid,
+                },
+                $inc: { 'paymentSummary.totalRefunded': updated.amount },
+              },
+            );
+
+            if (
+              nextRefundStatus === 'COMPLETED' &&
+              typeof this.bookingModel?.findById === 'function'
+            ) {
+              const bookingInfo: any = await this.bookingModel
+                .findById(updated.bookingId)
+                .select('bookingCode customerId status')
+                .lean();
+              if (
+                bookingInfo?.customerId &&
+                bookingInfo?.status === BookingStatus.Cancelled
+              ) {
+                await this.notificationsService
+                  .createNotification(
+                    bookingInfo.customerId.toString(),
+                    'Hoàn tiền hoàn tất',
+                    `Cổng thanh toán đã xác nhận hoàn trả ${(updated.amount || 0).toLocaleString('vi-VN')}đ cho đơn hàng ${bookingInfo.bookingCode}.`,
+                    NotificationType.Payment,
+                    {
+                      bookingId: updated.bookingId,
+                      refundStatus: 'COMPLETED',
+                      amount: updated.amount,
+                    },
+                  )
+                  .catch(() => undefined);
+              }
+            }
+          } catch (syncErr) {
+            this.logger.warn(
+              `Không thể đồng bộ trạng thái hoàn tiền lên Booking ${updated.bookingId}: ${syncErr}`,
+            );
+          }
+        }
       }
 
       return updated;
@@ -1064,6 +1161,28 @@ export class PaymentsService {
         this.logger.warn(
           `PayOS từ chối hoàn tiền cho ${paymentCode} (lần ${nextRetryCount}): ${err.message}`,
         );
+        if (
+          intent.bookingId &&
+          typeof this.bookingModel?.updateOne === 'function'
+        ) {
+          await this.bookingModel
+            .updateOne(
+              {
+                _id: intent.bookingId,
+                'cancellation.refundStatus': {
+                  $in: ['REFUND_PENDING', 'PROCESSING', 'MANUAL_REVIEW'],
+                },
+              },
+              {
+                $set: {
+                  'cancellation.refundStatus': needsReview
+                    ? 'MANUAL_REVIEW'
+                    : 'REFUND_PENDING',
+                },
+              },
+            )
+            .catch(() => undefined);
+        }
         return this.paymentsRepository.model.findOneAndUpdate(
           { paymentCode },
           {
@@ -1082,6 +1201,22 @@ export class PaymentsService {
         `Lỗi mạng/timeout khi gọi hoàn tiền PayOS cho ${paymentCode}: ${err.message}`,
         err.stack,
       );
+      if (
+        intent.bookingId &&
+        typeof this.bookingModel?.updateOne === 'function'
+      ) {
+        await this.bookingModel
+          .updateOne(
+            {
+              _id: intent.bookingId,
+              'cancellation.refundStatus': {
+                $in: ['REFUND_PENDING', 'PROCESSING', 'MANUAL_REVIEW'],
+              },
+            },
+            { $set: { 'cancellation.refundStatus': 'MANUAL_REVIEW' } },
+          )
+          .catch(() => undefined);
+      }
       return this.paymentsRepository.model.findOneAndUpdate(
         { paymentCode },
         {
