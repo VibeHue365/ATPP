@@ -1513,3 +1513,20 @@
   background: #fef3c7;
   color: #d97706;
 }
+
+/* Brackets around the "Áo dài / Chụp ảnh" tabs: they split the pending count, not extra groups. */
+.lume-mod-tab-paren {
+  color: #94a3b8;
+  font-size: 15px;
+  font-weight: 500;
+  margin: 0 -16px;
+  user-select: none;
+}
+
+/* Thin separator between the pending group and the other status tabs. */
+.lume-mod-tab-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 18px;
+  background: #e2e8f0;
+}

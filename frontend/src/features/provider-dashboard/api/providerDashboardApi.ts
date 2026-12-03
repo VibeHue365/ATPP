@@ -250,4 +250,27 @@ export const payoutsApi = {
   listLegacyTransfers<T = unknown>(...args: Tail<Parameters<typeof httpClient.get<T>>>) {
     return httpClient.get<T>(`/payments/settlement-transfers/provider`, ...args);
   },
+  getBankAccounts<T = unknown>(...args: Tail<Parameters<typeof httpClient.get<T>>>) {
+    return httpClient.get<T>(`/providers/me/bank-accounts`, ...args);
+  },
+  upsertBankAccount<T = unknown>(
+    payload: {
+      bankName: string;
+      bankCode?: string;
+      accountNumber: string;
+      accountHolder: string;
+    },
+    ...args: Tail<Parameters<typeof httpClient.patch<T>>>
+  ) {
+    return httpClient.patch<T>(`/providers/me/bank-accounts`, payload, ...args);
+  },
+  getPayoutRequests<T = unknown>(...args: Tail<Parameters<typeof httpClient.get<T>>>) {
+    return httpClient.get<T>(`/provider/settlements/payout-requests`, ...args);
+  },
+  requestAllPayout<T = unknown>(
+    payload?: { note?: string },
+    ...args: Tail<Parameters<typeof httpClient.post<T>>>
+  ) {
+    return httpClient.post<T>(`/provider/settlements/request-all-payout`, payload || {}, ...args);
+  },
 };

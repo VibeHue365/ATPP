@@ -49,6 +49,7 @@ import {
   type CommissionPolicyValue,
 } from '../../system-policies/services/default-policy-values';
 import { PolicyCode } from '../../system-policies/constants/policy-code.enum';
+import { UpsertPaymentAccountDto } from '../dto/update-provider-profile.dto';
 
 export interface UpdateProviderProfileDto {
   businessName?: string;
@@ -144,6 +145,58 @@ export class ProvidersService {
     }
 
     return updated;
+  }
+
+  private maskAccountNumber(accountNumber: string): string {
+    const clean = accountNumber.trim();
+    if (clean.length <= 4) return clean;
+    return `${'*'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
+  }
+
+  async getMyBankAccounts(userIdStr: string) {
+    const userId = this.toObjectId(userIdStr);
+    const provider = await this.providersRepository.findByUserIdWithWallet(userId);
+    if (!provider) {
+      throw new NotFoundException('Provider profile not found');
+    }
+    return {
+      paymentAccounts: provider.paymentAccounts || [],
+    };
+  }
+
+  async upsertMyBankAccount(
+    userIdStr: string,
+    dto: UpsertPaymentAccountDto,
+  ) {
+    const userId = this.toObjectId(userIdStr);
+    const provider = await this.providersRepository.findByUserIdWithWallet(userId);
+    if (!provider) {
+      throw new NotFoundException('Provider profile not found');
+    }
+
+    const cleanAccountNumber = dto.accountNumber.trim();
+    const newAccount = {
+      accountType: 'BANK_ACCOUNT' as any,
+      bankName: dto.bankName.trim(),
+      bankCode: dto.bankCode?.trim().toUpperCase() || undefined,
+      accountNumber: cleanAccountNumber,
+      accountNumberMasked: this.maskAccountNumber(cleanAccountNumber),
+      accountHolder: dto.accountHolder.trim().toUpperCase(),
+      isDefault: true,
+      status: 'ACTIVE' as any,
+    };
+
+    const updated = await this.providersRepository.update(provider._id, {
+      paymentAccounts: [newAccount],
+    } as Partial<Provider>);
+
+    if (!updated) {
+      throw new NotFoundException('Failed to update provider bank account');
+    }
+
+    return {
+      paymentAccounts: updated.paymentAccounts || [newAccount],
+    };
   }
 
   private toPlainSubdoc<T extends object>(

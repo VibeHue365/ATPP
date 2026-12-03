@@ -20,13 +20,19 @@ describe('AnalyticsService', () => {
       findOneAndUpdate: jest.fn().mockResolvedValue(undefined),
       find: jest.fn(),
     };
+    const pageViewModel = {
+      findOneAndUpdate: jest.fn().mockResolvedValue(undefined),
+      find: jest.fn(),
+    };
     return {
       service: new AnalyticsService(
         searchModel as never,
         productViewModel as never,
+        pageViewModel as never,
       ),
       searchModel,
       productViewModel,
+      pageViewModel,
     };
   }
 
@@ -85,5 +91,36 @@ describe('AnalyticsService', () => {
         [second.toString(), 9],
       ]),
     );
+  });
+
+  it('records only supported real page-view keys', async () => {
+    const { service, pageViewModel } = create();
+
+    await service.trackPageView('rentals');
+    await service.trackPageView('made-up-page');
+
+    expect(pageViewModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+    expect(pageViewModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { pageKey: 'rentals' },
+      expect.objectContaining({ $inc: { viewCount: 1 } }),
+      { upsert: true },
+    );
+  });
+
+  it('returns persisted page-view counts and zero for untracked pages', async () => {
+    const { service, pageViewModel } = create();
+    pageViewModel.find.mockReturnValue(
+      chain([
+        { pageKey: 'homepage', viewCount: 12 },
+        { pageKey: 'productDetails', viewCount: 7 },
+      ]),
+    );
+
+    await expect(service.getPageViews()).resolves.toEqual({
+      homepage: 12,
+      rentals: 0,
+      productDetails: 7,
+      photographers: 0,
+    });
   });
 });

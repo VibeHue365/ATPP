@@ -716,6 +716,7 @@ export const ComboListingPage: React.FC = () => {
         {/* 2. Unified Search Bar */}
         <UnifiedSearchBar
           fields={comboSearchFields}
+          analyticsKeyword={comboSearchText}
           buttonText="Tìm combo"
           onSubmit={(e) => {
             e.preventDefault();

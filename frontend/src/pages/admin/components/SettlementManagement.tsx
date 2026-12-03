@@ -43,6 +43,8 @@ interface SettlementProvider {
   businessName?: string;
   paymentAccounts?: Array<{
     bankName: string;
+    bankCode?: string;
+    accountNumber?: string;
     accountNumberMasked: string;
     accountHolder: string;
     isDefault: boolean;
@@ -88,6 +90,25 @@ interface SettlementSummary {
   totalCount: number;
 }
 
+interface BulkPayoutRequest {
+  _id: string;
+  requestCode: string;
+  providerId: SettlementProvider | string;
+  settlementCount: number;
+  totalAmount: number;
+  bankSnapshot: {
+    bankName: string;
+    bankCode?: string | null;
+    accountNumberMasked: string;
+    accountHolder: string;
+  };
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  note?: string | null;
+  rejectionReason?: string | null;
+  payoutReferences?: string[];
+  createdAt: string;
+}
+
 const EMPTY_SUMMARY: SettlementSummary = {
   pending: { amount: 0, count: 0 },
   settled: { amount: 0, count: 0 },
@@ -116,6 +137,29 @@ export const SettlementManagement: React.FC = () => {
 
   // Stats (global summary from backend across all pages & statuses)
   const [stats, setStats] = useState<SettlementSummary>(EMPTY_SUMMARY);
+  const [payoutRequests, setPayoutRequests] = useState<BulkPayoutRequest[]>([]);
+  const [pendingRequestCount, setPendingRequestCount] = useState(0);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+
+  const fetchPayoutRequests = useCallback(async () => {
+    setLoadingRequests(true);
+    try {
+      const res = await httpClient.get<{
+        items?: BulkPayoutRequest[];
+        pendingCount?: number;
+      }>('/admin/settlements/payout-requests');
+      setPayoutRequests(res.items || []);
+      setPendingRequestCount(res.pendingCount ?? 0);
+    } catch {
+      // ignore silent error
+    } finally {
+      setLoadingRequests(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchPayoutRequests();
+  }, [fetchPayoutRequests]);
 
   const fetchSettlements = useCallback(async () => {
     setLoading(true);
@@ -125,7 +169,9 @@ export const SettlementManagement: React.FC = () => {
         page: String(pagination.page),
         limit: String(pagination.limit),
       });
-      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      if (statusFilter !== 'ALL' && statusFilter !== 'PAYOUT_REQUESTS') {
+        params.set('status', statusFilter);
+      }
       Object.entries(appliedFilters).forEach(([key, value]) => {
         if (value) params.set(key, value);
       });
@@ -236,15 +282,131 @@ export const SettlementManagement: React.FC = () => {
     }
   };
 
-  const handleMarkSettled = async (id: string, payableAmount: number) => {
+  const handleApproveBulkRequest = async (req: BulkPayoutRequest) => {
+    const confirm = await Swal.fire({
+      title: 'Duyệt & Auto-Payout toàn bộ?',
+      html: `
+        <div style="text-align: left; font-size: 13.5px;">
+          <p>Hệ thống sẽ tự động chuyển khoản <strong>${req.totalAmount.toLocaleString('vi-VN')}đ</strong> cho <strong>${req.settlementCount} đơn</strong> của đối tác:</p>
+          <div style="background: #FAF6F0; border: 1px solid #E2D9CB; border-radius: 8px; padding: 10px 12px; margin-top: 8px;">
+            <div>Ngân hàng: <strong>${req.bankSnapshot.bankCode ? `[${req.bankSnapshot.bankCode}] ` : ''}${req.bankSnapshot.bankName}</strong></div>
+            <div>STK: <strong>${req.bankSnapshot.accountNumberMasked}</strong></div>
+            <div>Chủ TK: <strong>${req.bankSnapshot.accountHolder}</strong></div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonColor: '#706E3B',
+      confirmButtonText: 'Duyệt & Auto-Payout ngay',
+      cancelButtonText: 'Hủy',
+    });
+
+    if (!confirm.isConfirmed) return;
+    setActionId(req._id);
+    try {
+      const res = await httpClient.post<{ settledCount?: number }>(
+        `/admin/settlements/payout-requests/${req._id}/approve`,
+        {},
+      );
+      toast.success(`Đã duyệt và Auto-Payout thành công ${res?.settledCount ?? req.settlementCount} đơn!`);
+      await Promise.all([fetchPayoutRequests(), fetchSettlements()]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Duyệt yêu cầu thất bại');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleRunWeeklyAutoPayout = async () => {
+    const confirm = await Swal.fire({
+      title: 'Chạy Auto-Payout hàng tuần ngay?',
+      text: 'Hệ thống sẽ tự động giải ngân tất cả các phiếu Chờ quyết toán của các Nhà cung cấp đã liên kết STK ngân hàng.',
+      showCancelButton: true,
+      confirmButtonColor: '#706E3B',
+      confirmButtonText: 'Chạy ngay',
+      cancelButtonText: 'Hủy',
+    });
+    if (!confirm.isConfirmed) return;
+    setActionId('weekly-auto-payout');
+    try {
+      const res = await httpClient.post<{
+        totalEligible: number;
+        succeededCount: number;
+        skippedOrFailedCount: number;
+      }>('/admin/settlements/run-weekly-auto-payout', {});
+      toast.success(
+        `Đã giải ngân ${res.succeededCount}/${res.totalEligible} phiếu (${res.skippedOrFailedCount} phiếu bỏ qua do chưa có STK hoặc lỗi).`,
+      );
+      await Promise.all([fetchSettlements(), fetchPayoutRequests()]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Chạy Auto-Payout tuần thất bại');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleRejectBulkRequest = async (req: BulkPayoutRequest) => {
+    const { value: reason } = await Swal.fire({
+      title: 'Từ chối yêu cầu quyết toán?',
+      input: 'textarea',
+      inputLabel: 'Lý do từ chối',
+      inputPlaceholder: 'Nhập lý do từ chối gửi cho nhà cung cấp...',
+      showCancelButton: true,
+      confirmButtonColor: '#991B1B',
+      confirmButtonText: 'Từ chối',
+      cancelButtonText: 'Hủy',
+    });
+    if (reason === undefined) return;
+    setActionId(req._id);
+    try {
+      await httpClient.post(`/admin/settlements/payout-requests/${req._id}/reject`, {
+        reason: reason || 'Admin từ chối yêu cầu quyết toán',
+      });
+      toast.success('Đã từ chối yêu cầu quyết toán.');
+      await fetchPayoutRequests();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Không thể từ chối yêu cầu');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleMarkSettled = async (
+    id: string,
+    payableAmount: number,
+    defaultAccount?: NonNullable<SettlementProvider['paymentAccounts']>[number],
+  ) => {
+    const hasBank = Boolean(
+      defaultAccount?.bankName &&
+        (defaultAccount?.accountNumber || defaultAccount?.accountNumberMasked),
+    );
+
+    const bankHtml = hasBank
+      ? `
+        <div style="background: #FAF6F0; border: 1px solid #E2D9CB; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px;">
+          <div style="font-weight: 700; color: #460D1D; margin-bottom: 4px;">Thông tin nhận giải ngân tự động:</div>
+          <div>Ngân hàng: <strong>${defaultAccount?.bankCode ? `[${defaultAccount.bankCode}] ` : ''}${defaultAccount?.bankName}</strong></div>
+          <div>Số tài khoản: <strong>${defaultAccount?.accountNumber || defaultAccount?.accountNumberMasked}</strong></div>
+          <div>Chủ tài khoản: <strong>${defaultAccount?.accountHolder}</strong></div>
+        </div>
+      `
+      : `
+        <div style="background: #FFFBEB; border: 1px dashed #F59E0B; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 12.5px; color: #92400E;">
+          Nhà cung cấp chưa cập nhật STK ngân hàng nên chưa thể chạy <strong>Auto-Payout</strong>. Bạn chỉ có thể nhập mã tham chiếu thủ công nếu đã chuyển khoản ngoài.
+        </div>
+      `;
+
     const { value: formValues } = await Swal.fire({
-      title: 'Xác nhận Đã quyết toán?',
+      title: hasBank ? 'Tự động Payout cho Đối tác?' : 'Xác nhận Đã quyết toán?',
       html: `
         <div style="text-align: left; font-size: 13.5px; font-family: inherit;">
-          <p style="margin-bottom: 12px;">Hệ thống sẽ ghi nhận khoản chuyển khoản <strong>${payableAmount.toLocaleString()}đ</strong> cho đối tác đã hoàn tất.</p>
+          <p style="margin-bottom: 10px;">Số tiền giải ngân: <strong>${payableAmount.toLocaleString()}đ</strong></p>
+          ${bankHtml}
           <div style="margin-bottom: 12px;">
-            <label style="font-weight: 700; display: block; margin-bottom: 4px; color: #7A7A7A;">MÃ THAM CHIẾU NGÂN HÀNG (REF) *</label>
-            <input id="swal-ref" class="swal2-input" style="width: 100%; margin: 0; box-sizing: border-box; height: 38px; font-size: 13px;" placeholder="Ví dụ: CTG182938192">
+            <label style="font-weight: 700; display: block; margin-bottom: 4px; color: #7A7A7A;">
+              MÃ THAM CHIẾU NGÂN HÀNG ${hasBank ? '(Để trống để Auto-Payout tự sinh mã)' : '*'}
+            </label>
+            <input id="swal-ref" class="swal2-input" style="width: 100%; margin: 0; box-sizing: border-box; height: 38px; font-size: 13px;" placeholder="${hasBank ? 'Để trống nếu dùng Auto-Payout' : 'Ví dụ: CTG182938192'}">
           </div>
           <div>
             <label style="font-weight: 700; display: block; margin-bottom: 4px; color: #7A7A7A;">GHI CHÚ QUYẾT TOÁN</label>
@@ -254,25 +416,36 @@ export const SettlementManagement: React.FC = () => {
       `,
       showCancelButton: true,
       confirmButtonColor: '#706E3B',
-      confirmButtonText: 'Xác nhận hoàn tất',
+      confirmButtonText: hasBank ? 'Auto-Payout ngay' : 'Xác nhận hoàn tất',
       cancelButtonText: 'Hủy bỏ',
       background: 'white',
       preConfirm: () => {
-        const ref = (document.getElementById('swal-ref') as HTMLInputElement).value;
-        const note = (document.getElementById('swal-note') as HTMLTextAreaElement).value;
-        if (!ref || !ref.trim()) {
+        const ref = (document.getElementById('swal-ref') as HTMLInputElement).value.trim();
+        const note = (document.getElementById('swal-note') as HTMLTextAreaElement).value.trim();
+        if (!hasBank && !ref) {
           Swal.showValidationMessage('Vui lòng nhập mã tham chiếu ngân hàng!');
           return false;
         }
-        return { payoutReference: ref.trim(), note: note.trim() };
-      }
+        return { payoutReference: ref, note };
+      },
     });
 
     if (formValues) {
       setActionId(id);
       try {
-        await httpClient.patch(`/admin/settlements/${id}/mark-settled`, formValues);
-        toast.success('Đã xác nhận thanh toán quyết toán thành công!');
+        if (hasBank && !formValues.payoutReference) {
+          const res = await httpClient.post<{
+            transfer?: { transactionReference?: string; bankName?: string; accountNumberMasked?: string };
+          }>(`/admin/settlements/${id}/auto-payout`, {
+            note: formValues.note || undefined,
+          });
+          toast.success(
+            `Auto-Payout thành công! Mã GD: ${res?.transfer?.transactionReference || 'OK'}`,
+          );
+        } else {
+          await httpClient.patch(`/admin/settlements/${id}/mark-settled`, formValues);
+          toast.success('Đã xác nhận thanh toán quyết toán thành công!');
+        }
         await fetchSettlements();
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : 'Xác nhận quyết toán thất bại');
@@ -496,46 +669,27 @@ export const SettlementManagement: React.FC = () => {
         borderRadius: '8px',
         border: '1px solid #E8E2D5'
       }}>
-        <div style={{
-          display: 'flex',
-          flex: 1,
-          maxWidth: '400px',
-          alignItems: 'center',
-          border: '1px solid #E8E2D5',
-          borderRadius: '6px',
-          padding: '0 12px',
-          backgroundColor: '#FAF6F0'
-        }}>
-          <Search size={16} color="#7A7A7A" />
-          <input
-            type="text"
-            placeholder="Tìm trong trang theo mã quyết toán, booking, nhà cung cấp..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ border: 'none', background: 'none', padding: '8px 12px', fontSize: '13px', width: '100%', outline: 'none' }}
-          />
-        </div>
-
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
             {[
               { id: 'ALL', label: 'TẤT CẢ', count: stats.totalCount },
               { id: 'READY_TO_SETTLE', label: 'CHỜ PAYOUT', count: stats.pending.count },
               { id: 'ON_HOLD', label: 'TẠM GIỮ', count: stats.held.count },
               { id: 'SETTLED', label: 'ĐÃ TRẢ TIỀN', count: stats.settled.count },
               { id: 'CANCELLED', label: 'ĐÃ HỦY', count: stats.cancelled.count },
+              { id: 'PAYOUT_REQUESTS', label: 'YÊU CẦU QUYẾT TOÁN', count: pendingRequestCount },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => selectStatusTab(tab.id)}
                 style={{
-                  padding: '6px 12px',
-                  border: '1px solid #E8E2D5',
-                  borderRadius: '4px',
-                  fontSize: '11px',
+                  padding: '7px 14px',
+                  border: tab.id === 'PAYOUT_REQUESTS' && statusFilter !== tab.id ? '1px solid #C29B56' : '1px solid #E8E2D5',
+                  borderRadius: '6px',
+                  fontSize: '11.5px',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  backgroundColor: statusFilter === tab.id ? '#4A0E17' : 'white',
-                  color: statusFilter === tab.id ? 'white' : '#2A2A2A',
+                  backgroundColor: statusFilter === tab.id ? '#4A0E17' : tab.id === 'PAYOUT_REQUESTS' && pendingRequestCount > 0 ? '#FFFBEB' : 'white',
+                  color: statusFilter === tab.id ? 'white' : tab.id === 'PAYOUT_REQUESTS' && pendingRequestCount > 0 ? '#B45309' : '#2A2A2A',
                   transition: 'all 0.15s'
                 }}
               >
@@ -543,16 +697,45 @@ export const SettlementManagement: React.FC = () => {
               </button>
             ))}
         </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '11.5px', color: '#5F5A52', backgroundColor: '#FAF6F0', padding: '6px 10px', borderRadius: '6px', border: '1px solid #E8E2D5', fontWeight: 600 }}>
+            Lịch Auto-Payout: 09:00 Thứ 2 hàng tuần
+          </span>
+          <button
+            onClick={() => void handleRunWeeklyAutoPayout()}
+            disabled={actionId === 'weekly-auto-payout'}
+            style={{
+              padding: '7px 14px',
+              border: 'none',
+              borderRadius: '6px',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              cursor: actionId === 'weekly-auto-payout' ? 'wait' : 'pointer',
+              backgroundColor: '#706E3B',
+              color: 'white',
+              whiteSpace: 'nowrap',
+            }}
+            title="Chạy ngay tác vụ tự động quyết toán hàng tuần"
+          >
+            {actionId === 'weekly-auto-payout' ? 'Đang chạy...' : 'Chạy Auto-Payout tuần'}
+          </button>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr)) auto', gap: '12px', padding: '16px 20px', backgroundColor: 'white', border: '1px solid #E8E2D5', borderRadius: '8px', alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 2fr) repeat(2, minmax(150px, 1fr)) auto', gap: '12px', padding: '16px 20px', backgroundColor: 'white', border: '1px solid #E8E2D5', borderRadius: '8px', alignItems: 'end' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 700, color: '#5F5A52' }}>
-          BOOKING ID
-          <input value={bookingIdDraft} onChange={(event) => setBookingIdDraft(event.target.value)} placeholder="MongoDB ObjectId" style={{ padding: '9px 10px', border: '1px solid #D9D1C4', borderRadius: '6px' }} />
-        </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 700, color: '#5F5A52' }}>
-          PROVIDER ID
-          <input value={providerIdDraft} onChange={(event) => setProviderIdDraft(event.target.value)} placeholder="MongoDB ObjectId" style={{ padding: '9px 10px', border: '1px solid #D9D1C4', borderRadius: '6px' }} />
+          TÌM KIẾM TRONG TRANG
+          <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #D9D1C4', borderRadius: '6px', padding: '0 10px', backgroundColor: '#FAF6F0', height: '36px' }}>
+            <Search size={15} color="#7A7A7A" />
+            <input
+              type="text"
+              placeholder="Tìm theo mã quyết toán, mã booking, nhà cung cấp..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ border: 'none', background: 'none', padding: '6px 10px', fontSize: '13px', width: '100%', outline: 'none' }}
+            />
+          </div>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 700, color: '#5F5A52' }}>
           TỪ NGÀY
@@ -564,13 +747,113 @@ export const SettlementManagement: React.FC = () => {
         </label>
         <div style={{ display: 'flex', gap: '8px' }}>
           <button onClick={applyFilters} style={{ padding: '9px 18px', border: 'none', borderRadius: '6px', backgroundColor: '#4A0E17', color: 'white', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>Lọc dữ liệu</button>
-          {(hasContextFilters || bookingIdDraft || providerIdDraft || fromDateDraft || toDateDraft) && (
-            <button onClick={clearFilters} style={{ padding: '9px 12px', border: '1px solid #D9D1C4', borderRadius: '6px', backgroundColor: '#FAF6F0', color: '#5F5A52', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>Xóa lọc</button>
+          {(hasContextFilters || searchQuery || bookingIdDraft || providerIdDraft || fromDateDraft || toDateDraft) && (
+            <button onClick={() => { setSearchQuery(''); clearFilters(); }} style={{ padding: '9px 12px', border: '1px solid #D9D1C4', borderRadius: '6px', backgroundColor: '#FAF6F0', color: '#5F5A52', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>Xóa lọc</button>
           )}
           <button disabled={actionId === 'regenerate'} onClick={() => void handleRegenerateByBooking()} style={{ padding: '9px 14px', border: '1px solid #706E3B', borderRadius: '6px', backgroundColor: 'white', color: '#706E3B', fontWeight: 700, cursor: actionId === 'regenerate' ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>Tạo lại</button>
         </div>
       </div>
 
+      {statusFilter === 'PAYOUT_REQUESTS' ? (
+        <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E8E2D5', overflow: 'hidden' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ backgroundColor: '#FAF6F0', borderBottom: '1px solid #E8E2D5' }}>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>MÃ YÊU CẦU</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>NHÀ CUNG CẤP & STK</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>SỐ ĐƠN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>TỔNG TIỀN YÊU CẦU</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>TRẠNG THÁI</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>THAO TÁC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loadingRequests ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: '#7A7A7A', fontStyle: 'italic' }}>
+                    Đang tải danh sách yêu cầu quyết toán...
+                  </td>
+                </tr>
+              ) : payoutRequests.filter((r) => !searchQuery.trim() || r.requestCode.toLowerCase().includes(searchQuery.toLowerCase()) || providerLabel(r.providerId).toLowerCase().includes(searchQuery.toLowerCase())).length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: '#7A7A7A' }}>
+                    Chưa có yêu cầu quyết toán toàn bộ nào từ nhà cung cấp.
+                  </td>
+                </tr>
+              ) : (
+                payoutRequests
+                  .filter((r) => !searchQuery.trim() || r.requestCode.toLowerCase().includes(searchQuery.toLowerCase()) || providerLabel(r.providerId).toLowerCase().includes(searchQuery.toLowerCase()))
+                  .map((req) => (
+                    <tr key={req._id} style={{ borderBottom: '1px solid #FAF6F0' }}>
+                      <td style={{ padding: '16px 20px', fontWeight: 700, color: '#4A0E17' }}>
+                        <div>{req.requestCode}</div>
+                        <div style={{ fontSize: '11px', color: '#7A7A7A', fontWeight: 500 }}>
+                          {new Date(req.createdAt).toLocaleString('vi-VN')}
+                        </div>
+                      </td>
+                      <td style={{ padding: '16px 20px' }}>
+                        <div style={{ fontWeight: 600 }}>{providerLabel(req.providerId)}</div>
+                        <div style={{ fontSize: '11.5px', color: '#2D6A4F' }}>
+                          {req.bankSnapshot.bankCode ? `[${req.bankSnapshot.bankCode}] ` : ''}
+                          {req.bankSnapshot.bankName} • {req.bankSnapshot.accountNumberMasked}
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#7A7A7A' }}>
+                          Chủ TK: {req.bankSnapshot.accountHolder}
+                        </div>
+                      </td>
+                      <td style={{ padding: '16px 20px', textAlign: 'center', fontWeight: 700 }}>
+                        {req.settlementCount} đơn
+                      </td>
+                      <td style={{ padding: '16px 20px', textAlign: 'right', fontWeight: 800, color: '#2D6A4F' }}>
+                        {req.totalAmount.toLocaleString('vi-VN')}đ
+                      </td>
+                      <td style={{ padding: '16px 20px', textAlign: 'center' }}>
+                        <span
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: '999px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            backgroundColor: req.status === 'APPROVED' ? '#ECFDF5' : req.status === 'REJECTED' ? '#FEF2F2' : '#FFFBEB',
+                            color: req.status === 'APPROVED' ? '#047857' : req.status === 'REJECTED' ? '#991B1B' : '#B45309',
+                          }}
+                        >
+                          {req.status === 'APPROVED' ? 'Đã duyệt & giải ngân' : req.status === 'REJECTED' ? 'Đã từ chối' : 'Chờ duyệt'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '16px 20px', textAlign: 'center' }}>
+                        {req.status === 'PENDING' ? (
+                          <div style={{ display: 'inline-flex', gap: '6px' }}>
+                            <button
+                              onClick={() => void handleApproveBulkRequest(req)}
+                              disabled={actionId === req._id}
+                              style={{ padding: '6px 12px', border: 'none', borderRadius: '6px', backgroundColor: '#706E3B', color: 'white', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
+                            >
+                              {actionId === req._id ? 'Đang xử lý...' : 'Duyệt & Auto-Payout'}
+                            </button>
+                            <button
+                              onClick={() => void handleRejectBulkRequest(req)}
+                              disabled={actionId === req._id}
+                              style={{ padding: '6px 10px', border: '1px solid #FCA5A5', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#991B1B', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
+                            >
+                              Từ chối
+                            </button>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '11.5px', color: '#7A7A7A' }}>
+                            {req.status === 'APPROVED'
+                              ? `${req.payoutReferences?.length || req.settlementCount} GD`
+                              : req.rejectionReason || 'Đã xử lý'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
       <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E8E2D5', overflow: 'hidden' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
@@ -615,7 +898,11 @@ export const SettlementManagement: React.FC = () => {
                       <td style={{ padding: '16px 20px', color: '#4A0E17', fontWeight: 600 }}>{bCode}</td>
                       <td style={{ padding: '16px 20px' }}>
                         <div style={{ fontWeight: 600 }}>{providerLabel(s.providerId)}</div>
-                        <span style={{ fontSize: '11px', color: '#7A7A7A' }}>STK: {defaultAccount?.accountNumberMasked || 'Chưa cập nhật'}</span>
+                        <span style={{ fontSize: '11px', color: defaultAccount ? '#2D6A4F' : '#7A7A7A' }}>
+                          {defaultAccount
+                            ? `STK: ${defaultAccount.bankCode || defaultAccount.bankName} • ${defaultAccount.accountNumberMasked}`
+                            : 'STK: Chưa cập nhật'}
+                        </span>
                       </td>
                       <td style={{ padding: '16px 20px', textAlign: 'right', fontWeight: 600 }}>{(s.grossAmount ?? 0).toLocaleString()}đ</td>
                       <td style={{ padding: '16px 20px', textAlign: 'right', color: '#B89047', fontWeight: 600 }}>
@@ -672,7 +959,7 @@ export const SettlementManagement: React.FC = () => {
                            {s.status === 'READY_TO_SETTLE' && (
                             <>
                               <button
-                                onClick={() => handleMarkSettled(s._id, s.payableAmount)}
+                                onClick={() => handleMarkSettled(s._id, s.payableAmount, defaultAccount)}
                                 disabled={actionId === s._id}
                                 style={{ padding: '6px 10px', border: 'none', borderRadius: '4px', backgroundColor: '#706E3B', color: 'white', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}
                                 title="Đã chuyển tiền"
@@ -725,6 +1012,7 @@ export const SettlementManagement: React.FC = () => {
             </div>
           )}
         </div>
+      )}
 
       <Modal isOpen={Boolean(selectedSettlement)} onClose={() => setSelectedSettlement(null)} title={selectedSettlement ? `Chi tiết ${selectedSettlement.settlementCode}` : ''} maxWidth="860px">
         {selectedSettlement && (

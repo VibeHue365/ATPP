@@ -519,3 +519,14 @@
   font-size: 13px;
   cursor: pointer;
 }
+
+/* Studio without a package or portfolio yet: greyed-out, not clickable. */
+.stores-action-btn.stores-action-btn--unavailable,
+.stores-action-btn.stores-action-btn--unavailable:hover {
+  background-color: #F1EDE8;
+  color: #9A8F86;
+  border: 1.5px dashed #DCD3C9;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}

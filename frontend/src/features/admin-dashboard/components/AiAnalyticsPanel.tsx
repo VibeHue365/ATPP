@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
@@ -8,14 +8,17 @@ import {
   Loader2,
   MessageSquare,
   RefreshCw,
+  Search,
   Send,
   ShieldAlert,
   Star,
   TrendingUp,
   Users,
+  X,
 } from 'lucide-react';
 import { adminStatsApi } from '../api/adminStatsApi';
 import { MEMBERSHIP_TIER_ENABLED } from '../../../config/features';
+import { includesVietnamese } from '../../../utils/vietnameseUtils';
 import type {
   AdminAiInsightsResponse,
   ShopRiskProfile,
@@ -68,6 +71,57 @@ function StarRating({ value }: { value: number }) {
 
 function formatVND(amount: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(amount);
+}
+
+const PAGE_SIZE = 8;
+
+interface TablePaginationProps {
+  page: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
+}
+
+function TablePagination({ page, totalItems, onPageChange }: TablePaginationProps) {
+  const totalPages = Math.ceil(totalItems / PAGE_SIZE);
+  if (totalPages <= 1) return null;
+
+  const startItem = page * PAGE_SIZE + 1;
+  const endItem = Math.min((page + 1) * PAGE_SIZE, totalItems);
+  const firstVisiblePage = Math.max(0, Math.min(page - 2, totalPages - 5));
+  const visiblePages = Array.from(
+    { length: Math.min(5, totalPages) },
+    (_, index) => firstVisiblePage + index,
+  );
+
+  return (
+    <nav className="ai-pagination" aria-label="Phân trang bảng dữ liệu">
+      <span className="ai-pagination__summary">
+        Hiển thị {startItem}–{endItem} / {totalItems}
+      </span>
+      <div className="ai-pagination__controls">
+        <button type="button" disabled={page === 0} onClick={() => onPageChange(page - 1)} aria-label="Trang trước">
+          ← Trước
+        </button>
+        <div className="ai-pagination__pages">
+          {visiblePages.map((pageIndex) => (
+            <button
+              key={pageIndex}
+              type="button"
+              className={pageIndex === page ? 'is-active' : undefined}
+              onClick={() => onPageChange(pageIndex)}
+              aria-current={pageIndex === page ? 'page' : undefined}
+              aria-label={`Trang ${pageIndex + 1}`}
+            >
+              {pageIndex + 1}
+            </button>
+          ))}
+        </div>
+        <button type="button" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)} aria-label="Trang sau">
+          Sau →
+        </button>
+      </div>
+    </nav>
+  );
 }
 
 // ─── Expandable shop row ─────────────────────────────────────────────────────
@@ -139,8 +193,14 @@ export function AiAnalyticsPanel() {
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [copilotAnswer, setCopilotAnswer] = useState<string | null>(null);
 
+  const [riskPage, setRiskPage] = useState(0);
   const [interactionPage, setInteractionPage] = useState(0);
-  const PAGE_SIZE = 8;
+  const [riskSearch, setRiskSearch] = useState('');
+  const [riskLevel, setRiskLevel] = useState<'ALL' | ShopRiskProfile['riskLevel']>('ALL');
+  const [riskSort, setRiskSort] = useState<'RISK' | 'BAD_REVIEWS' | 'RATING_ASC' | 'RATING_DESC'>('RISK');
+  const [interactionSearch, setInteractionSearch] = useState('');
+  const [loyaltyTier, setLoyaltyTier] = useState<'ALL' | UserShopInteraction['loyaltyTier']>('ALL');
+  const [interactionSort, setInteractionSort] = useState<'BOOKINGS' | 'SPENT' | 'COMPLETED' | 'RATING'>('BOOKINGS');
 
   const loadData = useCallback(async (q?: string) => {
     setLoading(true);
@@ -148,6 +208,8 @@ export function AiAnalyticsPanel() {
     try {
       const res = await adminStatsApi.getAiAnalytics(q);
       setData(res);
+      setRiskPage(0);
+      setInteractionPage(0);
     } catch (err: any) {
       setError(err?.message || 'Không thể tải dữ liệu phân tích AI. Vui lòng thử lại.');
     } finally {
@@ -169,18 +231,65 @@ export function AiAnalyticsPanel() {
     }
   };
 
-  // Auto-load on mount
-  const [mounted, setMounted] = useState(false);
-  if (!mounted) {
-    setMounted(true);
+  useEffect(() => {
     void loadData();
-  }
+  }, [loadData]);
 
-  const pagedInteractions = data?.userShopInteractions.slice(
+  const filteredRiskProfiles = useMemo(() => {
+    const rows = [...(data?.shopRiskProfiles ?? [])].filter((shop) => {
+      if (riskLevel !== 'ALL' && shop.riskLevel !== riskLevel) return false;
+      if (riskSearch.trim()) {
+        const matchesName = includesVietnamese(shop.businessName, riskSearch);
+        const matchesIssue = shop.primaryIssues.some((issue) => includesVietnamese(issue, riskSearch));
+        const matchesComment = shop.recentNegativeComments.some((item) => includesVietnamese(item.comment, riskSearch));
+        if (!matchesName && !matchesIssue && !matchesComment) return false;
+      }
+      return true;
+    });
+
+    const riskOrder: Record<ShopRiskProfile['riskLevel'], number> = { HIGH_RISK: 0, WARNING: 1, HEALTHY: 2 };
+    rows.sort((a, b) => {
+      if (riskSort === 'BAD_REVIEWS') return b.badReviewCount - a.badReviewCount;
+      if (riskSort === 'RATING_ASC') return a.averageRating - b.averageRating;
+      if (riskSort === 'RATING_DESC') return b.averageRating - a.averageRating;
+      return riskOrder[a.riskLevel] - riskOrder[b.riskLevel] || b.badReviewCount - a.badReviewCount;
+    });
+    return rows;
+  }, [data?.shopRiskProfiles, riskLevel, riskSearch, riskSort]);
+
+  const filteredInteractions = useMemo(() => {
+    const rows = [...(data?.userShopInteractions ?? [])].filter((item) => {
+      if (loyaltyTier !== 'ALL' && item.loyaltyTier !== loyaltyTier) return false;
+      if (interactionSearch.trim()) {
+        const matchesCustomer = includesVietnamese(item.customerName, interactionSearch);
+        const matchesEmail = includesVietnamese(item.customerEmail, interactionSearch);
+        const matchesShop = includesVietnamese(item.providerName, interactionSearch);
+        if (!matchesCustomer && !matchesEmail && !matchesShop) return false;
+      }
+      return true;
+    });
+
+    rows.sort((a, b) => {
+      if (interactionSort === 'SPENT') return b.totalSpent - a.totalSpent;
+      if (interactionSort === 'COMPLETED') return b.completedBookings - a.completedBookings;
+      if (interactionSort === 'RATING') return b.averageRatingGiven - a.averageRatingGiven;
+      return b.totalBookings - a.totalBookings;
+    });
+    return rows;
+  }, [data?.userShopInteractions, interactionSearch, interactionSort, loyaltyTier]);
+
+  useEffect(() => setRiskPage(0), [riskSearch, riskLevel, riskSort]);
+  useEffect(() => setInteractionPage(0), [interactionSearch, loyaltyTier, interactionSort]);
+
+  const pagedRiskProfiles = filteredRiskProfiles.slice(
+    riskPage * PAGE_SIZE,
+    (riskPage + 1) * PAGE_SIZE,
+  );
+
+  const pagedInteractions = filteredInteractions.slice(
     interactionPage * PAGE_SIZE,
     (interactionPage + 1) * PAGE_SIZE
-  ) ?? [];
-  const totalPages = Math.ceil((data?.userShopInteractions.length ?? 0) / PAGE_SIZE);
+  );
 
   return (
     <div className="ai-analytics-root">
@@ -331,10 +440,38 @@ export function AiAnalyticsPanel() {
             <h3 className="ai-section-title">
               <ShieldAlert size={16} />
               Hồ sơ rủi ro cửa hàng
-              <span className="ai-count-badge">{data.shopRiskProfiles.length} shop</span>
+              <span className="ai-count-badge">{filteredRiskProfiles.length} / {data.shopRiskProfiles.length} shop</span>
             </h3>
+            {data.shopRiskProfiles.length > 0 && (
+              <div className="ai-filter-bar">
+                <label className="ai-filter-search">
+                  <Search size={14} />
+                  <input
+                    value={riskSearch}
+                    onChange={(event) => setRiskSearch(event.target.value)}
+                    placeholder="Tìm tên shop, vấn đề hoặc nội dung đánh giá..."
+                    aria-label="Tìm hồ sơ rủi ro"
+                  />
+                  {riskSearch && <button type="button" onClick={() => setRiskSearch('')} aria-label="Xóa tìm kiếm"><X size={13} /></button>}
+                </label>
+                <select value={riskLevel} onChange={(event) => setRiskLevel(event.target.value as typeof riskLevel)} aria-label="Lọc mức độ rủi ro">
+                  <option value="ALL">Tất cả mức độ</option>
+                  <option value="HIGH_RISK">Nguy hiểm cao</option>
+                  <option value="WARNING">Cảnh báo</option>
+                  <option value="HEALTHY">Tốt</option>
+                </select>
+                <select value={riskSort} onChange={(event) => setRiskSort(event.target.value as typeof riskSort)} aria-label="Sắp xếp hồ sơ rủi ro">
+                  <option value="RISK">Rủi ro cao trước</option>
+                  <option value="BAD_REVIEWS">Nhiều đánh giá xấu</option>
+                  <option value="RATING_ASC">Điểm thấp đến cao</option>
+                  <option value="RATING_DESC">Điểm cao đến thấp</option>
+                </select>
+              </div>
+            )}
             {data.shopRiskProfiles.length === 0 ? (
               <div className="ai-empty">Chưa có dữ liệu đánh giá shop nào.</div>
+            ) : filteredRiskProfiles.length === 0 ? (
+              <div className="ai-empty">Không tìm thấy cửa hàng phù hợp với bộ lọc.</div>
             ) : (
               <div className="ai-table-wrapper">
                 <table className="ai-table">
@@ -351,13 +488,18 @@ export function AiAnalyticsPanel() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.shopRiskProfiles.map((shop) => (
+                    {pagedRiskProfiles.map((shop) => (
                       <ShopRiskRow key={shop.providerId} shop={shop} />
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
+            <TablePagination
+              page={riskPage}
+              totalItems={filteredRiskProfiles.length}
+              onPageChange={setRiskPage}
+            />
           </section>
 
           {/* ── User–Shop Affinity ── */}
@@ -365,10 +507,38 @@ export function AiAnalyticsPanel() {
             <h3 className="ai-section-title">
               <Users size={16} />
               Tương tác Khách hàng – Cửa hàng
-              <span className="ai-count-badge">{data.userShopInteractions.length} cặp</span>
+              <span className="ai-count-badge">{filteredInteractions.length} / {data.userShopInteractions.length} cặp</span>
             </h3>
+            {data.userShopInteractions.length > 0 && (
+              <div className="ai-filter-bar">
+                <label className="ai-filter-search">
+                  <Search size={14} />
+                  <input
+                    value={interactionSearch}
+                    onChange={(event) => setInteractionSearch(event.target.value)}
+                    placeholder="Tìm khách hàng, email hoặc cửa hàng..."
+                    aria-label="Tìm tương tác khách hàng và cửa hàng"
+                  />
+                  {interactionSearch && <button type="button" onClick={() => setInteractionSearch('')} aria-label="Xóa tìm kiếm"><X size={13} /></button>}
+                </label>
+                <select value={loyaltyTier} onChange={(event) => setLoyaltyTier(event.target.value as typeof loyaltyTier)} aria-label="Lọc nhóm khách hàng">
+                  <option value="ALL">Tất cả nhóm khách</option>
+                  <option value="VIP">VIP</option>
+                  <option value="REGULAR">Thường xuyên</option>
+                  <option value="NEW">Mới</option>
+                </select>
+                <select value={interactionSort} onChange={(event) => setInteractionSort(event.target.value as typeof interactionSort)} aria-label="Sắp xếp tương tác">
+                  <option value="BOOKINGS">Nhiều booking nhất</option>
+                  <option value="SPENT">Chi tiêu cao nhất</option>
+                  <option value="COMPLETED">Hoàn thành nhiều nhất</option>
+                  <option value="RATING">Đánh giá cao nhất</option>
+                </select>
+              </div>
+            )}
             {data.userShopInteractions.length === 0 ? (
               <div className="ai-empty">Chưa có dữ liệu booking nào.</div>
+            ) : filteredInteractions.length === 0 ? (
+              <div className="ai-empty">Không tìm thấy tương tác phù hợp với bộ lọc.</div>
             ) : (
               <>
                 <div className="ai-table-wrapper">
@@ -424,25 +594,11 @@ export function AiAnalyticsPanel() {
                     </tbody>
                   </table>
                 </div>
-                {totalPages > 1 && (
-                  <div className="ai-pagination">
-                    <button
-                      type="button"
-                      disabled={interactionPage === 0}
-                      onClick={() => setInteractionPage((p) => p - 1)}
-                    >
-                      ← Trước
-                    </button>
-                    <span>Trang {interactionPage + 1} / {totalPages}</span>
-                    <button
-                      type="button"
-                      disabled={interactionPage >= totalPages - 1}
-                      onClick={() => setInteractionPage((p) => p + 1)}
-                    >
-                      Sau →
-                    </button>
-                  </div>
-                )}
+                <TablePagination
+                  page={interactionPage}
+                  totalItems={filteredInteractions.length}
+                  onPageChange={setInteractionPage}
+                />
               </>
             )}
           </section>

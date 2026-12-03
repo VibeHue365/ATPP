@@ -13,6 +13,7 @@ import { checkProductAvailability } from '../../features/rentals/services/produc
 import { useProductAvailability } from '../../features/rentals/hooks/useProductAvailability';
 import { VirtualTryOn2DModal } from '../../features/virtual-tryon-2d/components/VirtualTryOn2DModal';
 import { photographersApi } from '../../features/photographers/api/photographers.api';
+import { trackGoogleEvent } from '../../features/analytics/googleAnalytics';
 
 // Local modular components & utilities
 import type {
@@ -168,6 +169,16 @@ export const ProductDetailPage: React.FC = () => {
         setLoading(true);
         const data = await httpClient.get<any>(`/products/${id}`);
         setProduct(data);
+
+        trackGoogleEvent('view_item', {
+          currency: 'VND',
+          value: Number(data.basePrice ?? 0),
+          items: [{
+            item_id: String(data._id ?? id),
+            item_name: String(data.name ?? 'Sản phẩm'),
+            price: Number(data.basePrice ?? 0),
+          }],
+        });
 
         // Track view
         void httpClient.post(`/analytics/products/${id}/view`, {}).catch(() => {});

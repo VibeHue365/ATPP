@@ -1,6 +1,6 @@
 /* ==========================================================================
    LUMÉ ADMIN DASHBOARD - OVERVIEW PANEL (FIGMA NODE 248:2)
-   Theme: Burgundy / Deep Wine (#4A121A), Soft Cream / Gray Background (#F8F9FA)
+   Theme: Burgundy / Deep Wine (#4A121A), Soft Gray Background (#F8FAFC)
    ========================================================================== */
 
 :root {
@@ -13,7 +13,7 @@
   --lume-pink: #F4A6AC;
   --lume-gold: #B89047;
   --lume-gold-light: #FDF8EE;
-  --lume-bg: #F8F9FA;
+  --lume-bg: #F8FAFC;
   --lume-card-bg: #FFFFFF;
   --lume-border: #EAEAEA;
   --lume-border-hover: #D5D5D5;
@@ -174,11 +174,11 @@
    -------------------------------------------------------------------------- */
 .lume-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 10px;
 }
 
-@container admin-content (max-width: 1400px) {
+@container admin-content (max-width: 1120px) {
   .lume-kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -196,7 +196,7 @@
   }
 }
 
-@media (max-width: 1400px) {
+@media (max-width: 1180px) {
   .lume-kpi-grid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -217,18 +217,19 @@
 .lume-kpi-card {
   background: var(--lume-card-bg);
   border: 1px solid var(--lume-border);
-  border-radius: 14px;
-  padding: 18px 20px;
+  border-radius: 10px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   /* Icon, label and value stack from the top in every card; the footer is pinned to the bottom. */
   justify-content: flex-start;
-  gap: 10px;
+  gap: 7px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   position: relative;
   overflow: hidden;
   min-width: 0;
+  min-height: 128px;
 }
 
 .lume-kpi-card:hover {
@@ -239,20 +240,27 @@
 
 .lume-kpi-card__top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-start;
+  gap: 7px;
+  min-height: 30px;
 }
 
 .lume-kpi-card__label {
-  font-size: 13px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--lume-text-muted);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .lume-kpi-card__icon-bubble {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -260,20 +268,32 @@
 }
 
 .lume-kpi-card__value {
-  font-size: clamp(18px, 1.45vw, 22px);
+  font-size: clamp(15px, 1.1vw, 17px);
   font-weight: 800;
   color: var(--lume-text-main);
   letter-spacing: -0.02em;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lume-kpi-card__meta {
+  min-height: 30px;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  overflow: hidden;
 }
 
 .lume-kpi-card__footer {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  margin-top: auto;
+  gap: 4px;
+  font-size: 10.5px;
+  min-width: 0;
 }
 
 .lume-kpi-card__trend {
@@ -282,6 +302,7 @@
   gap: 2px;
   font-weight: 700;
   border-radius: 4px;
+  flex-shrink: 0;
 }
 
 .lume-kpi-card__trend--up-green {
@@ -295,7 +316,7 @@
 .lume-kpi-card__trend-desc {
   /* Own size: cards without a growth line render this outside the footer and used to
      inherit the larger body text. */
-  font-size: 11.5px;
+  font-size: 10px;
   color: var(--lume-text-sub);
   white-space: nowrap;
   overflow: hidden;
@@ -304,10 +325,13 @@
 
 .lume-kpi-card__breakdown {
   color: #DC2626;
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 600;
   margin-top: 2px;
   line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* --------------------------------------------------------------------------

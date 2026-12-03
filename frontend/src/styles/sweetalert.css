@@ -36,6 +36,36 @@
   text-align: center !important;
 }
 
+.swal2-popup.vh-swal-wide {
+  width: min(94vw, 760px) !important;
+  max-width: 760px !important;
+  max-height: 90vh !important;
+  overflow-y: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.swal2-popup.vh-swal-wide .swal2-html-container {
+  overflow: visible !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.vh-swal-scroll-area {
+  max-height: 44vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.swal2-popup.vh-swal-wide::-webkit-scrollbar,
+.swal2-popup.vh-swal-wide .swal2-html-container::-webkit-scrollbar,
+.vh-swal-scroll-area::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* Gentle entrance animation */
 .swal2-popup.swal2-show {
   animation: vhSwalPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;

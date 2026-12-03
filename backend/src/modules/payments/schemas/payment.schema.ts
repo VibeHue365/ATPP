@@ -66,6 +66,13 @@ export class Payment {
   @Prop({ type: Boolean, default: false })
   isCheckoutAnchor?: boolean;
 
+  /**
+   * A child payment is an internal allocation only. It must never invent a
+   * second PayOS orderCode: refunds use this anchor's real PayOS order.
+   */
+  @Prop({ type: Types.ObjectId, ref: 'Payment', default: null, index: true })
+  payosAnchorPaymentId?: Types.ObjectId | null;
+
   @Prop({
     required: true,
     unique: true,

@@ -105,6 +105,74 @@ export class AdminAiAnalyticsService {
     private readonly aiService: AiService,
   ) {}
 
+  /**
+   * A review is trustworthy only when it can be traced to the completed rental
+   * item it belongs to. This excludes legacy seed records and orphaned reviews
+   * from every AI insight.
+   */
+  private validReviewIntegrityStages(): any[] {
+    return [
+      {
+        $lookup: {
+          from: 'bookings',
+          let: { bookingId: '$bookingId', customerId: '$customerId' },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ['$_id', '$$bookingId'] },
+                    { $eq: ['$customerId', '$$customerId'] },
+                    {
+                      $in: [
+                        '$status',
+                        [BookingStatus.Completed, BookingStatus.Returned],
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            { $project: { _id: 1 } },
+          ],
+          as: 'validBooking',
+        },
+      },
+      {
+        $lookup: {
+          from: 'booking_items',
+          let: {
+            bookingItemId: '$bookingItemId',
+            bookingId: '$bookingId',
+            reviewProviderId: '$providerId',
+          },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ['$_id', '$$bookingItemId'] },
+                    { $eq: ['$bookingId', '$$bookingId'] },
+                    { $eq: ['$providerId', '$$reviewProviderId'] },
+                    { $eq: ['$isReviewed', true] },
+                  ],
+                },
+              },
+            },
+            { $project: { _id: 1 } },
+          ],
+          as: 'validBookingItem',
+        },
+      },
+      {
+        $match: {
+          'validBooking.0': { $exists: true },
+          'validBookingItem.0': { $exists: true },
+        },
+      },
+    ];
+  }
+
   async getAiAnalytics(question?: string): Promise<AdminAiInsightsResponse> {
     const [interactions, shopProfiles, sentimentClusters] = await Promise.all([
       this.aggregateUserShopInteractions(),
@@ -313,14 +381,17 @@ export class AdminAiAnalyticsService {
         .find({ _id: { $in: providerIds } })
         .select('businessName media.logoUrl media.avatarUrl avatarUrl')
         .lean(),
-      this.reviewModel
-        .find({
-          customerId: { $in: customerIds },
-          providerId: { $in: providerIds },
-        })
-        .select('customerId providerId rating comment createdAt')
-        .sort({ createdAt: -1 })
-        .lean(),
+      this.reviewModel.aggregate([
+        {
+          $match: {
+            customerId: { $in: customerIds },
+            providerId: { $in: providerIds },
+          },
+        },
+        ...this.validReviewIntegrityStages(),
+        { $sort: { createdAt: -1 } },
+        { $project: { customerId: 1, providerId: 1, rating: 1, comment: 1, createdAt: 1 } },
+      ]),
     ]);
 
     const userMap = new Map(users.map((u: any) => [u._id.toString(), u]));
@@ -383,6 +454,7 @@ export class AdminAiAnalyticsService {
     const [shopReviewsAgg, disputesAgg] = await Promise.all([
       this.reviewModel.aggregate([
         { $match: { providerId: { $ne: null } } },
+        ...this.validReviewIntegrityStages(),
         {
           $group: {
             _id: '$providerId',
@@ -430,12 +502,29 @@ export class AdminAiAnalyticsService {
         .find({ _id: { $in: providerIds } })
         .select('businessName media.logoUrl media.avatarUrl avatarUrl')
         .lean(),
-      this.reviewModel
-        .find({ providerId: { $in: providerIds }, rating: { $lte: 2 } })
-        .populate('customerId', 'profile.fullName')
-        .sort({ createdAt: -1 })
-        .limit(100)
-        .lean(),
+      this.reviewModel.aggregate([
+        { $match: { providerId: { $in: providerIds }, rating: { $lte: 2 } } },
+        ...this.validReviewIntegrityStages(),
+        { $sort: { createdAt: -1 } },
+        { $limit: 100 },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'customerId',
+            foreignField: '_id',
+            as: 'customer',
+          },
+        },
+        {
+          $project: {
+            providerId: 1,
+            rating: 1,
+            comment: 1,
+            createdAt: 1,
+            customerName: { $arrayElemAt: ['$customer.profile.fullName', 0] },
+          },
+        },
+      ]),
     ]);
 
     const providerMap = new Map(
@@ -464,7 +553,7 @@ export class AdminAiAnalyticsService {
       let riskLevel: 'HIGH_RISK' | 'WARNING' | 'HEALTHY' = 'HEALTHY';
       if (
         agg.badReviewCount >= 2 ||
-        agg.badReviewPercentage >= 20 ||
+        (agg.totalReviews >= 5 && agg.badReviewPercentage >= 20) ||
         disputeCount >= 2
       ) {
         riskLevel = 'HIGH_RISK';
@@ -492,7 +581,7 @@ export class AdminAiAnalyticsService {
         recentNegativeComments: provNegs.slice(0, 3).map((r: any) => ({
           rating: r.rating,
           comment: r.comment,
-          customerName: r.customerId?.profile?.fullName || 'Khách hàng',
+          customerName: r.customerName || 'Khách hàng',
           createdAt: r.createdAt
             ? new Date(r.createdAt).toLocaleDateString('vi-VN')
             : '',
@@ -505,12 +594,13 @@ export class AdminAiAnalyticsService {
    * 3. Phân cụm cảm xúc người dùng (Review Sentiment & Topic Clustering)
    */
   private async aggregateSentimentClusters(): Promise<SentimentCluster[]> {
-    const recentReviews = await this.reviewModel
-      .find({})
-      .select('rating comment')
-      .sort({ createdAt: -1 })
-      .limit(200)
-      .lean();
+    const recentReviews = await this.reviewModel.aggregate([
+      { $match: { providerId: { $ne: null } } },
+      ...this.validReviewIntegrityStages(),
+      { $sort: { createdAt: -1 } },
+      { $limit: 200 },
+      { $project: { rating: 1, comment: 1 } },
+    ]);
 
     const clusters: Record<
       string,
@@ -604,7 +694,10 @@ export class AdminAiAnalyticsService {
   }
 
   private extractIssuesFromComments(comments: string[]): string[] {
-    const combined = comments.join(' ').toLowerCase();
+    const meaningfulComments = comments.filter((comment) => comment.trim());
+    if (meaningfulComments.length === 0) return [];
+
+    const combined = meaningfulComments.join(' ').toLowerCase();
     const issues: string[] = [];
 
     if (

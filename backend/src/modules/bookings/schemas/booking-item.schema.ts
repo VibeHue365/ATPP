@@ -114,6 +114,8 @@ export class BookingItem {
   /** Ao Dai MVP: one provider-selected point is used for both pickup and return. */
   @Prop({ type: Object, default: null })
   pickupReturnLocationSnapshot?: {
+    /** Stable server-derived key used when grouping checkout Booking units. */
+    locationKey?: string | null;
     address: string;
     ward?: string | null;
     district?: string | null;

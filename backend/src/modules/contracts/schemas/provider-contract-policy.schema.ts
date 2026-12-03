@@ -394,6 +394,24 @@ export class CancellationPolicy {
   cancellationNotes?: string | null;
 }
 
+/** Terms owned by the platform; a provider must never control deposit/refund handling. */
+export const PLATFORM_CANCELLATION_POLICY = Object.freeze({
+  refundRules: [
+    { daysBeforeRental: 3, refundPercentage: 100 },
+    { daysBeforeRental: 1, refundPercentage: 50 },
+    { daysBeforeRental: 0, refundPercentage: 0 },
+  ],
+  cancellationNotes:
+    'Tiền cọc được nền tảng quản lý và hoàn trả theo quy chế của sàn; Shop không có quyền tự đặt điều khoản xử lý tiền cọc hoặc hoàn cọc.',
+});
+
+export function platformCancellationPolicy(): CancellationPolicy {
+  return {
+    refundRules: PLATFORM_CANCELLATION_POLICY.refundRules.map((rule) => ({ ...rule })),
+    cancellationNotes: PLATFORM_CANCELLATION_POLICY.cancellationNotes,
+  };
+}
+
 @Schema({ _id: false })
 export class ProviderSupportContact {
   @Prop({ type: String, required: true, trim: true })

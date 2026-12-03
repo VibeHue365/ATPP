@@ -161,15 +161,23 @@ export const planCartBookingUnits = (
     comboGroupsMap.set(cId, grp);
   });
 
-  // 2. Group standalone rentals by (providerId + date range)
+  // 2. Group standalone rentals by (providerId + pickup/return location + rentalFrom + rentalTo + rentalType)
+  // so each distinct operational schedule creates its own booking while contracts still group by shop.
   const rentalBatchesMap = new Map<string, EnrichedCartItem[]>();
   standaloneProductItems.forEach((it) => {
     const { providerId, providerName } = resolveCartItemShopInfo(it, realProductList);
-    const from = it.rentalFrom || it.startDate || '';
-    const to = it.rentalTo || it.endDate || from;
-    const fromStr = from ? new Date(from).toISOString().split('T')[0] : '';
-    const toStr = to ? new Date(to).toISOString().split('T')[0] : '';
-    const key = `${providerId}___${fromStr}___${toStr}`;
+    const itemMeta = it as CartItemWithMeta & {
+      pickupReturnLocationKey?: string;
+      providerPickupReturnLocationKey?: string;
+    };
+    const pickupReturnLocationKey =
+      itemMeta.pickupReturnLocationKey ||
+      itemMeta.providerPickupReturnLocationKey ||
+      `BUSINESS_ADDRESS:${providerId}`;
+    const rentalFrom = it.rentalFrom || it.startDate || '';
+    const rentalTo = it.rentalTo || it.endDate || rentalFrom;
+    const rentalType = it.rentalType || 'DAILY';
+    const key = `${providerId}___${pickupReturnLocationKey}___${rentalFrom}___${rentalTo}___${rentalType}`;
     const list = rentalBatchesMap.get(key) || [];
     list.push({ ...it, providerId, providerName } as EnrichedCartItem);
     rentalBatchesMap.set(key, list);
@@ -227,17 +235,46 @@ export const planCartBookingUnits = (
     });
   });
 
-  // 3. Standalone rental batches (by shop + date range)
+  // 3. Standalone rental batches (by shop + pickup/return point + schedule + rental type)
   Array.from(rentalBatchesMap.entries()).forEach(([key, items]) => {
-    const [providerId, fromStr, toStr] = key.split('___');
-    const providerName = (items[0] as CartItemWithMeta | undefined)?.providerName || 'Cửa hàng';
-    const fFrom = fromStr ? new Date(fromStr).toLocaleDateString('vi-VN') : 'Chưa đặt';
-    const fTo = toStr ? new Date(toStr).toLocaleDateString('vi-VN') : '—';
+    const firstMeta = items[0] as CartItemWithMeta | undefined;
+    const resolvedFirst = resolveCartItemShopInfo(items[0], realProductList);
+    const providerId =
+      (typeof firstMeta?.providerId === 'string' && firstMeta.providerId) ||
+      resolvedFirst.providerId;
+    const providerName = firstMeta?.providerName || resolvedFirst.providerName || 'Cửa hàng';
+    const rawFrom = items[0]?.rentalFrom || items[0]?.startDate || '';
+    const rawTo = items[0]?.rentalTo || items[0]?.endDate || rawFrom;
+    const fromDateObj = rawFrom ? new Date(rawFrom) : null;
+    const toDateObj = rawTo ? new Date(rawTo) : null;
+    const fromStr =
+      fromDateObj && !isNaN(fromDateObj.getTime())
+        ? fromDateObj.toISOString().split('T')[0]
+        : '';
+    const toStr =
+      toDateObj && !isNaN(toDateObj.getTime())
+        ? toDateObj.toISOString().split('T')[0]
+        : '';
+    const fFrom = fromDateObj && !isNaN(fromDateObj.getTime())
+      ? fromDateObj.toLocaleDateString('vi-VN')
+      : 'Chưa đặt';
+    const fTo = toDateObj && !isNaN(toDateObj.getTime())
+      ? toDateObj.toLocaleDateString('vi-VN')
+      : '—';
     let dayCount = 1;
     if (fromStr && toStr) {
       const diffMs = new Date(toStr).getTime() - new Date(fromStr).getTime();
       dayCount = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
     }
+    const itemSchedules = items
+      .map((i) => {
+        const from = i.rentalFrom || i.startDate || '';
+        const to = i.rentalTo || i.endDate || from;
+        const itemFrom = from ? new Date(from).toLocaleDateString('vi-VN') : 'Chưa đặt';
+        const itemTo = to ? new Date(to).toLocaleDateString('vi-VN') : '—';
+        return `${i.name || i.productName || 'Áo dài'}${i.size ? ` (Size ${i.size})` : ''}: ${itemFrom} – ${itemTo}`;
+      })
+      .join('<br/>');
     const namesWithSizes = items
       .map((i) => `${i.name || i.productName || 'Áo dài'}${i.size ? ` (Size ${i.size})` : ''}`)
       .join(', ');
@@ -254,8 +291,8 @@ export const planCartBookingUnits = (
       bookingType: 'AODAI_RENTAL',
       title: `🏪 Thuê trang phục: ${providerName}`,
       shortLabel: `Đơn ${unitNumber} · ${providerName}${fromStr ? ` (${fFrom})` : ''}`,
-      subtitle: `Lịch nhận - trả: ${fFrom} đến ${fTo} (${dayCount} ngày)`,
-      detailsHtml: `<strong>Trang phục:</strong> ${namesWithSizes}`,
+      subtitle: `Đơn vận hành riêng cho ${items.length} trang phục cùng lịch thuê (hợp đồng sẽ gom theo cửa hàng)`,
+      detailsHtml: `<strong>Trang phục:</strong> ${namesWithSizes}<br/><strong>Lịch nhận - trả từng áo:</strong><br/>${itemSchedules}`,
       subTotal,
       applicableItems: items.map((it, idx) =>
         toApplicableItemPayload(it, idx, realProductList),

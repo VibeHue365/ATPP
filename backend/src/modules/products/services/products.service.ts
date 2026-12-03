@@ -390,6 +390,20 @@ export class ProductsService implements OnModuleInit {
       // Ignore aggregate error if product collection is empty
     }
 
+    // Same rule as the public photographer page (PhotographersService.findOne): it only opens for a
+    // studio with an active package or an approved portfolio item. The stores page uses this flag
+    // so it does not link studios without either to a "not found" page.
+    const publicPhotographyIds = new Set<string>();
+    try {
+      const [packageOwners, portfolioOwners] = await Promise.all([
+        this.connection.model('PhotographyPackage').distinct('providerId', { status: 'ACTIVE' }),
+        this.connection.model('PortfolioItem').distinct('providerId', { moderationStatus: 'APPROVED' }),
+      ]);
+      [...packageOwners, ...portfolioOwners].forEach((id: any) => publicPhotographyIds.add(String(id)));
+    } catch {
+      // Models missing (e.g. isolated tests): leave the flag false.
+    }
+
     return providers.map((p: any) => ({
       _id: p._id,
       businessName: p.businessName,
@@ -400,6 +414,7 @@ export class ProductsService implements OnModuleInit {
       rating: p.rating,
       comboDiscountPercent: p.comboDiscountPercent,
       productCount: countMap.get(p._id?.toString()) || 0,
+      hasPublicPhotography: publicPhotographyIds.has(String(p._id)),
     }));
   }
 
@@ -1055,7 +1070,7 @@ export class ProductsService implements OnModuleInit {
           dto.eventCategoryIds,
           (product.eventCategoryIds ?? []).map((id) => id.toString()),
         ));
-    const productChanged =
+    const contentChanged =
       taggingInputChanged ||
       (dto.basePrice !== undefined && dto.basePrice !== product.basePrice) ||
       (dto.depositAmount !== undefined &&
@@ -1075,8 +1090,10 @@ export class ProductsService implements OnModuleInit {
             dto.colorImages,
             dto.images !== undefined ? dto.images : product.images,
           ),
-        ) !== JSON.stringify(product.colorImages || [])) ||
-      (dto.status !== undefined && dto.status !== product.status);
+        ) !== JSON.stringify(product.colorImages || []));
+    const statusChanged =
+      dto.status !== undefined && dto.status !== product.status;
+    const productChanged = contentChanged || statusChanged;
 
     const hourlyPriceChanged =
       dto.hourlyPrice !== undefined &&
@@ -1196,10 +1213,22 @@ export class ProductsService implements OnModuleInit {
       }
     }
 
-    updateData.moderationStatus = ProductModerationStatus.PendingReview;
-    updateData.moderationReason = null;
-    updateData.moderatedAt = null;
-    updateData.moderatedBy = null;
+    // Hiding or showing a product (ACTIVE <-> INACTIVE) with nothing else changed keeps its review
+    // result: nothing new for the admin to check. Publishing a draft or any content/price change
+    // still goes back to review.
+    const visibilityOnly =
+      statusChanged &&
+      !contentChanged &&
+      !priceChanged &&
+      !replacementValueChanged &&
+      [ProductStatus.Active, ProductStatus.Inactive].includes(product.status as ProductStatus) &&
+      [ProductStatus.Active, ProductStatus.Inactive].includes(dto.status as ProductStatus);
+    if (!visibilityOnly) {
+      updateData.moderationStatus = ProductModerationStatus.PendingReview;
+      updateData.moderationReason = null;
+      updateData.moderatedAt = null;
+      updateData.moderatedBy = null;
+    }
     updateData.updatedAt = new Date();
 
     const updated = await this.productsRepository.update(

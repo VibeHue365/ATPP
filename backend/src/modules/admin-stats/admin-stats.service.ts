@@ -285,6 +285,7 @@ export class AdminStatsService {
       popularBookings,
       topProductsByBookings,
       topSearches,
+      pageViews,
       highViewZeroBookingProducts,
       registrationGrowth,
       revenueGrowth,
@@ -352,6 +353,7 @@ export class AdminStatsService {
         ])
         .catch(() => []),
       this.analyticsService.getTopSearches(10),
+      this.analyticsService.getPageViews(),
       this.analyticsService.getHighViewZeroBookingProducts(10),
       this.getCustomerGrowth(period),
       this.getRevenueGrowth(period),
@@ -371,27 +373,13 @@ export class AdminStatsService {
     const platformCommission =
       await this.computePlatformCommission(totalRevenue);
 
-    const popularProducts =
-      topProductsByBookings.length > 0
-        ? topProductsByBookings.map((r: any) => ({
-            _id: r._id.toString(),
-            name: r.product.name,
-            basePrice: r.product.basePrice,
-            viewCount: 0,
-            rentCount: r.count,
-          }))
-        : (
-            await this.productModel
-              .find({ status: 'ACTIVE' } as any)
-              .limit(5)
-              .select('name basePrice')
-          ).map((p) => ({
-            _id: p._id.toString(),
-            name: p.name,
-            basePrice: p.basePrice,
-            viewCount: 0,
-            rentCount: 0,
-          }));
+    const popularProducts = topProductsByBookings.map((r: any) => ({
+      _id: r._id.toString(),
+      name: r.product.name,
+      basePrice: r.product.basePrice,
+      viewCount: 0,
+      rentCount: r.count,
+    }));
 
     const topProductIds = popularProducts.map((p) => new Types.ObjectId(p._id));
     const viewCountMap =
@@ -403,12 +391,7 @@ export class AdminStatsService {
 
     const userBehavior = {
       topSearches,
-      pageViews: {
-        homepage: totalCustomers * 6,
-        rentals: totalCustomers * 4,
-        photographers: totalPhotographers * 3,
-        productDetails: activeProducts * 5,
-      },
+      pageViews,
       popularBookings,
       popularProducts: popularProductsWithViews,
       highViewZeroBookingProducts,
@@ -422,7 +405,7 @@ export class AdminStatsService {
       recentActivities,
     ] = await Promise.all([
       this.getOverviewChartPoints(period, selectedMonth),
-      this.getServiceShare(selectedMonth),
+      this.getServiceShare(period, selectedMonth),
       this.getTopPartners(),
       this.getPendingTasks(),
       this.getRecentActivities(),
@@ -457,6 +440,7 @@ export class AdminStatsService {
     const bookingGrowthPct = periodComparison.bookingGrowthPct;
     const revenueGrowthPct = periodComparison.gmvGrowthPct;
     const customerGrowthPct = extractGrowthPercentage(registrationGrowth);
+    const activePartnerStats = await this.getActivePartnerStats();
     const chartSummaryBookings = chartPoints.reduce((sum, point) => sum + point.bookings, 0);
     const chartSummaryGmv = chartPoints.reduce((sum, point) => sum + point.rawGmv, 0);
 
@@ -499,8 +483,8 @@ export class AdminStatsService {
           growth: revenueGrowthPct,
         },
         activePartners: {
-          value: totalShops + totalPhotographers,
-          growth: customerGrowthPct,
+          value: activePartnerStats.active,
+          growth: activePartnerStats.growth,
         },
         pendingApprovals: {
           total:
@@ -1024,13 +1008,18 @@ export class AdminStatsService {
     };
   }
 
-  private async getServiceShare(selectedMonth?: string) {
-    const range = resolveOverviewChartRange('day', selectedMonth);
+  private async getServiceShare(period = 'day', selectedMonth?: string) {
+    const range = resolveOverviewChartRange(period, selectedMonth);
     const rawCounts = await this.bookingModel.aggregate<{
       _id: string;
       count: number;
     }>([
-      { $match: { status: { $ne: 'CANCELLED' }, createdAt: { $gte: range.monthStart, $lte: range.monthEnd } } },
+      {
+        $match: {
+          status: { $ne: BookingStatus.Cancelled },
+          createdAt: { $gte: range.start, $lt: range.end },
+        },
+      },
       { $group: { _id: '$bookingType', count: { $sum: 1 } } },
     ]);
 
@@ -1173,6 +1162,43 @@ export class AdminStatsService {
     }));
   }
 
+  /** Pending áo dài products plus pending photography packages (packages live in their own collection). */
+  private async countPendingProductsAndPackages(): Promise<number> {
+    const products = await this.productModel.countDocuments({
+      moderationStatus: ProductModerationStatus.PendingReview,
+    });
+    let packages = 0;
+    try {
+      packages = await (this.productModel as any).db
+        .model('PhotographyPackage')
+        .countDocuments({ moderationStatus: ProductModerationStatus.PendingReview });
+    } catch {
+      // Package model not available (isolated tests): count products only.
+    }
+    return products + packages;
+  }
+
+  /** Active providers (each counted once) and partner sign-ups this month vs last month. */
+  private async getActivePartnerStats(): Promise<{ active: number; growth: number }> {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const [active, thisMonth, lastMonth] = await Promise.all([
+      this.providerModel.countDocuments({ status: ProviderStatus.Active } as any),
+      this.providerModel.countDocuments({ createdAt: { $gte: monthStart } } as any),
+      this.providerModel.countDocuments({
+        createdAt: { $gte: prevMonthStart, $lt: monthStart },
+      } as any),
+    ]);
+    const growth =
+      lastMonth > 0
+        ? Math.round(((thisMonth - lastMonth) / lastMonth) * 1000) / 10
+        : thisMonth > 0
+          ? 100
+          : 0;
+    return { active: Number(active) || 0, growth };
+  }
+
   private async getPendingTasks() {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const [
@@ -1192,9 +1218,8 @@ export class AdminStatsService {
           $in: [VerificationStatus.Submitted, VerificationStatus.UnderReview],
         },
       }),
-      this.productModel.countDocuments({
-        moderationStatus: ProductModerationStatus.PendingReview,
-      }),
+      // Áo dài + photography packages waiting for review: the moderation page counts both.
+      this.countPendingProductsAndPackages(),
       this.comboPromotionModel.countDocuments({
         status: ComboPromotionStatus.PendingReview,
       }),
@@ -3515,13 +3540,34 @@ export class AdminStatsService {
     return { data, concepts: data, totalBookings, from, to };
   }
 
-  /** VS-111: completion, cancellation, and dispute rates for all bookings. */
-  async getConversionMetrics(query: { from?: string; to?: string }) {
-    const {
-      filter: dateFilter,
-      from,
-      to,
-    } = this.analyticsDateRange(query.from, query.to);
+  /** VS-111: completion, cancellation, and dispute rates for a reporting range. */
+  async getConversionMetrics(query: {
+    from?: string;
+    to?: string;
+    period?: string;
+    month?: string;
+  }) {
+    let dateFilter: Record<string, unknown>;
+    let from: string | null;
+    let to: string | null;
+
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(query.month || '')) {
+      const range = resolveOverviewChartRange(
+        query.period || 'day',
+        query.month,
+      );
+      dateFilter = {
+        createdAt: { $gte: range.start, $lt: range.end },
+      };
+      from = range.start.toISOString();
+      to = range.end.toISOString();
+    } else {
+      const resolved = this.analyticsDateRange(query.from, query.to);
+      dateFilter = resolved.filter;
+      from = resolved.from;
+      to = resolved.to;
+    }
+
     const rows = await this.bookingModel.aggregate<{
       _id: string;
       count: number;
@@ -3557,7 +3603,10 @@ export class AdminStatsService {
         status: ProviderStatus.Active,
         capabilities: ProviderCapability.AoDaiRental,
       }),
-      this.productModel.countDocuments({ status: 'ACTIVE' } as any),
+      this.productModel.countDocuments({
+        status: 'ACTIVE',
+        moderationStatus: ProductModerationStatus.Approved,
+      } as any),
     ]);
     return {
       totalShops,
@@ -3614,8 +3663,82 @@ export class AdminStatsService {
       {
         $lookup: {
           from: 'reviews',
-          localField: '_id',
-          foreignField: 'providerId',
+          let: { providerId: '$_id' },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $eq: ['$providerId', '$$providerId'] },
+              },
+            },
+            {
+              $lookup: {
+                from: 'bookings',
+                let: {
+                  bookingId: '$bookingId',
+                  customerId: '$customerId',
+                },
+                pipeline: [
+                  {
+                    $match: {
+                      $expr: {
+                        $and: [
+                          { $eq: ['$_id', '$$bookingId'] },
+                          { $eq: ['$customerId', '$$customerId'] },
+                          {
+                            $in: [
+                              '$status',
+                              [BookingStatus.Completed, BookingStatus.Returned],
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                  },
+                  { $project: { _id: 1 } },
+                ],
+                as: 'validBooking',
+              },
+            },
+            {
+              $lookup: {
+                from: 'booking_items',
+                let: {
+                  bookingItemId: '$bookingItemId',
+                  bookingId: '$bookingId',
+                  reviewProviderId: '$providerId',
+                },
+                pipeline: [
+                  {
+                    $match: {
+                      $expr: {
+                        $and: [
+                          { $eq: ['$_id', '$$bookingItemId'] },
+                          { $eq: ['$bookingId', '$$bookingId'] },
+                          { $eq: ['$providerId', '$$reviewProviderId'] },
+                          { $eq: ['$isReviewed', true] },
+                        ],
+                      },
+                    },
+                  },
+                  { $project: { _id: 1 } },
+                ],
+                as: 'validBookingItem',
+              },
+            },
+            {
+              $match: {
+                'validBooking.0': { $exists: true },
+                'validBookingItem.0': { $exists: true },
+              },
+            },
+            {
+              $project: {
+                rating: 1,
+                comment: 1,
+                createdAt: 1,
+              },
+            },
+          ],
           as: 'reviews',
         },
       },

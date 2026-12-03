@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { PDFDocument, PDFPage, PDFFont, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { ContractVersionSnapshot } from './schemas/contract-version.schema';
+import { countRentalDays } from '../products/utils/campaign-pricing.util';
 import {
   IncidentCompensationMethod,
   resolveDamageCompensationRules,
@@ -993,8 +994,7 @@ export class ContractPdfGenerator {
     drawTableHeader();
 
     const items = input.snapshot.providerItems || [];
-    let firstRentalFrom: unknown = null;
-    let firstRentalTo: unknown = null;
+    const rentalSchedules: string[] = [];
 
     items.forEach((item, index) => {
       const name = str(
@@ -1015,8 +1015,17 @@ export class ContractPdfGenerator {
       const rFrom =
         item.rentalFrom || (item as any).startDate || (item as any).shootDate;
       const rTo = item.rentalTo || (item as any).endDate || rFrom;
-      if (!firstRentalFrom && rFrom) firstRentalFrom = rFrom;
-      if (!firstRentalTo && rTo) firstRentalTo = rTo;
+      const fromMs = rFrom ? new Date(rFrom as any).getTime() : NaN;
+      const toMs = rTo ? new Date(rTo as any).getTime() : NaN;
+      const dayCount =
+        !isNaN(fromMs) && !isNaN(toMs) && toMs >= fromMs
+          ? countRentalDays(rFrom as Date | string, rTo as Date | string)
+          : null;
+      rentalSchedules.push(
+        `${index + 1}. ${name}${size ? ` · Size ${size}` : ''}${color ? ` · ${color}` : ''}: ${
+          rFrom ? formatShortDate(rFrom) : 'Theo lịch hẹn'
+        } đến ${rTo ? formatShortDate(rTo) : 'Theo lịch hẹn'}${dayCount ? ` (${dayCount} ngày)` : ''}`,
+      );
 
       const repVal =
         Number((item as any).replacementValue || (item as any).declaredValue) ||
@@ -1130,24 +1139,10 @@ export class ContractPdfGenerator {
       layout.currentY -= rowHeight;
     });
 
-    // Rental period details under table
-    layout.ensureSpace(32);
+    // Rental periods are an item-level term. A booking may now contain garments
+    // with different dates, so never collapse this section to the first item.
+    layout.ensureSpace(24 + rentalSchedules.length * 12);
     layout.currentY -= 8;
-    const fromStr = firstRentalFrom ? formatShortDate(firstRentalFrom) : '';
-    const toStr = firstRentalTo ? formatShortDate(firstRentalTo) : '';
-    let rentalDays = 0;
-    if (firstRentalFrom && firstRentalTo) {
-      const fromD = new Date(firstRentalFrom as any).getTime();
-      const toD = new Date(firstRentalTo as any).getTime();
-      if (!isNaN(fromD) && !isNaN(toD) && toD >= fromD) {
-        rentalDays = Math.max(
-          1,
-          Math.ceil((toD - fromD) / (1000 * 60 * 60 * 24)),
-        );
-      }
-    }
-    const daysLabel = rentalDays > 0 ? ` (${rentalDays} ngày)` : '';
-    const periodStr = `Thời gian thuê: ${fromStr && fromStr !== 'N/A' ? fromStr : 'Theo thỏa thuận'} đến ${toStr && toStr !== 'N/A' ? toStr : 'Theo thỏa thuận'}${daysLabel}`;
     const pickupLoc = formatAddress(
       (items[0]?.pickupReturnLocation as any)?.address ||
         items[0]?.pickupReturnLocation ||
@@ -1156,7 +1151,7 @@ export class ContractPdfGenerator {
     );
     const returnLocationStr = `Địa điểm nhận & hoàn trả đồ: ${pickupLoc}`;
 
-    layout.currentPage.drawText(periodStr, {
+    layout.currentPage.drawText('Thời gian thuê theo từng trang phục:', {
       x: layout.margin + 4,
       y: layout.currentY,
       size: 8,
@@ -1164,6 +1159,20 @@ export class ContractPdfGenerator {
       color: COLOR_TEXT_MAIN,
     });
     layout.currentY -= 12;
+
+    for (const schedule of rentalSchedules) {
+      for (const line of wrapText(schedule, regularFont, 8, layout.contentWidth - 12)) {
+        layout.ensureSpace(12);
+        layout.currentPage.drawText(line, {
+          x: layout.margin + 10,
+          y: layout.currentY,
+          size: 8,
+          font: regularFont,
+          color: COLOR_TEXT_MAIN,
+        });
+        layout.currentY -= 12;
+      }
+    }
 
     layout.currentPage.drawText(returnLocationStr, {
       x: layout.margin + 4,

@@ -30,6 +30,7 @@ import {
 import {
   UpdateProviderProfileDto,
   AddPortfolioImageDto,
+  UpsertPaymentAccountDto,
 } from '../dto/update-provider-profile.dto';
 import { PublicMediaService } from '../../storage/services/public-media.service';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -116,6 +117,19 @@ export class ProvidersController {
   @Get('me/wallet')
   async getWallet(@CurrentUser() user: AuthUser) {
     return this.providersService.getWallet(user.sub);
+  }
+
+  @Get('me/bank-accounts')
+  async getMyBankAccounts(@CurrentUser() user: AuthUser) {
+    return this.providersService.getMyBankAccounts(user.sub);
+  }
+
+  @Patch('me/bank-accounts')
+  async upsertMyBankAccount(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpsertPaymentAccountDto,
+  ) {
+    return this.providersService.upsertMyBankAccount(user.sub, dto);
   }
 
   /** GET /providers/me/earnings — photographer earnings and commission summary */

@@ -144,15 +144,6 @@ export class LandingCmsService implements OnModuleInit {
             displayOrder: 2,
             status: FeaturedLocationStatus.Active,
           },
-          {
-            code: 'ha-noi',
-            name: 'Hà Nội',
-            description: 'Phố cổ và nét văn hóa',
-            image: '/images/location-ha-noi-v2.webp',
-            destination: '/photographers',
-            displayOrder: 3,
-            status: FeaturedLocationStatus.Active,
-          },
         ]);
         this.logger.log('Initial featured locations seeded successfully.');
       }

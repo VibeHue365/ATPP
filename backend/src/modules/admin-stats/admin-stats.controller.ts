@@ -120,8 +120,15 @@ export class AdminStatsController {
   async getConversionMetrics(
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('period') period?: string,
+    @Query('month') month?: string,
   ) {
-    return this.adminStatsService.getConversionMetrics({ from, to });
+    return this.adminStatsService.getConversionMetrics({
+      from,
+      to,
+      period,
+      month,
+    });
   }
 
   @Get('shops-overview')

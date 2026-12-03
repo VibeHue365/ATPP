@@ -472,7 +472,7 @@ describe('CheckoutSession & Multi-Booking Payment Allocations', () => {
       paymentSummary: { totalPaid: 0 },
     };
 
-    const { service, sessionsStore, v2Finalizer } = createHarness([
+    const { service, sessionsStore, paymentsStore, v2Finalizer } = createHarness([
       v2RentalBooking,
       legacyPhotoBooking,
     ]);
@@ -521,6 +521,14 @@ describe('CheckoutSession & Multi-Booking Payment Allocations', () => {
     expect(sessionDoc.status).toBe(CheckoutSessionStatus.Finalized);
     expect(sessionDoc.allocations[0].status).toBe(CheckoutAllocationStatus.Finalized);
     expect(sessionDoc.allocations[1].status).toBe(CheckoutAllocationStatus.Finalized);
+    const childPayments = Array.from(paymentsStore.values()).filter(
+      (payment: any) => payment.paymentCode.startsWith('SUB_'),
+    );
+    expect(childPayments).toHaveLength(2);
+    expect(childPayments.every(
+      (payment: any) => payment.payosAnchorPaymentId?.toString() === anchorPayment._id.toString(),
+    )).toBe(true);
+    expect(childPayments.every((payment: any) => payment.payos == null)).toBe(true);
     expect(v2RentalBooking.status).toBe(BookingStatus.Confirmed);
     expect(legacyPhotoBooking.status).toBe(BookingStatus.DepositPaid);
     expect(v2Finalizer.processPayment).toHaveBeenCalledTimes(1);

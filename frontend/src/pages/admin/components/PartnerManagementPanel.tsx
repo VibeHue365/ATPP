@@ -315,7 +315,13 @@ export function PartnerManagementPanel() {
 
       setMetrics({
         totalPartners: totalProviders,
-        newThisMonth: Math.max(1, Math.round(totalProviders * 0.15)),
+        // Partners created in the current month (was a made-up 15% of the total).
+        newThisMonth: loadedPartners.filter((p) => {
+          if (!p.createdAtMs) return false;
+          const created = new Date(p.createdAtMs);
+          const now = new Date();
+          return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear();
+        }).length,
         activePartners: activeCount,
         pendingVerifications: pendingCount,
         suspendedPartners: suspendedCount,

@@ -77,7 +77,10 @@ export class BookingsSchedulerService {
         await this.overdueDominoService.processDominoAutoRefunds();
       }
     } catch (err) {
-      this.logger.error('Lỗi khi quét đơn quá hạn & Domino trong scheduler:', err);
+      this.logger.error(
+        'Lỗi khi quét đơn quá hạn & Domino trong scheduler:',
+        err,
+      );
     }
   }
 
@@ -654,6 +657,16 @@ export class BookingsSchedulerService {
         }
       }
 
+      const providerId = item.providerId || booking.providerIds?.[0];
+      let providerUserId: string | null = null;
+      if (providerId) {
+        const provider = await this.providerModel
+          .findById(providerId)
+          .select('userId')
+          .lean();
+        providerUserId = provider?.userId?.toString() || null;
+      }
+
       // --- A. Pickup Reminders (24h and 2h before pickupTime) ---
       if (
         pickupTime &&
@@ -679,6 +692,20 @@ export class BookingsSchedulerService {
               { bookingId: booking._id, reminderKey: key },
             );
           }
+
+          if (providerUserId) {
+            await this.notificationsService.createNotificationOnce(
+              providerUserId,
+              `provider_pickup_prepare_24h_${item._id}`,
+              'Nhắc chuẩn bị đơn thuê áo dài ngày mai',
+              `Đơn hàng ${booking.bookingCode} sẽ đến giờ bàn giao vào ngày ${pickupTime.toLocaleDateString('vi-VN')}. Vui lòng chuẩn bị trang phục và xác nhận sẵn sàng đúng hạn.`,
+              NotificationType.Booking,
+              {
+                bookingId: booking._id,
+                reminderKey: `provider_pickup_prepare_24h_${item._id}`,
+              },
+            );
+          }
         }
 
         // 2h pickup reminder (1h to 3h window)
@@ -697,6 +724,78 @@ export class BookingsSchedulerService {
               { bookingId: booking._id, reminderKey: key },
             );
           }
+
+          if (providerUserId) {
+            await this.notificationsService.createNotificationOnce(
+              providerUserId,
+              `provider_pickup_prepare_2h_${item._id}`,
+              'Sắp đến giờ bàn giao đơn thuê áo dài',
+              `Còn khoảng 2 giờ đến lịch bàn giao đơn ${booking.bookingCode}. Vui lòng kiểm tra trang phục và sẵn sàng đón khách.`,
+              NotificationType.Booking,
+              {
+                bookingId: booking._id,
+                reminderKey: `provider_pickup_prepare_2h_${item._id}`,
+              },
+            );
+          }
+        }
+      }
+
+      // --- A2. Pickup deadline passed ---
+      if (pickupTime && now.getTime() > pickupTime.getTime()) {
+        if (booking.status === BookingStatus.PickupPending) {
+          await this.notificationsService.createNotificationOnce(
+            customerId,
+            `customer_pickup_overdue_${item._id}`,
+            'Bạn đã quá giờ nhận áo dài',
+            `Đơn hàng ${booking.bookingCode} đã quá giờ nhận. Vui lòng liên hệ Shop và đến nhận trang phục sớm nhất có thể.`,
+            NotificationType.Booking,
+            {
+              bookingId: booking._id,
+              reminderKey: `customer_pickup_overdue_${item._id}`,
+            },
+          );
+          if (providerUserId) {
+            await this.notificationsService.createNotificationOnce(
+              providerUserId,
+              `provider_customer_no_show_${item._id}`,
+              'Khách hàng chưa đến nhận áo',
+              `Đơn hàng ${booking.bookingCode} đã quá giờ nhận nhưng khách hàng chưa xác nhận nhận áo. Vui lòng liên hệ khách và lưu lại bằng chứng nếu cần hỗ trợ no-show.`,
+              NotificationType.Booking,
+              {
+                bookingId: booking._id,
+                reminderKey: `provider_customer_no_show_${item._id}`,
+              },
+            );
+          }
+        } else if (
+          booking.status === BookingStatus.Confirmed ||
+          booking.status === BookingStatus.DepositPaid
+        ) {
+          await this.notificationsService.createNotificationOnce(
+            customerId,
+            `customer_provider_pickup_delay_${item._id}`,
+            'Đơn thuê chưa sẵn sàng bàn giao',
+            `Đơn hàng ${booking.bookingCode} đã đến giờ nhận nhưng Shop chưa xác nhận sẵn sàng. Hệ thống đã nhắc Shop xử lý ngay.`,
+            NotificationType.Booking,
+            {
+              bookingId: booking._id,
+              reminderKey: `customer_provider_pickup_delay_${item._id}`,
+            },
+          );
+          if (providerUserId) {
+            await this.notificationsService.createNotificationOnce(
+              providerUserId,
+              `provider_pickup_handover_overdue_${item._id}`,
+              'Cảnh báo: Đã quá giờ chuẩn bị đơn thuê',
+              `Đơn hàng ${booking.bookingCode} đã đến giờ bàn giao nhưng vẫn chưa được xác nhận sẵn sàng. Vui lòng chuẩn bị và cập nhật trạng thái ngay.`,
+              NotificationType.Booking,
+              {
+                bookingId: booking._id,
+                reminderKey: `provider_pickup_handover_overdue_${item._id}`,
+              },
+            );
+          }
         }
       }
 
@@ -704,8 +803,7 @@ export class BookingsSchedulerService {
       if (
         returnTime &&
         (booking.status === BookingStatus.PickedUp ||
-          booking.status === BookingStatus.InProgress ||
-          booking.status === BookingStatus.Confirmed)
+          booking.status === BookingStatus.InProgress)
       ) {
         const msUntilReturn = returnTime.getTime() - now.getTime();
         const hoursUntilReturn = msUntilReturn / (1000 * 60 * 60);
@@ -1026,13 +1124,32 @@ export class BookingsSchedulerService {
             }
 
             try {
-              await this.notificationsService.createNotification(
+              await this.notificationsService.createNotificationOnce(
                 booking.customerId.toString(),
+                `auto_dispute_customer_${booking._id}`,
                 'Tranh chấp tự động - Quá giờ chụp',
                 `Đơn hàng ${booking.bookingCode} đã tự động chuyển sang Tranh Chấp do quá thời gian chụp 2 tiếng. Admin sẽ hỗ trợ kiểm tra & hoàn tiền nếu có sự cố.`,
                 NotificationType.Booking,
                 { bookingId: booking._id },
               );
+
+              const providerId = booking.providerIds?.[0];
+              if (providerId) {
+                const provider = await this.providerModel
+                  .findById(providerId)
+                  .select('userId')
+                  .lean();
+                if (provider?.userId) {
+                  await this.notificationsService.createNotificationOnce(
+                    provider.userId.toString(),
+                    `auto_dispute_provider_${booking._id}`,
+                    'Đơn chụp ảnh đã chuyển sang tranh chấp',
+                    `Đơn hàng ${booking.bookingCode} đã tự động chuyển sang Tranh chấp vì quá giờ chụp 2 tiếng nhưng buổi chụp chưa được bắt đầu. Vui lòng kiểm tra và cung cấp thông tin cho Admin.`,
+                    NotificationType.Booking,
+                    { bookingId: booking._id },
+                  );
+                }
+              }
             } catch (e) {
               this.logger.warn(
                 'Failed to send auto-dispute notification to customer',

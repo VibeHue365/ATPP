@@ -347,6 +347,14 @@ function createAdminStats(options: Row = {}) {
     reviewModel: { find: () => lean([]) },
     analyticsService: {
       getTopSearches: jest.fn().mockResolvedValue([]),
+      getPageViews: jest.fn().mockResolvedValue(
+        options.pageViews ?? {
+          homepage: 0,
+          rentals: 0,
+          productDetails: 0,
+          photographers: 0,
+        },
+      ),
       getHighViewZeroBookingProducts: jest.fn().mockResolvedValue([]),
       getViewCountMap: jest.fn().mockResolvedValue(new Map()),
     },
@@ -484,19 +492,19 @@ describe('UC-68 Customer Analysis (DatTT)', () => {
     },
   );
 
-  // Known defect UT-DEF-68-02: page views are derived as fixed multiples of counts instead of recorded analytics.
-  it.failing(
-    'UT-68 UTCID09 does not fabricate page views from customer counts',
-    async () => {
-      const { service } = createAdminStats();
+  it('UT-68 UTCID09 uses persisted analytics instead of fabricating page views', async () => {
+      const pageViews = {
+        homepage: 9,
+        rentals: 7,
+        productDetails: 5,
+        photographers: 3,
+      };
+      const { service } = createAdminStats({ pageViews });
 
       const stats = await service.getAdminStats('month');
 
-      expect(stats.userBehavior.pageViews.homepage).not.toBe(
-        stats.customers.total * 6,
-      );
-    },
-  );
+      expect(stats.userBehavior.pageViews).toEqual(pageViews);
+  });
 });
 
 describe('UC-69 Shop Analysis (DatTT)', () => {
@@ -603,12 +611,23 @@ describe('UC-70 Photographer Analysis (DatTT)', () => {
     expect(stats.shops.total).toBe(6);
   });
 
-  it('UT-70 UTCID05 counts shops and photographers as active partners', async () => {
-    const { service } = createAdminStats();
+  // Since 03/12/2026 each active provider counts once: adding shops (6) and photographers (4) counted a
+  // shop offering both twice, and included providers that were not active.
+  it('UT-70 UTCID05 counts each active provider once as an active partner', async () => {
+    const { service, providerModel } = createAdminStats();
+    providerModel.countDocuments.mockImplementation(async (filter: Row) =>
+      filter.status === 'ACTIVE' && !filter.capabilities
+        ? 7
+        : filter.capabilities === 'PHOTOGRAPHY'
+          ? 4
+          : filter.capabilities
+            ? 6
+            : 0,
+    );
 
     const stats = await service.getAdminStats('month');
 
-    expect(stats.kpis.activePartners.value).toBe(10);
+    expect(stats.kpis.activePartners.value).toBe(7);
   });
 
   it('UT-70 UTCID06 reuses cached statistics for the same period', async () => {

@@ -667,6 +667,7 @@ export const PhotographersListingPage: React.FC = () => {
         {/* 2. Unified Search Bar */}
         <UnifiedSearchBar
           fields={photoSearchFields}
+          analyticsKeyword={searchInput}
           buttonText="Tìm gói chụp"
           onSubmit={submitQuickSearch}
         />

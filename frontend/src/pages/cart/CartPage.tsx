@@ -37,7 +37,7 @@ import {
 import { CONTRACTS_V2_ENABLED } from '../../config/features';
 import { contractService } from '../../services/contractService';
 import { translateError } from '../../utils/errorTranslator';
-import { ContractReviewModal } from '../../components/contracts/ContractReviewModal';
+import { CheckoutContractsReviewModal } from '../../components/contracts/CheckoutContractsReviewModal';
 import './CartPage.css';
 
 export const CartPage: React.FC = () => {
@@ -69,11 +69,8 @@ export const CartPage: React.FC = () => {
 
   // Contract states
   const [pendingContractBookingId, setPendingContractBookingId] = useState<string | null>(null);
-  const [pendingContractQueue, setPendingContractQueue] = useState<
-    Array<{ bookingId: string; bookingCode?: string }>
-  >([]);
   const [pendingCheckoutBookings, setPendingCheckoutBookings] = useState<
-    Array<{ bookingId: string; paymentPurpose: string }>
+    Array<{ bookingId: string; bookingCode?: string; paymentPurpose: string }>
   >([]);
   const [pendingPaymentPurpose, setPendingPaymentPurpose] = useState<string>('FULL_PAYMENT');
   const [isContractModalOpen, setIsContractModalOpen] = useState(false);
@@ -920,6 +917,7 @@ export const CartPage: React.FC = () => {
       const rentalItemsPayload = productItems.map(mapItemToRentalPayload);
 
       // Dùng chung bộ tách đơn với bước xem trước Voucher để đảm bảo 100% đồng nhất
+      // (tách theo cửa hàng + điểm nhận/trả + ngày thuê + loại thuê; hợp đồng cùng shop vẫn gom chung 1 bản)
       const bookingUnits = planCartBookingUnits(selectedItems, realProductList);
 
       // Early Contract Eligibility Check per booking unit/shop (allows multi-shop Legacy + V2 carts)
@@ -961,7 +959,7 @@ export const CartPage: React.FC = () => {
         selectedVoucher?.targetUnitKey ||
         (bookingUnits.length === 1 ? bookingUnits[0]?.unitKey : undefined);
 
-      // Nếu có nhiều hơn 1 đơn độc lập (ví dụ Combo + Áo dài lẻ, hoặc nhiều shop khác nhau):
+      // Nếu có nhiều hơn 1 đơn độc lập (ví dụ Combo + Áo dài lẻ, hoặc nhiều shop/lịch khác nhau):
       if (bookingUnits.length > 1) {
         setIsLoading(false);
 
@@ -978,8 +976,8 @@ export const CartPage: React.FC = () => {
           modalTitle = 'Tách đơn Combo & Gói chụp riêng';
           reasonText = `Giỏ hàng của bạn bao gồm <strong>Gói Combo</strong> và <strong>Gói chụp ảnh riêng</strong>. Hệ thống sẽ tự động tách thành <strong>${bookingUnits.length} đơn hàng độc lập</strong>:`;
         } else {
-          modalTitle = 'Tách đơn hàng theo Cửa hàng & Lịch thuê';
-          reasonText = `Đơn hàng của bạn sẽ được tự động tách thành <strong>${bookingUnits.length} đơn hàng độc lập</strong> theo từng cửa hàng & đợt thuê:`;
+          modalTitle = 'Tách đơn vận hành theo lịch thuê';
+          reasonText = `Các trang phục khác lịch thuê được tách thành <strong>${bookingUnits.length} đơn vận hành độc lập</strong> để shop chuẩn bị & giao nhận đúng ngày. <strong>Hợp đồng cùng cửa hàng vẫn được gom chung 1 bản</strong> và bạn chỉ <strong>thanh toán chung 1 lần</strong>:`;
         }
 
         const unitsHtml = bookingUnits
@@ -994,9 +992,9 @@ export const CartPage: React.FC = () => {
 
               return `
           <div style="background: #FCFAF8; border: 1px solid ${isVoucherTarget ? '#8E1B2E' : '#ECE5DB'}; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; text-align: left;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px;">
               <span style="font-weight: 800; color: #8E1B2E; font-size: 13.5px;">Đơn ${idx + 1}: ${u.title}</span>
-              <span style="font-weight: 700; color: #231F20; font-size: 13px;">${u.subTotal.toLocaleString('vi-VN')}đ</span>
+              <span style="font-weight: 700; color: #231F20; font-size: 13px; white-space: nowrap; flex-shrink: 0;">${u.subTotal.toLocaleString('vi-VN')}đ</span>
             </div>
             <div style="font-size: 12.5px; color: #78350F; margin-bottom: 4px;">
               ${u.subtitle}
@@ -1013,12 +1011,17 @@ export const CartPage: React.FC = () => {
 
         const confirmRes = await Swal.fire({
           title: modalTitle,
+          customClass: {
+            popup: 'vh-swal-wide',
+          },
           html: `
             <div style="font-size: 13.5px; color: #4A3F35; line-height: 1.6; text-align: left;">
               <p style="margin-bottom: 12px;">
                 ${reasonText}
               </p>
-              ${unitsHtml}
+              <div class="vh-swal-scroll-area">
+                ${unitsHtml}
+              </div>
               <div style="background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 12.5px; color: #78350F;">
                 <strong>Bạn có chắc chắn muốn tiến hành đặt không?</strong><br/>
                 <em>Hệ thống sẽ tạo <strong>${bookingUnits.length} đơn hàng độc lập</strong> để đảm bảo quản lý và đối soát chính xác.<br/>
@@ -1187,11 +1190,13 @@ export const CartPage: React.FC = () => {
         : 'FULL_PAYMENT';
       const plannedBookings = createdBookings.map((b) => ({
         bookingId: b.bookingId,
+        bookingCode: b.bookingCode,
         paymentPurpose: b.paymentPurpose,
       }));
       setPendingCheckoutBookings(plannedBookings);
 
-      // Kiểm tra hợp đồng điện tử cho TẤT CẢ đơn V2 trong checkout (xếp hàng ký lần lượt nếu có nhiều shop V2)
+      // Kiểm tra hợp đồng điện tử cho TẤT CẢ đơn V2 trong checkout. Mọi hợp đồng
+      // được mở cùng lúc trong một modal; không có hàng đợi ký tuần tự.
       if (CONTRACTS_V2_ENABLED) {
         const unreadyQueue: Array<{ bookingId: string; bookingCode?: string }> = [];
         try {
@@ -1208,7 +1213,6 @@ export const CartPage: React.FC = () => {
           }
           if (unreadyQueue.length > 0) {
             setPendingContractBookingId(unreadyQueue[0].bookingId);
-            setPendingContractQueue(unreadyQueue.slice(1));
             setPendingPaymentPurpose(targetPaymentPurpose);
             setIsContractModalOpen(true);
             setIsLoading(false);
@@ -1534,10 +1538,15 @@ export const CartPage: React.FC = () => {
 
       {/* Electronic Contract Review Modal */}
       {CONTRACTS_V2_ENABLED && pendingContractBookingId && (
-        <ContractReviewModal
+        <CheckoutContractsReviewModal
           key={pendingContractBookingId}
           isOpen={isContractModalOpen}
-          bookingId={pendingContractBookingId}
+          bookings={pendingCheckoutBookings.length > 0
+            ? pendingCheckoutBookings.map((booking) => ({
+                bookingId: booking.bookingId,
+                bookingCode: booking.bookingCode,
+              }))
+            : [{ bookingId: pendingContractBookingId }]}
           onClose={async () => {
             const toCancel =
               pendingCheckoutBookings.length > 0
@@ -1545,7 +1554,6 @@ export const CartPage: React.FC = () => {
                 : [pendingContractBookingId];
             setIsContractModalOpen(false);
             setPendingContractBookingId(null);
-            setPendingContractQueue([]);
             setPendingCheckoutBookings([]);
             try {
               await Promise.allSettled(
@@ -1560,13 +1568,7 @@ export const CartPage: React.FC = () => {
               console.warn('Failed to auto-cancel unaccepted contract booking:', e);
             }
           }}
-          onAllAccepted={() => {
-            if (pendingContractQueue.length > 0) {
-              const [nextContract, ...rest] = pendingContractQueue;
-              setPendingContractBookingId(nextContract.bookingId);
-              setPendingContractQueue(rest);
-              return;
-            }
+          onAllAccepted={async () => {
             const checkoutTargets =
               pendingCheckoutBookings.length > 0
                 ? pendingCheckoutBookings.map((b) => ({
@@ -1575,9 +1577,29 @@ export const CartPage: React.FC = () => {
                   }))
                 : [{ bookingId: pendingContractBookingId, purpose: pendingPaymentPurpose }];
             const purpose = pendingPaymentPurpose;
+            try {
+              const unready = [] as Array<{ bookingId: string; bookingCode?: string }>;
+              for (const target of checkoutTargets) {
+                const readiness = await contractService.getBookingReadiness(target.bookingId);
+                if (readiness.requirement === 'REQUIRED' && !readiness.ready) {
+                  unready.push({ bookingId: target.bookingId });
+                }
+              }
+              if (unready.length > 0) {
+                // Một hợp đồng vừa stale hoặc chưa binding không được phép đẩy
+                // khách sang một "hợp đồng kế tiếp". Modal batch vẫn mở và chỉ
+                // hợp đồng bị ảnh hưởng cần được xác nhận/làm mới lại.
+                setPendingContractBookingId(unready[0].bookingId);
+                setIsContractModalOpen(true);
+                toast.info('Vui lòng hoàn tất tất cả hợp đồng trước khi chuyển sang thanh toán.');
+                return;
+              }
+            } catch (error: any) {
+              toast.error(translateError(error?.message) || 'Không thể xác minh trạng thái hợp đồng trước khi thanh toán.');
+              return;
+            }
             setIsContractModalOpen(false);
             setPendingContractBookingId(null);
-            setPendingContractQueue([]);
             setPendingCheckoutBookings([]);
             void proceedToPayment(checkoutTargets, purpose);
           }}

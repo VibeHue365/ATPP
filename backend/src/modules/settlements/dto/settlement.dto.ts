@@ -112,6 +112,13 @@ export class MarkSettlementSettledDto {
   note?: string;
 }
 
+export class AutoPayoutSettlementDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
 export class RegenerateSettlementsDto {
   @IsString()
   @IsNotEmpty()

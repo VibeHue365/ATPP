@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { ROUTES } from '../../../config/routes';
 import { CustomSelect } from '../../../components/common/CustomSelect';
 import { ServiceDatePicker, type ServiceDateValue } from '../../../components/common/ServiceDatePicker';
+import { trackSearch } from '../../analytics/analyticsTracking';
 
 export const ServiceFinderBar: React.FC = () => {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ export const ServiceFinderBar: React.FC = () => {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    trackSearch(keyword);
     const queryParams = new URLSearchParams();
 
     if (keyword.trim()) {

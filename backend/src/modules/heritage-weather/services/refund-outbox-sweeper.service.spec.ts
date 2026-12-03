@@ -29,6 +29,7 @@ describe('RefundOutboxSweeperService', () => {
 
   const mockPaymentModel = {
     findOne: jest.fn(),
+    findById: jest.fn(),
   };
 
   const mockRefundRequestModel = {
@@ -286,11 +287,17 @@ describe('RefundOutboxSweeperService', () => {
       mockOutboxModel.findOneAndUpdate.mockResolvedValueOnce(task);
       mockConfigService.get.mockReturnValueOnce('production');
 
-      mockPaymentModel.findOne.mockReturnValueOnce({
-        lean: jest.fn().mockReturnValueOnce({
-          exec: jest.fn().mockResolvedValueOnce(null),
-        }),
-      });
+      mockPaymentModel.findOne
+        .mockReturnValueOnce({
+          lean: jest.fn().mockReturnValueOnce({
+            exec: jest.fn().mockResolvedValueOnce(null),
+          }),
+        })
+        .mockReturnValueOnce({
+          lean: jest.fn().mockReturnValueOnce({
+            exec: jest.fn().mockResolvedValueOnce(null),
+          }),
+        });
 
       const handled = await service.processSingleTask(task);
       expect(handled).toBe(false);
@@ -305,6 +312,49 @@ describe('RefundOutboxSweeperService', () => {
             ),
           }),
         }),
+      );
+    });
+
+    it('should resolve PayOS orderCode from CheckoutSession anchor for child booking payments', async () => {
+      const task = createMockTask();
+      const anchorId = new Types.ObjectId();
+      mockOutboxModel.findOneAndUpdate.mockResolvedValueOnce(task);
+
+      mockPaymentModel.findOne
+        .mockReturnValueOnce({
+          lean: jest.fn().mockReturnValueOnce({
+            exec: jest.fn().mockResolvedValueOnce(null),
+          }),
+        })
+        .mockReturnValueOnce({
+          lean: jest.fn().mockReturnValueOnce({
+            exec: jest.fn().mockResolvedValueOnce({
+              payosAnchorPaymentId: anchorId,
+            }),
+          }),
+        });
+
+      mockPaymentModel.findById.mockReturnValueOnce({
+        lean: jest.fn().mockReturnValueOnce({
+          exec: jest.fn().mockResolvedValueOnce({
+            _id: anchorId,
+            payos: { orderCode: 778899 },
+          }),
+        }),
+      });
+
+      mockPayOSRefundService.refundPayment.mockResolvedValueOnce({
+        status: 'COMPLETED',
+        amount: 300000,
+        orderCode: 778899,
+      });
+
+      const handled = await service.processSingleTask(task);
+      expect(handled).toBe(true);
+      expect(mockPaymentModel.findById).toHaveBeenCalledWith(anchorId);
+      expect(mockPayOSRefundService.refundPayment).toHaveBeenCalledWith(
+        778899,
+        300000,
       );
     });
   });

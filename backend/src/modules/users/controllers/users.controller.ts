@@ -152,6 +152,11 @@ export class UsersController {
     return this.usersService.updateNotificationSettings(user.sub, dto);
   }
 
+  @Get('me/favorites')
+  getFavorites(@CurrentUser() user: AuthUser) {
+    return this.usersService.getFavoriteDetails(user.sub);
+  }
+
   @Patch('me/favorites')
   toggleFavorite(
     @CurrentUser() user: AuthUser,

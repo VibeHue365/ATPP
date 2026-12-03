@@ -42,6 +42,9 @@ export class PayOSRefundService {
     amount: number,
   ): Promise<PayOSRefundResult> {
     const nodeEnv = this.configService.get<string>('NODE_ENV', 'development');
+    const partialRefundVerified =
+      this.configService.get<string>('PAYOS_PARTIAL_REFUND_VERIFIED') ===
+      'true';
     const allowProductionMock =
       this.configService.get<string>('ALLOW_PRODUCTION_REFUND_MOCK') === 'true';
     const isMock =
@@ -74,6 +77,15 @@ export class PayOSRefundService {
       this.payOSApiKey.includes('your_')
     ) {
       throw new ServiceUnavailableException('Chưa cấu hình payOS credentials.');
+    }
+
+    // A grouped checkout requires partial, repeatable refunds against one
+    // orderCode. Keep production fail-closed until this is verified for the
+    // merchant's PayOS account (sandbox plus production acceptance).
+    if (nodeEnv === 'production' && !partialRefundVerified) {
+      throw new ServiceUnavailableException(
+        'PAYOS_PARTIAL_REFUND_NOT_VERIFIED',
+      );
     }
 
     this.logger.log(

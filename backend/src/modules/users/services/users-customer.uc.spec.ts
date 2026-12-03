@@ -179,6 +179,39 @@ describe('Customer profile and wishlist use cases (DaiBLL)', () => {
         service.toggleFavorite(userId, 'PRODUCT', productId),
       ).rejects.toThrow(new NotFoundException('User not found'));
     });
+
+    it('UT-11 UTCID09 lists every favorite with its visibility, including hidden and deleted ones', async () => {
+      const hiddenProduct = new Types.ObjectId();
+      const deletedProduct = new Types.ObjectId();
+      const shop = new Types.ObjectId();
+      const { service, usersRepository } = createService({
+        profile: {},
+        favorites: [
+          { targetType: 'PRODUCT', targetId: new Types.ObjectId(productId) },
+          { targetType: 'PRODUCT', targetId: hiddenProduct },
+          { targetType: 'PRODUCT', targetId: deletedProduct },
+          { targetType: 'PROVIDER', targetId: shop },
+        ],
+      });
+      (usersRepository as any).findFavoriteTargets = jest.fn().mockResolvedValue({
+        products: [
+          { _id: new Types.ObjectId(productId), name: 'Áo dài lụa', status: 'ACTIVE', moderationStatus: 'APPROVED' },
+          { _id: hiddenProduct, name: 'Áo dài chờ duyệt', status: 'ACTIVE', moderationStatus: 'PENDING_REVIEW' },
+        ],
+        providers: [{ _id: shop, businessName: 'Tiệm Áo Dài', capabilities: ['AODAI_RENTAL'], status: 'ACTIVE' }],
+      });
+
+      const result = await service.getFavoriteDetails(userId);
+
+      expect(result.products).toEqual([
+        expect.objectContaining({ _id: productId, name: 'Áo dài lụa', isPublic: true }),
+        expect.objectContaining({ _id: String(hiddenProduct), name: 'Áo dài chờ duyệt', isPublic: false }),
+        expect.objectContaining({ _id: String(deletedProduct), missing: true }),
+      ]);
+      expect(result.providers).toEqual([
+        expect.objectContaining({ _id: String(shop), capabilities: ['AODAI_RENTAL'], isPublic: true }),
+      ]);
+    });
   });
 
   describe('UC-13 Update Profile', () => {
