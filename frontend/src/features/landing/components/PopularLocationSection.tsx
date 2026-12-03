@@ -45,8 +45,8 @@ export const PopularLocationSection: React.FC = () => {
         }
       />
 
-      {/* 3-Card Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lume-reveal-grid">
+      {/* One column per location, up to 3 (two locations fill the row instead of leaving a gap). */}
+      <div className={`grid grid-cols-1 ${locations.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-6 lume-reveal-grid`}>
         {locations.map((item, index) => (
           <LocationCard key={item.code || item.id || `loc-${index}`} item={item} />
         ))}

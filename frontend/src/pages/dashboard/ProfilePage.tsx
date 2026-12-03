@@ -55,6 +55,7 @@ import type {
   MonthlySpending,
   SpecialOfferItem
 } from '../../features/profile/types/profile.types';
+import { computeMonthlyNetSpending, computePaymentTotals, type PaymentRecord } from '../../features/profile/utils/paymentTotals';
 
 interface ProfileTabErrorBoundaryProps {
   children: React.ReactNode;
@@ -426,11 +427,27 @@ export const ProfilePage: React.FC = () => {
       .catch(() => setBookingIncident(null));
   }, [activeDetailBooking?._id]);
 
+  // Payment history: the source of "money spent" (paid - refunded), shared with the payments tab.
+  const [paymentHistory, setPaymentHistory] = useState<PaymentRecord[]>([]);
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    httpClient
+      .get<PaymentRecord[]>('/payments/history')
+      .then((res: any) => {
+        if (active) setPaymentHistory(Array.isArray(res) ? res : res?.data || []);
+      })
+      .catch(() => {
+        if (active) setPaymentHistory([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, bookings]);
+
   // 1. Compute Quick Stats
-  // 1. Compute Quick Stats (100% Dynamic from bookings & user)
   const quickStats: QuickStatsData = useMemo(() => {
     let photoCount = 0;
-    let totalSpent = 0;
 
     bookings.forEach((b) => {
       if (b.items) {
@@ -438,10 +455,11 @@ export const ProfilePage: React.FC = () => {
           if (item.itemType === 'PHOTOGRAPHY_PACKAGE') photoCount++;
         });
       }
-      if (['COMPLETED', 'CONFIRMED', 'DEPOSIT_PAID', 'PICKED_UP', 'RETURNED'].includes(b.status)) {
-        totalSpent += b.pricingSummary?.grandTotal || b.totalAmount || 0;
-      }
     });
+
+    // Successful payments minus refunds. Booking totals were used before: they include the rental
+    // deposit refunded after the return, so the overview showed more than the payments tab.
+    const totalSpent = computePaymentTotals(paymentHistory).netSpent;
 
     const favCount = (user as any)?.favorites?.length || 0;
 
@@ -461,7 +479,7 @@ export const ProfilePage: React.FC = () => {
       membershipTier: tier,
       membershipExpiry: `31/12/${currentYear}`
     };
-  }, [bookings, user]);
+  }, [bookings, user, paymentHistory]);
 
   // 2. Compute Upcoming Schedule Items for Column 1 (100% Dynamic, Grouped by Date Range)
   const upcomingSchedule: UpcomingScheduleItem[] = useMemo(() => {
@@ -710,16 +728,9 @@ export const ProfilePage: React.FC = () => {
       heightPercent: 12
     }));
 
-    bookings.forEach((b) => {
-      if (['COMPLETED', 'CONFIRMED', 'DEPOSIT_PAID', 'PICKED_UP', 'RETURNED'].includes(b.status)) {
-        const d = new Date(b.createdAt || b.startDate || Date.now());
-        if (d.getFullYear() === currentYear) {
-          const mIndex = d.getMonth();
-          if (mIndex >= 0 && mIndex < 12) {
-            monthsMap[mIndex].amount += b.pricingSummary?.grandTotal || b.totalAmount || 0;
-          }
-        }
-      }
+    // Same rule as the total: money paid minus money refunded, by the month it moved.
+    computeMonthlyNetSpending(paymentHistory, currentYear).forEach((amount, mIndex) => {
+      monthsMap[mIndex].amount = amount;
     });
 
     const maxAmount = Math.max(1, ...monthsMap.map((m) => m.amount));
@@ -727,7 +738,7 @@ export const ProfilePage: React.FC = () => {
       ...m,
       heightPercent: m.amount > 0 ? Math.max(15, Math.round((m.amount / maxAmount) * 100)) : 12
     }));
-  }, [bookings]);
+  }, [paymentHistory]);
 
   const totalSavings = useMemo(() => {
     let savings = 0;

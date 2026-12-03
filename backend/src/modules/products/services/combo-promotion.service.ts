@@ -253,6 +253,7 @@ export class ComboPromotionService {
       approved: number;
       rejected: number;
       changesRequested: number;
+      inactive: number;
       total: number;
       trends: {
         pending: string;
@@ -267,7 +268,7 @@ export class ComboPromotionService {
     const limit = Math.max(1, Math.min(100, Number(query?.limit) || 8));
 
     // 1. Calculate All 5 KPI Metrics across the entire collection
-    const [pending, approved, rejected, changesRequested, totalAll] =
+    const [pending, approved, rejected, changesRequested, totalAll, inactive] =
       await Promise.all([
         this.comboModel.countDocuments({
           status: ComboPromotionStatus.PendingReview,
@@ -280,13 +281,25 @@ export class ComboPromotionService {
           status: ComboPromotionStatus.ChangesRequested,
         }),
         this.comboModel.countDocuments(),
+        // Paused or expired combos: counted in the total but had no tab, so the tabs did not add up.
+        this.comboModel.countDocuments({
+          status: {
+            $in: [ComboPromotionStatus.Inactive, ComboPromotionStatus.Expired],
+          },
+        }),
       ]);
 
     // 2. Build Filter Criteria
     const filter: any = {};
 
     if (query?.status && query.status !== 'ALL' && query.status !== 'Tất cả') {
-      filter.status = query.status;
+      // "INACTIVE" tab = paused or expired combos.
+      filter.status =
+        query.status === ComboPromotionStatus.Inactive
+          ? {
+              $in: [ComboPromotionStatus.Inactive, ComboPromotionStatus.Expired],
+            }
+          : query.status;
     }
 
     if (query?.providerId && query.providerId !== 'Tất cả') {
@@ -404,13 +417,16 @@ export class ComboPromotionService {
         approved,
         rejected,
         changesRequested,
+        inactive,
         total: totalAll,
+        // No period comparison is computed for combos: these were fixed made-up percentages.
+        // Empty strings let the admin page show its descriptive text instead.
         trends: {
-          pending: '↑ 12% so với tuần trước',
-          approved: '↑ 18% so với tháng trước',
-          rejected: '↓ 11% so với tháng trước',
-          changesRequested: '↑ 33% so với tháng trước',
-          total: '↑ 26% so với tháng trước',
+          pending: '',
+          approved: '',
+          rejected: '',
+          changesRequested: '',
+          total: '',
         },
       },
     };

@@ -286,20 +286,29 @@ export function CustomerManagementPanel() {
       const totalCount = statsData?.customers?.total ?? loadedCustomers.length;
       const activeCount = statsData?.customers?.active ?? loadedCustomers.filter((c) => c.status === 'ACTIVE').length;
       const bannedCount = (statsData?.customers as any)?.banned ?? loadedCustomers.filter((c) => c.status === 'SUSPENDED').length;
-      const pendingVerif = statsData?.operational?.pendingVerifications ?? loadedCustomers.filter((c) => !c.isVerified).length;
-      const openDisp = statsData?.operational?.openDisputes ?? 0;
+      // "Cần kiểm tra": customers under a restriction (banned/suspended ones have their own card).
+      // It used to show the number of pending PARTNER verification files.
+      const needsCheckCount = loadedCustomers.filter((c) => c.isRestricted && c.status !== 'SUSPENDED').length;
+      // "Có tranh chấp / hoàn tiền": open disputes plus refund requests still waiting.
+      const openDisp =
+        (statsData?.operational?.openDisputes ?? 0) + ((statsData as any)?.kpis?.pendingRefunds?.value ?? 0);
 
-      const currentMonth = new Date().getMonth() + 1;
-      const newThisMonthCount = loadedCustomers.filter((c) => {
-        if (!c.date) return false;
-        return c.date.includes(`/${currentMonth}/`) || c.date.includes(`-${String(currentMonth).padStart(2, '0')}-`);
-      }).length || loadedCustomers.length;
+      // Joined in the current month AND year (dates are d/m/yyyy or ISO). No customer -> 0, not the total.
+      const now = new Date();
+      const isThisMonth = (raw?: string) => {
+        if (!raw) return false;
+        const dmy = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (dmy) return Number(dmy[2]) === now.getMonth() + 1 && Number(dmy[3]) === now.getFullYear();
+        const d = new Date(raw);
+        return !Number.isNaN(d.getTime()) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      };
+      const newThisMonthCount = loadedCustomers.filter((c) => isThisMonth(c.date)).length;
 
       setMetrics({
         totalCustomers: totalCount,
         newThisMonth: newThisMonthCount,
         activeCustomers: activeCount,
-        needsCheck: pendingVerif,
+        needsCheck: needsCheckCount,
         bannedCustomers: bannedCount,
         disputesOrRefunds: openDisp,
       });

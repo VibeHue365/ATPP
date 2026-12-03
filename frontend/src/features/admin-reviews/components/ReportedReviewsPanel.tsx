@@ -147,8 +147,12 @@ export function ReportedReviewsPanel() {
   // KPIs
   const kpiTotal = metrics?.total ?? items.length;
   const kpiPending = metrics?.pending ?? items.filter((i) => getReportStatus(i) === 'PENDING').length;
-  const kpiResolved = (metrics?.resolved ?? items.filter((i) => getReportStatus(i) === 'RESOLVED').length) +
-    (metrics?.underReview ?? items.filter((i) => getReportStatus(i) === 'UNDER_REVIEW').length);
+  // "Đã xử lý" = resolved only. It used to add the "Đang xem xét" reports too, so they were counted twice
+  // (pending + under review + resolved came to more than the total).
+  const kpiUnderReview = metrics?.underReview ?? items.filter((i) => getReportStatus(i) === 'UNDER_REVIEW').length;
+  const kpiResolved = metrics?.resolved ?? items.filter((i) => getReportStatus(i) === 'RESOLVED').length;
+  // Share of all reports, for the card subtitles (they showed fixed made-up month-over-month percentages).
+  const shareOfTotal = (count: number) => (kpiTotal > 0 ? Math.round((count / kpiTotal) * 100) : 0);
   const kpiHidden = metrics?.hidden ?? items.filter((i) => i.isHidden === true).length;
 
   // Filtered & Sorted items
@@ -346,8 +350,8 @@ export function ReportedReviewsPanel() {
           </div>
           <div className="rr-kpi-val">{kpiTotal}</div>
           <div className="rr-kpi-trend">
-            <span className="rr-trend-green">↑ 12%</span>
-            <span className="rr-trend-sub">so với tháng trước</span>
+            <span className="rr-trend-green">{kpiPending + kpiUnderReview}</span>
+            <span className="rr-trend-sub">chưa xử lý xong</span>
           </div>
         </div>
 
@@ -361,8 +365,8 @@ export function ReportedReviewsPanel() {
           </div>
           <div className="rr-kpi-val">{kpiPending}</div>
           <div className="rr-kpi-trend">
-            <span className="rr-trend-orange">↑ 33%</span>
-            <span className="rr-trend-sub">so với tháng trước</span>
+            <span className="rr-trend-orange">{kpiUnderReview}</span>
+            <span className="rr-trend-sub">đang được xem xét</span>
           </div>
         </div>
 
@@ -376,8 +380,8 @@ export function ReportedReviewsPanel() {
           </div>
           <div className="rr-kpi-val">{kpiResolved}</div>
           <div className="rr-kpi-trend">
-            <span className="rr-trend-green">↑ 23%</span>
-            <span className="rr-trend-sub">so với tháng trước</span>
+            <span className="rr-trend-green">{shareOfTotal(kpiResolved)}%</span>
+            <span className="rr-trend-sub">tổng số báo cáo</span>
           </div>
         </div>
 
@@ -391,8 +395,8 @@ export function ReportedReviewsPanel() {
           </div>
           <div className="rr-kpi-val">{kpiHidden}</div>
           <div className="rr-kpi-trend">
-            <span className="rr-trend-green">↑ 40%</span>
-            <span className="rr-trend-sub">so với tháng trước</span>
+            <span className="rr-trend-green">{shareOfTotal(kpiHidden)}%</span>
+            <span className="rr-trend-sub">tổng số báo cáo</span>
           </div>
         </div>
       </div>
@@ -435,7 +439,7 @@ export function ReportedReviewsPanel() {
           <AlertCircle size={13} color="#2563eb" />
           <span>Đang xem xét</span>
           <span className="rr-tab-count">
-            {metrics?.underReview ?? items.filter((i) => getReportStatus(i) === 'UNDER_REVIEW').length}
+            {kpiUnderReview}
           </span>
         </button>
 

@@ -47,6 +47,8 @@ interface ProviderStoreItem {
   };
   comboDiscountPercent?: number;
   productCount?: number;
+  /** false when the studio has no active package and no approved portfolio (its photographer page would 404). */
+  hasPublicPhotography?: boolean;
 }
 
 
@@ -263,6 +265,8 @@ export const StoresListingPage: React.FC = () => {
               const caps = store.capabilities || [];
               const hasRental = caps.includes('AODAI_RENTAL') || caps.includes('COSTUME_RENTAL') || caps.includes('RENTAL');
               const hasPhoto = caps.includes('PHOTOGRAPHY');
+              // Older backends do not send the flag: keep the link in that case.
+              const photoPageReady = store.hasPublicPhotography !== false;
               const coverImg = getImageUrl(store.media?.coverUrl || store.media?.images?.[0]);
               // No cover, or the URL failed to load: plain white banner (no alt text, no broken-image icon).
               const hasCover = Boolean(coverImg) && !brokenCovers.has(store._id);
@@ -391,7 +395,7 @@ export const StoresListingPage: React.FC = () => {
                         </button>
                       )}
 
-                      {hasPhoto && (
+                      {hasPhoto && photoPageReady && (
                         <button
                           type="button"
                           onClick={() => navigate(`/photographers/${store._id}`)}
@@ -401,6 +405,20 @@ export const StoresListingPage: React.FC = () => {
                           <Camera size={14} />
                           <span>{hasRental ? 'Gói chụp' : 'Xem Portfolio & Gói chụp'}</span>
                           <ExternalLink size={13} />
+                        </button>
+                      )}
+
+                      {/* Studio has not published a package or portfolio yet: its photographer page would say "not found". */}
+                      {hasPhoto && !photoPageReady && (
+                        <button
+                          type="button"
+                          disabled
+                          className={`stores-action-btn ${hasRental ? 'secondary' : 'primary'} stores-action-btn--unavailable`}
+                          title="Studio chưa đăng gói chụp hoặc portfolio"
+                        >
+                          <Camera size={14} />
+                          {/* Short label next to "Ghé thăm gian hàng" so that button keeps its full text. */}
+                          <span>{hasRental ? 'Chưa có gói' : 'Chưa có gói chụp'}</span>
                         </button>
                       )}
                     </div>

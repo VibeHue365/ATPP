@@ -224,6 +224,10 @@ export function DisputesPanel() {
 
   // KPIs
   const kpiTotal = items.length;
+  // Disputes opened in the last 7 days (the card showed the total capped at 12).
+  const kpiNewThisWeek = items.filter(
+    (i) => i.createdAt && Date.now() - new Date(i.createdAt).getTime() <= 7 * 86400000,
+  ).length;
   const kpiUrgent = items.filter(
     (i) => !isItemResolved(i) && (getPriority(i) === 'Cao' || (Date.now() - new Date(i.createdAt || 0).getTime()) > 86400000)
   ).length;
@@ -580,7 +584,7 @@ export function DisputesPanel() {
           </div>
           <div className="df-kpi-val">{kpiTotal} đơn</div>
           <div className="df-kpi-trend">
-            <span className="df-trend-red">+{Math.min(12, kpiTotal)} đơn mới</span>
+            <span className="df-trend-red">+{kpiNewThisWeek} đơn mới</span>
             <span className="df-trend-sub">trong tuần</span>
           </div>
         </div>
@@ -624,14 +628,25 @@ export function DisputesPanel() {
           </div>
           <div className="df-kpi-val">{kpiSuccessRate}%</div>
           <div className="df-kpi-trend">
-            <span className="df-trend-green">+2.5%</span>
-            <span className="df-trend-sub">so với tháng trước</span>
+            {/* Was a fixed "+2.5% so với tháng trước". */}
+            <span className="df-trend-green">{items.filter((i) => isItemResolved(i)).length}/{kpiTotal}</span>
+            <span className="df-trend-sub">khiếu nại đã giải quyết</span>
           </div>
         </div>
       </div>
 
       {/* 4. 4 Status Tabs Bar */}
       <div className="df-tabs-wrapper">
+        {/* "Tất cả" first, like the other admin pages. */}
+        <button
+          type="button"
+          className={`df-tab-btn ${statusTab === 'ALL' ? 'active' : ''}`}
+          onClick={() => setStatusTab('ALL')}
+        >
+          <span>Tất cả</span>
+          <span className="df-tab-count">{countAll}</span>
+        </button>
+
         <button
           type="button"
           className={`df-tab-btn ${statusTab === 'PENDING' ? 'active' : ''}`}
@@ -659,14 +674,6 @@ export function DisputesPanel() {
           <span className="df-tab-count">{countResolved}</span>
         </button>
 
-        <button
-          type="button"
-          className={`df-tab-btn ${statusTab === 'ALL' ? 'active' : ''}`}
-          onClick={() => setStatusTab('ALL')}
-        >
-          <span>Tất cả</span>
-          <span className="df-tab-count">{countAll}</span>
-        </button>
       </div>
 
       {/* 5. Filter Bar with 3 Selects */}

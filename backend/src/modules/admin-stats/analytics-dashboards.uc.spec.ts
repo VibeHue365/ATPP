@@ -611,12 +611,23 @@ describe('UC-70 Photographer Analysis (DatTT)', () => {
     expect(stats.shops.total).toBe(6);
   });
 
-  it('UT-70 UTCID05 counts shops and photographers as active partners', async () => {
-    const { service } = createAdminStats();
+  // Since 03/12/2026 each active provider counts once: adding shops (6) and photographers (4) counted a
+  // shop offering both twice, and included providers that were not active.
+  it('UT-70 UTCID05 counts each active provider once as an active partner', async () => {
+    const { service, providerModel } = createAdminStats();
+    providerModel.countDocuments.mockImplementation(async (filter: Row) =>
+      filter.status === 'ACTIVE' && !filter.capabilities
+        ? 7
+        : filter.capabilities === 'PHOTOGRAPHY'
+          ? 4
+          : filter.capabilities
+            ? 6
+            : 0,
+    );
 
     const stats = await service.getAdminStats('month');
 
-    expect(stats.kpis.activePartners.value).toBe(10);
+    expect(stats.kpis.activePartners.value).toBe(7);
   });
 
   it('UT-70 UTCID06 reuses cached statistics for the same period', async () => {

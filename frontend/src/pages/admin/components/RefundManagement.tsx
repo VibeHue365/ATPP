@@ -95,6 +95,8 @@ export const RefundManagement: React.FC = () => {
   const pendingCount = items.filter(i => i.status === 'PENDING').length;
   const approvedCount = items.filter(i => i.status === 'APPROVED').length;
   const processedCount = items.filter(i => ['PROCESSED', 'COMPLETED'].includes(i.status)).length;
+  // Same rule as the "Từ chối / Lỗi" tab filter; that tab had no count, so the tabs did not add up.
+  const rejectedFailedCount = items.filter(i => ['REJECTED', 'FAILED', 'CANCELLED'].includes(i.status)).length;
   const totalProcessedAmount = items.filter(i => ['PROCESSED', 'COMPLETED'].includes(i.status)).reduce((sum, i) => sum + (i.amount || 0), 0);
 
   const filteredItems = items.filter(i => {
@@ -180,11 +182,11 @@ export const RefundManagement: React.FC = () => {
       <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E8E2D5', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div style={{ display: 'flex', gap: '8px' }}>
           {[
+            { key: 'ALL', label: `Tất cả (${items.length})` },
             { key: 'PENDING', label: `Chờ duyệt (${pendingCount})` },
             { key: 'APPROVED', label: `Đã duyệt (${approvedCount})` },
             { key: 'PROCESSED', label: `Đã hoàn (${processedCount})` },
-            { key: 'REJECTED_FAILED', label: `Từ chối / Lỗi` },
-            { key: 'ALL', label: `Tất cả (${items.length})` },
+            { key: 'REJECTED_FAILED', label: `Từ chối / Lỗi (${rejectedFailedCount})` },
           ].map(tab => (
             <button
               key={tab.key}

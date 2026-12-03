@@ -9,6 +9,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { httpClient } from '../../../../services/httpClient';
+import { computePaymentTotals } from '../../utils/paymentTotals';
 
 export const ProfilePaymentsTab: React.FC = () => {
   const [payments, setPayments] = useState<any[]>([]);
@@ -141,14 +142,10 @@ export const ProfilePaymentsTab: React.FC = () => {
   };
 
   // Calculations for summary stats
-  const totalPaid = payments
-    .filter((p) => p.purpose !== 'DEPOSIT_REFUND' && (p.status === 'SUCCESS' || p.status === 'PAID'))
-    .reduce((sum, p) => sum + (p.amount || 0), 0);
+  // Same definition as the overview's total spending (features/profile/utils/paymentTotals.ts).
+  const { totalPaid, totalRefunded, successfulPaymentCount, successfulRefundCount } = computePaymentTotals(payments);
 
-  const totalRefunded = payments
-    .filter((p) => p.purpose === 'DEPOSIT_REFUND' && (p.status === 'SUCCESS' || p.status === 'PAID'))
-    .reduce((sum, p) => sum + (p.amount || 0), 0);
-
+  // Counts of every record (any status), used by the list filter tabs.
   const paymentCount = payments.filter((p) => p.purpose !== 'DEPOSIT_REFUND').length;
   const refundCount = payments.filter((p) => p.purpose === 'DEPOSIT_REFUND').length;
 
@@ -245,7 +242,7 @@ export const ProfilePaymentsTab: React.FC = () => {
               - {totalPaid.toLocaleString('vi-VN')}đ
             </div>
             <div style={{ fontSize: '11px', color: '#A3928E', marginTop: '2px' }}>
-              {paymentCount} giao dịch thanh toán
+              {successfulPaymentCount} giao dịch thanh toán
             </div>
           </div>
         </div>
@@ -285,7 +282,7 @@ export const ProfilePaymentsTab: React.FC = () => {
               + {totalRefunded.toLocaleString('vi-VN')}đ
             </div>
             <div style={{ fontSize: '11px', color: '#047857', marginTop: '2px' }}>
-              {refundCount} giao dịch hoàn tiền
+              {successfulRefundCount} giao dịch hoàn tiền
             </div>
           </div>
         </div>

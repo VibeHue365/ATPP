@@ -97,6 +97,8 @@ export interface ComboMetrics {
   approved: number;
   rejected: number;
   changesRequested: number;
+  /** Paused or expired combos (no review action needed). */
+  inactive?: number;
   total: number;
   trends: {
     pending: string;
@@ -175,7 +177,7 @@ export const ComboModerationManagement: React.FC = () => {
   const [totalPages, setTotalPages] = useState<number>(1);
 
   // Filters
-  const [activeTab, setActiveTab] = useState<'ALL' | ComboStatus>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | ComboStatus | 'INACTIVE'>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [partnerFilter, setPartnerFilter] = useState<string>('ALL');
@@ -356,7 +358,7 @@ export const ComboModerationManagement: React.FC = () => {
   }, [loadCombos]);
 
   // Handle Tab Change
-  const handleTabSelect = (tab: 'ALL' | ComboStatus) => {
+  const handleTabSelect = (tab: 'ALL' | ComboStatus | 'INACTIVE') => {
     setActiveTab(tab);
     setStatusFilter(tab);
     setPage(1);
@@ -865,6 +867,17 @@ export const ComboModerationManagement: React.FC = () => {
         >
           <span>Cần bổ sung</span>
           <span className="lume-combo-tab-count">{metrics.changesRequested}</span>
+        </button>
+
+        {/* Paused or expired combos: with this tab the status tabs add up to "Tất cả". */}
+        <button
+          type="button"
+          className={`lume-combo-tab-item ${activeTab === 'INACTIVE' ? 'active' : ''}`}
+          onClick={() => handleTabSelect('INACTIVE')}
+          title="Combo đã tạm ngưng hoặc hết hạn"
+        >
+          <span>Tạm ngưng</span>
+          <span className="lume-combo-tab-count">{metrics.inactive ?? 0}</span>
         </button>
       </div>
 

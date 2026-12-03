@@ -618,10 +618,11 @@ export default function AdminDashboard() {
             </button>
           </div>
 
-          {/* Profile */}
+          {/* Profile: photo when the admin has one, otherwise the first letter of the name
+              (an empty grey circle looked broken). */}
           <div
             className="admin-refactor-profile--sidebar"
-            title="System Admin - Quản trị viên hệ thống"
+            title={`${user?.fullName || "System Admin"} - Quản trị viên hệ thống`}
           >
             {showAvatar ? (
               <img
@@ -630,17 +631,9 @@ export default function AdminDashboard() {
                 onError={() => setFailedAvatarUrl(avatar)}
               />
             ) : (
-              <div
-                className="admin-header-overview-range"
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "50%",
-                  backgroundColor: "rgba(255, 255, 255, 0.14)",
-                  flexShrink: 0,
-                }}
-                aria-hidden="true"
-              />
+              <div className="admin-profile-initial" aria-hidden="true">
+                {(user?.fullName || "Admin").trim().charAt(0).toUpperCase()}
+              </div>
             )}
             <div className="admin-profile-info">
               <strong>{user?.fullName || "System Admin"}</strong>

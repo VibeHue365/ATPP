@@ -23,6 +23,7 @@ import {
 import type { JSX } from 'react';
 import type { useProviderNavigationState } from '../hooks/useProviderNavigationState';
 import { getImageUrl } from '../shared/mediaHelpers';
+import { productsApi } from '../api/providerDashboardApi';
 import type { Product } from '../types';
 import type { useProviderProductsState } from './useProviderProductsState';
 import './productsServicesFigma.css';
@@ -73,6 +74,7 @@ export function CollectionsPanel({
   inventorySummary = [],
   toast,
   provider,
+  fetchProducts,
 }: CollectionsPanelProps) {
   // UI states
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -205,6 +207,29 @@ export function CollectionsPanel({
       return catId === categoryFilter;
     });
   }, [products, categoryFilter]);
+
+  // Hide / show a product for real (the button only showed a toast before). A draft is not published
+  // from here: it opens the wizard, which requires a smart tag before publishing.
+  const [visibilityBusyId, setVisibilityBusyId] = useState<string | null>(null);
+  const handleToggleVisibility = async (p: Product) => {
+    if (p.status === 'DRAFT') {
+      openEditModal(p);
+      return;
+    }
+    const nextStatus = p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    setVisibilityBusyId(p._id);
+    try {
+      await productsApi.update(p._id, { status: nextStatus });
+      toast?.success?.(
+        nextStatus === 'INACTIVE' ? 'Đã chuyển áo dài sang trạng thái Ẩn.' : 'Đã kích hoạt hiển thị áo dài.'
+      );
+      await fetchProducts?.();
+    } catch (err: any) {
+      toast?.error?.(err?.message || 'Không đổi được trạng thái sản phẩm. Vui lòng thử lại.');
+    } finally {
+      setVisibilityBusyId(null);
+    }
+  };
 
   // Selected product object
   const selectedProduct = useMemo(() => {
@@ -1299,17 +1324,18 @@ export function CollectionsPanel({
 
               <button
                 type="button"
-                onClick={() => {
-                  toast?.success?.(
-                    selectedProduct.status === 'ACTIVE'
-                      ? 'Đã chuyển áo dài sang trạng thái Ẩn.'
-                      : 'Đã kích hoạt hiển thị áo dài.'
-                  );
-                }}
+                onClick={() => void handleToggleVisibility(selectedProduct)}
+                disabled={visibilityBusyId === selectedProduct._id}
                 className="ps-btn-footer"
               >
                 {selectedProduct.status === 'ACTIVE' ? <EyeOff size={13} /> : <Eye size={13} />}
-                <span>{selectedProduct.status === 'ACTIVE' ? 'Ẩn sản phẩm' : 'Hiện sản phẩm'}</span>
+                <span>
+                  {selectedProduct.status === 'DRAFT'
+                    ? 'Hoàn tất & đăng bán'
+                    : selectedProduct.status === 'ACTIVE'
+                      ? 'Ẩn sản phẩm'
+                      : 'Hiện sản phẩm'}
+                </span>
               </button>
 
               <button
