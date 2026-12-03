@@ -146,6 +146,22 @@
   flex-shrink: 0;
 }
 
+/* Initial letter shown when the admin has no profile photo. */
+.admin-profile-initial {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #F7E7C6 0%, #E9C98B 100%);
+  color: #6B1424;
+  font-size: 14px;
+  font-weight: 800;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+}
+
 .admin-profile-info {
   display: flex;
   flex-direction: column;
