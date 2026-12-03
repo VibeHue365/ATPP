@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import {
+  AutoPayoutSettlementDto,
   HoldSettlementDto,
   MarkSettlementSettledDto,
   QuerySettlementsDto,
@@ -65,6 +66,52 @@ export class AdminSettlementsController {
       bookingId,
       user.sub,
       dto,
+      this.context(request),
+    );
+  }
+
+  @Get('payout-requests')
+  @Permissions('settlement:read')
+  listPayoutRequests(@Query('status') status?: string) {
+    return this.settlementsService.getAdminPayoutRequests(status);
+  }
+
+  @Post('payout-requests/:requestId/approve')
+  @Permissions('settlement:manage')
+  approvePayoutRequest(
+    @CurrentUser() user: AuthUser,
+    @Param('requestId') requestId: string,
+    @Req() request: RequestMeta,
+  ) {
+    return this.settlementsService.approveBulkPayoutRequest(
+      user.sub,
+      requestId,
+      this.context(request),
+    );
+  }
+
+  @Post('payout-requests/:requestId/reject')
+  @Permissions('settlement:manage')
+  rejectPayoutRequest(
+    @CurrentUser() user: AuthUser,
+    @Param('requestId') requestId: string,
+    @Body() body: { reason?: string },
+  ) {
+    return this.settlementsService.rejectBulkPayoutRequest(
+      user.sub,
+      requestId,
+      body?.reason,
+    );
+  }
+
+  @Post('run-weekly-auto-payout')
+  @Permissions('settlement:manage')
+  runWeeklyAutoPayout(
+    @CurrentUser() user: AuthUser,
+    @Req() request: RequestMeta,
+  ) {
+    return this.settlementsService.runWeeklyAutoPayout(
+      user.sub,
       this.context(request),
     );
   }
@@ -132,6 +179,22 @@ export class AdminSettlementsController {
     @Req() request: RequestMeta,
   ) {
     return this.settlementsService.markSettled(
+      user.sub,
+      id,
+      dto,
+      this.context(request),
+    );
+  }
+
+  @Post(':id/auto-payout')
+  @Permissions('settlement:manage')
+  autoPayout(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: AutoPayoutSettlementDto,
+    @Req() request: RequestMeta,
+  ) {
+    return this.settlementsService.autoPayout(
       user.sub,
       id,
       dto,

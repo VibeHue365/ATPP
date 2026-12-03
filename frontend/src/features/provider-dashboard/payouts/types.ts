@@ -72,6 +72,17 @@ export interface ProviderSettlementsFilters {
   limit: number;
 }
 
+export interface ProviderPaymentAccount {
+  accountType?: string;
+  bankName: string;
+  bankCode?: string;
+  accountNumber?: string;
+  accountNumberMasked: string;
+  accountHolder: string;
+  isDefault: boolean;
+  status?: string;
+}
+
 export interface ProviderSettlementsResponse {
   items: ProviderSettlementItem[];
   pagination?: ProviderSettlementsPagination;

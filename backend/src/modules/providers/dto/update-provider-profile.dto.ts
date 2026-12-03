@@ -6,7 +6,9 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -109,4 +111,28 @@ export class AddPortfolioImageDto {
   @IsString()
   @IsNotEmpty()
   imageUrl: string;
+}
+
+export class UpsertPaymentAccountDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng chọn hoặc nhập tên ngân hàng' })
+  @MaxLength(100)
+  bankName: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  bankCode?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập số tài khoản' })
+  @Matches(/^[0-9]{6,20}$/, {
+    message: 'Số tài khoản chỉ gồm chữ số (từ 6 đến 20 ký tự)',
+  })
+  accountNumber: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập tên chủ tài khoản' })
+  @MaxLength(100)
+  accountHolder: string;
 }

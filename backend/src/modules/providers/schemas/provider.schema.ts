@@ -77,6 +77,8 @@ export interface ProviderPolicies {
 export interface PaymentAccount {
   accountType: PaymentAccountType;
   bankName: string;
+  bankCode?: string;
+  accountNumber?: string;
   accountNumberMasked: string;
   accountHolder: string;
   isDefault: boolean;
@@ -176,6 +178,8 @@ export class Provider {
           default: PaymentAccountType.BankAccount,
         },
         bankName: { type: String, required: true },
+        bankCode: { type: String, default: null },
+        accountNumber: { type: String, default: null },
         accountNumberMasked: { type: String, required: true },
         accountHolder: { type: String, required: true },
         isDefault: { type: Boolean, default: false },

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, ClientSession } from 'mongoose';
@@ -28,8 +29,18 @@ import {
   RegenerateSettlementsDto,
   RejectSettlementDto,
   ReleaseSettlementDto,
+  AutoPayoutSettlementDto,
 } from '../dto/settlement.dto';
+import {
+  SettlementTransfer,
+  SettlementTransferStatus,
+} from '../../payments/schemas/settlement-transfer.schema';
+import { MockBankingService } from '../../payments/services/mock-banking.service';
 import { Settlement } from '../schemas/settlement.schema';
+import {
+  PayoutRequest,
+  PayoutRequestStatus,
+} from '../schemas/payout-request.schema';
 import { SettlementAdjustment } from '../schemas/settlement-adjustment.schema';
 import { SettlementCalculationService } from './settlement-calculation.service';
 import { SettlementCodeService } from './settlement-code.service';
@@ -53,6 +64,14 @@ export class SettlementsService {
     private readonly codeService: SettlementCodeService,
     private readonly securityLogService: SecurityLogService,
     private readonly notificationsService: NotificationsService,
+    @Optional()
+    private readonly mockBankingService?: MockBankingService,
+    @Optional()
+    @InjectModel(SettlementTransfer.name)
+    private readonly settlementTransferModel?: Model<SettlementTransfer>,
+    @Optional()
+    @InjectModel(PayoutRequest.name)
+    private readonly payoutRequestModel?: Model<PayoutRequest>,
   ) {}
 
   async createSettlementsForBooking(bookingId: string): Promise<Settlement[]> {
@@ -347,7 +366,7 @@ export class SettlementsService {
   }
 
   async markSettled(
-    actorId: string,
+    actorId: string | null,
     settlementId: string,
     dto: MarkSettlementSettledDto,
     context?: SecurityRequestContext,
@@ -370,7 +389,7 @@ export class SettlementsService {
           {
             $set: {
               status: SettlementStatus.Settled,
-              settledBy: this.toObjectId(actorId),
+              settledBy: actorId ? this.toObjectId(actorId) : null,
               settledAt: new Date(),
               walletDebitedAt: new Date(),
               payoutReference: dto.payoutReference ?? null,
@@ -432,6 +451,354 @@ export class SettlementsService {
     );
 
     return settlement!;
+  }
+
+  async autoPayout(
+    actorId: string | null,
+    settlementId: string,
+    dto: AutoPayoutSettlementDto,
+    context?: SecurityRequestContext,
+  ): Promise<{ settlement: Settlement; transfer: { transactionReference: string; bankName: string; accountNumberMasked: string; accountHolder: string } }> {
+    const id = this.toObjectId(settlementId);
+    const before = await this.findByIdOrThrow(id);
+    if (before.status !== SettlementStatus.ReadyToSettle || before.payableAmount < 0) {
+      throw new BadRequestException(SETTLEMENT_ERROR_CODES.StatusTransitionInvalid);
+    }
+
+    const provider = await this.providerModel
+      .findById(before.providerId)
+      .select('+paymentAccounts')
+      .lean();
+    if (!provider) {
+      throw new NotFoundException('Không tìm thấy nhà cung cấp');
+    }
+
+    const accounts = provider.paymentAccounts || [];
+    const activeAccount =
+      accounts.find((acc) => acc.isDefault && acc.status === 'ACTIVE') ||
+      accounts.find((acc) => acc.isDefault) ||
+      accounts[0];
+
+    if (!activeAccount || !activeAccount.bankName || !(activeAccount.accountNumber || activeAccount.accountNumberMasked)) {
+      throw new BadRequestException(
+        'Nhà cung cấp chưa cập nhật thông tin tài khoản ngân hàng nhận giải ngân.',
+      );
+    }
+
+    const adjustmentAmount = await this.applyPendingAdjustments(before);
+    const refreshed = await this.findByIdOrThrow(id);
+    const amountToPay = Math.max(0, refreshed.payableAmount || 0);
+    const destinationAccountNumber =
+      activeAccount.accountNumber || activeAccount.accountNumberMasked;
+    const bankIdentifier = activeAccount.bankCode || activeAccount.bankName;
+
+    let bankTxnId = `AUTO-${before.settlementCode}-${Date.now()}`;
+    if (amountToPay > 0 && this.mockBankingService) {
+      const transferResult = await this.mockBankingService.executeAutoTransfer(
+        bankIdentifier,
+        destinationAccountNumber,
+        activeAccount.accountHolder,
+        amountToPay,
+        before.settlementCode,
+      );
+
+      if (this.settlementTransferModel) {
+        const txRef = transferResult.bankTxnId || `FAIL-${before.settlementCode}-${Date.now()}`;
+        await this.settlementTransferModel.create({
+          bookingId: before.bookingId,
+          providerId: before.providerId,
+          amountSent: amountToPay,
+          destinationBankAccount: {
+            bankName: activeAccount.bankName,
+            accountNumber: activeAccount.accountNumberMasked || destinationAccountNumber,
+            accountHolder: activeAccount.accountHolder,
+          },
+          status: transferResult.success
+            ? SettlementTransferStatus.Success
+            : SettlementTransferStatus.Failed,
+          transactionReference: txRef,
+          errorMessage: transferResult.error || null,
+        });
+      }
+
+      if (!transferResult.success) {
+        throw new BadRequestException(
+          `Chuyển khoản tự động thất bại: ${transferResult.error || 'Lỗi ngân hàng'}`,
+        );
+      }
+
+      if (transferResult.bankTxnId) {
+        bankTxnId = transferResult.bankTxnId;
+      }
+    }
+
+    const settled = await this.markSettled(
+      actorId,
+      settlementId,
+      {
+        payoutReference: bankTxnId,
+        note: [
+          dto.note || `Auto-payout tới ${activeAccount.bankName} (${activeAccount.accountNumberMasked})`,
+          adjustmentAmount > 0 ? `Applied refund adjustment: ${adjustmentAmount}` : null,
+        ]
+          .filter(Boolean)
+          .join(' | '),
+      },
+      context,
+    );
+
+    return {
+      settlement: settled,
+      transfer: {
+        transactionReference: bankTxnId,
+        bankName: activeAccount.bankName,
+        accountNumberMasked: activeAccount.accountNumberMasked,
+        accountHolder: activeAccount.accountHolder,
+      },
+    };
+  }
+
+  async createBulkPayoutRequest(
+    providerId: Types.ObjectId,
+    note?: string,
+  ) {
+    if (!this.payoutRequestModel) {
+      throw new BadRequestException('PayoutRequest model is not available');
+    }
+    const provider = await this.providerModel
+      .findById(providerId)
+      .select('+paymentAccounts')
+      .lean();
+    if (!provider) {
+      throw new NotFoundException('Không tìm thấy nhà cung cấp');
+    }
+
+    const accounts = provider.paymentAccounts || [];
+    const activeAccount =
+      accounts.find((acc) => acc.isDefault && acc.status === 'ACTIVE') ||
+      accounts.find((acc) => acc.isDefault) ||
+      accounts[0];
+
+    if (
+      !activeAccount ||
+      !activeAccount.bankName ||
+      !(activeAccount.accountNumber || activeAccount.accountNumberMasked)
+    ) {
+      throw new BadRequestException(
+        'Vui lòng cập nhật tài khoản ngân hàng nhận giải ngân trước khi gửi yêu cầu quyết toán.',
+      );
+    }
+
+    const existingPending = await this.payoutRequestModel
+      .findOne({ providerId, status: PayoutRequestStatus.Pending })
+      .lean();
+    if (existingPending) {
+      throw new BadRequestException(
+        `Bạn đã có yêu cầu quyết toán (${existingPending.requestCode}) đang chờ Admin duyệt.`,
+      );
+    }
+
+    const readySettlements = await this.settlementModel
+      .find({
+        providerId,
+        status: SettlementStatus.ReadyToSettle,
+        payableAmount: { $gt: 0 },
+      })
+      .select('_id payableAmount')
+      .lean();
+
+    if (readySettlements.length === 0) {
+      throw new BadRequestException(
+        'Hiện tại bạn không có đơn hàng nào đang chờ quyết toán.',
+      );
+    }
+
+    const totalAmount = readySettlements.reduce(
+      (sum, item) => sum + Number(item.payableAmount || 0),
+      0,
+    );
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const rand = Math.floor(100000 + Math.random() * 900000);
+    const requestCode = `REQ-${ymd}-${rand}`;
+
+    const created = await this.payoutRequestModel.create({
+      requestCode,
+      providerId,
+      settlementIds: readySettlements.map((s) => s._id),
+      settlementCount: readySettlements.length,
+      totalAmount,
+      bankSnapshot: {
+        bankName: activeAccount.bankName,
+        bankCode: activeAccount.bankCode || null,
+        accountNumber: activeAccount.accountNumber || null,
+        accountNumberMasked: activeAccount.accountNumberMasked,
+        accountHolder: activeAccount.accountHolder,
+      },
+      status: PayoutRequestStatus.Pending,
+      note: note?.trim() || null,
+    });
+
+    return created;
+  }
+
+  async getProviderPayoutRequests(providerId: Types.ObjectId) {
+    if (!this.payoutRequestModel) return { items: [] };
+    const items = await this.payoutRequestModel
+      .find({ providerId })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+    return { items };
+  }
+
+  async getAdminPayoutRequests(status?: string) {
+    if (!this.payoutRequestModel) {
+      return { items: [], pendingCount: 0 };
+    }
+    const filter: Record<string, unknown> = {};
+    if (status && status !== 'ALL') {
+      filter.status = status;
+    }
+    const [items, pendingCount] = await Promise.all([
+      this.payoutRequestModel
+        .find(filter)
+        .populate('providerId', 'businessName paymentAccounts')
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean(),
+      this.payoutRequestModel.countDocuments({
+        status: PayoutRequestStatus.Pending,
+      }),
+    ]);
+    return { items, pendingCount };
+  }
+
+  async approveBulkPayoutRequest(
+    actorId: string,
+    requestId: string,
+    context?: SecurityRequestContext,
+  ) {
+    if (!this.payoutRequestModel) {
+      throw new BadRequestException('PayoutRequest model is not available');
+    }
+    const reqDoc = await this.payoutRequestModel.findById(
+      this.toObjectId(requestId),
+    );
+    if (!reqDoc) {
+      throw new NotFoundException('Không tìm thấy yêu cầu quyết toán');
+    }
+    if (reqDoc.status !== PayoutRequestStatus.Pending) {
+      throw new BadRequestException('Yêu cầu quyết toán này đã được xử lý trước đó.');
+    }
+
+    const payoutReferences: string[] = [];
+    let settledCount = 0;
+
+    for (const sid of reqDoc.settlementIds) {
+      const st = await this.settlementModel.findById(sid).lean();
+      if (!st || st.status !== SettlementStatus.ReadyToSettle) {
+        continue;
+      }
+      const res = await this.autoPayout(
+        actorId,
+        sid.toString(),
+        { note: `Duyệt từ yêu cầu ${reqDoc.requestCode}` },
+        context,
+      );
+      if (res.transfer?.transactionReference) {
+        payoutReferences.push(res.transfer.transactionReference);
+      }
+      settledCount += 1;
+    }
+
+    reqDoc.status = PayoutRequestStatus.Approved;
+    reqDoc.processedBy = this.toObjectId(actorId);
+    reqDoc.processedAt = new Date();
+    reqDoc.payoutReferences = payoutReferences;
+    await reqDoc.save();
+
+    return {
+      request: reqDoc,
+      settledCount,
+      payoutReferences,
+    };
+  }
+
+  async rejectBulkPayoutRequest(
+    actorId: string,
+    requestId: string,
+    reason?: string,
+  ) {
+    if (!this.payoutRequestModel) {
+      throw new BadRequestException('PayoutRequest model is not available');
+    }
+    const reqDoc = await this.payoutRequestModel.findById(
+      this.toObjectId(requestId),
+    );
+    if (!reqDoc) {
+      throw new NotFoundException('Không tìm thấy yêu cầu quyết toán');
+    }
+    if (reqDoc.status !== PayoutRequestStatus.Pending) {
+      throw new BadRequestException('Yêu cầu quyết toán này đã được xử lý trước đó.');
+    }
+
+    reqDoc.status = PayoutRequestStatus.Rejected;
+    reqDoc.rejectionReason = reason?.trim() || 'Admin từ chối yêu cầu quyết toán';
+    reqDoc.processedBy = this.toObjectId(actorId);
+    reqDoc.processedAt = new Date();
+    await reqDoc.save();
+
+    return { request: reqDoc };
+  }
+
+  async runWeeklyAutoPayout(
+    actorId: string | null = null,
+    context?: SecurityRequestContext,
+  ): Promise<{
+    totalEligible: number;
+    succeededCount: number;
+    skippedOrFailedCount: number;
+    errors: Array<{ settlementCode: string; reason: string }>;
+  }> {
+    const readyList = await this.settlementModel
+      .find({
+        status: SettlementStatus.ReadyToSettle,
+        payableAmount: { $gt: 0 },
+      })
+      .select('_id settlementCode')
+      .lean();
+
+    let succeededCount = 0;
+    let skippedOrFailedCount = 0;
+    const errors: Array<{ settlementCode: string; reason: string }> = [];
+
+    for (const item of readyList) {
+      try {
+        await this.autoPayout(
+          actorId,
+          item._id.toString(),
+          {
+            note: 'Tự động quyết toán định kỳ hàng tuần (Weekly Auto-Payout)',
+          },
+          context,
+        );
+        succeededCount += 1;
+      } catch (err: unknown) {
+        skippedOrFailedCount += 1;
+        errors.push({
+          settlementCode: item.settlementCode || item._id.toString(),
+          reason: err instanceof Error ? err.message : 'Lỗi không xác định',
+        });
+      }
+    }
+
+    return {
+      totalEligible: readyList.length,
+      succeededCount,
+      skippedOrFailedCount,
+      errors,
+    };
   }
 
   private async notifyProvider(

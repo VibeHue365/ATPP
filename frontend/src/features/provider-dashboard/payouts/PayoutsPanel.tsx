@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,10 +10,13 @@ import {
   PauseCircle,
   RefreshCw,
   Search,
+  Send,
   Wallet,
   X,
   XCircle,
 } from 'lucide-react';
+import { payoutsApi } from '../api/providerDashboardApi';
+import { useToast } from '../../../components/feedback/Toast';
 import type { useProviderSessionState } from '../hooks/useProviderSessionState';
 import type {
   ProviderSettlementItem,
@@ -21,6 +24,7 @@ import type {
   ProviderSettlementsPagination,
   ProviderSettlementsSummary,
 } from './types';
+import { ProviderBankAccountCard } from './ProviderBankAccountCard';
 import './payoutsPanel.css';
 
 interface PayoutsPanelProps
@@ -108,9 +112,48 @@ export function PayoutsPanel({
   setSelectedBookingId,
   setIsDetailModalOpen,
 }: PayoutsPanelProps) {
+  const toast = useToast();
   const [searchText, setSearchText] = useState('');
   const [draftFromDate, setDraftFromDate] = useState(payoutFilters.fromDate);
   const [draftToDate, setDraftToDate] = useState(payoutFilters.toDate);
+  const [pendingRequestCode, setPendingRequestCode] = useState<string | null>(null);
+  const [isRequestingAll, setIsRequestingAll] = useState(false);
+
+  const loadPayoutRequests = useCallback(async () => {
+    try {
+      const res = await payoutsApi.getPayoutRequests<{
+        items?: Array<{ requestCode: string; status: string }>;
+      }>();
+      const pending = (res?.items || []).find((r) => r.status === 'PENDING');
+      setPendingRequestCode(pending?.requestCode || null);
+    } catch {
+      // Ignore silent fetch error
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPayoutRequests();
+  }, [loadPayoutRequests]);
+
+  const handleRequestAllPayout = async () => {
+    if (isRequestingAll || pendingRequestCode) return;
+    setIsRequestingAll(true);
+    try {
+      const res = await payoutsApi.requestAllPayout<{ requestCode?: string }>();
+      toast.success(
+        `Đã gửi yêu cầu quyết toán toàn bộ (${res?.requestCode || 'Thành công'}) tới Admin!`,
+      );
+      await Promise.all([loadPayoutRequests(), fetchPayouts()]);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Không thể gửi yêu cầu quyết toán toàn bộ.',
+      );
+    } finally {
+      setIsRequestingAll(false);
+    }
+  };
 
   const hasDateFilter = Boolean(payoutFilters.fromDate || payoutFilters.toDate);
   const hasAnyFilter = Boolean(
@@ -212,15 +255,69 @@ export function PayoutsPanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          className="pp-reload-btn"
-          onClick={() => void fetchPayouts()}
-          disabled={isLoadingPayouts}
-        >
-          <RefreshCw size={14} className={isLoadingPayouts ? 'pp-spin' : ''} />
-          <span>Tải lại</span>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {pendingRequestCode ? (
+            <span
+              style={{
+                height: '38px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                background: '#FFFBEB',
+                border: '1px solid #FDE68A',
+                color: '#B45309',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <Clock size={14} />
+              <span>Đã gửi yêu cầu ({pendingRequestCode})</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleRequestAllPayout()}
+              disabled={isRequestingAll || payoutLifetimeSummary.pending.count === 0}
+              style={{
+                height: '38px',
+                padding: '0 15px',
+                borderRadius: '10px',
+                border: 'none',
+                background: payoutLifetimeSummary.pending.count > 0 ? '#460d1d' : '#d1d5db',
+                color: '#ffffff',
+                fontSize: '13px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+                cursor: payoutLifetimeSummary.pending.count > 0 && !isRequestingAll ? 'pointer' : 'not-allowed',
+              }}
+              title="Gửi yêu cầu Admin quyết toán toàn bộ các đơn đang chờ"
+            >
+              <Send size={14} />
+              <span>
+                {isRequestingAll
+                  ? 'Đang gửi...'
+                  : `Yêu cầu quyết toán toàn bộ (${payoutLifetimeSummary.pending.count})`}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="pp-reload-btn"
+            onClick={() => {
+              void fetchPayouts();
+              void loadPayoutRequests();
+            }}
+            disabled={isLoadingPayouts}
+          >
+            <RefreshCw size={14} className={isLoadingPayouts ? 'pp-spin' : ''} />
+            <span>Tải lại</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Lifetime Financial KPI Cards */}
@@ -343,6 +440,9 @@ export function PayoutsPanel({
           </div>
         </button>
       </section>
+
+      {/* 2.5. Provider Bank Account for Auto-Payout */}
+      <ProviderBankAccountCard />
 
       {/* 3. Clarification strip */}
       <div className="pp-info-strip">
