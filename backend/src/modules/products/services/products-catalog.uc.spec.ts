@@ -364,6 +364,37 @@ describe('Provider Ao Dai catalog use cases (DaiBLL)', () => {
         }),
       ).rejects.toThrow(new NotFoundException('Failed to update product'));
     });
+
+    it('UT-17 UTCID12 hides an approved product without sending it back to review', async () => {
+      const { service, productsRepository } = createService();
+
+      await service.updateProduct(userId, productId.toString(), {
+        status: 'INACTIVE' as any,
+      });
+
+      const [, updateData] = productsRepository.update.mock.calls[0];
+      expect(updateData.status).toBe('INACTIVE');
+      expect(updateData.moderationStatus).toBeUndefined();
+    });
+
+    it('UT-17 UTCID13 still sends a published draft or a hidden product edited at the same time to review', async () => {
+      const draft = createService({ product: existingProduct({ status: 'DRAFT' }) });
+      await draft.service.updateProduct(userId, productId.toString(), {
+        status: 'ACTIVE' as any,
+      });
+      expect(draft.productsRepository.update.mock.calls[0][1].moderationStatus).toBe(
+        ProductModerationStatus.PendingReview,
+      );
+
+      const edited = createService({ product: existingProduct({ status: 'INACTIVE' }) });
+      await edited.service.updateProduct(userId, productId.toString(), {
+        status: 'ACTIVE' as any,
+        description: 'Mô tả mới',
+      });
+      expect(edited.productsRepository.update.mock.calls[0][1].moderationStatus).toBe(
+        ProductModerationStatus.PendingReview,
+      );
+    });
   });
 
   describe('UC-18 Delete AoDai', () => {
