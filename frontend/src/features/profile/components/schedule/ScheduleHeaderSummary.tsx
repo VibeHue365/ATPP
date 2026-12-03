@@ -146,20 +146,20 @@ export const ScheduleHeaderSummary: React.FC<ScheduleHeaderSummaryProps> = ({
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '18px', fontWeight: 800, color: '#231F20', lineHeight: 1 }}>
-                {stats.activeRentals ?? 0}
+                {(stats.upcomingRentals ?? 0) + (stats.activeRentals ?? 0)}
               </span>
               <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#231F20', whiteSpace: 'nowrap' }}>
-                Đang thuê áo dài
+                Đơn áo dài sắp tới
               </span>
             </div>
             <p style={{ margin: '4px 0 0 0', fontSize: '11.5px', color: '#8C827A', whiteSpace: 'nowrap' }}>
               {urgentCount > 0
                 ? `${urgentCount} đơn cần chú ý`
-                : stats.activeRentals > 0
-                  ? 'Đang hoạt động'
+                : (stats.activeRentals ?? 0) > 0
+                  ? `${stats.activeRentals} đơn đang thuê`
                   : (stats.upcomingRentals ?? 0) > 0
                     ? `${stats.upcomingRentals} đơn sắp nhận`
-                    : 'Chưa có đơn thuê'}
+                    : 'Chưa có đơn đặt'}
             </p>
           </div>
         </div>

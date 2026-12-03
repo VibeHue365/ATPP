@@ -258,10 +258,10 @@ export function CustomerManagementPanel() {
             date: c.date || '01/01/2026',
             lastActive: 'Hôm nay',
             bookings: c.bookings || 0,
-            completedBookings: c.bookings || 0,
-            cancellations: 0,
+            completedBookings: c.completedBookings ?? 0,
+            cancellations: c.cancelledBookings ?? 0,
             refunds: 0,
-            disputes: 0,
+            disputes: c.disputes ?? 0,
             isVerified: Boolean(c.email && c.phone && c.phone !== 'Chưa cập nhật'),
             status: rawUserStatus === 'BANNED' || rawUserStatus === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
             statusLabel: userStatusMeta.label,
@@ -537,7 +537,7 @@ export function CustomerManagementPanel() {
       toast.show('Không có dữ liệu khách hàng để xuất', 'warning');
       return;
     }
-    const headers = ['Mã KH', 'Họ tên', 'Email', 'SĐT', 'Ngày tham gia', 'Booking', 'Hủy đơn', 'Hoàn tiền', 'Tranh chấp', 'Xác minh', 'Trạng thái'];
+    const headers = ['Mã KH', 'Họ tên', 'Email', 'SĐT', 'Ngày tham gia', 'Booking', 'Hủy đơn', 'Hoàn thành', 'Tranh chấp', 'Xác minh', 'Trạng thái'];
     const rows = filteredCustomers.map((c) => [
       c.customerCode,
       `"${c.fullName.replace(/"/g, '""')}"`,
@@ -546,7 +546,7 @@ export function CustomerManagementPanel() {
       c.date,
       c.bookings,
       c.cancellations,
-      c.refunds,
+      c.completedBookings,
       c.disputes,
       c.isVerified ? 'Đã xác minh' : 'Chưa xác minh',
       c.statusLabel,
@@ -815,7 +815,7 @@ export function CustomerManagementPanel() {
                     <th>Ngày tham gia</th>
                     <th style={{ textAlign: 'center' }}>Booking</th>
                     <th style={{ textAlign: 'center' }}>Hủy đơn</th>
-                    <th style={{ textAlign: 'center' }}>Hoàn tiền</th>
+                    <th style={{ textAlign: 'center' }}>Hoàn thành</th>
                     <th style={{ textAlign: 'center' }}>Tranh chấp</th>
                     <th>Xác minh</th>
                     <th>Trạng thái</th>
@@ -913,8 +913,8 @@ export function CustomerManagementPanel() {
                         {/* Hủy đơn */}
                         <td className="lume-cust-stat-num">{cust.cancellations}</td>
 
-                        {/* Hoàn tiền */}
-                        <td className="lume-cust-stat-num">{cust.refunds}</td>
+                        {/* Hoàn thành */}
+                        <td className="lume-cust-stat-num">{cust.completedBookings}</td>
 
                         {/* Tranh chấp */}
                         <td className="lume-cust-stat-num">{cust.disputes}</td>

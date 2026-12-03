@@ -393,13 +393,15 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
     let list = [...tableItems];
 
     if (activeStatus === 'RENTING') {
-      list = list.filter((r) => r.status === 'PICKED_UP' || r.status === 'IN_PROGRESS' || r.status === 'AWAITING_REVIEW');
+      list = list.filter((r) => r.status === 'PICKED_UP' || r.status === 'IN_PROGRESS' || r.status === 'AWAITING_REVIEW' || r.status === 'OVERDUE');
     } else if (activeStatus === 'PICKUP_SOON') {
       list = list.filter((r) => r.status === 'PICKUP_PENDING' || r.status === 'CONFIRMED' || r.status === 'DEPOSIT_PAID');
     } else if (activeStatus === 'DUE_SOON') {
-      list = list.filter((r) => r.status === 'PICKED_UP' || r.status === 'AWAITING_REVIEW');
+      list = list.filter((r) => r.status === 'PICKED_UP' || r.status === 'AWAITING_REVIEW' || r.status === 'OVERDUE');
     } else if (activeStatus === 'RETURNED') {
       list = list.filter((r) => r.status === 'RETURNED' || r.status === 'COMPLETED' || r.status === 'RETURN_PENDING');
+    } else if (activeStatus === 'CANCELLED') {
+      list = list.filter((r) => r.status === 'CANCELLED' || r.status === 'REFUNDED' || r.status === 'PARTIALLY_REFUNDED');
     }
 
     if (searchQuery.trim()) {
@@ -611,6 +613,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
     let subRenting = 0;
     let subPickupSoon = 0;
     let subReturned = 0;
+    let subCancelled = 0;
 
     if (bookings && bookings.length > 0) {
       bookings.forEach((b) => {
@@ -623,9 +626,10 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
           combos++;
           if (activeCategory === 'COMBO') {
             subAll++;
-            if (b.status === 'PICKED_UP' || b.status === 'IN_PROGRESS' || b.status === 'AWAITING_REVIEW') subRenting++;
+            if (b.status === 'PICKED_UP' || b.status === 'IN_PROGRESS' || b.status === 'AWAITING_REVIEW' || b.status === 'OVERDUE') subRenting++;
             if (b.status === 'PICKUP_PENDING' || b.status === 'CONFIRMED' || b.status === 'DEPOSIT_PAID') subPickupSoon++;
             if (b.status === 'RETURNED' || b.status === 'COMPLETED' || b.status === 'RETURN_PENDING' || b.status === 'COMBO_PHOTOS_APPROVED') subReturned++;
+            if (b.status === 'CANCELLED' || b.status === 'REFUNDED' || b.status === 'PARTIALLY_REFUNDED') subCancelled++;
           }
         } else {
           const isPhoto =
@@ -639,6 +643,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
               if (b.status === 'IN_PROGRESS' || b.status === 'AWAITING_REVIEW') subRenting++;
               if (b.status === 'CONFIRMED' || b.status === 'DEPOSIT_PAID') subPickupSoon++;
               if (b.status === 'COMPLETED') subReturned++;
+              if (b.status === 'CANCELLED' || b.status === 'REFUNDED' || b.status === 'PARTIALLY_REFUNDED') subCancelled++;
             }
           } else {
             const items = b.items || [];
@@ -655,9 +660,10 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
             rentals += slotCount;
             if (activeCategory === 'RENTAL') {
               subAll += slotCount;
-              if (b.status === 'PICKED_UP' || b.status === 'IN_PROGRESS') subRenting += slotCount;
+              if (b.status === 'PICKED_UP' || b.status === 'IN_PROGRESS' || b.status === 'OVERDUE') subRenting += slotCount;
               if (b.status === 'PICKUP_PENDING' || b.status === 'CONFIRMED' || b.status === 'DEPOSIT_PAID') subPickupSoon += slotCount;
               if (b.status === 'RETURNED' || b.status === 'COMPLETED' || b.status === 'RETURN_PENDING') subReturned += slotCount;
+              if (b.status === 'CANCELLED' || b.status === 'REFUNDED' || b.status === 'PARTIALLY_REFUNDED') subCancelled += slotCount;
             }
           }
         }
@@ -671,7 +677,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
         subRenting,
         subPickupSoon,
         subDueSoon: urgentItems.length,
-        subReturned
+        subReturned,
+        subCancelled
       };
     }
 
@@ -684,7 +691,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
       subRenting: 0,
       subPickupSoon: 0,
       subDueSoon: 0,
-      subReturned: 0
+      subReturned: 0,
+      subCancelled: 0
     };
   }, [bookings, activeCategory, urgentItems.length]);
 

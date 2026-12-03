@@ -271,8 +271,9 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  // Bookings list state
+  // Bookings & Payment history state (single source of truth for spending = paid - refunded)
   const [bookings, setBookings] = useState<any[]>([]);
+  const [paymentHistory, setPaymentHistory] = useState<PaymentRecord[]>([]);
   const [isLoadingBookings, setIsLoadingBookings] = useState(true);
 
   // Modals state
@@ -289,8 +290,15 @@ export const ProfilePage: React.FC = () => {
   const fetchBookings = async (silent = false) => {
     if (!silent) setIsLoadingBookings(true);
     try {
-      const data = await httpClient.get<any[]>('/api/bookings');
-      setBookings(Array.isArray(data) ? data : []);
+      const [bookingsRes, paymentsRes] = await Promise.all([
+        httpClient.get<any[]>('/api/bookings'),
+        httpClient.get<any>('/payments/history').catch(() => []),
+      ]);
+      setBookings(Array.isArray(bookingsRes) ? bookingsRes : []);
+      const paymentList = Array.isArray(paymentsRes)
+        ? paymentsRes
+        : paymentsRes?.data || [];
+      setPaymentHistory(Array.isArray(paymentList) ? paymentList : []);
     } catch (err) {
       console.error('Lỗi khi tải danh sách đơn hàng:', err);
     } finally {
@@ -455,25 +463,7 @@ export const ProfilePage: React.FC = () => {
       .catch(() => setBookingIncident(null));
   }, [activeDetailBooking?._id]);
 
-  // Payment history: the source of "money spent" (paid - refunded), shared with the payments tab.
-  const [paymentHistory, setPaymentHistory] = useState<PaymentRecord[]>([]);
-  useEffect(() => {
-    if (!user?.id) return;
-    let active = true;
-    httpClient
-      .get<PaymentRecord[]>('/payments/history')
-      .then((res: any) => {
-        if (active) setPaymentHistory(Array.isArray(res) ? res : res?.data || []);
-      })
-      .catch(() => {
-        if (active) setPaymentHistory([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user?.id, bookings]);
-
-  // 1. Compute Quick Stats
+  // 1. Compute Quick Stats (100% Dynamic from bookings, paymentHistory & user)
   const quickStats: QuickStatsData = useMemo(() => {
     let photoCount = 0;
 

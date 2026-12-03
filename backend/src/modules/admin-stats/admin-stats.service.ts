@@ -1527,19 +1527,133 @@ export class AdminStatsService {
     ]);
 
     const customerIds = customers.map((customer) => customer._id);
-    const bookingCounts =
+    const [bookingCounts, customerBookingsForSpent] =
       customerIds.length > 0
-        ? await this.bookingModel.aggregate<{
+        ? await Promise.all([
+            this.bookingModel.aggregate<{
+              _id: Types.ObjectId;
+              count: number;
+              cancelledCount: number;
+              completedCount: number;
+            }>([
+              { $match: { customerId: { $in: customerIds } } },
+              {
+                $group: {
+                  _id: '$customerId',
+                  count: { $sum: 1 },
+                  cancelledCount: {
+                    $sum: {
+                      $cond: [{ $eq: ['$status', 'CANCELLED'] }, 1, 0],
+                    },
+                  },
+                  completedCount: {
+                    $sum: {
+                      $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0],
+                    },
+                  },
+                },
+              },
+            ]),
+            this.bookingModel
+              .find({ customerId: { $in: customerIds } })
+              .select('_id customerId')
+              .lean(),
+          ])
+        : [[], []];
+    const bookingStatsByCustomer = new Map(
+      bookingCounts.map((entry) => [
+        entry._id.toString(),
+        {
+          total: entry.count,
+          cancelled: entry.cancelledCount,
+          completed: entry.completedCount,
+        },
+      ]),
+    );
+
+    const bookingToCustomer = new Map<string, string>();
+    const allCustomerBookingIds: Types.ObjectId[] = [];
+    for (const b of customerBookingsForSpent) {
+      bookingToCustomer.set(b._id.toString(), b.customerId.toString());
+      allCustomerBookingIds.push(b._id);
+    }
+
+    const paymentAggByBooking =
+      allCustomerBookingIds.length > 0
+        ? await this.paymentModel.aggregate<{
             _id: Types.ObjectId;
-            count: number;
+            paid: number;
+            refunded: number;
           }>([
-            { $match: { customerId: { $in: customerIds } } },
-            { $group: { _id: '$customerId', count: { $sum: 1 } } },
+            {
+              $match: {
+                bookingId: { $in: allCustomerBookingIds },
+                status: { $in: [PaymentStatus.Success, 'PAID'] },
+              },
+            },
+            {
+              $group: {
+                _id: '$bookingId',
+                paid: {
+                  $sum: {
+                    $cond: [
+                      { $ne: ['$purpose', PaymentPurpose.DepositRefund] },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                refunded: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
           ])
         : [];
-    const bookingCountByCustomer = new Map(
-      bookingCounts.map((entry) => [entry._id.toString(), entry.count]),
-    );
+
+    const spentByCustomer = new Map<string, number>();
+    for (const row of paymentAggByBooking) {
+      const cid = bookingToCustomer.get(row._id.toString());
+      if (!cid) continue;
+      const prev = spentByCustomer.get(cid) ?? 0;
+      spentByCustomer.set(cid, prev + (row.paid || 0) - (row.refunded || 0));
+    }
+
+    const customerDisputes =
+      customerIds.length > 0
+        ? await this.disputeModel
+            .find({
+              $or: [
+                { customerId: { $in: customerIds } },
+                ...(allCustomerBookingIds.length > 0
+                  ? [{ bookingId: { $in: allCustomerBookingIds } }]
+                  : []),
+              ],
+            })
+            .select('customerId bookingId')
+            .lean()
+        : [];
+
+    const disputeCountByCustomer = new Map<string, number>();
+    for (const d of customerDisputes) {
+      const disputeDoc = d as {
+        customerId?: Types.ObjectId;
+        bookingId?: Types.ObjectId;
+      };
+      const cid =
+        disputeDoc.customerId?.toString() ||
+        (disputeDoc.bookingId
+          ? bookingToCustomer.get(disputeDoc.bookingId.toString())
+          : undefined);
+      if (!cid) continue;
+      disputeCountByCustomer.set(cid, (disputeCountByCustomer.get(cid) ?? 0) + 1);
+    }
 
     const customerFallbackAvatars = [
       '/avatar_mai_anh.webp',
@@ -1574,8 +1688,13 @@ export class AdminStatsService {
         date: customer.createdAt
           ? new Date(customer.createdAt).toLocaleDateString('vi-VN')
           : '2026-01-01',
-        bookings: bookingCountByCustomer.get(customer._id.toString()) ?? 0,
-        spent: 0,
+        bookings: bookingStatsByCustomer.get(customer._id.toString())?.total ?? 0,
+        cancelledBookings:
+          bookingStatsByCustomer.get(customer._id.toString())?.cancelled ?? 0,
+        completedBookings:
+          bookingStatsByCustomer.get(customer._id.toString())?.completed ?? 0,
+        disputes: disputeCountByCustomer.get(customer._id.toString()) ?? 0,
+        spent: Math.max(0, spentByCustomer.get(customer._id.toString()) ?? 0),
       };
     });
 
@@ -1594,7 +1713,7 @@ export class AdminStatsService {
     }
     const custObjId = new Types.ObjectId(id);
 
-    const [user, bookings] = await Promise.all([
+    const [user, bookings, allBookingIds] = await Promise.all([
       this.userModel
         .findById(custObjId)
         .select(
@@ -1609,6 +1728,7 @@ export class AdminStatsService {
         .sort({ createdAt: -1 })
         .limit(20)
         .lean(),
+      this.bookingModel.find({ customerId: custObjId }).distinct('_id'),
     ]);
 
     if (!user) {
@@ -1617,7 +1737,8 @@ export class AdminStatsService {
 
     const bookingIds = bookings.map((b) => b._id);
 
-    const [refunds, disputes] = await Promise.all([
+    const [refunds, disputes, paymentTotals, completedBookings, cancelledBookings] =
+      await Promise.all([
       bookingIds.length > 0
         ? this.paymentModel
             .find({
@@ -1644,30 +1765,56 @@ export class AdminStatsService {
         .sort({ createdAt: -1 })
         .limit(20)
         .lean(),
+      allBookingIds.length > 0
+        ? this.paymentModel.aggregate<{
+            paid: number;
+            refunded: number;
+          }>([
+            {
+              $match: {
+                bookingId: { $in: allBookingIds },
+                status: { $in: [PaymentStatus.Success, 'PAID'] },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                paid: {
+                  $sum: {
+                    $cond: [
+                      { $ne: ['$purpose', PaymentPurpose.DepositRefund] },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+                refunded: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                      '$amount',
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ])
+        : [],
+      this.bookingModel.countDocuments({
+        customerId: custObjId,
+        status: BookingStatus.Completed,
+      }),
+      this.bookingModel.countDocuments({
+        customerId: custObjId,
+        status: BookingStatus.Cancelled,
+      }),
     ]);
 
-    const completedBookings = bookings.filter(
-      (b) => b.status === 'COMPLETED',
-    ).length;
-    const cancelledBookings = bookings.filter(
-      (b) => b.status === 'CANCELLED',
-    ).length;
-    const totalSpent = bookings
-      .filter((b) =>
-        [
-          'DEPOSIT_PAID',
-          'CONFIRMED',
-          'PICKUP_PENDING',
-          'PICKED_UP',
-          'RETURN_PENDING',
-          'RETURNED',
-          'IN_PROGRESS',
-          'AWAITING_REVIEW',
-          'COMBO_PHOTOS_APPROVED',
-          'COMPLETED',
-        ].includes(b.status),
-      )
-      .reduce((sum, b) => sum + (b.pricingSummary?.grandTotal || 0), 0);
+    const totalSpent = Math.max(
+      0,
+      (paymentTotals[0]?.paid || 0) - (paymentTotals[0]?.refunded || 0),
+    );
 
     return {
       user: {
@@ -1681,7 +1828,7 @@ export class AdminStatsService {
         updatedAt: (user as any).updatedAt,
       },
       stats: {
-        totalBookings: bookings.length,
+        totalBookings: allBookingIds.length,
         completedBookings,
         cancelledBookings,
         totalRefunds: refunds.length,
