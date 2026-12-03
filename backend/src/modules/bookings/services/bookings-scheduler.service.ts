@@ -629,6 +629,7 @@ export class BookingsSchedulerService {
     title: string,
     message: string,
     bookingId: any,
+    metadata: Record<string, unknown> = {},
   ): Promise<void> {
     if (!userId || !Types.ObjectId.isValid(userId)) return;
     const exists = await this.notificationModel.findOne({
@@ -641,7 +642,7 @@ export class BookingsSchedulerService {
         title,
         message,
         NotificationType.Booking,
-        { bookingId, reminderKey },
+        { bookingId, reminderKey, ...metadata },
       );
     }
   }
@@ -1400,6 +1401,10 @@ export class BookingsSchedulerService {
               'Cảnh báo: Shop chưa chuẩn bị áo dài đúng hẹn',
               `Đơn hàng ${booking.bookingCode} đã quá giờ nhận đồ nhưng Cửa hàng chưa xác nhận chuẩn bị / bàn giao. Bạn có thể bấm "Yêu cầu hoàn tiền 100%" trong trang chi tiết đơn hàng nếu không muốn chờ thêm.`,
               booking._id,
+              {
+                targetRole: 'customer',
+                slaEvent: 'UNPREPARED_HANDOVER_WARNING',
+              },
             );
           } catch (error) {
             this.logger.warn(
@@ -1419,6 +1424,10 @@ export class BookingsSchedulerService {
               'Khẩn: Đơn hàng quá giờ nhận nhưng chưa chuẩn bị áo dài',
               `Đơn hàng ${booking.bookingCode} đã quá giờ hẹn nhận đồ nhưng bạn chưa xác nhận chuẩn bị / gửi ảnh bàn giao. Khách hàng hiện có quyền tự yêu cầu hoàn tiền 100%.`,
               booking._id,
+              {
+                targetRole: 'provider',
+                slaEvent: 'UNPREPARED_HANDOVER_WARNING',
+              },
             );
           } catch (error) {
             this.logger.warn(

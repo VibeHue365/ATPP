@@ -183,4 +183,72 @@ describe('formatNotification', () => {
     expect(dominoNotif.category).toBe('BOOKING');
     expect(dominoNotif.actionRequired).toBe(true);
   });
+
+  it('maps unprepared handover SLA notifications to mobile roles and actions', () => {
+    const customerWarning = formatNotification(
+      makeNotification({
+        title: 'Cảnh báo: Shop chưa chuẩn bị áo dài đúng hẹn',
+        content: 'Bạn có thể yêu cầu hoàn tiền 100% trong chi tiết đơn.',
+        metadata: {
+          bookingId: 'bk-sla-customer',
+          reminderKey: 'unprepared_warn_customer_bk-sla-customer',
+          slaEvent: 'UNPREPARED_HANDOVER_WARNING',
+          targetRole: 'customer',
+        },
+      }),
+    );
+    expect(customerWarning.category).toBe('REFUND');
+    expect(customerWarning.targetRole).toBe('customer');
+    expect(customerWarning.actionRequired).toBe(true);
+    expect(customerWarning.bookingId).toBe('bk-sla-customer');
+
+    const providerWarning = formatNotification(
+      makeNotification({
+        title: 'Khẩn: Đơn hàng chưa chuẩn bị áo dài',
+        content: 'Vui lòng chuẩn bị và gửi ảnh bàn giao ngay.',
+        metadata: {
+          bookingId: 'bk-sla-provider',
+          reminderKey: 'unprepared_warn_provider_bk-sla-provider_shop-1',
+          slaEvent: 'UNPREPARED_HANDOVER_WARNING',
+          targetRole: 'provider',
+        },
+      }),
+    );
+    expect(providerWarning.category).toBe('HANDOVER');
+    expect(providerWarning.targetRole).toBe('provider');
+    expect(providerWarning.actionRequired).toBe(true);
+  });
+
+  it('maps refund-started and refund-completed notifications as informational refund updates', () => {
+    const started = formatNotification(
+      makeNotification({
+        title: 'Đã tạo yêu cầu hoàn tiền 100%',
+        content: 'Yêu cầu hoàn tiền đang được cổng thanh toán xử lý.',
+        metadata: {
+          bookingId: 'bk-refund-started',
+          refundStatus: 'REFUND_PENDING',
+          slaEvent: 'UNPREPARED_HANDOVER_REFUND_STARTED',
+          targetRole: 'customer',
+        },
+      }),
+    );
+    expect(started.category).toBe('REFUND');
+    expect(started.actionRequired).toBe(false);
+
+    const completed = formatNotification(
+      makeNotification({
+        type: 'PAYMENT',
+        title: 'Hoàn tiền hoàn tất',
+        content: 'Cổng thanh toán đã xác nhận hoàn trả tiền.',
+        metadata: {
+          bookingId: 'bk-refund-completed',
+          refundStatus: 'COMPLETED',
+          targetRole: 'customer',
+        },
+      }),
+    );
+    expect(completed.category).toBe('REFUND');
+    expect(completed.targetRole).toBe('customer');
+    expect(completed.actionRequired).toBe(false);
+  });
 });

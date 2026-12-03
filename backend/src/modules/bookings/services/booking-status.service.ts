@@ -799,7 +799,15 @@ export class BookingStatusService {
             ? `Đơn hàng ${booking.bookingCode} đã được hủy và khởi tạo yêu cầu hoàn tiền 100% (${refundAmount.toLocaleString('vi-VN')}đ) do Cửa hàng quá giờ hẹn nhưng chưa chuẩn bị / bàn giao áo dài. Hệ thống sẽ thông báo ngay khi cổng thanh toán xác nhận hoàn tất.`
             : `Đơn hàng ${booking.bookingCode} của bạn đã bị hủy.${isFreeCancel ? ` Đã khởi tạo yêu cầu hoàn lại 100% tiền (${refundAmount.toLocaleString('vi-VN')}đ).` : ` Đã khởi tạo yêu cầu hoàn lại ${refundAmount.toLocaleString('vi-VN')}đ sau khi trừ phí phạt.`} Lý do: ${cancelReason}`,
           NotificationType.Booking,
-          { bookingId: booking._id, refundAmount, refundStatus: initialRefundStatus },
+          {
+            bookingId: booking._id,
+            refundAmount,
+            refundStatus: initialRefundStatus,
+            targetRole: 'customer',
+            ...(isProviderUnpreparedFault
+              ? { slaEvent: 'UNPREPARED_HANDOVER_REFUND_STARTED' }
+              : {}),
+          },
         );
 
         if (booking.providerIds && booking.providerIds.length > 0) {
@@ -823,7 +831,13 @@ export class BookingStatusService {
                   ? `Đơn hàng ${booking.bookingCode} đã bị hủy và khởi tạo yêu cầu hoàn trả 100% tiền cho khách do quá giờ nhận đồ nhưng Cửa hàng chưa chuẩn bị / bàn giao áo dài. Hệ thống đã ghi nhận điểm vi phạm SLA.`
                   : `Đơn hàng ${booking.bookingCode} đã bị hủy (${isCustomer ? 'Bởi khách hàng' : isProvider ? 'Bởi nhà cung cấp' : 'Bởi hệ thống'}). Lý do: ${cancelReason}`,
                 NotificationType.Booking,
-                { bookingId: booking._id },
+                {
+                  bookingId: booking._id,
+                  targetRole: 'provider',
+                  ...(isProviderUnpreparedFault
+                    ? { slaEvent: 'UNPREPARED_HANDOVER_REFUND_STARTED' }
+                    : {}),
+                },
               );
             }
           }
