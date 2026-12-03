@@ -276,7 +276,9 @@
   white-space: nowrap;
 }
 
-.vh-btn-primary {
+/* Scoped to the contract modals: unscoped, these rules restyled every .vh-btn-primary /
+   .vh-btn-secondary button on the site (display:flex, smaller text) once this file loaded. */
+.vh-contract-modal-overlay .vh-btn-primary {
   background-color: #76141c;
   color: #ffffff;
   font-weight: 600;
@@ -292,16 +294,16 @@
   transition: all 0.15s ease;
 }
 
-.vh-btn-primary:hover:not(:disabled) {
+.vh-contract-modal-overlay .vh-btn-primary:hover:not(:disabled) {
   background-color: #5d0f15;
 }
 
-.vh-btn-primary:disabled {
+.vh-contract-modal-overlay .vh-btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-.vh-btn-secondary {
+.vh-contract-modal-overlay .vh-btn-secondary {
   background-color: #ffffff;
   color: #64748b;
   font-weight: 600;
@@ -314,12 +316,12 @@
   transition: all 0.15s ease;
 }
 
-.vh-btn-secondary:hover:not(:disabled) {
+.vh-contract-modal-overlay .vh-btn-secondary:hover:not(:disabled) {
   background-color: #f1f5f9;
   color: #1e293b;
 }
 
-.vh-btn-accept {
+.vh-contract-modal-overlay .vh-btn-accept {
   background-color: #166534;
   color: #ffffff;
   font-weight: 600;
@@ -335,11 +337,11 @@
   transition: all 0.15s ease;
 }
 
-.vh-btn-accept:hover:not(:disabled) {
+.vh-contract-modal-overlay .vh-btn-accept:hover:not(:disabled) {
   background-color: #14532d;
 }
 
-.vh-btn-decline {
+.vh-contract-modal-overlay .vh-btn-decline {
   background-color: transparent;
   color: #991b1b;
   font-weight: 600;
@@ -352,7 +354,7 @@
   transition: all 0.15s ease;
 }
 
-.vh-btn-decline:hover:not(:disabled) {
+.vh-contract-modal-overlay .vh-btn-decline:hover:not(:disabled) {
   background-color: #fee2e2;
 }
 
