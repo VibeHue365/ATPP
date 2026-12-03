@@ -981,7 +981,17 @@ export class PaymentsService {
       ? await this.paymentsRepository.model.findById(intent.originalPaymentId)
       : null;
 
-    const orderCode = originalPayment?.payos?.orderCode;
+    const anchorPayment = originalPayment?.payosAnchorPaymentId
+      ? await this.paymentsRepository.model.findById(
+          originalPayment.payosAnchorPaymentId,
+        )
+      : originalPayment?.checkoutSessionId
+        ? await this.paymentsRepository.model.findOne({
+            checkoutSessionId: originalPayment.checkoutSessionId,
+            isCheckoutAnchor: true,
+          })
+        : originalPayment;
+    const orderCode = anchorPayment?.payos?.orderCode;
     if (!orderCode) {
       this.logger.error(
         `Refund intent ${paymentCode} không có orderCode hợp lệ từ payment gốc. Yêu cầu Admin can thiệp.`,
@@ -1016,6 +1026,20 @@ export class PaymentsService {
         },
         { new: true },
       );
+
+      // The gateway has one real payment only. Keep the booking allocation
+      // ledger on the child, but record its successful PayOS refund on the
+      // anchor as well so financial reports cannot count it twice.
+      if (updated?.originalPaymentId && anchorPayment?._id) {
+        await this.paymentsRepository.model.updateOne(
+          { _id: updated.originalPaymentId },
+          { $inc: { refundedAmount: updated.amount } },
+        );
+        await this.paymentsRepository.model.updateOne(
+          { _id: anchorPayment._id },
+          { $inc: { refundedAmount: updated.amount } },
+        );
+      }
 
       if (updated?.bookingId) {
         const remainingRefundable = await this.getRefundableAmount(
@@ -2626,7 +2650,7 @@ export class PaymentsService {
 
     const anchorPayment = await this.paymentsRepository.createPayment({
       bookingId: primaryBooking._id,
-      relatedBookingIds: [],
+      relatedBookingIds: orderedBookings.slice(1).map((booking) => booking._id),
       checkoutSessionId: sessionDoc._id,
       isCheckoutAnchor: true,
       paymentCode,
@@ -2781,13 +2805,11 @@ export class PaymentsService {
           await this.paymentsRepository.findPaymentByCode(childPaymentCode);
 
         if (!childPayment) {
-          const childOrderCode = Math.floor(
-            100000 + Math.random() * 900000,
-          );
           childPayment = await this.paymentsRepository.createPayment({
             bookingId: alloc.bookingId,
             relatedBookingIds: [],
             checkoutSessionId: sessionDoc._id,
+            payosAnchorPaymentId: anchorPayment._id,
             paymentCode: childPaymentCode,
             amount: alloc.amount,
             purpose: alloc.purpose,
@@ -2799,10 +2821,10 @@ export class PaymentsService {
               isAllocV2 && alloc.contractIntentKey
                 ? alloc.contractIntentKey
                 : null,
-            payos: {
-              orderCode: childOrderCode,
-              description: `Phan bo thanh toan don ${relBooking.bookingCode} (${sessionDoc.sessionCode})`,
-            },
+            // The child is an allocation ledger, not a second PayOS request.
+            // Leaving payos empty prevents a fake orderCode from being used
+            // by cancellation/refund code.
+            payos: null,
           });
         }
 

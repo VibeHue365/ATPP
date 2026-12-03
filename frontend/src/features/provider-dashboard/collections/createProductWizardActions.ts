@@ -251,8 +251,13 @@ export function createProductWizardActions({
         formData.append('images', file);
       }
       const res = await productsApi.uploadImages<{ urls: string[] }>(formData);
-      setProdColorImages(prev => ({ ...prev, [color]: [...(prev[color] || []), ...res.urls] }));
-      toast.success(`Đã thêm ${res.urls.length} ảnh cho màu ${colorLabels[color] || color}`);
+      setProdColorImages(prev => ({
+        ...prev,
+        [color]: Array.from(new Set([...(prev[color] || []), ...res.urls])),
+      }));
+      toast.success(
+        `Đã thêm ${res.urls.length} ảnh cho màu ${colorLabels[color] || color}; mọi size cùng màu đã dùng chung ảnh này.`,
+      );
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || 'Tải ảnh lên thất bại');

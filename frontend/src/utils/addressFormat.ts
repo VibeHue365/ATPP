@@ -10,12 +10,21 @@ export function formatLocationAddress(input: unknown, fallback = ''): string {
 
   if (input && typeof input === 'object') {
     const obj = input as Record<string, unknown>;
-    const street = obj.addressLine ?? obj.address ?? obj.fullAddress;
-    const parts = [street, obj.ward, obj.district, obj.city].filter(
-      (part): part is string => typeof part === 'string' && part.trim().length > 0,
-    );
-    const joined = parts.map((part) => part.trim()).join(', ');
-    return joined || fallback;
+    const rawStreet = obj.addressLine ?? obj.address ?? obj.fullAddress;
+    const street = typeof rawStreet === 'string' ? rawStreet.trim() : '';
+    const parts: string[] = [];
+    if (street) parts.push(street);
+    const streetLower = street.toLowerCase();
+
+    for (const extra of [obj.ward, obj.district, obj.city]) {
+      if (typeof extra === 'string') {
+        const trimmed = extra.trim();
+        if (trimmed && !streetLower.includes(trimmed.toLowerCase())) {
+          parts.push(trimmed);
+        }
+      }
+    }
+    return parts.join(', ') || fallback;
   }
 
   return fallback;

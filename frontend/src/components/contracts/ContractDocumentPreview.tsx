@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import './ContractDocumentPreview.css';
 import { resolveDamageCompensationRules } from '../../services/contractService';
+import { countRentalDays } from '../../shared/pricing/campaignPricing';
 
 export interface ContractDocumentPreviewProps {
   renderedText: string | null | undefined;
@@ -38,6 +39,17 @@ function formatShortDate(val: unknown): string {
   } catch {
     return String(val);
   }
+}
+
+function formatRentalPeriod(item: any): string {
+  const from = item?.rentalFrom || item?.startDate || item?.shootDate;
+  const to = item?.rentalTo || item?.endDate || from;
+  if (!from && !to) return 'Theo lịch hẹn';
+  const dayCount =
+    !Number.isNaN(new Date(from).getTime()) && !Number.isNaN(new Date(to).getTime())
+      ? countRentalDays(from, to)
+      : null;
+  return `Từ ngày ${formatShortDate(from)} đến ngày ${formatShortDate(to)}${dayCount ? ` (${dayCount} ngày)` : ''}`;
 }
 
 function formatAddress(addr: unknown, fallback = ''): string {
@@ -141,18 +153,10 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
     const grandTotal =
       Number(summary.grandTotal) || Math.max(0, rentalTotal + depositTotal - discountAmount);
 
-    const firstRentalFrom = items[0]?.rentalFrom;
-    const firstRentalTo = items[0]?.rentalTo;
-    let rentalDays = 0;
-    if (firstRentalFrom && firstRentalTo) {
-      const fromD = new Date(firstRentalFrom).getTime();
-      const toD = new Date(firstRentalTo).getTime();
-      if (!isNaN(fromD) && !isNaN(toD) && toD >= fromD) {
-        rentalDays = Math.max(1, Math.ceil((toD - fromD) / (1000 * 60 * 60 * 24)));
-      }
-    }
-    const daysLabel = rentalDays > 0 ? ` (${rentalDays} ngày)` : '';
-    const periodStr = `Từ ngày ${formatShortDate(firstRentalFrom)} đến ngày ${formatShortDate(firstRentalTo)}${daysLabel}`;
+    const rentalSchedules = items.map((it: any) => ({
+      label: `${it.productName || 'Trang phục'}${it.size ? ` · Size ${it.size}` : ''}${it.color ? ` · ${it.color}` : ''}`,
+      period: formatRentalPeriod(it),
+    }));
     const pickupLoc = formatAddress(
       items[0]?.pickupReturnLocation || provider.address,
       'Tại cửa hàng Bên Cho Thuê',
@@ -262,6 +266,9 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
                       <td style={{ textAlign: 'center' }}>{idx + 1}</td>
                       <td>
                         <strong>{desc}</strong>
+                        <div style={{ fontSize: '11px', color: '#334155', marginTop: '3px' }}>
+                          Lịch thuê: {formatRentalPeriod(it)}
+                        </div>
                         {Number(it.replacementValue || it.declaredValue) > 0 && (
                           <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
                             Giá trị bồi hoàn: {formatVnd(Number(it.replacementValue || it.declaredValue))}
@@ -283,7 +290,12 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
             <div className="vh-doc-term-row">
               <Calendar size={14} className="vh-term-icon" />
               <span>
-                <strong>Thời gian thuê:</strong> {periodStr}
+                <strong>Thời gian thuê theo từng trang phục:</strong>
+                {rentalSchedules.map((schedule: { label: string; period: string }, index: number) => (
+                  <span key={`${schedule.label}-${index}`} style={{ display: 'block', marginTop: index === 0 ? '3px' : '2px', paddingLeft: '4px' }}>
+                    {index + 1}. {schedule.label}: {schedule.period}
+                  </span>
+                ))}
               </span>
             </div>
             <div className="vh-doc-term-row">
@@ -299,29 +311,31 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
         <div className="vh-doc-section">
           <div className="vh-doc-section-title">III. GIÁ TRỊ HỢP ĐỒNG & THANH TOÁN</div>
           <div className="vh-doc-fin-box">
-            <div className="vh-fin-row">
-              <span>Tiền thuê trang phục:</span>
-              <span>{formatVnd(rentalTotal)}</span>
-            </div>
-            <div className="vh-fin-row">
-              <span>Tiền đặt cọc giữ đồ:</span>
-              <span>{formatVnd(depositTotal)}</span>
-            </div>
-            {discountAmount > 0 && (
-              <div className="vh-fin-row discount">
-                <span>Giảm giá Voucher:</span>
-                <span>-{formatVnd(discountAmount)}</span>
-              </div>
-            )}
-            <div className="vh-fin-divider" />
-            <div className="vh-fin-row total">
-              <span>TỔNG THANH TOÁN (CẦN THANH TOÁN):</span>
-              <span className="vh-fin-total-val">{formatVnd(grandTotal)}</span>
-            </div>
             <div className="vh-fin-note">
-              * Quy định về tiền cọc: Tiền đặt cọc là khoản bảo đảm thực hiện hợp đồng được ghi nhận
+              <strong>* Quy định về tiền cọc:</strong> Tiền đặt cọc là khoản bảo đảm thực hiện hợp đồng được ghi nhận
               theo đơn đặt hàng và sẽ được hoàn trả cho Bên B sau khi Bên A tiếp nhận và xác nhận trang
               phục nguyên vẹn, đúng hạn theo quy định của hợp đồng.
+            </div>
+            <div className="vh-fin-summary">
+              <div className="vh-fin-row">
+                <span>Tiền thuê trang phục:</span>
+                <span className="vh-fin-val">{formatVnd(rentalTotal)}</span>
+              </div>
+              <div className="vh-fin-row">
+                <span>Tiền đặt cọc giữ đồ:</span>
+                <span className="vh-fin-val">{formatVnd(depositTotal)}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="vh-fin-row discount">
+                  <span>Giảm giá Voucher:</span>
+                  <span className="vh-fin-val">-{formatVnd(discountAmount)}</span>
+                </div>
+              )}
+              <div className="vh-fin-divider" />
+              <div className="vh-fin-row total">
+                <span>TỔNG THANH TOÁN:</span>
+                <span className="vh-fin-total-val">{formatVnd(grandTotal)}</span>
+              </div>
             </div>
           </div>
         </div>

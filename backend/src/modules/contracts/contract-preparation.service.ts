@@ -34,6 +34,7 @@ import {
 import { ProviderContractConfigService } from './provider-contract-config.service';
 import { ContractTierEvaluator } from './contract-tier-evaluator';
 import { resolveDamageCompensationRules } from './schemas/provider-contract-policy.schema';
+import { countRentalDays } from '../products/utils/campaign-pricing.util';
 
 @Injectable()
 export class ContractPreparationService {
@@ -98,9 +99,7 @@ export class ContractPreparationService {
     const tierItems = providerRentalItems.map((it) => {
       let rentalDays = 1;
       if (it.rentalFrom && it.rentalTo) {
-        const diffMs =
-          new Date(it.rentalTo).getTime() - new Date(it.rentalFrom).getTime();
-        rentalDays = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)));
+        rentalDays = countRentalDays(it.rentalFrom, it.rentalTo);
       }
       const snapItem = snapshot.providerItems.find(
         (p) =>

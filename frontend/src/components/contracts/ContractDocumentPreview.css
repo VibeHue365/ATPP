@@ -211,24 +211,47 @@
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  padding: 0.85rem 1.1rem;
-  max-width: 420px;
-  margin-left: auto;
+  padding: 0.95rem 1.15rem;
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1.25rem;
+  align-items: center;
   font-size: 0.85rem;
 }
 
 @media (max-width: 640px) {
   .vh-doc-fin-box {
-    max-width: 100%;
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
   }
+
+  .vh-fin-summary {
+    order: -1;
+  }
+}
+
+.vh-fin-summary {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.75rem 0.95rem;
 }
 
 .vh-fin-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
   margin-bottom: 0.4rem;
   color: #334155;
+}
+
+.vh-fin-val,
+.vh-fin-total-val {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .vh-fin-row.discount {
@@ -244,6 +267,7 @@
   font-size: 0.95rem;
   font-weight: 800;
   color: #1e3a6c;
+  margin-bottom: 0;
 }
 
 .vh-fin-total-val {
@@ -252,11 +276,12 @@
 }
 
 .vh-fin-note {
-  font-size: 0.73rem;
+  font-size: 0.76rem;
   font-style: italic;
-  color: #64748b;
-  margin-top: 0.5rem;
-  line-height: 1.4;
+  color: #475569;
+  line-height: 1.5;
+  border-left: 3px solid #cbd5e1;
+  padding-left: 0.75rem;
 }
 
 /* Section IV: Articles */

@@ -540,7 +540,7 @@ export const ProviderPolicyForm: React.FC = () => {
             Quản lý Chính sách Hợp đồng Thuê Áo dài
           </h3>
           <p className="text-xs text-stone-500 mt-0.5">
-            Thiết lập 4 nhóm quy chuẩn: Bảo quản áo dài, Trả trễ, Hư hỏng/Mất áo dài, Hủy thuê & Hoàn cọc.
+            Thiết lập 3 nhóm quy chuẩn của Shop: Bảo quản áo dài, Trả trễ, Hư hỏng/Mất áo dài. Tiền cọc và hoàn cọc do Sàn quản lý thống nhất.
           </p>
         </div>
 
@@ -620,7 +620,7 @@ export const ProviderPolicyForm: React.FC = () => {
         </div>
       )}
 
-      {/* FORM BODY: 4 CORE GROUPS */}
+      {/* FORM BODY: 3 PROVIDER-CONTROLLED GROUPS */}
       <div className="space-y-6 text-xs text-stone-800">
         {/* GROUP 1: BẢO QUẢN ÁO DÀI */}
         <section className="bg-stone-50/70 p-4 rounded-xl border border-stone-200 space-y-3">
@@ -1074,72 +1074,8 @@ export const ProviderPolicyForm: React.FC = () => {
           </div>
         </section>
 
-        {/* GROUP 4: HỦY ĐƠN & HOÀN CỌC */}
-        <section className="bg-stone-50/70 p-4 rounded-xl border border-stone-200 space-y-3">
-          <h4 className="font-bold text-sm text-stone-900 flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-900 text-xs flex items-center justify-center font-bold">
-              4
-            </span>
-            Chính sách Hủy thuê & Hoàn tiền cọc (Cancellation & Deposit Refund)
-          </h4>
-
-          <div className="bg-white p-3 rounded-lg border border-stone-200 space-y-2">
-            <span className="font-semibold text-stone-700 block">
-              Biểu phí hoàn tiền thuê khi hủy đơn trước thời hạn:
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {formData.cancellationPolicy.refundRules.map((rule, idx) => (
-                <div key={idx} className="p-2.5 bg-stone-50 rounded-lg border border-stone-200">
-                  <span className="text-stone-500 block mb-1">
-                    {rule.daysBeforeRental > 0
-                      ? `Hủy trước ≥ ${rule.daysBeforeRental} ngày:`
-                      : 'Hủy trong vòng 24 giờ:'}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={rule.refundPercentage}
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value, 10) || 0;
-                        setFormData((prev) => {
-                          const updated = [...prev.cancellationPolicy.refundRules];
-                          updated[idx] = { ...updated[idx], refundPercentage: val };
-                          return {
-                            ...prev,
-                            cancellationPolicy: { ...prev.cancellationPolicy, refundRules: updated },
-                          };
-                        });
-                      }}
-                      className="w-20 px-2 py-1 border border-stone-300 rounded font-mono text-center"
-                    />
-                    <span className="font-semibold text-stone-700">% tiền thuê</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-2">
-              <label className="font-semibold text-stone-700 block mb-1">
-                Ghi chú hoàn cọc (Luôn bảo vệ tiền cọc của khách):
-              </label>
-              <input
-                type="text"
-                value={formData.cancellationPolicy.cancellationNotes || ''}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    cancellationPolicy: {
-                      ...prev.cancellationPolicy,
-                      cancellationNotes: e.target.value,
-                    },
-                  }))
-                }
-                className="w-full px-3 py-2 border border-stone-300 rounded-lg text-xs"
-              />
-            </div>
-          </div>
+        <section className="bg-blue-50 p-4 rounded-xl border border-blue-200 text-xs text-blue-900">
+          <strong>Tiền cọc và hoàn cọc do Sàn TàGo quản lý.</strong> Shop không thể tự đặt tỷ lệ hoàn, khấu trừ hoặc ghi chú liên quan tiền cọc trong hợp đồng.
         </section>
 
         {/* SUPPORT CONTACT & CUSTOM TERMS */}

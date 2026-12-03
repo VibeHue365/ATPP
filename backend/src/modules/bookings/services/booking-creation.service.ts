@@ -31,6 +31,8 @@ import { DiscountCampaignService } from '../../products/services/discount-campai
 import {
   calculateDailyRentalTotal,
   calculateHourlyRentalTotal,
+  countRentalDays,
+  toVnDayKey,
 } from '../../products/utils/campaign-pricing.util';
 import {
   Provider,
@@ -250,14 +252,18 @@ export class BookingCreationService {
     const customLoc = provider?.rentalSettings?.pickupLocation;
     const loc = !useBusiness && customLoc ? customLoc : provider?.address;
     if (!loc) return undefined;
+    // Preserve atomic address parts.  Concatenating ward/district/city here
+    // and storing them again as fields caused duplicated contract addresses.
     const address =
-      [loc.addressLine || loc.address, loc.ward, loc.district, loc.city]
-        .filter((part) => typeof part === 'string' && part.trim().length > 0)
-        .map((part) => part.trim())
-        .join(', ') || 'Tại cửa hàng đối tác';
+      (loc.addressLine || loc.address || loc.fullAddress || '').trim() ||
+      'Tại cửa hàng đối tác';
     const hasValidGeo =
       Array.isArray(loc?.geo?.coordinates) && loc.geo.coordinates.length === 2;
     return {
+      // There is currently one business and one optional custom pickup point
+      // per provider.  The key is server-derived and is forward-compatible
+      // with a future ProviderRentalLocation collection.
+      locationKey: `${useBusiness ? 'BUSINESS_ADDRESS' : 'CUSTOM_PICKUP_LOCATION'}:${provider?._id?.toString?.() || provider?.id || 'UNKNOWN'}`,
       address,
       ...(loc.ward ? { ward: loc.ward } : {}),
       ...(loc.district ? { district: loc.district } : {}),
@@ -466,7 +472,6 @@ export class BookingCreationService {
     }
 
     const todayStr = new Date().toISOString().split('T')[0];
-    const rentalDateRanges = new Set<string>();
     for (const item of dto.items) {
       if (item.quantity !== undefined) {
         if (
@@ -528,21 +533,6 @@ export class BookingCreationService {
           );
         }
       }
-      if (item.rentalFrom || item.rentalTo) {
-        const fromStr = item.rentalFrom
-          ? new Date(item.rentalFrom).toISOString().split('T')[0]
-          : '';
-        const toStr = item.rentalTo
-          ? new Date(item.rentalTo).toISOString().split('T')[0]
-          : '';
-        rentalDateRanges.add(`${fromStr}_${toStr}`);
-      }
-    }
-
-    if (rentalDateRanges.size > 1) {
-      throw new BadRequestException(
-        'Tất cả trang phục trong cùng một đơn thuê phải có cùng thời gian nhận và trả đồ. Vui lòng tạo đơn riêng cho từng đợt thuê để đảm bảo lịch trình và hợp đồng chính xác.',
-      );
     }
 
     const customerId = new Types.ObjectId(userIdStr);
@@ -644,8 +634,7 @@ export class BookingCreationService {
               ) {
                 rentalStart = start;
                 rentalEnd = end;
-                const diffTime = Math.abs(end.getTime() - start.getTime());
-                durationDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                durationDays = countRentalDays(rentalStart, rentalEnd);
               }
             }
             unitPrice = campaign
@@ -1143,23 +1132,33 @@ export class BookingCreationService {
         );
       }
 
-      if (
-        dto.bookingType === BookingType.AoDaiRental &&
-        itemDetails.length > 1
-      ) {
-        const dateRanges = new Set(
-          itemDetails.map(
-            (it) =>
-              `${it.rentalFrom ? new Date(it.rentalFrom).toISOString().split('T')[0] : ''}_${
-                it.rentalTo
-                  ? new Date(it.rentalTo).toISOString().split('T')[0]
-                  : ''
-              }`,
-          ),
+      // Each operational Booking corresponds to one shop, pickup location,
+      // rental period and rental type so provider fulfillment stays isolated
+      // per schedule; CheckoutContractsReviewModal groups display/signing by shop.
+      if (dto.bookingType === BookingType.AoDaiRental) {
+        const rentalDetails = itemDetails.filter(
+          (detail) => detail.itemType === BookingItemType.Product,
+        ) as any[];
+        const groupKeys = new Set(
+          rentalDetails.map((detail) => {
+            const locKey = detail.pickupReturnLocationSnapshot?.locationKey || '';
+            const rType = detail.rentalType || 'DAILY';
+            const from = detail.rentalFrom
+              ? rType === 'HOURLY'
+                ? new Date(detail.rentalFrom).toISOString()
+                : toVnDayKey(new Date(detail.rentalFrom))
+              : '';
+            const to = detail.rentalTo
+              ? rType === 'HOURLY'
+                ? new Date(detail.rentalTo).toISOString()
+                : toVnDayKey(new Date(detail.rentalTo))
+              : '';
+            return `${detail.providerId?.toString() || ''}|${locKey}|${from}|${to}|${rType}`;
+          }),
         );
-        if (dateRanges.size > 1) {
+        if (groupKeys.size > 1) {
           throw new BadRequestException(
-            'Mỗi đơn thuê áo dài chỉ áp dụng cho một khoảng thời gian nhận/trả duy nhất. Vui lòng tách đơn theo từng đợt thuê.',
+            'BOOKING_GROUP_MISMATCH: Mỗi đơn thuê chỉ chứa các trang phục cùng cửa hàng, điểm nhận/trả, lịch thuê và loại thuê.',
           );
         }
       }
