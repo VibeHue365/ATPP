@@ -242,8 +242,9 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  // Bookings list state
+  // Bookings & Payments list state
   const [bookings, setBookings] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
   const [isLoadingBookings, setIsLoadingBookings] = useState(true);
 
   // Modals state
@@ -260,8 +261,15 @@ export const ProfilePage: React.FC = () => {
   const fetchBookings = async (silent = false) => {
     if (!silent) setIsLoadingBookings(true);
     try {
-      const data = await httpClient.get<any[]>('/api/bookings');
-      setBookings(Array.isArray(data) ? data : []);
+      const [bookingsRes, paymentsRes] = await Promise.all([
+        httpClient.get<any[]>('/api/bookings'),
+        httpClient.get<any>('/payments/history').catch(() => []),
+      ]);
+      setBookings(Array.isArray(bookingsRes) ? bookingsRes : []);
+      const paymentList = Array.isArray(paymentsRes)
+        ? paymentsRes
+        : paymentsRes?.data || [];
+      setPayments(Array.isArray(paymentList) ? paymentList : []);
     } catch (err) {
       console.error('Lỗi khi tải danh sách đơn hàng:', err);
     } finally {
@@ -427,10 +435,9 @@ export const ProfilePage: React.FC = () => {
   }, [activeDetailBooking?._id]);
 
   // 1. Compute Quick Stats
-  // 1. Compute Quick Stats (100% Dynamic from bookings & user)
+  // 1. Compute Quick Stats (100% Dynamic from bookings, payments & user)
   const quickStats: QuickStatsData = useMemo(() => {
     let photoCount = 0;
-    let totalSpent = 0;
 
     bookings.forEach((b) => {
       if (b.items) {
@@ -438,10 +445,15 @@ export const ProfilePage: React.FC = () => {
           if (item.itemType === 'PHOTOGRAPHY_PACKAGE') photoCount++;
         });
       }
-      if (['COMPLETED', 'CONFIRMED', 'DEPOSIT_PAID', 'PICKED_UP', 'RETURNED'].includes(b.status)) {
-        totalSpent += b.pricingSummary?.grandTotal || b.totalAmount || 0;
-      }
     });
+
+    const totalPaid = payments
+      .filter((p) => p.purpose !== 'DEPOSIT_REFUND' && (p.status === 'SUCCESS' || p.status === 'PAID'))
+      .reduce((sum, p) => sum + (p.amount || 0), 0);
+    const totalRefunded = payments
+      .filter((p) => p.purpose === 'DEPOSIT_REFUND' && (p.status === 'SUCCESS' || p.status === 'PAID'))
+      .reduce((sum, p) => sum + (p.amount || 0), 0);
+    const totalSpent = Math.max(0, totalPaid - totalRefunded);
 
     const favCount = (user as any)?.favorites?.length || 0;
 
@@ -461,7 +473,7 @@ export const ProfilePage: React.FC = () => {
       membershipTier: tier,
       membershipExpiry: `31/12/${currentYear}`
     };
-  }, [bookings, user]);
+  }, [bookings, payments, user]);
 
   // 2. Compute Upcoming Schedule Items for Column 1 (100% Dynamic, Grouped by Date Range)
   const upcomingSchedule: UpcomingScheduleItem[] = useMemo(() => {

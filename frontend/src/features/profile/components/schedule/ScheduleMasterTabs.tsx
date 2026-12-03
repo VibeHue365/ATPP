@@ -2,7 +2,7 @@ import React from 'react';
 import { Shirt, Camera, Package } from 'lucide-react';
 
 export type MasterCategoryType = 'RENTAL' | 'PHOTOSHOOT' | 'COMBO';
-export type SubStatusFilterType = 'ALL' | 'RENTING' | 'PICKUP_SOON' | 'DUE_SOON' | 'RETURNED';
+export type SubStatusFilterType = 'ALL' | 'RENTING' | 'PICKUP_SOON' | 'DUE_SOON' | 'RETURNED' | 'CANCELLED';
 
 interface ScheduleMasterTabsProps {
   activeCategory: MasterCategoryType;
@@ -18,6 +18,7 @@ interface ScheduleMasterTabsProps {
     subPickupSoon: number;
     subDueSoon: number;
     subReturned: number;
+    subCancelled: number;
   };
 }
 
@@ -66,7 +67,8 @@ export const ScheduleMasterTabs: React.FC<ScheduleMasterTabsProps> = ({
     { key: 'RENTING' as SubStatusFilterType, label: labels.renting, count: counts.subRenting },
     { key: 'PICKUP_SOON' as SubStatusFilterType, label: labels.pickupSoon, count: counts.subPickupSoon },
     { key: 'DUE_SOON' as SubStatusFilterType, label: labels.dueSoon, count: counts.subDueSoon },
-    { key: 'RETURNED' as SubStatusFilterType, label: labels.returned, count: counts.subReturned }
+    { key: 'RETURNED' as SubStatusFilterType, label: labels.returned, count: counts.subReturned },
+    { key: 'CANCELLED' as SubStatusFilterType, label: 'Đã hủy', count: counts.subCancelled }
   ];
 
   return (
