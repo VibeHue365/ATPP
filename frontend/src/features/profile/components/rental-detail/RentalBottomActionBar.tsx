@@ -19,6 +19,9 @@ interface RentalBottomActionBarProps {
   onContinuePayment?: () => void;
   canCustomerConfirmCompletion?: boolean;
   hasSubmittedReturn?: boolean;
+  canRefundUnprepared?: boolean;
+  isRefundingUnprepared?: boolean;
+  onRefundUnprepared?: () => void;
 }
 
 export const RentalBottomActionBar: React.FC<RentalBottomActionBarProps> = ({
@@ -35,6 +38,9 @@ export const RentalBottomActionBar: React.FC<RentalBottomActionBarProps> = ({
   onContinuePayment,
   canCustomerConfirmCompletion = false,
   hasSubmittedReturn = false,
+  canRefundUnprepared = false,
+  isRefundingUnprepared = false,
+  onRefundUnprepared,
 }) => {
   const currentStatus = status || 'CONFIRMED';
   const isPendingCustomerIncident =
@@ -94,6 +100,39 @@ export const RentalBottomActionBar: React.FC<RentalBottomActionBarProps> = ({
         >
           <XCircle size={15} />
           <span>Hủy đơn thuê</span>
+        </button>
+      )}
+
+      {/* 1b. Tự yêu cầu hoàn 100% khi Shop quá giờ hẹn vẫn chưa chuẩn bị / gửi bàn giao */}
+      {canRefundUnprepared && onRefundUnprepared && (
+        <button
+          type="button"
+          onClick={onRefundUnprepared}
+          disabled={isRefundingUnprepared}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '10px 18px',
+            borderRadius: '10px',
+            backgroundColor: '#DC2626',
+            border: 'none',
+            color: '#FFFFFF',
+            fontSize: '13px',
+            fontWeight: 750,
+            cursor: isRefundingUnprepared ? 'not-allowed' : 'pointer',
+            boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)',
+            transition: 'all 0.15s'
+          }}
+          onMouseOver={(e) => {
+            if (!isRefundingUnprepared) e.currentTarget.style.backgroundColor = '#B91C1C';
+          }}
+          onMouseOut={(e) => {
+            if (!isRefundingUnprepared) e.currentTarget.style.backgroundColor = '#DC2626';
+          }}
+        >
+          <AlertTriangle size={15} />
+          <span>{isRefundingUnprepared ? 'Đang hoàn tiền...' : 'Shop chưa giao — Hoàn tiền 100%'}</span>
         </button>
       )}
 

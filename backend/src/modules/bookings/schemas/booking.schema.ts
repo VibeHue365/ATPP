@@ -73,11 +73,20 @@ export interface BookingPaymentSummary {
   paymentStatus: PaymentStatus;
 }
 
+export type BookingCancellationRefundStatus =
+  | 'NONE'
+  | 'REFUND_PENDING'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'MANUAL_REVIEW';
+
 export interface BookingCancellation {
   cancelledBy?: Types.ObjectId | null;
   reason?: string | null;
   cancelledAt?: Date | null;
   refundAmount?: number | null;
+  refundStatus?: BookingCancellationRefundStatus | null;
+  refundCompletedAt?: Date | null;
 }
 
 export interface BookingStatusTimelineEntry {
@@ -203,6 +212,12 @@ export class Booking {
       reason: { type: String, default: null },
       cancelledAt: { type: Date, default: null },
       refundAmount: { type: Number, default: 0 },
+      refundStatus: {
+        type: String,
+        enum: ['NONE', 'REFUND_PENDING', 'PROCESSING', 'COMPLETED', 'MANUAL_REVIEW'],
+        default: null,
+      },
+      refundCompletedAt: { type: Date, default: null },
     },
     default: {},
   })

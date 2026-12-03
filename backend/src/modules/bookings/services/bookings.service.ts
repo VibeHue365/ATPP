@@ -5127,6 +5127,35 @@ export class BookingsService implements OnApplicationBootstrap {
     );
   }
 
+  async customerRefundUnpreparedRental(
+    bookingId: string,
+    customerId: string,
+    reason?: string,
+  ): Promise<any> {
+    if (!this.bookingStatusService) {
+      throw new InternalServerErrorException(
+        'BookingStatusService is unavailable',
+      );
+    }
+    const result = await this.bookingStatusService.customerRefundUnpreparedRental(
+      bookingId,
+      customerId,
+      reason,
+    );
+    try {
+      const bItems = await this.bookingItemModel
+        .find({ bookingId: new Types.ObjectId(bookingId) })
+        .select('productId')
+        .lean();
+      bItems.forEach((it) => {
+        if (it.productId) {
+          this.invalidateProductBusyCache(it.productId.toString());
+        }
+      });
+    } catch (_) {}
+    return result;
+  }
+
   /** Hủy đơn → trigger hoàn tiền cọc (PaymentsService.refundDeposit) */
   async cancelBooking(
     bookingId: string,

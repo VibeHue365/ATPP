@@ -38,6 +38,7 @@ import { PhotographyHoldService } from './photography-hold.service';
 import { BookingStatusService } from './booking-status.service';
 import { RentalOverdueDominoService } from './rental-overdue-domino.service';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
+import { evaluateUnpreparedRentalSla } from '../utils/rental-handover-sla.util';
 
 const RENTAL_PICKUP_GRACE_MS = 60 * 60 * 1000;
 const RENTAL_PICKUP_AUTOMATION_WINDOW_MS = 48 * 60 * 60 * 1000;
@@ -603,6 +604,45 @@ export class BookingsSchedulerService {
       }
     } catch (err) {
       this.logger.error('Error in processBookingItemReminders:', err);
+    }
+  }
+
+  private async resolveProviderUserId(
+    providerId: any,
+  ): Promise<string | null> {
+    if (!providerId) return null;
+    try {
+      const query: any = this.providerModel.findById(providerId);
+      const provider =
+        typeof query?.select === 'function'
+          ? await query.select('userId').lean()
+          : await query;
+      return provider?.userId ? provider.userId.toString() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async notifyOnce(
+    userId: string,
+    reminderKey: string,
+    title: string,
+    message: string,
+    bookingId: any,
+  ): Promise<void> {
+    if (!userId || !Types.ObjectId.isValid(userId)) return;
+    const exists = await this.notificationModel.findOne({
+      userId: new Types.ObjectId(userId),
+      'metadata.reminderKey': reminderKey,
+    });
+    if (!exists) {
+      await this.notificationsService.createNotification(
+        userId,
+        title,
+        message,
+        NotificationType.Booking,
+        { bookingId, reminderKey },
+      );
     }
   }
 
@@ -1255,6 +1295,143 @@ export class BookingsSchedulerService {
       this.logger.error(
         'autoDisputeUnstartedPastBookings cron job failed:',
         err,
+      );
+    }
+  }
+
+  /**
+   * Handles the two shop-side failure cases: the shop has not prepared the
+   * rental, or marked it ready without uploading handover evidence.
+   * Existing rentals more than 48 hours past pickup remain untouched.
+   */
+  @Cron('0 */15 * * * *')
+  async processUnpreparedOverdueRentals() {
+    this.logger.log(
+      'Running SLA sweeper for unprepared / unhanded-over Ao Dai rental bookings...',
+    );
+    const now = new Date();
+
+    try {
+      const candidates = await this.bookingModel
+        .find({
+          status: {
+            $in: [
+              BookingStatus.Confirmed,
+              BookingStatus.DepositPaid,
+              BookingStatus.PickupPending,
+            ],
+          },
+        })
+        .select(
+          '_id bookingCode customerId providerIds status createdAt handoverPhotos hasPendingWeatherAction disputeDeferredUntil',
+        )
+        .lean();
+
+      if (!candidates || candidates.length === 0) return;
+
+      const bookingIds = candidates.map((booking) => booking._id);
+      const items = await this.bookingItemModel
+        .find({
+          bookingId: { $in: bookingIds },
+          itemType: BookingItemType.Product,
+        })
+        .lean();
+
+      const itemsByBooking = new Map<string, any[]>();
+      for (const item of items || []) {
+        const key = item.bookingId?.toString();
+        if (!key) continue;
+        const bookingItems = itemsByBooking.get(key) || [];
+        bookingItems.push(item);
+        itemsByBooking.set(key, bookingItems);
+      }
+
+      for (const booking of candidates) {
+        if (
+          booking.hasPendingWeatherAction ||
+          (booking.disputeDeferredUntil &&
+            now < new Date(booking.disputeDeferredUntil))
+        ) {
+          continue;
+        }
+
+        const bookingItems = itemsByBooking.get(booking._id.toString()) || [];
+        if (bookingItems.length === 0) continue;
+
+        const sla = evaluateUnpreparedRentalSla(booking, bookingItems, now);
+        if (!sla.hasRentalItems || !sla.allItemsUnprepared) continue;
+
+        // Preserve the current branch's migration guard for test/legacy data.
+        if (
+          !sla.earliestPickupTime ||
+          now.getTime() - sla.earliestPickupTime.getTime() >
+            RENTAL_PICKUP_AUTOMATION_WINDOW_MS
+        ) {
+          continue;
+        }
+
+        if (sla.isHardOverdueForAutoRefund) {
+          try {
+            await this.bookingStatusService.autoRefundUnpreparedOverdueRental(
+              booking._id.toString(),
+            );
+            this.logger.log(
+              `Auto-refunded unprepared overdue rental booking ${booking.bookingCode}.`,
+            );
+          } catch (refundError) {
+            this.logger.error(
+              `Failed auto-refund for unprepared overdue booking ${booking.bookingCode}:`,
+              refundError,
+            );
+          }
+          continue;
+        }
+
+        if (!sla.isProviderWarningDue) continue;
+
+        const customerId = (
+          (booking.customerId as any)?._id || booking.customerId
+        )?.toString();
+        if (customerId) {
+          try {
+            await this.notifyOnce(
+              customerId,
+              `unprepared_warn_customer_${booking._id}`,
+              'Cảnh báo: Shop chưa chuẩn bị áo dài đúng hẹn',
+              `Đơn hàng ${booking.bookingCode} đã quá giờ nhận đồ nhưng Cửa hàng chưa xác nhận chuẩn bị / bàn giao. Bạn có thể bấm "Yêu cầu hoàn tiền 100%" trong trang chi tiết đơn hàng nếu không muốn chờ thêm.`,
+              booking._id,
+            );
+          } catch (error) {
+            this.logger.warn(
+              `Failed unprepared warning notification to customer for ${booking.bookingCode}:`,
+              error,
+            );
+          }
+        }
+
+        for (const providerId of sla.awaitingProviderIds) {
+          const shopUserId = await this.resolveProviderUserId(providerId);
+          if (!shopUserId) continue;
+          try {
+            await this.notifyOnce(
+              shopUserId,
+              `unprepared_warn_provider_${booking._id}_${providerId}`,
+              'Khẩn: Đơn hàng quá giờ nhận nhưng chưa chuẩn bị áo dài',
+              `Đơn hàng ${booking.bookingCode} đã quá giờ hẹn nhận đồ nhưng bạn chưa xác nhận chuẩn bị / gửi ảnh bàn giao. Khách hàng hiện có quyền tự yêu cầu hoàn tiền 100%.`,
+              booking._id,
+            );
+          } catch (error) {
+            this.logger.warn(
+              `Failed unprepared warning notification to provider for ${booking.bookingCode}:`,
+              error,
+            );
+          }
+        }
+      }
+    } catch (error) {
+      this.logger.error(
+        'processUnpreparedOverdueRentals cron job failed:',
+        error,
       );
     }
   }

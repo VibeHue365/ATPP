@@ -13,6 +13,10 @@ import Swal from 'sweetalert2';
 import { httpClient } from '../../../../services/httpClient';
 import { useSocket } from '../../../../context/SocketContext';
 import { getBookingStatusLabel } from '../../../../utils/bookingStatus';
+import {
+  evaluateFrontendUnpreparedRentalSla,
+  triggerUnpreparedRentalSelfRefundModal,
+} from '../../../../utils/rentalHandoverSla';
 
 interface ProfileRentalDetailPageProps {
   booking?: any;
@@ -35,6 +39,7 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
   const [respondingIncident, setRespondingIncident] = React.useState<boolean>(false);
   const [pickupModalMode, setPickupModalMode] = React.useState<PickupModalMode | null>(null);
   const [isSubmittingPickup, setIsSubmittingPickup] = React.useState<boolean>(false);
+  const [isRefundingUnprepared, setIsRefundingUnprepared] = React.useState<boolean>(false);
   const [isReturnModalOpen, setIsReturnModalOpen] = React.useState<boolean>(false);
   const [dominoAlternatives, setDominoAlternatives] = React.useState<any[]>([]);
   const [identityCardInfo, setIdentityCardInfo] = React.useState<any>(booking?.customerIdentityCard || null);
@@ -1144,6 +1149,26 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
   const pickupFiles = persistedPickupFiles.length > 0 ? persistedPickupFiles : reconciledPickupFiles;
   const returnFiles = item?.rentalFulfillment?.returnEvidence?.files || [];
 
+  const unpreparedSla = evaluateFrontendUnpreparedRentalSla(
+    booking,
+    itemId ? { [itemId]: pickupFiles } : {},
+  );
+  const handleRefundUnprepared = async () => {
+    if (!booking?._id || isRefundingUnprepared) return;
+    try {
+      setIsRefundingUnprepared(true);
+      await triggerUnpreparedRentalSelfRefundModal({
+        bookingId: booking._id,
+        bookingCode: itemCode,
+        paidAmount: totalPrice,
+        storeName,
+        onSuccess: onRefreshBooking,
+      });
+    } finally {
+      setIsRefundingUnprepared(false);
+    }
+  };
+
   const photos: any[] = [];
   pickupFiles.forEach((f: any, idx: number) => {
     photos.push({
@@ -1460,12 +1485,14 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
       {(() => {
         const hasProviderSentHandover =
           pickupFiles.length > 0 ||
-          (Array.isArray(booking?.handoverPhotos) && booking.handoverPhotos.length > 0) ||
           Boolean(
             item?.rentalFulfillment?.history?.some(
               (entry: any) => entry?.action === 'PICKUP_EVIDENCE_SUBMITTED',
             ),
-          );
+          ) ||
+          (!item?.rentalFulfillment &&
+            Array.isArray(booking?.handoverPhotos) &&
+            booking.handoverPhotos.length > 0);
         const canUploadCccd = ['CONFIRMED', 'DEPOSIT_PAID', 'READY_FOR_PICKUP', 'PICKUP_PENDING'].includes(currentStatus);
         const showCccdCard =
           ['CONFIRMED', 'DEPOSIT_PAID', 'READY_FOR_PICKUP', 'PICKUP_PENDING', 'PICKED_UP', 'RETURN_PENDING', 'OVERDUE'].includes(currentStatus) &&
@@ -1516,7 +1543,84 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
               }
             />
 
-            {['PICKUP_PENDING', 'READY_FOR_PICKUP'].includes(currentStatus) && !hasProviderSentHandover && (
+            {unpreparedSla.isEligibleForUnpreparedRefund && !isDisputed && (
+              <div
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  border: '1.5px solid #FECACA',
+                  borderRadius: '14px',
+                  padding: '16px 18px',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '14px',
+                  color: '#991B1B',
+                  fontSize: '13px',
+                  boxShadow: '0 2px 10px rgba(220, 38, 38, 0.06)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1 1 320px' }}>
+                  <AlertTriangle size={20} color="#DC2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <div style={{ lineHeight: 1.55 }}>
+                    <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: '3px' }}>
+                      Đã quá giờ hẹn nhận đồ nhưng Cửa hàng chưa chuẩn bị / gửi bàn giao
+                    </div>
+                    <div style={{ color: '#7F1D1D' }}>
+                      Cửa hàng <strong>{storeName}</strong> vẫn chưa hoàn tất chuẩn bị hoặc chưa gửi ảnh bàn giao áo dài đúng hẹn. Bạn có thể bấm nút bên cạnh để <strong>tự hủy đơn &amp; khởi tạo yêu cầu hoàn tiền 100%</strong> ngay mà không cần chờ Admin duyệt đơn.
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleRefundUnprepared()}
+                  disabled={isRefundingUnprepared}
+                  style={{
+                    backgroundColor: '#DC2626',
+                    border: 'none',
+                    color: '#FFFFFF',
+                    padding: '10px 18px',
+                    borderRadius: '10px',
+                    fontSize: '13px',
+                    fontWeight: 750,
+                    cursor: isRefundingUnprepared ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)',
+                  }}
+                >
+                  <XCircle size={15} />
+                  <span>{isRefundingUnprepared ? 'Đang khởi tạo...' : 'Shop chưa giao — Hoàn tiền 100%'}</span>
+                </button>
+              </div>
+            )}
+
+            {unpreparedSla.hasMixedHandoverState && !isDisputed && (
+              <div
+                style={{
+                  backgroundColor: '#FFFBEB',
+                  border: '1px solid #FCD34D',
+                  borderRadius: '14px',
+                  padding: '14px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  color: '#92400E',
+                  fontSize: '13px',
+                }}
+              >
+                <AlertTriangle size={18} color="#D97706" style={{ flexShrink: 0 }} />
+                <div>
+                  <strong>Đơn hàng đã bàn giao một phần:</strong> Một số sản phẩm trong đơn đã có ảnh bàn giao hoặc đã nhận, sản phẩm còn lại vẫn đang chờ xử lý. Vui lòng liên hệ Hỗ trợ TàGo nếu cửa hàng thiếu giao món còn lại.
+                </div>
+              </div>
+            )}
+
+            {!unpreparedSla.isEligibleForUnpreparedRefund &&
+              !unpreparedSla.hasMixedHandoverState &&
+              ['PICKUP_PENDING', 'READY_FOR_PICKUP'].includes(currentStatus) &&
+              !hasProviderSentHandover && (
               <div
                 style={{
                   backgroundColor: '#FFFBEB',
@@ -1536,6 +1640,82 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
                 </div>
               </div>
             )}
+
+            {!unpreparedSla.isEligibleForUnpreparedRefund &&
+              !unpreparedSla.hasMixedHandoverState &&
+              ['CONFIRMED', 'DEPOSIT_PAID'].includes(currentStatus) &&
+              !hasProviderSentHandover &&
+              unpreparedSla.eligibleForUnpreparedRefundAt &&
+              unpreparedSla.earliestPickupTime &&
+              Date.now() >= unpreparedSla.earliestPickupTime.getTime() && (
+              <div
+                style={{
+                  backgroundColor: '#FFFBEB',
+                  border: '1px solid #FDE68A',
+                  borderRadius: '14px',
+                  padding: '14px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  color: '#92400E',
+                  fontSize: '13px',
+                }}
+              >
+                <AlertTriangle size={18} color="#D97706" style={{ flexShrink: 0 }} />
+                <div>
+                  <strong>Cửa hàng chưa xác nhận chuẩn bị xong:</strong> Nếu sau{' '}
+                  <strong>
+                    {unpreparedSla.eligibleForUnpreparedRefundAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                  </strong>{' '}
+                  cửa hàng vẫn chưa chuẩn bị hoặc chưa gửi bàn giao, hệ thống sẽ mở nút tự hủy &amp; khởi tạo hoàn tiền 100% trực tiếp cho bạn tại đây.
+                </div>
+              </div>
+            )}
+
+            {currentStatus === 'CANCELLED' && Number(booking?.cancellation?.refundAmount || 0) > 0 && (() => {
+              const rStatus = String(
+                booking?.cancellation?.refundStatus ||
+                  (booking?.paymentSummary?.paymentStatus === 'REFUNDED' ? 'COMPLETED' : 'REFUND_PENDING'),
+              ).toUpperCase();
+              const isDone = rStatus === 'COMPLETED';
+              const isManual = rStatus === 'MANUAL_REVIEW';
+              return (
+                <div
+                  style={{
+                    backgroundColor: isDone ? '#ECFDF5' : isManual ? '#FEF2F2' : '#EFF6FF',
+                    border: `1.5px solid ${isDone ? '#86EFAC' : isManual ? '#FECACA' : '#BFDBFE'}`,
+                    borderRadius: '14px',
+                    padding: '14px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    color: isDone ? '#065F46' : isManual ? '#991B1B' : '#1E40AF',
+                    fontSize: '13px',
+                  }}
+                >
+                  {isDone ? (
+                    <CheckCircle size={18} color="#059669" style={{ flexShrink: 0 }} />
+                  ) : (
+                    <AlertTriangle size={18} color={isManual ? '#DC2626' : '#2563EB'} style={{ flexShrink: 0 }} />
+                  )}
+                  <div>
+                    <strong>
+                      {isDone
+                        ? 'Cổng thanh toán đã xác nhận hoàn tiền:'
+                        : isManual
+                          ? 'Yêu cầu hoàn tiền đang chờ đối soát:'
+                          : 'Đã khởi tạo yêu cầu hoàn tiền:'}
+                    </strong>{' '}
+                    Số tiền <strong>{Number(booking.cancellation.refundAmount).toLocaleString('vi-VN')}đ</strong>{' '}
+                    {isDone
+                      ? 'đã được cổng thanh toán xác nhận hoàn trả về phương thức thanh toán gốc.'
+                      : isManual
+                        ? 'đang được bộ phận vận hành kiểm tra xử lý do cổng thanh toán chưa xác nhận tự động.'
+                        : 'đang được xử lý qua cổng thanh toán và sẽ cập nhật hoàn tất ngay khi cổng xác nhận.'}
+                  </div>
+                </div>
+              );
+            })()}
 
             {showCccdCard && (
               <div
@@ -1998,6 +2178,9 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
         onDisagreeIncident={handleDisagreeIncident}
         onContinuePayment={() => onContinuePayment?.(booking?._id)}
         canCustomerConfirmCompletion={Boolean(booking?.canCustomerConfirmCompletion)}
+        canRefundUnprepared={unpreparedSla.isEligibleForUnpreparedRefund && !isDisputed}
+        isRefundingUnprepared={isRefundingUnprepared}
+        onRefundUnprepared={() => void handleRefundUnprepared()}
         hasSubmittedReturn={Boolean(
           booking?.customerReturnEvidence?.submittedAt ||
             booking?.customerReturnEvidence?.evidencePhotos?.length ||
