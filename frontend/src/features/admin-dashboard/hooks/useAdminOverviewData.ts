@@ -123,7 +123,7 @@ export function useAdminOverviewData() {
         PhotographerOverviewMetrics,
       ] = await Promise.all([
         adminStatsApi.get(period, selectedMonth),
-        adminStatsApi.getBookingConversion(),
+        adminStatsApi.getBookingConversion(period, selectedMonth),
         adminStatsApi.getShopsOverview(),
         adminStatsApi.getPhotographersOverview(),
       ]);

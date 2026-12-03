@@ -939,7 +939,7 @@ export default function AdminDashboard() {
         </header>
 
         <div
-          className={`admin-refactor-content ${FULL_BLEED_TABS.has(activeTab) ? `admin-refactor-content--full-bleed admin-refactor-content--${activeTab}` : ""}`}
+          className={`admin-refactor-content ${activeTab === 'overview' ? 'admin-refactor-content--overview' : ''} ${FULL_BLEED_TABS.has(activeTab) ? `admin-refactor-content--full-bleed admin-refactor-content--${activeTab}` : ""}`}
         >
           {Array.from(
             visitedTabs.has(activeTab)

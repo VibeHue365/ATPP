@@ -3,6 +3,11 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { SearchLog } from '../schemas/search-log.schema';
 import { ProductViewLog } from '../schemas/product-view-log.schema';
+import {
+  ANALYTICS_PAGE_KEYS,
+  type AnalyticsPageKey,
+  PageViewLog,
+} from '../schemas/page-view-log.schema';
 
 @Injectable()
 export class AnalyticsService {
@@ -11,6 +16,8 @@ export class AnalyticsService {
     private readonly searchLogModel: Model<SearchLog>,
     @InjectModel(ProductViewLog.name)
     private readonly productViewLogModel: Model<ProductViewLog>,
+    @InjectModel(PageViewLog.name)
+    private readonly pageViewLogModel: Model<PageViewLog>,
   ) {}
 
   /** Ghi nhận từ khóa tìm kiếm (upsert: +1 mỗi lần gọi) */
@@ -31,6 +38,37 @@ export class AnalyticsService {
       { $inc: { viewCount: 1 }, $set: { lastViewedAt: new Date() } },
       { upsert: true },
     );
+  }
+
+  /** Ghi nhận một lượt mở khu vực chính từ route thực tế trên frontend. */
+  async trackPageView(pageKey: string): Promise<void> {
+    if (!ANALYTICS_PAGE_KEYS.includes(pageKey as AnalyticsPageKey)) return;
+    const normalizedPageKey = pageKey as AnalyticsPageKey;
+    await this.pageViewLogModel.findOneAndUpdate(
+      { pageKey: normalizedPageKey },
+      { $inc: { viewCount: 1 }, $set: { lastViewedAt: new Date() } },
+      { upsert: true },
+    );
+  }
+
+  /** Tổng lượt xem thật đã ghi nhận cho từng khu vực. */
+  async getPageViews(): Promise<Record<AnalyticsPageKey, number>> {
+    const result: Record<AnalyticsPageKey, number> = {
+      homepage: 0,
+      rentals: 0,
+      productDetails: 0,
+      photographers: 0,
+    };
+    const logs = await this.pageViewLogModel
+      .find({ pageKey: { $in: ANALYTICS_PAGE_KEYS } })
+      .select('pageKey viewCount')
+      .lean();
+    for (const log of logs) {
+      if (ANALYTICS_PAGE_KEYS.includes(log.pageKey)) {
+        result[log.pageKey] = Number(log.viewCount || 0);
+      }
+    }
+    return result;
   }
 
   /** Lấy top N từ khóa tìm kiếm phổ biến */

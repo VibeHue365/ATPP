@@ -743,6 +743,7 @@ export const AoDaiListingPage: React.FC = () => {
         {/* 2. Unified Search Bar */}
         <UnifiedSearchBar
           fields={aodaiSearchFields}
+          analyticsKeyword={searchTerm}
           buttonText="Tìm áo dài"
           onSubmit={(e) => {
             e.preventDefault();

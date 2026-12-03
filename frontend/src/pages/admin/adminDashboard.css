@@ -685,6 +685,10 @@
   padding: 32px;
 }
 
+.admin-refactor-content--overview {
+  background: #f8fafc;
+}
+
 /* Full-page tabs (FULL_BLEED_TABS in AdminDashboard.tsx) bring their own padding.
    The modifier follows the ACTIVE tab only. Do not use :has() on the panel containers:
    visited tabs stay mounted while hidden, so it would also strip the padding of other tabs. */

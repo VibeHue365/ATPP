@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import {
   AlertTriangle,
+  Box,
   Camera,
   Calendar,
   CalendarRange,
   DollarSign,
   FileCheck,
-  Package,
   RefreshCw,
   RotateCcw,
   Store,
@@ -25,16 +25,34 @@ export interface OverviewPanelProps {
 
 export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) => {
   const { data, isLoading, error, period, setPeriod, selectedMonth, setSelectedMonth, refresh } = useAdminOverviewData();
-  const monthOptions = useMemo(() => Array.from({ length: 60 }, (_, index) => {
-    const date = new Date();
-    date.setDate(1);
-    date.setMonth(date.getMonth() - index);
-    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    return { value, label: `Tháng ${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}` };
-  }), []);
+  const monthOptions = useMemo(() => {
+    if (period === 'month') {
+      const selectedMonthNumber = selectedMonth.slice(5, 7);
+      return Array.from({ length: 5 }, (_, index) => {
+        const year = new Date().getFullYear() - index;
+        return { value: `${year}-${selectedMonthNumber}`, label: `Năm ${year}` };
+      });
+    }
+
+    return Array.from({ length: 60 }, (_, index) => {
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() - index);
+      const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      return { value, label: `Tháng ${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}` };
+    });
+  }, [period, selectedMonth]);
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('vi-VN').format(val) + 'đ';
+  };
+
+  const formatCompactCurrency = (val: number) => {
+    const formatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+    if (Math.abs(val) >= 1_000_000_000) return `${formatter.format(val / 1_000_000_000)} tỷ ₫`;
+    if (Math.abs(val) >= 1_000_000) return `${formatter.format(val / 1_000_000)} tr ₫`;
+    if (Math.abs(val) >= 1_000) return `${formatter.format(val / 1_000)} nghìn ₫`;
+    return `${formatter.format(val)} ₫`;
   };
 
   const formatNumber = (val: number) => {
@@ -42,12 +60,17 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
   };
 
   const dateRangeLabel = useMemo(() => {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const year = now.getFullYear();
-    const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
-    return `01/${month}/${year} - ${lastDay}/${month}/${year}`;
-  }, []);
+    const [yearValue, monthValue] = selectedMonth.split('-').map(Number);
+    if (!yearValue || !monthValue) return '';
+
+    if (period === 'month') {
+      return `01/01/${yearValue} - 31/12/${yearValue}`;
+    }
+
+    const month = String(monthValue).padStart(2, '0');
+    const lastDay = new Date(yearValue, monthValue, 0).getDate();
+    return `01/${month}/${yearValue} - ${lastDay}/${month}/${yearValue}`;
+  }, [period, selectedMonth]);
 
   return (
     <section className="lume-overview-container">
@@ -101,10 +124,10 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
         </div>
       )}
 
-      {/* 6 KPI Cards Grid */}
+      {/* 9 compact KPI cards */}
       {data && (
         <>
-          <div className="lume-kpi-grid">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
             {/* 1. Tổng booking */}
             <OverviewKpiCard
               label="Tổng booking"
@@ -120,7 +143,8 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
             {/* 2. GMV tổng */}
             <OverviewKpiCard
               label="Tổng GMV hệ thống"
-              value={formatCurrency(data.kpis.gmv.value)}
+              value={formatCompactCurrency(data.kpis.gmv.value)}
+              valueTitle={formatCurrency(data.kpis.gmv.value)}
               growth={data.kpis.gmv.growth}
               growthType="up-green"
               icon={DollarSign}
@@ -147,7 +171,7 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               value={formatNumber(data.kpis.pendingApprovals.total)}
               growth={data.kpis.pendingApprovals.growth}
               growthType="up-red"
-              breakdown={`${data.kpis.pendingApprovals.partners} hs đối tác · ${data.kpis.pendingApprovals.products} SP · ${data.kpis.pendingApprovals.combos} combo`}
+              breakdown={`${data.kpis.pendingApprovals.partners} hồ sơ đối tác · ${data.kpis.pendingApprovals.products} sản phẩm · ${data.kpis.pendingApprovals.combos} dịch vụ`}
               icon={FileCheck}
               iconBg="#FEF2F2"
               iconColor="#DC2626"
@@ -159,7 +183,7 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               label="Hoàn tiền chờ xử lý"
               value={formatNumber(data.kpis.pendingRefunds.value)}
               growth={data.kpis.pendingRefunds.growth}
-              growthType="up-red"
+              growthType="up-green"
               icon={RotateCcw}
               iconBg="#FEF2F2"
               iconColor="#DC2626"
@@ -183,7 +207,7 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               value={formatNumber(data.shopsOverview.activeShops)}
               growth={0}
               growthType="up-green"
-              growthDesc="shop cho thuê áo dài"
+              growthDesc="Shop cho thuê áo dài"
               hideGrowth
               icon={Store}
               iconBg="#ECFDF5"
@@ -196,9 +220,9 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               value={formatNumber(data.shopsOverview.listedProducts)}
               growth={0}
               growthType="up-green"
-              growthDesc="sản phẩm active"
+              growthDesc="Sản phẩm active"
               hideGrowth
-              icon={Package}
+              icon={Box}
               iconBg="#EFF6FF"
               iconColor="#2563EB"
               onClick={() => onNavigateTab?.('product-moderation')}

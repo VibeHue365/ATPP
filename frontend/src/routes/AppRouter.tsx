@@ -10,6 +10,7 @@ import AuthLayout from '../layouts/AuthLayout';
 // Guards
 import ProtectedRoute from './ProtectedRoute';
 import PublicRoute from './PublicRoute';
+import { PageViewTracker } from '../features/analytics/PageViewTracker';
 
 // Lazy-loaded Pages
 const LandingPage = lazy(() => import('../pages/LandingPage'));
@@ -84,8 +85,10 @@ const PageFallbackLoader: React.FC = () => (
 
 export const AppRouter: React.FC = () => {
   return (
-    <Suspense fallback={<PageFallbackLoader />}>
-      <Routes>
+    <>
+      <PageViewTracker />
+      <Suspense fallback={<PageFallbackLoader />}>
+        <Routes>
         {/* Provider Dashboard */}
         <Route path={ROUTES.PROVIDER_DASHBOARD} element={<ProviderDashboard />} />
 
@@ -153,8 +156,9 @@ export const AppRouter: React.FC = () => {
 
         {/* 404 Route Fallback */}
         <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </Suspense>
+        </Routes>
+      </Suspense>
+    </>
   );
 };
 

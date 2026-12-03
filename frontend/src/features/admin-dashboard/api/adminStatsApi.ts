@@ -75,8 +75,12 @@ export const adminStatsApi = {
   askCopilot: (question: string) =>
     httpClient.post<AdminAiInsightsResponse>('/admin/stats/ai-analytics/ask', { question }),
   getCustomerDetail: (id: string) => httpClient.get<CustomerDetailResponse>(`/admin/stats/customers/${id}/detail`),
-  getBookingConversion: () =>
-    httpClient.get<BookingConversionMetrics>('/api/v1/admin-stats/booking-conversion'),
+  getBookingConversion: (period = 'day', month?: string) => {
+    const params = new URLSearchParams({ period, ...(month ? { month } : {}) });
+    return httpClient.get<BookingConversionMetrics>(
+      `/api/v1/admin-stats/booking-conversion?${params}`,
+    );
+  },
   getShopsOverview: () => httpClient.get<ShopsOverviewMetrics>('/api/v1/admin-stats/shops-overview'),
   getPhotographersOverview: () =>
     httpClient.get<PhotographerOverviewMetrics>('/api/v1/admin-stats/photographers-overview'),

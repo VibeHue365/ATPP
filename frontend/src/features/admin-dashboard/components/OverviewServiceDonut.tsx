@@ -40,7 +40,7 @@ export const OverviewServiceDonut: React.FC<OverviewServiceDonutProps> = ({
         </div>
 
         <div className="lume-chart-card__controls">
-          <select className="lume-dropdown-trigger" value={selectedMonth} onChange={(event) => onMonthChange(event.target.value)} aria-label="Chọn tháng cơ cấu dịch vụ">
+          <select className="lume-dropdown-trigger" value={selectedMonth} onChange={(event) => onMonthChange(event.target.value)} aria-label="Chọn kỳ thống kê cơ cấu dịch vụ">
             {monthOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>

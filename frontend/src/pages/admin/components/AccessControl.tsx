@@ -338,7 +338,9 @@ export const AccessControl: React.FC = () => {
       if (verificationFilter) qParams.set('verification', verificationFilter);
 
       const res = await httpClient.get<UserListResponse>(`/admin/users?${qParams.toString()}`);
-      const userList = res.items || [];
+      const userList = (res.items || []).filter(
+        (user) => !user.roles.some((role) => role.toUpperCase() === 'ADMIN'),
+      );
       setUsers(userList);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotalUsers(res.pagination?.total || userList.length);
@@ -982,7 +984,6 @@ export const AccessControl: React.FC = () => {
                     }}
                   >
                     <option value="">Tất cả vai trò</option>
-                    <option value="ADMIN">Quản trị viên (ADMIN)</option>
                     <option value="PROVIDER">Đối tác (PROVIDER)</option>
                     <option value="CUSTOMER">Khách hàng (CUSTOMER)</option>
                     <option value="SUPPORT">Hỗ trợ (SUPPORT)</option>

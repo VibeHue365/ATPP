@@ -285,6 +285,7 @@ export class AdminStatsService {
       popularBookings,
       topProductsByBookings,
       topSearches,
+      pageViews,
       highViewZeroBookingProducts,
       registrationGrowth,
       revenueGrowth,
@@ -352,6 +353,7 @@ export class AdminStatsService {
         ])
         .catch(() => []),
       this.analyticsService.getTopSearches(10),
+      this.analyticsService.getPageViews(),
       this.analyticsService.getHighViewZeroBookingProducts(10),
       this.getCustomerGrowth(period),
       this.getRevenueGrowth(period),
@@ -371,27 +373,13 @@ export class AdminStatsService {
     const platformCommission =
       await this.computePlatformCommission(totalRevenue);
 
-    const popularProducts =
-      topProductsByBookings.length > 0
-        ? topProductsByBookings.map((r: any) => ({
-            _id: r._id.toString(),
-            name: r.product.name,
-            basePrice: r.product.basePrice,
-            viewCount: 0,
-            rentCount: r.count,
-          }))
-        : (
-            await this.productModel
-              .find({ status: 'ACTIVE' } as any)
-              .limit(5)
-              .select('name basePrice')
-          ).map((p) => ({
-            _id: p._id.toString(),
-            name: p.name,
-            basePrice: p.basePrice,
-            viewCount: 0,
-            rentCount: 0,
-          }));
+    const popularProducts = topProductsByBookings.map((r: any) => ({
+      _id: r._id.toString(),
+      name: r.product.name,
+      basePrice: r.product.basePrice,
+      viewCount: 0,
+      rentCount: r.count,
+    }));
 
     const topProductIds = popularProducts.map((p) => new Types.ObjectId(p._id));
     const viewCountMap =
@@ -403,12 +391,7 @@ export class AdminStatsService {
 
     const userBehavior = {
       topSearches,
-      pageViews: {
-        homepage: totalCustomers * 6,
-        rentals: totalCustomers * 4,
-        photographers: totalPhotographers * 3,
-        productDetails: activeProducts * 5,
-      },
+      pageViews,
       popularBookings,
       popularProducts: popularProductsWithViews,
       highViewZeroBookingProducts,
@@ -422,7 +405,7 @@ export class AdminStatsService {
       recentActivities,
     ] = await Promise.all([
       this.getOverviewChartPoints(period, selectedMonth),
-      this.getServiceShare(selectedMonth),
+      this.getServiceShare(period, selectedMonth),
       this.getTopPartners(),
       this.getPendingTasks(),
       this.getRecentActivities(),
@@ -1024,13 +1007,18 @@ export class AdminStatsService {
     };
   }
 
-  private async getServiceShare(selectedMonth?: string) {
-    const range = resolveOverviewChartRange('day', selectedMonth);
+  private async getServiceShare(period = 'day', selectedMonth?: string) {
+    const range = resolveOverviewChartRange(period, selectedMonth);
     const rawCounts = await this.bookingModel.aggregate<{
       _id: string;
       count: number;
     }>([
-      { $match: { status: { $ne: 'CANCELLED' }, createdAt: { $gte: range.monthStart, $lte: range.monthEnd } } },
+      {
+        $match: {
+          status: { $ne: BookingStatus.Cancelled },
+          createdAt: { $gte: range.start, $lt: range.end },
+        },
+      },
       { $group: { _id: '$bookingType', count: { $sum: 1 } } },
     ]);
 
@@ -3515,13 +3503,34 @@ export class AdminStatsService {
     return { data, concepts: data, totalBookings, from, to };
   }
 
-  /** VS-111: completion, cancellation, and dispute rates for all bookings. */
-  async getConversionMetrics(query: { from?: string; to?: string }) {
-    const {
-      filter: dateFilter,
-      from,
-      to,
-    } = this.analyticsDateRange(query.from, query.to);
+  /** VS-111: completion, cancellation, and dispute rates for a reporting range. */
+  async getConversionMetrics(query: {
+    from?: string;
+    to?: string;
+    period?: string;
+    month?: string;
+  }) {
+    let dateFilter: Record<string, unknown>;
+    let from: string | null;
+    let to: string | null;
+
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(query.month || '')) {
+      const range = resolveOverviewChartRange(
+        query.period || 'day',
+        query.month,
+      );
+      dateFilter = {
+        createdAt: { $gte: range.start, $lt: range.end },
+      };
+      from = range.start.toISOString();
+      to = range.end.toISOString();
+    } else {
+      const resolved = this.analyticsDateRange(query.from, query.to);
+      dateFilter = resolved.filter;
+      from = resolved.from;
+      to = resolved.to;
+    }
+
     const rows = await this.bookingModel.aggregate<{
       _id: string;
       count: number;
@@ -3614,8 +3623,82 @@ export class AdminStatsService {
       {
         $lookup: {
           from: 'reviews',
-          localField: '_id',
-          foreignField: 'providerId',
+          let: { providerId: '$_id' },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $eq: ['$providerId', '$$providerId'] },
+              },
+            },
+            {
+              $lookup: {
+                from: 'bookings',
+                let: {
+                  bookingId: '$bookingId',
+                  customerId: '$customerId',
+                },
+                pipeline: [
+                  {
+                    $match: {
+                      $expr: {
+                        $and: [
+                          { $eq: ['$_id', '$$bookingId'] },
+                          { $eq: ['$customerId', '$$customerId'] },
+                          {
+                            $in: [
+                              '$status',
+                              [BookingStatus.Completed, BookingStatus.Returned],
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                  },
+                  { $project: { _id: 1 } },
+                ],
+                as: 'validBooking',
+              },
+            },
+            {
+              $lookup: {
+                from: 'booking_items',
+                let: {
+                  bookingItemId: '$bookingItemId',
+                  bookingId: '$bookingId',
+                  reviewProviderId: '$providerId',
+                },
+                pipeline: [
+                  {
+                    $match: {
+                      $expr: {
+                        $and: [
+                          { $eq: ['$_id', '$$bookingItemId'] },
+                          { $eq: ['$bookingId', '$$bookingId'] },
+                          { $eq: ['$providerId', '$$reviewProviderId'] },
+                          { $eq: ['$isReviewed', true] },
+                        ],
+                      },
+                    },
+                  },
+                  { $project: { _id: 1 } },
+                ],
+                as: 'validBookingItem',
+              },
+            },
+            {
+              $match: {
+                'validBooking.0': { $exists: true },
+                'validBookingItem.0': { $exists: true },
+              },
+            },
+            {
+              $project: {
+                rating: 1,
+                comment: 1,
+                createdAt: 1,
+              },
+            },
+          ],
           as: 'reviews',
         },
       },

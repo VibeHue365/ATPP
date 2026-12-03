@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
+import { trackSearch } from '../../features/analytics/analyticsTracking';
 
 export interface SearchFieldConfig {
   label: string;
@@ -11,15 +12,22 @@ interface UnifiedSearchBarProps {
   fields: SearchFieldConfig[];
   buttonText: string;
   onSubmit: (e: React.FormEvent) => void;
+  analyticsKeyword?: string;
 }
 
 export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
   fields,
   buttonText,
   onSubmit,
+  analyticsKeyword,
 }) => {
+  const handleSubmit = (event: React.FormEvent) => {
+    if (analyticsKeyword !== undefined) trackSearch(analyticsKeyword);
+    onSubmit(event);
+  };
+
   return (
-    <form className="unified-search-card" onSubmit={onSubmit}>
+    <form className="unified-search-card" onSubmit={handleSubmit}>
       {fields.map((field, idx) => (
         <div key={idx} className="unified-search-field">
           <label className="unified-search-label">

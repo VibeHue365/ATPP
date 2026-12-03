@@ -34,6 +34,13 @@ export class AnalyticsController {
     if (id) await this.analyticsService.trackProductView(id);
   }
 
+  /** POST /analytics/pages/view — ghi nhận lượt mở khu vực thực tế từ route frontend. */
+  @Post('pages/view')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async trackPageView(@Body('pageKey') pageKey: string): Promise<void> {
+    if (pageKey) await this.analyticsService.trackPageView(pageKey);
+  }
+
   /** VS-116: Admin report for popular searches and products with zero bookings. */
   @Get('user-behavior')
   @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)

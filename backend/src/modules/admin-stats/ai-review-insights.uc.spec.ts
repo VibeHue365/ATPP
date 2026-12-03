@@ -29,7 +29,16 @@ function createService(
         filter.rating ? (options.negatives ?? []) : (options.reviews ?? []),
       ),
     ),
-    aggregate: jest.fn().mockResolvedValue(options.shopAgg ?? []),
+    aggregate: jest.fn((pipeline: Row[]) => {
+      if (pipeline.some((stage) => stage.$group?.totalReviews)) {
+        return Promise.resolve(options.shopAgg ?? []);
+      }
+      const initialMatch = pipeline.find((stage) => stage.$match)?.$match;
+      if (initialMatch?.rating) {
+        return Promise.resolve(options.negatives ?? []);
+      }
+      return Promise.resolve(options.reviews ?? []);
+    }),
   };
   const aiService = {
     analyzeAdminInsights: jest.fn().mockResolvedValue(options.ai ?? null),
@@ -48,7 +57,7 @@ function createService(
     userModel: {},
     aiService,
   });
-  return { service: service as any, aiService };
+  return { service: service as any, aiService, reviewModel };
 }
 
 const shop = (overrides: Row = {}) => ({
@@ -179,7 +188,7 @@ describe('UC-32 AI Review Summary & Sentiment Insights (DaiBLL)', () => {
     expect(profile).toMatchObject({
       riskLevel: 'HEALTHY',
       averageRating: 4.6,
-      primaryIssues: ['Phản hồi không hài lòng chung'],
+      primaryIssues: [],
     });
   });
 
@@ -193,10 +202,51 @@ describe('UC-32 AI Review Summary & Sentiment Insights (DaiBLL)', () => {
     ]);
   });
 
+  it('keeps a single bad review on warning until there is enough evidence for high risk', async () => {
+    const { service } = createService({
+      shopAgg: [
+        shop({
+          totalReviews: 1,
+          badReviewCount: 1,
+          badReviewPercentage: 100,
+          averageRating: 1,
+        }),
+      ],
+    });
+
+    await expect(service.aggregateShopRiskProfiles()).resolves.toMatchObject([
+      { riskLevel: 'WARNING' },
+    ]);
+  });
+
   it('UT-32 UTCID09 returns no shop profile when there is no review', async () => {
     const { service } = createService();
 
     await expect(service.aggregateShopRiskProfiles()).resolves.toEqual([]);
+  });
+
+  it('excludes reviews that cannot be traced to a completed booking item', async () => {
+    const { service, reviewModel } = createService();
+
+    await service.aggregateShopRiskProfiles();
+
+    const pipeline = reviewModel.aggregate.mock.calls[0][0] as Row[];
+    expect(pipeline).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          $lookup: expect.objectContaining({ from: 'bookings' }),
+        }),
+        expect.objectContaining({
+          $lookup: expect.objectContaining({ from: 'booking_items' }),
+        }),
+        expect.objectContaining({
+          $match: {
+            'validBooking.0': { $exists: true },
+            'validBookingItem.0': { $exists: true },
+          },
+        }),
+      ]),
+    );
   });
 
   it('UT-32 UTCID10 weights the platform rating by review count and maps the AI answer', async () => {

@@ -54,6 +54,13 @@ describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
     inventoryItemModel = { aggregate: jest.fn(), countDocuments: jest.fn() };
     analyticsService = {
       getTopSearches: jest.fn().mockResolvedValue([]),
+      getPageViews: jest.fn().mockResolvedValue({
+        homepage: 0,
+        rentals: 0,
+        productDetails: 0,
+        photographers: 0,
+      }),
+      getHighViewZeroBookingProducts: jest.fn().mockResolvedValue([]),
       getViewCountMap: jest.fn().mockResolvedValue(new Map()),
     };
 
@@ -396,6 +403,48 @@ describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
         disputeRate: 0,
       });
     });
+
+    it('uses the same selected reporting range as the overview chart', async () => {
+      bookingModel.aggregate.mockResolvedValue([]);
+
+      await service.getConversionMetrics({
+        period: 'month',
+        month: '2026-12',
+      });
+
+      expect(bookingModel.aggregate).toHaveBeenCalledWith([
+        {
+          $match: {
+            createdAt: {
+              $gte: new Date('2025-12-31T17:00:00.000Z'),
+              $lt: new Date('2026-12-31T17:00:00.000Z'),
+            },
+          },
+        },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]);
+    });
+  });
+
+  describe('Admin overview reporting scope', () => {
+    it('uses the selected year for service share in month mode', async () => {
+      bookingModel.aggregate.mockResolvedValue([]);
+
+      await (service as any).getServiceShare('month', '2026-12');
+
+      expect(bookingModel.aggregate).toHaveBeenCalledWith([
+        {
+          $match: {
+            status: { $ne: 'CANCELLED' },
+            createdAt: {
+              $gte: new Date('2025-12-31T17:00:00.000Z'),
+              $lt: new Date('2026-12-31T17:00:00.000Z'),
+            },
+          },
+        },
+        { $group: { _id: '$bookingType', count: { $sum: 1 } } },
+      ]);
+    });
   });
 
   describe('VS-113: Active Stores & Listed Products Overview', () => {
@@ -490,7 +539,23 @@ describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
             $match: expect.objectContaining({ capabilities: 'PHOTOGRAPHY' }),
           }),
           expect.objectContaining({
-            $lookup: expect.objectContaining({ from: 'reviews' }),
+            $lookup: expect.objectContaining({
+              from: 'reviews',
+              pipeline: expect.arrayContaining([
+                expect.objectContaining({
+                  $lookup: expect.objectContaining({ from: 'bookings' }),
+                }),
+                expect.objectContaining({
+                  $lookup: expect.objectContaining({ from: 'booking_items' }),
+                }),
+                expect.objectContaining({
+                  $match: {
+                    'validBooking.0': { $exists: true },
+                    'validBookingItem.0': { $exists: true },
+                  },
+                }),
+              ]),
+            }),
           }),
         ]),
       );

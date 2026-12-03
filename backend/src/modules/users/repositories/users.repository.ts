@@ -104,10 +104,16 @@ export class UsersRepository {
   async listUsersForAdmin(
     filters: AdminUserListFilters,
   ): Promise<{ items: UserDocument[]; total: number }> {
-    const query: Record<string, unknown> = { deletedAt: null };
+    const query: Record<string, unknown> = {
+      deletedAt: null,
+      roles: { $nin: ['ADMIN'] },
+    };
 
     if (filters.role) {
-      query.roles = filters.role.toUpperCase();
+      query.roles = {
+        $in: [filters.role.toUpperCase()],
+        $nin: ['ADMIN'],
+      };
     }
 
     if (filters.status) {
