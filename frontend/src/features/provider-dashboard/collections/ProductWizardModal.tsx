@@ -284,8 +284,11 @@ export function ProductWizardModal({
   const [selectedVariantIdx, setSelectedVariantIdx] = useState<number>(0);
   const [variantPreviewIdx, setVariantPreviewIdx] = useState<number>(0);
   const [selectedRowIds, setSelectedRowIds] = useState<Set<number>>(new Set());
-  const [targetUploadColor, setTargetUploadColor] = useState<string | null>(null);
   const colorFileInputRef = useRef<HTMLInputElement>(null);
+  // The native file chooser can return before React commits a state update.
+  // Keep the target color in a ref so a row click always has its color when
+  // the file input change event fires.
+  const targetUploadColorRef = useRef<string | null>(null);
 
   // Figma 368:297 Attribute definitions
   const ALL_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
@@ -472,7 +475,7 @@ export function ProductWizardModal({
   };
 
   const handleTriggerUploadColor = (color: string) => {
-    setTargetUploadColor(color);
+    targetUploadColorRef.current = color;
     if (colorFileInputRef.current) {
       colorFileInputRef.current.value = '';
       colorFileInputRef.current.click();
@@ -480,8 +483,11 @@ export function ProductWizardModal({
   };
 
   const handleColorFileSelected = (e: ChangeEvent<HTMLInputElement>) => {
-    if (targetUploadColor && e.target.files && e.target.files.length > 0) {
-      handleColorImageChange(targetUploadColor, e);
+    const color = targetUploadColorRef.current;
+    if (color && e.target.files && e.target.files.length > 0) {
+      void handleColorImageChange(color, e).finally(() => {
+        targetUploadColorRef.current = null;
+      });
     }
   };
 
@@ -1362,7 +1368,7 @@ export function ProductWizardModal({
                         ẢNH RIÊNG THEO MÀU SẮC
                       </h5>
                       <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
-                        Khách đổi màu ở trang sản phẩm thì ảnh đổi theo. Màu nào bỏ trống sẽ dùng ảnh chung ở bước 1.
+                        Ảnh được quản lý theo màu, không theo size: tải một lần sẽ tự dùng cho mọi size cùng màu. Màu nào bỏ trống sẽ dùng ảnh chung ở bước 1.
                       </p>
                     </div>
 
@@ -1409,6 +1415,9 @@ export function ProductWizardModal({
                                 }}
                               />
                               {colorLabels[color] || color}
+                              <span style={{ fontSize: '11px', fontWeight: 500, color: '#6B7280' }}>
+                                — dùng chung mọi size
+                              </span>
                               {shots.length === 0 && (
                                 <span style={{ fontSize: '11px', fontWeight: 600, color: '#B45309' }}>
                                   — chưa có ảnh riêng
@@ -1789,28 +1798,42 @@ export function ProductWizardModal({
                                       ))}
                                     </select>
                                   </td>
-                                  <td className="pwm-matrix-td" style={{ textAlign: 'center' }}>
-                                    {rowColorImg ? (
-                                      <img
-                                        src={rowColorImg}
-                                        alt={`Ảnh ${row.color} ${row.size}`}
-                                        className="pwm-matrix-thumb"
-                                      />
-                                    ) : (
-                                      <div
-                                        className="pwm-matrix-thumb"
-                                        style={{
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                          backgroundColor: '#FAF8F5',
-                                          border: '1px dashed #D1D5DB',
-                                          color: '#9CA3AF',
-                                        }}
-                                      >
-                                        <Camera size={13} />
-                                      </div>
-                                    )}
+                                  <td className="pwm-matrix-td" style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleTriggerUploadColor(row.color)}
+                                      title={`Tải ảnh dùng chung cho mọi size màu ${colorObj.label}`}
+                                      aria-label={`Tải ảnh cho màu ${colorObj.label}; ảnh sẽ dùng chung cho mọi size`}
+                                      style={{
+                                        padding: 0,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        cursor: 'pointer',
+                                        position: 'relative',
+                                      }}
+                                    >
+                                      {rowColorImg ? (
+                                        <img
+                                          src={rowColorImg}
+                                          alt={`Ảnh màu ${row.color}, dùng chung cho size ${row.size}`}
+                                          className="pwm-matrix-thumb"
+                                        />
+                                      ) : (
+                                        <div
+                                          className="pwm-matrix-thumb"
+                                          style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            backgroundColor: '#FAF8F5',
+                                            border: '1px dashed #D1D5DB',
+                                            color: '#9CA3AF',
+                                          }}
+                                        >
+                                          <Camera size={13} />
+                                        </div>
+                                      )}
+                                    </button>
                                   </td>
                                   <td className="pwm-matrix-td">
                                     <span className="pwm-matrix-sku">{rowSku}</span>
@@ -1830,10 +1853,10 @@ export function ProductWizardModal({
                                         type="button"
                                         onClick={() => handleTriggerUploadColor(row.color)}
                                         className="pwm-matrix-action-btn"
-                                        title={`Thêm ảnh cho màu ${colorObj.label}`}
+                                        title={`Thêm ảnh dùng chung cho mọi size màu ${colorObj.label}`}
                                       >
                                         <Camera size={11} />
-                                        <span>Ảnh</span>
+                                        <span>Ảnh màu</span>
                                       </button>
                                       <button
                                         type="button"

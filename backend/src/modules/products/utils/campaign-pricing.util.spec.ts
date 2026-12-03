@@ -2,6 +2,7 @@ import {
   applyCampaignToRate,
   calculateDailyRentalTotal,
   calculateHourlyRentalTotal,
+  countRentalDays,
   isCampaignDay,
   resolveHourlyRate,
   toVnDayKey,
@@ -80,6 +81,23 @@ describe('campaign-pricing.util (VIB-43 seasonal discount & surcharge)', () => {
       total: 450000,
       days: 3,
     });
+  });
+
+  it('counts calendar dates, not elapsed milliseconds, when contractual rentalTo is end-of-day', () => {
+    expect(
+      countRentalDays(
+        '2026-12-04T00:00:00.000+07:00',
+        '2026-12-12T23:59:59.999+07:00',
+      ),
+    ).toBe(9);
+    expect(
+      calculateDailyRentalTotal(
+        100000,
+        null,
+        '2026-12-04T00:00:00.000+07:00',
+        '2026-12-12T23:59:59.999+07:00',
+      ),
+    ).toEqual({ total: 900000, days: 9 });
   });
 
   it('derives the hourly rate from 20% of the daily price (rounded to 1.000đ, min 10.000đ), then applies the campaign', () => {

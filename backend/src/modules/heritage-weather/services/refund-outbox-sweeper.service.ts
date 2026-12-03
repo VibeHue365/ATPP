@@ -121,7 +121,7 @@ export class RefundOutboxSweeperService {
     }
 
     try {
-      // 3. Locate PayOS orderCode for the booking
+      // 3. Locate PayOS orderCode for the booking (direct payment or CheckoutSession anchor)
       const payment = await this.paymentModel
         .findOne({
           bookingId: locked.bookingId,
@@ -132,6 +132,37 @@ export class RefundOutboxSweeperService {
         .exec();
 
       let orderCode: number | null = payment?.payos?.orderCode ?? null;
+
+      if (!orderCode) {
+        const childPayment = await this.paymentModel
+          .findOne({
+            bookingId: locked.bookingId,
+            status: PaymentStatus.Success,
+            $or: [
+              { payosAnchorPaymentId: { $ne: null } },
+              { checkoutSessionId: { $ne: null } },
+            ],
+          })
+          .lean()
+          .exec();
+
+        if (childPayment?.payosAnchorPaymentId) {
+          const anchor = await this.paymentModel
+            .findById(childPayment.payosAnchorPaymentId)
+            .lean()
+            .exec();
+          orderCode = anchor?.payos?.orderCode ?? null;
+        } else if (childPayment?.checkoutSessionId) {
+          const anchor = await this.paymentModel
+            .findOne({
+              checkoutSessionId: childPayment.checkoutSessionId,
+              isCheckoutAnchor: true,
+            })
+            .lean()
+            .exec();
+          orderCode = anchor?.payos?.orderCode ?? null;
+        }
+      }
 
       if (!orderCode) {
         const nodeEnv = this.configService.get<string>(

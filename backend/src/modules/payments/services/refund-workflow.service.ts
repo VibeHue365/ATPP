@@ -650,6 +650,8 @@ export class RefundWorkflowService {
       .findOne({
         bookingId: this.id(bookingId),
         status: PaymentStatus.Success,
+        purpose: { $ne: PaymentPurpose.DepositRefund },
+        isCheckoutAnchor: { $ne: true },
         $expr: {
           $gte: [
             {

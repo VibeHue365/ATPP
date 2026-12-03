@@ -23,6 +23,7 @@ import {
   IncidentCompensationMethod,
   ProviderContractPolicyVersion,
   ProviderPolicyReviewStatus,
+  platformCancellationPolicy,
   resolveDamageCompensationRules,
 } from './schemas/provider-contract-policy.schema';
 import { validateDisputeResolutionClause } from './validators/dispute-terms-guardrail';
@@ -104,7 +105,7 @@ export class ProviderContractPolicyService {
       latest.garmentCare = dto.garmentCare;
       latest.lateReturn = dto.lateReturn;
       latest.damageCompensation = dto.damageCompensation;
-      latest.cancellationPolicy = dto.cancellationPolicy;
+      latest.cancellationPolicy = platformCancellationPolicy();
       latest.supportContact = dto.supportContact;
       latest.customTermsText = dto.customTermsText ?? null;
       latest.status = ProviderPolicyReviewStatus.Draft;
@@ -122,7 +123,7 @@ export class ProviderContractPolicyService {
       garmentCare: dto.garmentCare,
       lateReturn: dto.lateReturn,
       damageCompensation: dto.damageCompensation,
-      cancellationPolicy: dto.cancellationPolicy,
+      cancellationPolicy: platformCancellationPolicy(),
       supportContact: dto.supportContact,
       customTermsText: dto.customTermsText ?? null,
       businessApprovalRequired,
@@ -552,7 +553,6 @@ export class ProviderContractPolicyService {
     const {
       lateReturn,
       damageCompensation,
-      cancellationPolicy,
       customTermsText,
     } = data;
 
@@ -662,33 +662,38 @@ export class ProviderContractPolicyService {
       }
     }
 
-    // Cancellation refund rules: must have at least 1 rule, each rule percentage 0 - 100%
-    if (cancellationPolicy) {
-      if (
-        !Array.isArray(cancellationPolicy.refundRules) ||
-        cancellationPolicy.refundRules.length === 0
-      ) {
-        throw new UnprocessableEntityException(
-          'GUARDRAIL_CANCELLATION_RULES_EMPTY: Cần ít nhất 1 mốc hoàn tiền khi hủy đơn.',
-        );
-      }
-      for (const rule of cancellationPolicy.refundRules) {
-        if (
-          rule.daysBeforeRental < 0 ||
-          rule.refundPercentage < 0 ||
-          rule.refundPercentage > 100
-        ) {
-          throw new UnprocessableEntityException(
-            'TECHNICAL_VALIDATION_ERROR: Mốc hoàn tiền hoặc tỷ lệ phần trăm hủy đơn không hợp lệ.',
-          );
-        }
-      }
-    }
+    // Run after dispute-power validation so the caller receives the more
+    // specific platform-authority error when both protections are violated.
+    this.assertProviderTermsDoNotControlDeposit(data);
 
     // Custom terms text: max 1000 chars
     if (customTermsText && customTermsText.length > 1000) {
       throw new UnprocessableEntityException(
         'GUARDRAIL_CUSTOM_TERMS_TOO_LONG: Điều khoản tùy chỉnh tối đa 1000 ký tự.',
+      );
+    }
+  }
+
+  private assertProviderTermsDoNotControlDeposit(data: any) {
+    const controlledText = [
+      data?.customTermsText,
+      data?.garmentCare?.specialNotes,
+      ...(data?.garmentCare?.prohibitedActions || []),
+      data?.damageCompensation?.disputeResolutionTerms,
+      data?.damageCompensation?.disputeResolutionNotes,
+      data?.supportContact?.contactNote,
+      ...[
+        data?.damageCompensation?.minorDamage,
+        data?.damageCompensation?.moderateDamage,
+        data?.damageCompensation?.severeDamage,
+        data?.damageCompensation?.totalLoss,
+      ].map((tier) => tier?.conditionsAndEvidence),
+    ]
+      .filter((value): value is string => typeof value === 'string')
+      .join('\n');
+    if (/(tiền\s*(đặt\s*)?cọc|đặt\s*cọc|hoàn\s*(tiền|cọc)|refund|deposit)/iu.test(controlledText)) {
+      throw new UnprocessableEntityException(
+        'PLATFORM_DEPOSIT_POLICY_ONLY: Shop không được đặt điều khoản về tiền cọc hoặc hoàn cọc; nội dung này do Sàn quản lý.',
       );
     }
   }

@@ -12,7 +12,10 @@ import {
   sameContractId,
   parseValidReplacementValue,
 } from './contract-source.types';
-import { resolveDamageCompensationRules } from './schemas/provider-contract-policy.schema';
+import {
+  platformCancellationPolicy,
+  resolveDamageCompensationRules,
+} from './schemas/provider-contract-policy.schema';
 
 interface ProductSource {
   _id: Types.ObjectId;
@@ -163,22 +166,20 @@ export class ContractSnapshotService {
           !useBusinessAddress && customPickup
             ? customPickup
             : (provider.address as any);
+        // Store the street line and administrative components separately.
+        // Rendering is responsible for joining them once; otherwise old
+        // fallback snapshots produce duplicated ward/district/city strings.
         const formattedAddress =
-          [
-            loc?.addressLine || loc?.fullAddress || loc?.address,
-            loc?.ward,
-            loc?.district,
-            loc?.city,
-          ]
-            .filter(
-              (part) => typeof part === 'string' && part.trim().length > 0,
-            )
-            .map((part) => part.trim())
-            .join(', ') || 'Tại cửa hàng cung cấp';
+          (loc?.addressLine || loc?.fullAddress || loc?.address || '').trim() ||
+          'Tại cửa hàng cung cấp';
         const hasValidGeo =
           Array.isArray(loc?.geo?.coordinates) &&
           loc.geo.coordinates.length === 2;
         item.pickupReturnLocationSnapshot = {
+          locationKey:
+            !useBusinessAddress && customPickup
+              ? `CUSTOM_PICKUP_LOCATION:${providerId.toString()}`
+              : `BUSINESS_ADDRESS:${providerId.toString()}`,
           address: formattedAddress,
           ...(loc?.ward ? { ward: loc.ward } : {}),
           ...(loc?.district ? { district: loc.district } : {}),
@@ -406,7 +407,12 @@ export class ContractSnapshotService {
         providerGarmentCare: approvedStructuredPolicy.garmentCare,
         providerLateReturn: approvedStructuredPolicy.lateReturn,
         providerDamageCompensation: approvedStructuredPolicy.damageCompensation,
-        providerCancellationPolicy: approvedStructuredPolicy.cancellationPolicy,
+        // Preserve the approved policy's cancellationPolicy when present so
+        // existing V2 acceptances keep their policyFingerprint valid; new/updated
+        // policies already save platformCancellationPolicy() via ProviderContractPolicyService.
+        providerCancellationPolicy:
+          approvedStructuredPolicy.cancellationPolicy ??
+          platformCancellationPolicy(),
         providerCustomTermsText:
           approvedStructuredPolicy.customTermsText ?? null,
         providerPolicyUpdatedAt:

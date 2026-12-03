@@ -112,9 +112,15 @@ export function countRentalDays(
   from: Date | string,
   to: Date | string,
 ): number {
-  const start = new Date(from);
-  const end = new Date(to);
-  return Math.ceil(Math.abs(end.getTime() - start.getTime()) / DAY_MS) + 1;
+  // `rentalTo` for a daily rental is intentionally persisted at 23:59:59.999
+  // (the contractual end of that calendar day).  Counting milliseconds and
+  // then adding one turns 04/12–12/12 into ten days.  Rental billing is based
+  // on Vietnam calendar days, not on elapsed 24-hour periods.
+  const toDayIndex = (value: Date | string): number => {
+    const [year, month, day] = toVnDayKey(value).split('-').map(Number);
+    return Date.UTC(year, month - 1, day) / DAY_MS;
+  };
+  return Math.max(1, Math.abs(toDayIndex(to) - toDayIndex(from)) + 1);
 }
 
 /** Tổng tiền thuê theo ngày, áp chiến dịch cho từng ngày nằm trong khoảng chiến dịch. */
