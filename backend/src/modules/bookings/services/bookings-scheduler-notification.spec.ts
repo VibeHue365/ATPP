@@ -40,15 +40,18 @@ describe('BookingsSchedulerService - Notification & Reminders', () => {
     findById: jest.fn(),
     findOneAndUpdate: jest.fn(),
     updateOne: jest.fn(),
+    db: { model: jest.fn() },
   };
 
   const mockBookingItemModel = {
     find: jest.fn(),
+    findOne: jest.fn(),
     exists: jest.fn(),
   };
 
   const mockBookingScheduleModel = {
     find: jest.fn(),
+    findOne: jest.fn(),
   };
 
   const mockProviderModel = {
@@ -69,6 +72,7 @@ describe('BookingsSchedulerService - Notification & Reminders', () => {
 
     const mockNotificationsService = {
       createNotification: jest.fn().mockResolvedValue({}),
+      createNotificationOnce: jest.fn().mockResolvedValue({}),
       findAll: jest.fn(),
       markAsRead: jest.fn(),
       markAllAsRead: jest.fn(),
@@ -271,6 +275,85 @@ describe('BookingsSchedulerService - Notification & Reminders', () => {
         expect.objectContaining({ bookingId: mockBookingId }),
       );
     });
+
+    it('notifies both sides when the customer is late for a prepared pickup', async () => {
+      const now = new Date(2026, 0, 10, 10, 0, 0);
+      const itemId = new Types.ObjectId();
+      const booking = {
+        _id: mockBookingId,
+        bookingCode: 'BKG-NO-SHOW',
+        customerId: mockCustomerId,
+        providerIds: [mockProviderDocId],
+        status: BookingStatus.PickupPending,
+      };
+      const item = {
+        _id: itemId,
+        providerId: mockProviderDocId,
+        itemType: BookingItemType.Product,
+        rentalType: 'DAILY',
+        rentalFrom: new Date(now.getTime() - 2 * 60 * 60 * 1000),
+        rentalTo: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      };
+
+      mockProviderModel.findById.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue({ userId: mockPhotographerUserId }),
+        }),
+      });
+
+      await (service as any).handleRentalItemReminders(
+        item,
+        booking,
+        mockCustomerId,
+        now,
+      );
+
+      expect(notificationsService.createNotificationOnce).toHaveBeenCalledWith(
+        mockCustomerId,
+        `customer_pickup_overdue_${itemId}`,
+        'Bạn đã quá giờ nhận áo dài',
+        expect.stringContaining('BKG-NO-SHOW'),
+        NotificationType.Booking,
+        expect.objectContaining({ bookingId: mockBookingId }),
+      );
+      expect(notificationsService.createNotificationOnce).toHaveBeenCalledWith(
+        mockPhotographerUserId,
+        `provider_customer_no_show_${itemId}`,
+        'Khách hàng chưa đến nhận áo',
+        expect.stringContaining('BKG-NO-SHOW'),
+        NotificationType.Booking,
+        expect.objectContaining({ bookingId: mockBookingId }),
+      );
+    });
+
+    it('does not send return reminders before the rental has been picked up', async () => {
+      const now = new Date(2026, 0, 10, 10, 0, 0);
+      const booking = {
+        _id: mockBookingId,
+        bookingCode: 'BKG-NOT-PICKED-UP',
+        customerId: mockCustomerId,
+        status: BookingStatus.Confirmed,
+      };
+      const item = {
+        _id: new Types.ObjectId(),
+        itemType: BookingItemType.Product,
+        rentalType: 'DAILY',
+        rentalFrom: null,
+        rentalTo: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      };
+
+      await (service as any).handleRentalItemReminders(
+        item,
+        booking,
+        mockCustomerId,
+        now,
+      );
+
+      expect(notificationsService.createNotification).not.toHaveBeenCalled();
+      expect(
+        notificationsService.createNotificationOnce,
+      ).not.toHaveBeenCalled();
+    });
   });
 
   describe('handlePhotographyItemReminders', () => {
@@ -386,6 +469,70 @@ describe('BookingsSchedulerService - Notification & Reminders', () => {
         expect.objectContaining({
           reminderKey: `prov_photo_24h_${itemId}`,
         }),
+      );
+    });
+  });
+
+  describe('autoDisputeUnstartedPastBookings', () => {
+    it('notifies both customer and provider when an overdue photoshoot becomes disputed', async () => {
+      const now = new Date(2026, 0, 10, 15, 0, 0);
+      jest.useFakeTimers().setSystemTime(now);
+      const photoItemId = new Types.ObjectId();
+      const booking = {
+        _id: mockBookingId,
+        bookingCode: 'BKG-AUTO-DISPUTE',
+        customerId: new Types.ObjectId(mockCustomerId),
+        providerIds: [mockProviderDocId],
+        status: BookingStatus.Confirmed,
+        statusTimeline: [],
+      };
+
+      mockBookingModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue([booking]),
+        }),
+      });
+      mockBookingItemModel.findOne.mockResolvedValue({
+        _id: photoItemId,
+        itemType: BookingItemType.PhotographyPackage,
+      });
+      mockBookingScheduleModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          endsAt: new Date(now.getTime() - 3 * 60 * 60 * 1000),
+        }),
+      });
+      mockBookingModel.findOneAndUpdate.mockResolvedValue({
+        ...booking,
+        status: BookingStatus.Disputed,
+      });
+      const disputeModel = {
+        findOne: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      };
+      mockBookingModel.db.model.mockReturnValue(disputeModel);
+      mockProviderModel.findById.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue({ userId: mockPhotographerUserId }),
+        }),
+      });
+
+      await service.autoDisputeUnstartedPastBookings();
+
+      expect(notificationsService.createNotificationOnce).toHaveBeenCalledWith(
+        mockCustomerId,
+        `auto_dispute_customer_${mockBookingId}`,
+        'Tranh chấp tự động - Quá giờ chụp',
+        expect.stringContaining('BKG-AUTO-DISPUTE'),
+        NotificationType.Booking,
+        expect.objectContaining({ bookingId: mockBookingId }),
+      );
+      expect(notificationsService.createNotificationOnce).toHaveBeenCalledWith(
+        mockPhotographerUserId,
+        `auto_dispute_provider_${mockBookingId}`,
+        'Đơn chụp ảnh đã chuyển sang tranh chấp',
+        expect.stringContaining('BKG-AUTO-DISPUTE'),
+        NotificationType.Booking,
+        expect.objectContaining({ bookingId: mockBookingId }),
       );
     });
   });
