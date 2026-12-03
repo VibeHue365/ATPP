@@ -130,7 +130,11 @@ export function ProviderHeader({
                 top: 'calc(100% + 10px)',
                 right: '-20px',
                 width: '380px',
-                maxHeight: '480px',
+                // Column layout: header and footer keep their height, only the list scrolls.
+                // (A fixed 480px box with a 380px list used to push the footer out of view.)
+                maxHeight: 'min(480px, calc(100vh - 90px))',
+                display: 'flex',
+                flexDirection: 'column',
                 backgroundColor: 'white',
                 borderRadius: '16px',
                 boxShadow: '0 16px 48px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.04)',
@@ -142,6 +146,7 @@ export function ProviderHeader({
               {/* Header */}
               <div
                 style={{
+                  flexShrink: 0,
                   padding: '14px 18px',
                   borderBottom: '1px solid #F1F5F9',
                   display: 'flex',
@@ -185,7 +190,15 @@ export function ProviderHeader({
               </div>
 
               {/* List */}
-              <div style={{ maxHeight: '380px', overflowY: 'auto' }}>
+              <div
+                style={{
+                  flex: '1 1 auto',
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: '#E2D3D6 transparent',
+                }}
+              >
                 {loadingNoti ? (
                   <div style={{ padding: '40px', textAlign: 'center', color: '#64748B' }}>
                     <span style={{ fontSize: '12px', fontWeight: 600 }}>Đang tải...</span>
@@ -246,8 +259,8 @@ export function ProviderHeader({
                           {ts.icon}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '2px' }}>
-                            <span style={{ fontSize: '12px', fontWeight: noti.isRead ? 600 : 700, color: '#1E293B' }}>
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '5px', marginBottom: '2px' }}>
+                            <span style={{ fontSize: '12px', fontWeight: noti.isRead ? 600 : 700, color: '#1E293B', minWidth: 0, lineHeight: 1.35 }}>
                               {noti.title}
                             </span>
                             <span
@@ -260,6 +273,8 @@ export function ProviderHeader({
                                 color: ts.color,
                                 textTransform: 'uppercase',
                                 flexShrink: 0,
+                                marginTop: '2px',
+                                whiteSpace: 'nowrap',
                               }}
                             >
                               {getNotificationTypeMeta(noti.type).label}
@@ -313,6 +328,7 @@ export function ProviderHeader({
               {notifications.length > 0 && (
                 <div
                   style={{
+                    flexShrink: 0,
                     padding: '10px 18px',
                     borderTop: '1px solid #F1F5F9',
                     textAlign: 'center',
