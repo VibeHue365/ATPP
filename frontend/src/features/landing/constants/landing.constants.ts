@@ -54,12 +54,5 @@ export const DEFAULT_POPULAR_LOCATIONS: PopularLocationItem[] = [
     image: '/images/location-da-nang-v2.webp',
     destination: '/photographers?location=%C4%90%C3%A0+N%E1%BA%B5ng',
   },
-  {
-    code: 'ha-noi',
-    name: 'Hà Nội',
-    description: 'Phố cổ và nét văn hóa',
-    image: '/images/location-ha-noi-v2.webp',
-    destination: '/photographers',
-  },
 ];
 
