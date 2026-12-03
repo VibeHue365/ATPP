@@ -441,6 +441,7 @@ export class AdminStatsService {
     const revenueGrowthPct = periodComparison.gmvGrowthPct;
     const customerGrowthPct = extractGrowthPercentage(registrationGrowth);
     const activePartnerStats = await this.getActivePartnerStats();
+    const customerIssueStats = await this.getCustomerIssueStats(customerFilter);
     const chartSummaryBookings = chartPoints.reduce((sum, point) => sum + point.bookings, 0);
     const chartSummaryGmv = chartPoints.reduce((sum, point) => sum + point.rawGmv, 0);
 
@@ -450,6 +451,11 @@ export class AdminStatsService {
         active: activeCustomers,
         banned: bannedCustomers,
         growth: registrationGrowth,
+        // Counted over ALL customers (the admin page used to count them on its own list, which is
+        // limited to 100 rows and filtered by the search box).
+        restricted: customerIssueStats.restricted,
+        newThisMonth: customerIssueStats.newThisMonth,
+        withOpenIssues: customerIssueStats.withOpenIssues,
       },
       shops: {
         total: totalShops,
@@ -1176,6 +1182,58 @@ export class AdminStatsService {
       // Package model not available (isolated tests): count products only.
     }
     return products + packages;
+  }
+
+  /**
+   * Customer counts for the admin "Khách hàng" cards, over every customer:
+   * - restricted: under an active restriction (banned/suspended accounts have their own card);
+   * - newThisMonth: registered since the 1st of the current month;
+   * - withOpenIssues: distinct customers with an open dispute or a refund still waiting.
+   */
+  private async getCustomerIssueStats(
+    customerFilter: Record<string, unknown>,
+  ): Promise<{ restricted: number; newThisMonth: number; withOpenIssues: number }> {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const [restricted, newThisMonth] = await Promise.all([
+      this.userModel.countDocuments({
+        ...customerFilter,
+        isRestricted: true,
+        accountStatus: { $nin: ['BANNED', 'SUSPENDED'] },
+        $or: [{ restrictedUntil: null }, { restrictedUntil: { $gt: now } }],
+      } as any),
+      this.userModel.countDocuments({
+        ...customerFilter,
+        createdAt: { $gte: monthStart },
+      } as any),
+    ]);
+
+    let withOpenIssues = 0;
+    try {
+      const [disputedBookingIds, refundBookingIds] = await Promise.all([
+        this.disputeModel.distinct('bookingId', {
+          status: { $in: [DisputeStatus.Open, DisputeStatus.UnderReview] },
+        } as any),
+        this.paymentModel.distinct('bookingId', {
+          purpose: PaymentPurpose.DepositRefund,
+          status: { $in: [PaymentStatus.Pending, PaymentStatus.Processing] },
+        } as any),
+      ]);
+      const bookingIds = [...disputedBookingIds, ...refundBookingIds].filter(Boolean);
+      if (bookingIds.length > 0) {
+        const customerIds = await this.bookingModel.distinct('customerId', {
+          _id: { $in: bookingIds },
+        } as any);
+        withOpenIssues = customerIds.filter(Boolean).length;
+      }
+    } catch {
+      // distinct not available (isolated tests): leave 0.
+    }
+    return {
+      restricted: Number(restricted) || 0,
+      newThisMonth: Number(newThisMonth) || 0,
+      withOpenIssues,
+    };
   }
 
   /** Active providers (each counted once) and partner sign-ups this month vs last month. */

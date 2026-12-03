@@ -3,6 +3,8 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Store,
   Star,
+  Camera,
+  Package,
   MapPin,
   Phone,
   Mail,
@@ -172,7 +174,13 @@ export const ProviderStorePage: React.FC = () => {
   const [selectedSize, setSelectedSize] = useState<string>('ALL');
   const [selectedColor, setSelectedColor] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating'>('featured');
-  const [activeTab, setActiveTab] = useState<'products' | 'info'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'packages' | 'combos' | 'info'>('products');
+  // Photography packages, portfolio and combos of this shop (the page only listed áo dài before).
+  const [storePackages, setStorePackages] = useState<any[]>([]);
+  const [storePortfolio, setStorePortfolio] = useState<any[]>([]);
+  const [storeCombos, setStoreCombos] = useState<any[]>([]);
+  // Missing or broken logo -> plain white box (no alt text, no placeholder icon).
+  const [logoBroken, setLogoBroken] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [approvedContractPolicy, setApprovedContractPolicy] = useState<ProviderContractPolicyVersion | null>(null);
   const [shopVouchers, setShopVouchers] = useState<StoreVoucher[]>([]);
@@ -231,6 +239,30 @@ export const ProviderStorePage: React.FC = () => {
       }
     };
     fetchProducts();
+  }, [id]);
+
+  // Load the shop's photography packages / portfolio and its active combos (public APIs).
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    setLogoBroken(false);
+    Promise.allSettled([
+      httpClient.get<any>(`/api/photographers/${id}`),
+      httpClient.get<any[]>('/combo-promotions/public'),
+    ]).then(([photoRes, comboRes]) => {
+      if (!active) return;
+      // The photographer page 404s for a studio with no package and no approved portfolio: show nothing.
+      const photographer = photoRes.status === 'fulfilled' ? photoRes.value : null;
+      setStorePackages(Array.isArray(photographer?.packages) ? photographer.packages : []);
+      setStorePortfolio(Array.isArray(photographer?.portfolioItems) ? photographer.portfolioItems : []);
+      const combos = comboRes.status === 'fulfilled' && Array.isArray(comboRes.value) ? comboRes.value : [];
+      setStoreCombos(
+        combos.filter((combo: any) => String(combo?.providerId?._id ?? combo?.providerId ?? '') === id),
+      );
+    });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   // Reset page to 1 when filters change
@@ -407,15 +439,14 @@ export const ProviderStorePage: React.FC = () => {
                 justifyContent: 'center',
               }}
             >
-              {store.media?.logoUrl ? (
+              {store.media?.logoUrl && !logoBroken ? (
                 <img
                   src={getImageUrl(store.media.logoUrl)}
-                  alt={store.businessName}
+                  alt=""
+                  onError={() => setLogoBroken(true)}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
-              ) : (
-                <Store style={{ width: 50, height: 50, color: '#8E1B2E' }} />
-              )}
+              ) : null}
             </div>
 
             {/* Store Meta Details */}
@@ -782,6 +813,42 @@ export const ProviderStorePage: React.FC = () => {
           >
             Tất cả sản phẩm ({products.length})
           </button>
+          {storePackages.length > 0 && (
+            <button
+              onClick={() => setActiveTab('packages')}
+              style={{
+                padding: '12px 20px',
+                fontSize: 16,
+                fontWeight: 700,
+                color: activeTab === 'packages' ? '#8E1B2E' : '#666',
+                borderBottom: activeTab === 'packages' ? '3px solid #8E1B2E' : '3px solid transparent',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                marginBottom: -2,
+              }}
+            >
+              Gói chụp ({storePackages.length})
+            </button>
+          )}
+          {storeCombos.length > 0 && (
+            <button
+              onClick={() => setActiveTab('combos')}
+              style={{
+                padding: '12px 20px',
+                fontSize: 16,
+                fontWeight: 700,
+                color: activeTab === 'combos' ? '#8E1B2E' : '#666',
+                borderBottom: activeTab === 'combos' ? '3px solid #8E1B2E' : '3px solid transparent',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                marginBottom: -2,
+              }}
+            >
+              Combo ({storeCombos.length})
+            </button>
+          )}
           <button
             onClick={() => setActiveTab('info')}
             style={{
@@ -1177,6 +1244,108 @@ export const ProviderStorePage: React.FC = () => {
               </>
             )}
           </>
+        ) : activeTab === 'packages' ? (
+          /* PHOTOGRAPHY PACKAGES TAB */
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 20 }}>
+              {storePackages.map((pkg: any) => (
+                <div
+                  key={pkg._id || pkg.id || pkg.name}
+                  onClick={() => navigate(ROUTES.PHOTOGRAPHER_DETAIL.replace(':id', id || ''))}
+                  style={{ background: '#fff', borderRadius: 16, border: '1px solid #EAE4DC', overflow: 'hidden', cursor: 'pointer', boxShadow: '0 4px 12px rgba(0,0,0,0.04)' }}
+                >
+                  <div style={{ height: 180, background: '#F5F2ED' }}>
+                    {pkg.images?.[0] && (
+                      <img
+                        src={getImageUrl(pkg.images[0])}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    )}
+                  </div>
+                  <div style={{ padding: 16 }}>
+                    <h4 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: '#2B181C' }}>{pkg.name}</h4>
+                    {pkg.durationHours ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#666', marginBottom: 10 }}>
+                        <Clock style={{ width: 14, height: 14 }} /> {pkg.durationHours} giờ chụp
+                      </div>
+                    ) : null}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: 17, fontWeight: 800, color: '#8E1B2E' }}>
+                        {Number(pkg.price || 0).toLocaleString('vi-VN')}đ
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: '#8E1B2E' }}>
+                        <Camera style={{ width: 14, height: 14 }} /> Xem &amp; đặt lịch
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {storePortfolio.length > 0 && (
+              <div>
+                <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 14px', color: '#2B181C' }}>Tác phẩm của studio</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14 }}>
+                  {storePortfolio.flatMap((item: any) =>
+                    (item.images || []).slice(0, 4).map((img: string, index: number) => (
+                      <div key={`${item._id || item.title}-${index}`} style={{ borderRadius: 12, overflow: 'hidden', background: '#F5F2ED', aspectRatio: '4 / 5' }}>
+                        <img
+                          src={getImageUrl(img)}
+                          alt={item.title || ''}
+                          title={item.title || ''}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      </div>
+                    )),
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : activeTab === 'combos' ? (
+          /* COMBOS TAB */
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 20 }}>
+            {storeCombos.map((combo: any) => {
+              const cover = combo.image || combo.images?.[0] || combo.productId?.images?.[0] || combo.photographyPackageId?.images?.[0];
+              return (
+                <div
+                  key={combo._id}
+                  onClick={() => navigate(ROUTES.COMBO_DETAIL.replace(':id', combo._id))}
+                  style={{ background: '#fff', borderRadius: 16, border: '1px solid #EAE4DC', overflow: 'hidden', cursor: 'pointer', boxShadow: '0 4px 12px rgba(0,0,0,0.04)' }}
+                >
+                  <div style={{ height: 180, background: '#F5F2ED' }}>
+                    {cover && (
+                      <img
+                        src={getImageUrl(cover)}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    )}
+                  </div>
+                  <div style={{ padding: 16 }}>
+                    <h4 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: '#2B181C' }}>{combo.name}</h4>
+                    {combo.discountPercent ? (
+                      <div style={{ fontSize: 13, color: '#B45309', fontWeight: 600, marginBottom: 10 }}>
+                        Tiết kiệm {combo.discountPercent}% so với đặt riêng
+                      </div>
+                    ) : null}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: 17, fontWeight: 800, color: '#8E1B2E' }}>
+                        {Number(combo.comboPrice || 0).toLocaleString('vi-VN')}đ
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: '#8E1B2E' }}>
+                        <Package style={{ width: 14, height: 14 }} /> Xem combo
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
           /* STORE INFO & POLICIES TAB */
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
@@ -1201,10 +1370,33 @@ export const ProviderStorePage: React.FC = () => {
                 <ShieldCheck style={{ width: 22, height: 22, color: '#8E1B2E' }} />
                 <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#2B181C' }}>Chính sách cho thuê</h3>
               </div>
-              <p style={{ color: '#444', fontSize: 14, lineHeight: 1.6, marginBottom: 12 }}>
-                {store.policies?.rentalPolicy ||
-                  'Khách hàng kiểm tra áo dài kỹ lưỡng khi nhận đồ. Đặt cọc tiền hoặc giấy tờ tùy thân theo yêu cầu của shop.'}
-              </p>
+              {(() => {
+                // Shops upgraded through the capability modal store the policy as a JSON string
+                // ({ limitDays, delayFeePerDay, description }); show it as text instead of raw JSON.
+                const raw = (store.policies?.rentalPolicy || '').trim();
+                let parsed: { description?: string; limitDays?: number; delayFeePerDay?: number } | null = null;
+                if (raw.startsWith('{')) {
+                  try { parsed = JSON.parse(raw); } catch { parsed = null; }
+                }
+                const text = parsed
+                  ? parsed.description || ''
+                  : raw || 'Khách hàng kiểm tra áo dài kỹ lưỡng khi nhận đồ. Đặt cọc tiền hoặc giấy tờ tùy thân theo yêu cầu của shop.';
+                return (
+                  <>
+                    {text && (
+                      <p style={{ color: '#444', fontSize: 14, lineHeight: 1.6, marginBottom: 12, whiteSpace: 'pre-line' }}>{text}</p>
+                    )}
+                    {parsed && (parsed.limitDays != null || parsed.delayFeePerDay != null) && (
+                      <ul style={{ margin: '0 0 12px', paddingLeft: 18, color: '#444', fontSize: 14, lineHeight: 1.7 }}>
+                        {parsed.limitDays != null && <li>Thời hạn thuê tối đa: {parsed.limitDays} ngày</li>}
+                        {parsed.delayFeePerDay != null && (
+                          <li>Phí trả trễ: {Number(parsed.delayFeePerDay).toLocaleString('vi-VN')}đ / ngày</li>
+                        )}
+                      </ul>
+                    )}
+                  </>
+                );
+              })()}
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 16, paddingTop: 16, borderTop: '1px solid #EEE' }}>
                 <RotateCcw style={{ width: 20, height: 20, color: '#8B263E', marginTop: 2, flexShrink: 0 }} />
                 <div style={{ fontSize: 13, color: '#555', flex: 1 }}>
