@@ -286,14 +286,14 @@ export function CustomerManagementPanel() {
       const totalCount = statsData?.customers?.total ?? loadedCustomers.length;
       const activeCount = statsData?.customers?.active ?? loadedCustomers.filter((c) => c.status === 'ACTIVE').length;
       const bannedCount = (statsData?.customers as any)?.banned ?? loadedCustomers.filter((c) => c.status === 'SUSPENDED').length;
-      // "Cần kiểm tra": customers under a restriction (banned/suspended ones have their own card).
-      // It used to show the number of pending PARTNER verification files.
-      const needsCheckCount = loadedCustomers.filter((c) => c.isRestricted && c.status !== 'SUSPENDED').length;
-      // "Có tranh chấp / hoàn tiền": open disputes plus refund requests still waiting.
-      const openDisp =
-        (statsData?.operational?.openDisputes ?? 0) + ((statsData as any)?.kpis?.pendingRefunds?.value ?? 0);
-
-      // Joined in the current month AND year (dates are d/m/yyyy or ISO). No customer -> 0, not the total.
+      // The three counts below come from the stats API, over ALL customers. Counting them on the loaded
+      // list was wrong: that list is capped at 100 rows and narrowed by the search box, so the cards
+      // changed while the admin typed. Older backends without these fields fall back to the list.
+      const customerStats = (statsData?.customers ?? {}) as {
+        restricted?: number;
+        newThisMonth?: number;
+        withOpenIssues?: number;
+      };
       const now = new Date();
       const isThisMonth = (raw?: string) => {
         if (!raw) return false;
@@ -302,7 +302,15 @@ export function CustomerManagementPanel() {
         const d = new Date(raw);
         return !Number.isNaN(d.getTime()) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
       };
-      const newThisMonthCount = loadedCustomers.filter((c) => isThisMonth(c.date)).length;
+      // "Cần kiểm tra": customers under a restriction (banned/suspended ones have their own card).
+      const needsCheckCount =
+        customerStats.restricted ?? loadedCustomers.filter((c) => c.isRestricted && c.status !== 'SUSPENDED').length;
+      const newThisMonthCount = customerStats.newThisMonth ?? loadedCustomers.filter((c) => isThisMonth(c.date)).length;
+      // "Có tranh chấp / hoàn tiền": distinct customers with an open dispute or a refund still waiting
+      // (not the number of cases: one customer with two cases counts once).
+      const openDisp =
+        customerStats.withOpenIssues ??
+        (statsData?.operational?.openDisputes ?? 0) + ((statsData as any)?.kpis?.pendingRefunds?.value ?? 0);
 
       setMetrics({
         totalCustomers: totalCount,

@@ -613,6 +613,27 @@ describe('UC-70 Photographer Analysis (DatTT)', () => {
 
   // Since 03/12/2026 each active provider counts once: adding shops (6) and photographers (4) counted a
   // shop offering both twice, and included providers that were not active.
+  it('UT-70 UTCID08 counts restricted, new and issue-holding customers over all customers', async () => {
+    const { service, userModel, bookingModel } = createAdminStats();
+    userModel.countDocuments.mockImplementation(async (filter: Row) =>
+      filter.isRestricted ? 3 : filter.createdAt ? 5 : filter.accountStatus === 'BANNED' ? 2 : 20,
+    );
+    const disputed = [new Types.ObjectId(), new Types.ObjectId()];
+    const refundWaiting = [disputed[0], new Types.ObjectId()];
+    (service as any).disputeModel.distinct = jest.fn().mockResolvedValue(disputed);
+    (service as any).paymentModel.distinct = jest.fn().mockResolvedValue(refundWaiting);
+    const customerA = new Types.ObjectId();
+    // 3 bookings with problems but only 2 different customers: each customer counts once.
+    (bookingModel as any).distinct = jest.fn().mockResolvedValue([customerA, new Types.ObjectId()]);
+
+    const stats: any = await service.getAdminStats('month');
+
+    expect(stats.customers).toMatchObject({ restricted: 3, newThisMonth: 5, withOpenIssues: 2 });
+    expect((bookingModel as any).distinct).toHaveBeenCalledWith('customerId', {
+      _id: { $in: [...disputed, ...refundWaiting] },
+    });
+  });
+
   it('UT-70 UTCID05 counts each active provider once as an active partner', async () => {
     const { service, providerModel } = createAdminStats();
     providerModel.countDocuments.mockImplementation(async (filter: Row) =>
