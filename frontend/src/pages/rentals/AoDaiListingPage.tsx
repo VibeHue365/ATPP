@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Heart,
@@ -7,12 +7,14 @@ import {
   Check,
   Calendar,
   ArrowRight,
-  SlidersHorizontal,
   MapPin,
   Tag,
   Layers,
   Search,
   Camera,
+  Gift,
+  RotateCcw,
+  Scissors,
 } from "lucide-react";
 import { httpClient } from "../../services/httpClient";
 import { API_BASE_URL } from "../../config/env";
@@ -23,6 +25,13 @@ import { ConfirmModal } from "../../utils/confirmModal";
 import { ListingHero } from "../../components/common/ListingHero";
 import { UnifiedSearchBar, type SearchFieldConfig } from "../../components/common/UnifiedSearchBar";
 import { ListingCategoryTabs } from "../../components/common/ListingCategoryTabs";
+import {
+  ListingActiveFiltersBar,
+  ListingEmptyState,
+  type ActiveFilterChip,
+  type SuggestedCategoryPill,
+} from "../../components/common/ListingEmptyState";
+import { ListingSkeletonGrid } from "../../components/common/ListingSkeletonGrid";
 import { CustomSelect } from "../../components/common/CustomSelect";
 import { ServiceDatePicker } from "../../components/common/ServiceDatePicker";
 import {
@@ -114,6 +123,15 @@ const COLOR_PALETTES = [
 
 const SIZE_OPTIONS = ["S", "M", "L", "XL", "Free"];
 
+const AODAI_CATEGORY_TABS = [
+  { id: 'all', label: 'Tất cả mẫu' },
+  { id: 'female', label: 'Áo dài Nữ' },
+  { id: 'male', label: 'Áo dài Nam' },
+  { id: 'couple', label: 'Cặp đôi' },
+  { id: 'ancient', label: 'Cổ phục / Nhật Bình' },
+  { id: 'yearbook', label: 'Kỷ yếu / Sự kiện' },
+];
+
 export const AoDaiListingPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -123,8 +141,13 @@ export const AoDaiListingPage: React.FC = () => {
 
   // Data states
   const [products, setProducts] = useState<ProductFromDb[]>([]);
+  const [fallbackProducts, setFallbackProducts] = useState<ProductFromDb[]>([]);
+  const [isFallbackLoading, setIsFallbackLoading] = useState<boolean>(false);
+  const fallbackLoadedRef = useRef<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState<number>(0);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [serverTotalPages, setServerTotalPages] = useState<number>(1);
 
@@ -327,6 +350,7 @@ export const AoDaiListingPage: React.FC = () => {
     const fetchPage = async () => {
       try {
         setLoading(true);
+        setFetchError(null);
         const params = new URLSearchParams();
         if (debouncedMaxPrice < 2000000) {
           params.append('maxPrice', debouncedMaxPrice.toString());
@@ -388,13 +412,33 @@ export const AoDaiListingPage: React.FC = () => {
           { signal: controller.signal },
         );
         if (active) {
-          setProducts(response?.data || []);
+          const items = response?.data || [];
+          setProducts(items);
           setTotalCount(response?.meta?.total || 0);
           setServerTotalPages(response?.meta?.totalPages || 1);
+          const isUnfilteredQuery =
+            activeTab === 'all'
+            && !debouncedSearchTerm.trim()
+            && !searchLocation
+            && selectedTypes.length === 0
+            && sizes.length === 0
+            && selectedColors.length === 0
+            && debouncedMaxPrice >= 2000000
+            && !sDate
+            && !categoryId;
+          if (isUnfilteredQuery && items.length > 0) {
+            setFallbackProducts(items.slice(0, 3));
+            fallbackLoadedRef.current = true;
+          }
         }
       } catch (err) {
         if ((err as Error)?.name !== 'AbortError') {
           console.error('Product page request failed:', err);
+          if (active) {
+            setFetchError(
+              err instanceof Error ? err.message : 'Không thể kết nối máy chủ. Vui lòng thử lại.',
+            );
+          }
         }
       } finally {
         if (active) setLoading(false);
@@ -423,6 +467,7 @@ export const AoDaiListingPage: React.FC = () => {
     userHasOnboarding,
     rentalDate,
     searchParams,
+    retryTick,
   ]);
 
   // 1. Dynamic statistics computed directly from live product data
@@ -537,13 +582,74 @@ export const AoDaiListingPage: React.FC = () => {
     setSearchLocation("");
     setSelectedSearchSize("");
     setRentalType("Theo ngày");
+    setRentalDate("");
     setSearchTerm("");
     setDebouncedSearchTerm("");
+    setCurrentPage(1);
     const params = new URLSearchParams(searchParams);
-    params.delete("q");
-    params.delete("search");
+    [
+      "q",
+      "search",
+      "categoryId",
+      "location",
+      "providerLocation",
+      "date",
+      "startDate",
+      "endDate",
+      "rentalType",
+      "startTime",
+      "endTime",
+      "timeSlot",
+      "concept",
+      "tab",
+    ].forEach((key) => params.delete(key));
     setSearchParams(params, { replace: true });
   };
+
+  const hasActiveFilters = Boolean(
+    activeTab !== "all"
+      || debouncedSearchTerm.trim()
+      || searchLocation
+      || selectedTypes.length > 0
+      || selectedSizes.length > 0
+      || selectedSearchSize
+      || selectedColors.length > 0
+      || maxPrice < 2000000
+      || selectedAmenities.length > 0
+      || rentalType !== "Theo ngày"
+      || rentalDate
+      || searchParams.get("startDate")
+      || categoryId,
+  );
+
+  // Fetch top 3 unfiltered products on demand when filters produce 0 results.
+  useEffect(() => {
+    if (loading || fetchError || products.length > 0 || !hasActiveFilters || fallbackLoadedRef.current) {
+      return;
+    }
+    const controller = new AbortController();
+    const loadFallback = async () => {
+      setIsFallbackLoading(true);
+      try {
+        const res = await httpClient.get<ProductPageResponse>(
+          "/products?page=1&limit=3&sort=rating_desc",
+          { signal: controller.signal },
+        );
+        if (!controller.signal.aborted) {
+          setFallbackProducts((res?.data || []).slice(0, 3));
+          fallbackLoadedRef.current = true;
+        }
+      } catch {
+        // Fallback picks are optional; ignore errors cleanly.
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsFallbackLoading(false);
+        }
+      }
+    };
+    void loadFallback();
+    return () => controller.abort();
+  }, [loading, fetchError, products.length, hasActiveFilters]);
 
   const handleToggleFavorite = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -588,14 +694,298 @@ export const AoDaiListingPage: React.FC = () => {
     return null;
   };
 
-  const aodaiCategoryTabs = [
-    { id: 'all', label: 'Tất cả mẫu' },
-    { id: 'female', label: 'Áo dài Nữ' },
-    { id: 'male', label: 'Áo dài Nam' },
-    { id: 'couple', label: 'Cặp đôi' },
-    { id: 'ancient', label: 'Cổ phục / Nhật Bình' },
-    { id: 'yearbook', label: 'Kỷ yếu / Sự kiện' },
-  ];
+  const aodaiCategoryTabs = AODAI_CATEGORY_TABS;
+
+  const activeFilterChips: ActiveFilterChip[] = (() => {
+    const chips: ActiveFilterChip[] = [];
+    const typeLabels: Record<string, string> = {
+      female: 'Áo dài Nữ',
+      male: 'Áo dài Nam',
+      couple: 'Áo dài Cặp đôi',
+      ancient: 'Cổ phục / Nhật Bình',
+      yearbook: 'Kỷ yếu / Sự kiện',
+    };
+
+    if (debouncedSearchTerm.trim()) {
+      chips.push({
+        id: 'search',
+        label: `Từ khóa: "${debouncedSearchTerm.trim()}"`,
+        onRemove: () => {
+          setSearchTerm('');
+          setDebouncedSearchTerm('');
+          const params = new URLSearchParams(searchParams);
+          params.delete('q');
+          params.delete('search');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    if (activeTab !== 'all') {
+      chips.push({
+        id: 'tab',
+        label: typeLabels[activeTab] || activeTab,
+        onRemove: () => {
+          setActiveTab('all');
+          const params = new URLSearchParams(searchParams);
+          params.delete('tab');
+          params.delete('concept');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    selectedTypes.forEach((t) => {
+      chips.push({
+        id: `type-${t}`,
+        label: typeLabels[t] || t,
+        onRemove: () => handleToggleType(t),
+      });
+    });
+    if (searchLocation) {
+      chips.push({
+        id: 'location',
+        label: `Khu vực: ${searchLocation}`,
+        onRemove: () => {
+          setSearchLocation('');
+          const params = new URLSearchParams(searchParams);
+          params.delete('location');
+          params.delete('providerLocation');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    if (rentalType !== 'Theo ngày') {
+      chips.push({
+        id: 'rentalType',
+        label: rentalType,
+        onRemove: () => setRentalType('Theo ngày'),
+      });
+    }
+    const activeStartDate = searchParams.get('startDate') || rentalDate;
+    if (activeStartDate) {
+      chips.push({
+        id: 'date',
+        label: `Ngày thuê: ${activeStartDate}`,
+        onRemove: () => {
+          setRentalDate('');
+          const params = new URLSearchParams(searchParams);
+          params.delete('date');
+          params.delete('startDate');
+          params.delete('endDate');
+          params.delete('rentalType');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    if (selectedSearchSize) {
+      chips.push({
+        id: 'searchSize',
+        label: `Size ${selectedSearchSize}`,
+        onRemove: () => {
+          setSelectedSearchSize('');
+          setCurrentPage(1);
+        },
+      });
+    }
+    selectedSizes.forEach((s) => {
+      if (s === selectedSearchSize) return;
+      chips.push({
+        id: `size-${s}`,
+        label: `Size ${s}`,
+        onRemove: () => handleToggleSize(s),
+      });
+    });
+    selectedColors.forEach((c) => {
+      chips.push({
+        id: `color-${c}`,
+        label: `Màu ${COLOR_PALETTES.find((cp) => cp.value === c)?.name || c}`,
+        onRemove: () => handleToggleColor(c),
+      });
+    });
+    if (maxPrice < 2000000) {
+      chips.push({
+        id: 'maxPrice',
+        label: `Giá ≤ ${maxPrice.toLocaleString('vi-VN')}đ`,
+        onRemove: () => {
+          setMaxPrice(2000000);
+          setCurrentPage(1);
+        },
+      });
+    }
+    selectedAmenities.forEach((a) => {
+      chips.push({
+        id: `amenity-${a}`,
+        label: a,
+        onRemove: () => handleToggleAmenity(a),
+      });
+    });
+    if (categoryId) {
+      chips.push({
+        id: 'categoryId',
+        label: 'Danh mục đang chọn',
+        onRemove: () => {
+          const params = new URLSearchParams(searchParams);
+          params.delete('categoryId');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    return chips;
+  })();
+
+  const suggestedAoDaiCategories: SuggestedCategoryPill[] = AODAI_CATEGORY_TABS
+    .filter((t) => t.id !== activeTab)
+    .slice(0, 4)
+    .map((t) => ({
+      id: t.id,
+      label: t.label,
+      onSelect: () => {
+        handleClearAll();
+        setActiveTab(t.id);
+      },
+    }));
+
+  const renderProductCard = (product: ProductFromDb, index: number) => {
+    const isFavorited = favorites.includes(product._id);
+    const badgeText = getCardBadge(product, index);
+    const provider =
+      typeof product.providerId === "object"
+        ? product.providerId
+        : undefined;
+    const storeName =
+      provider?.businessName ||
+      provider?.brandName ||
+      "TÀGO ÁO DÀI";
+    const city =
+      provider?.address?.city ||
+      provider?.city ||
+      "Huế";
+    const providerId = provider?._id || (typeof product.providerId === "string" ? product.providerId : undefined);
+    const currentPrice = product.basePrice;
+
+    return (
+      <article
+        key={product._id}
+        className="lume-product-card"
+        onClick={() => navigate(`/rentals/${product._id}`)}
+      >
+        <div className="lume-card-image-wrap">
+          {badgeText && (
+            <span className="lume-card-badge">{badgeText}</span>
+          )}
+
+          <button
+            type="button"
+            className={`lume-fav-btn ${isFavorited ? "is-favorited" : ""}`}
+            aria-label="Yêu thích"
+            onClick={(e) => handleToggleFavorite(product._id, e)}
+          >
+            <Heart
+              size={16}
+              fill={isFavorited ? "#8E1B2E" : "none"}
+              color="#8E1B2E"
+            />
+          </button>
+
+          <div className="lume-card-arch">
+            <img
+              src={getImageUrl(product.images?.[0])}
+              alt={product.name}
+              className="lume-card-img"
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = DEFAULT_AODAI_IMAGE;
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="lume-card-body">
+          <div className="lume-card-brand-bar">
+            {providerId ? (
+              <button
+                type="button"
+                className="lume-brand-link-btn group/brand"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(`/stores/${providerId}`);
+                }}
+                title={`Ghé thăm gian hàng ${storeName}`}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  margin: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  maxWidth: '100%',
+                }}
+              >
+                <span className="lume-brand-name group-hover/brand:underline group-hover/brand:text-[#8E1B2E] transition-colors" title={storeName}>
+                  {storeName}
+                </span>
+                <span className="lume-verified-badge" title="Cửa hàng đã xác minh">
+                  <Check size={10} /> Đã xác minh
+                </span>
+              </button>
+            ) : (
+              <>
+                <span className="lume-brand-name" title={storeName}>
+                  {storeName}
+                </span>
+                <span className="lume-verified-badge" title="Cửa hàng đã xác minh">
+                  <Check size={10} /> Đã xác minh
+                </span>
+              </>
+            )}
+          </div>
+
+          <h3 className="lume-card-title" title={product.name}>
+            {product.name}
+          </h3>
+
+          <div className="lume-card-price-row">
+            <span className="lume-price-amount">
+              {currentPrice.toLocaleString("vi-VN")}đ
+            </span>
+            <span className="lume-price-unit">/ ngày</span>
+            {product.activeCampaign && (
+              <span className="lume-price-unit">
+                · {formatCampaignPercent(product.activeCampaign)} ngày {formatCampaignRange(product.activeCampaign)}
+              </span>
+            )}
+          </div>
+
+          {product.recommendation && (
+            <div
+              className="lume-card-match-pill"
+              title={product.recommendation.reasons?.join(' · ') || 'Gợi ý cho bạn'}
+            >
+              <Sparkles size={11} className="lume-match-sparkle" />
+              <span>
+                {product.recommendation.reasons?.[0]
+                  ? product.recommendation.reasons[0]
+                  : `Phù hợp ${product.recommendation.matchPercent}%`}
+              </span>
+            </div>
+          )}
+
+          <div className="lume-card-location-row">
+            <MapPin size={12} className="lume-location-icon" />
+            <span>{city}</span>
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   const aodaiSearchFields: SearchFieldConfig[] = [
     {
@@ -1178,51 +1568,9 @@ export const AoDaiListingPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Active Filter Chips */}
-            {(rentalType !== "Theo ngày" ||
-              searchLocation ||
-              selectedTypes.length > 0 ||
-              selectedSizes.length > 0 ||
-              selectedColors.length > 0 ||
-              maxPrice < 2000000) && (
-              <div className="lume-active-chips">
-                {rentalType && (
-                  <span
-                    className="lume-chip"
-                    onClick={() => setRentalType("Theo ngày")}
-                  >
-                    {rentalType} <span className="lume-chip-remove">✕</span>
-                  </span>
-                )}
-                {searchLocation && (
-                  <span
-                    className="lume-chip"
-                    onClick={() => setSearchLocation("")}
-                  >
-                    Khu vực: {searchLocation}{" "}
-                    <span className="lume-chip-remove">✕</span>
-                  </span>
-                )}
-                {selectedSizes.map((s) => (
-                  <span
-                    key={s}
-                    className="lume-chip"
-                    onClick={() => handleToggleSize(s)}
-                  >
-                    Size {s} <span className="lume-chip-remove">✕</span>
-                  </span>
-                ))}
-                {selectedColors.map((c) => (
-                  <span
-                    key={c}
-                    className="lume-chip"
-                    onClick={() => handleToggleColor(c)}
-                  >
-                    Màu {COLOR_PALETTES.find((cp) => cp.value === c)?.name || c}{" "}
-                    <span className="lume-chip-remove">✕</span>
-                  </span>
-                ))}
-              </div>
+            {/* Active Filter Chips (only shown above grid when results exist; empty state displays them inline) */}
+            {!loading && !fetchError && paginatedProducts.length > 0 && (
+              <ListingActiveFiltersBar filters={activeFilterChips} onClearAll={handleClearAll} />
             )}
 
             {/* Promotional Banner Strip: only for a real running shop campaign (no made-up fallback offer). */}
@@ -1245,182 +1593,93 @@ export const AoDaiListingPage: React.FC = () => {
 
             {/* Product Grid */}
             {loading ? (
-              <div className="lume-loading-state">
-                <div className="lume-empty-icon">
-                  <Sparkles size={24} />
-                </div>
-                <h3 className="lume-empty-title">Đang tải danh sách áo dài...</h3>
-                <p className="lume-empty-desc">
-                  Vui lòng chờ trong giây lát để hệ thống cập nhật các mẫu mới nhất.
-                </p>
-              </div>
+              <ListingSkeletonGrid
+                count={6}
+                variant="aodai"
+                label="Đang tải danh sách áo dài..."
+              />
+            ) : fetchError ? (
+              <ListingEmptyState
+                variant="error"
+                eyebrow="KHÔNG THỂ KẾT NỐI"
+                title="Không thể tải danh sách áo dài"
+                description={fetchError}
+                primaryAction={{
+                  label: "Thử lại",
+                  onClick: () => setRetryTick((t) => t + 1),
+                  icon: <RotateCcw size={14} />,
+                }}
+              />
             ) : paginatedProducts.length === 0 ? (
-              <div className="lume-empty-state">
-                <div className="lume-empty-icon">
-                  <SlidersHorizontal size={24} />
-                </div>
-                <h3 className="lume-empty-title">Không tìm thấy mẫu phù hợp</h3>
-                <p className="lume-empty-desc">
-                  Hãy thử mở rộng bộ lọc hoặc xóa các tùy chọn đang chọn để xem thêm mẫu.
-                </p>
-                <button
-                  type="button"
-                  className="lume-detail-btn"
-                  onClick={handleClearAll}
-                >
-                  Xóa bộ lọc
-                </button>
-              </div>
+              <ListingEmptyState
+                icon={<Scissors size={26} />}
+                eyebrow={hasActiveFilters ? "KHÔNG KHỚP BỘ LỌC" : "ĐANG CẬP NHẬT"}
+                title={
+                  hasActiveFilters
+                    ? "Chưa tìm thấy mẫu áo dài phù hợp"
+                    : "Chưa có mẫu áo dài nào trong danh mục"
+                }
+                description={
+                  hasActiveFilters
+                    ? "Hãy thử gỡ bớt một vài bộ lọc bên dưới hoặc chuyển nhanh sang bộ sưu tập khác để xem thêm mẫu."
+                    : "Các cửa hàng đối tác đang cập nhật thêm bộ sưu tập áo dài mới. Bạn có thể tham khảo trước gói chụp hoặc combo ưu đãi."
+                }
+                activeFilters={activeFilterChips}
+                primaryAction={
+                  hasActiveFilters
+                    ? {
+                        label: "Xóa tất cả bộ lọc",
+                        onClick: handleClearAll,
+                        icon: <RotateCcw size={14} />,
+                      }
+                    : {
+                        label: "Khám phá Chụp ảnh",
+                        onClick: () => navigate(ROUTES.PHOTOGRAPHERS),
+                        icon: <Camera size={14} />,
+                      }
+                }
+                secondaryActions={[
+                  ...(hasActiveFilters && isPersonalizedRanking
+                    ? [
+                        {
+                          label: "Xem toàn bộ kho (tắt gợi ý)",
+                          onClick: () => {
+                            setIsPersonalizedFilterActive(false);
+                            setCurrentPage(1);
+                          },
+                          icon: <Sparkles size={14} />,
+                        },
+                      ]
+                    : []),
+                  {
+                    label: "Xem Combo tiết kiệm",
+                    onClick: () => navigate(ROUTES.COMBOS),
+                    icon: <Gift size={14} />,
+                  },
+                ]}
+                suggestedCategories={suggestedAoDaiCategories}
+                suggestedCategoriesLabel="Khám phá nhanh bộ sưu tập"
+                fallbackSection={
+                  hasActiveFilters && (isFallbackLoading || fallbackProducts.length > 0)
+                    ? {
+                        title: "Gợi ý mẫu áo dài được yêu thích",
+                        subtitle: "Những thiết kế nổi bật nhất khi mở rộng bộ lọc hiện tại.",
+                        actionLabel: "Xem tất cả áo dài",
+                        onAction: handleClearAll,
+                        loading: isFallbackLoading,
+                        loadingSlot: <ListingSkeletonGrid count={3} variant="aodai" />,
+                        children: (
+                          <div className="lume-product-grid">
+                            {fallbackProducts.map((product, index) => renderProductCard(product, index))}
+                          </div>
+                        ),
+                      }
+                    : undefined
+                }
+              />
             ) : (
               <div className="lume-product-grid">
-                {paginatedProducts.map((product, index) => {
-                  const isFavorited = favorites.includes(product._id);
-                  const badgeText = getCardBadge(product, index);
-                  const provider =
-                    typeof product.providerId === "object"
-                      ? product.providerId
-                      : undefined;
-                  const storeName =
-                    provider?.businessName ||
-                    provider?.brandName ||
-                    "TÀGO ÁO DÀI";
-                  const city =
-                    provider?.address?.city ||
-                    provider?.city ||
-                    "Huế";
-                  const providerId = provider?._id || (typeof product.providerId === "string" ? product.providerId : undefined);
-                  // Giá áp chiến dịch phụ thuộc ngày thuê, nên thẻ hiện giá gốc kèm nhãn chiến dịch.
-                  const currentPrice = product.basePrice;
-
-                  return (
-                    <article
-                      key={product._id}
-                      className="lume-product-card"
-                      onClick={() => navigate(`/rentals/${product._id}`)}
-                    >
-                      {/* Arched Image Wrap with non-clipping arch */}
-                      <div className="lume-card-image-wrap">
-                        {badgeText && (
-                          <span className="lume-card-badge">{badgeText}</span>
-                        )}
-
-                        <button
-                          type="button"
-                          className={`lume-fav-btn ${isFavorited ? "is-favorited" : ""}`}
-                          aria-label="Yêu thích"
-                          onClick={(e) => handleToggleFavorite(product._id, e)}
-                        >
-                          <Heart
-                            size={16}
-                            fill={isFavorited ? "#8E1B2E" : "none"}
-                            color="#8E1B2E"
-                          />
-                        </button>
-
-                        <div className="lume-card-arch">
-                          <img
-                            src={getImageUrl(product.images?.[0])}
-                            alt={product.name}
-                            className="lume-card-img"
-                            loading="lazy"
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src = DEFAULT_AODAI_IMAGE;
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Card Content Body */}
-                      <div className="lume-card-body">
-                        {/* Brand row: store name + verified badge */}
-                        <div className="lume-card-brand-bar">
-                          {providerId ? (
-                            <button
-                              type="button"
-                              className="lume-brand-link-btn group/brand"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/stores/${providerId}`);
-                              }}
-                              title={`Ghé thăm gian hàng ${storeName}`}
-                              style={{
-                                background: 'transparent',
-                                border: 'none',
-                                padding: 0,
-                                margin: 0,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                                maxWidth: '100%',
-                              }}
-                            >
-                              <span className="lume-brand-name group-hover/brand:underline group-hover/brand:text-[#8E1B2E] transition-colors" title={storeName}>
-                                {storeName}
-                              </span>
-                              <span className="lume-verified-badge" title="Cửa hàng đã xác minh">
-                                <Check size={10} /> Đã xác minh
-                              </span>
-                            </button>
-                          ) : (
-                            <>
-                              <span className="lume-brand-name" title={storeName}>
-                                {storeName}
-                              </span>
-                              <span className="lume-verified-badge" title="Cửa hàng đã xác minh">
-                                <Check size={10} /> Đã xác minh
-                              </span>
-                            </>
-                          )}
-                        </div>
-
-                        {/* 1. Tên áo dài (đậm) */}
-                        <h3
-                          className="lume-card-title"
-                          title={product.name}
-                        >
-                          {product.name}
-                        </h3>
-
-                        {/* 2. Giá thuê / ngày (nổi bật, màu đỏ rượu) */}
-                        <div className="lume-card-price-row">
-                          <span className="lume-price-amount">
-                            {currentPrice.toLocaleString("vi-VN")}đ
-                          </span>
-                          <span className="lume-price-unit">/ ngày</span>
-                          {product.activeCampaign && (
-                            <span className="lume-price-unit">
-                              · {formatCampaignPercent(product.activeCampaign)} ngày {formatCampaignRange(product.activeCampaign)}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* 3. Lý do phù hợp ngắn */}
-                        {product.recommendation && (
-                          <div
-                            className="lume-card-match-pill"
-                            title={product.recommendation.reasons?.join(' · ') || 'Gợi ý cho bạn'}
-                          >
-                            <Sparkles size={11} className="lume-match-sparkle" />
-                            <span>
-                              {product.recommendation.reasons?.[0]
-                                ? product.recommendation.reasons[0]
-                                : `Phù hợp ${product.recommendation.matchPercent}%`}
-                            </span>
-                          </div>
-                        )}
-
-                        {/* 4. Địa điểm */}
-                        <div className="lume-card-location-row">
-                          <MapPin size={12} className="lume-location-icon" />
-                          <span>{city}</span>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                {paginatedProducts.map((product, index) => renderProductCard(product, index))}
               </div>
             )}
 

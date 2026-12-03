@@ -31,6 +31,8 @@ export function useProviderPromotionsState() {
   const [vMaxDiscount, setVMaxDiscount] = useState<number | ''>('');
   const [vMinOrder, setVMinOrder] = useState<number | ''>(0);
   const [vUsageLimit, setVUsageLimit] = useState<number | ''>(50);
+  const [vUsageLimitPerUser, setVUsageLimitPerUser] = useState<number | ''>(1);
+  const [vAudience, setVAudience] = useState<'ALL' | 'NEW_CUSTOMER'>('ALL');
   const [vStartDate, setVStartDate] = useState('');
   const [vEndDate, setVEndDate] = useState('');
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
@@ -44,6 +46,7 @@ export function useProviderPromotionsState() {
     setPackageSearch, editingComboId, setEditingComboId, editingVoucherId, setEditingVoucherId,
     vCode, setVCode, vName, setVName, vDesc, setVDesc, vType, setVType, vValue, setVValue,
     vMaxDiscount, setVMaxDiscount, vMinOrder, setVMinOrder, vUsageLimit, setVUsageLimit,
+    vUsageLimitPerUser, setVUsageLimitPerUser, vAudience, setVAudience,
     vStartDate, setVStartDate, vEndDate, setVEndDate, isVoucherModalOpen, setIsVoucherModalOpen,
   };
 }

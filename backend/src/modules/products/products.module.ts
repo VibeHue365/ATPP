@@ -30,6 +30,7 @@ import {
   InventorySlotLease,
   InventorySlotLeaseSchema,
 } from '../bookings/schemas/inventory-slot-lease.schema';
+import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 import { TimeSlotEngineService } from '../bookings/services/time-slot-engine.service';
 import { CategoriesModule } from '../categories/categories.module';
 import { PromotionsController } from './controllers/promotions.controller';
@@ -79,6 +80,7 @@ export const productModels = MongooseModule.forFeature([
   { name: DiscountCampaign.name, schema: DiscountCampaignSchema },
   { name: ComboPromotion.name, schema: ComboPromotionSchema },
   { name: InventorySlotLease.name, schema: InventorySlotLeaseSchema },
+  { name: Booking.name, schema: BookingSchema },
 ]);
 
 @Module({

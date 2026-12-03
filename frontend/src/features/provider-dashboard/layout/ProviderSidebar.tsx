@@ -173,17 +173,17 @@ export function ProviderSidebar({
             </button>
           )}
 
-          {/* 6. Combo của tôi */}
+          {/* 6. Khuyến mãi & Combo */}
           <button
             onClick={() => setCurrentView('vouchers')}
             className={`p-nav-item ${currentView === 'vouchers' ? 'active' : ''}`}
-            aria-label="Mã khuyến mãi & Combo"
-            title="Combo của tôi"
+            aria-label="Khuyến mãi & Combo"
+            title="Khuyến mãi & Combo"
             type="button"
           >
             <div className="p-nav-item-left">
               <Tag size={20} />
-              <span>Combo của tôi</span>
+              <span>Khuyến mãi &amp; Combo</span>
             </div>
           </button>
 

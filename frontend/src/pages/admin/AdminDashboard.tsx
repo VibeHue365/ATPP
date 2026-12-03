@@ -34,6 +34,7 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Ticket,
   User,
   UserCheck,
   Brain,
@@ -64,6 +65,7 @@ type AdminTab =
   | 'user-growth'
   | 'low-rating-photographers'
   | 'combo-moderation'
+  | 'vouchers'
   | 'product-moderation'
   | 'reported-reviews'
   | 'policies'
@@ -111,6 +113,7 @@ const FULL_BLEED_TABS = new Set<AdminTab>([
   'bookings',
   'product-moderation',
   'combo-moderation',
+  'vouchers',
   'verifications',
   'disputes',
   'reported-reviews',
@@ -134,6 +137,7 @@ const UserGrowthPanel = lazy(() => import('../../features/admin-dashboard/compon
 const LowRatingPhotographersPanel = lazy(() => import('../../features/admin-dashboard/components/LowRatingPhotographersPanel').then((module) => ({ default: module.LowRatingPhotographersPanel })));
 const ProductModerationPanel = lazy(() => import('./components/ProductModerationPanel').then((module) => ({ default: module.ProductModerationPanel })));
 const ComboModerationManagement = lazy(() => import('./components/ComboModerationManagement'));
+const VoucherManagementPanel = lazy(() => import('./components/VoucherManagementPanel').then((module) => ({ default: module.VoucherManagementPanel })));
 const ReportedReviewsPanel = lazy(() => import('../../features/admin-reviews/components/ReportedReviewsPanel').then((module) => ({ default: module.ReportedReviewsPanel })));
 const PolicyManagement = lazy(() => import('./components/PolicyManagement').then((module) => ({ default: module.PolicyManagement })));
 const AdminContractPolicyReviewPanel = lazy(() => import('../../features/admin-contract-policy/components/AdminContractPolicyReviewPanel').then((module) => ({ default: module.AdminContractPolicyReviewPanel })));
@@ -194,6 +198,12 @@ export const navGroups: NavGroupDef[] = [
         label: "Phê duyệt combo",
         title: "Phê duyệt combo Áo dài + Chụp ảnh",
         icon: Image,
+      },
+      {
+        id: "vouchers",
+        label: "Quản lý Voucher",
+        title: "Quản lý Voucher & Khuyến mãi",
+        icon: Ticket,
       },
     ],
   },
@@ -349,6 +359,7 @@ function TabPanel({
     case 'user-growth': return <UserGrowthPanel />;
     case 'low-rating-photographers': return <LowRatingPhotographersPanel />;
     case 'combo-moderation': return <ComboModerationManagement />;
+    case 'vouchers': return <VoucherManagementPanel />;
     case 'product-moderation': return <ProductModerationPanel />;
     case 'reported-reviews': return <ReportedReviewsPanel />;
     case 'policies': return <PolicyManagement />;

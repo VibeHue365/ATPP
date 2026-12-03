@@ -975,6 +975,7 @@ export const PhotographerDetailPage: React.FC = () => {
     addToCart({
       itemType: 'PHOTOGRAPHY_PACKAGE',
       photographyPackageId: selectedPkg._id,
+      providerId: photographer._id,
       photographerName: photographer.businessName,
       photographerAvatar: photographer.portfolio[0] || '',
       packageName: selectedPkg.name,

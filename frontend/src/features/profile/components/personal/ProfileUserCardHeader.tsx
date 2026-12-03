@@ -2,17 +2,26 @@ import React, { useRef } from 'react';
 import { Camera, User } from 'lucide-react';
 import { useAuth } from '../../../auth/hooks/useAuth';
 import { useToast } from '../../../../components/feedback/Toast';
+import { MEMBERSHIP_TIER_ENABLED } from '../../../../config/features';
 import { API_BASE_URL } from '../../../../config/env';
-import type { QuickStatsData, ProfileNavigateTab } from '../../types/profile.types';
+import type { QuickStatsData, PersonalSubTab } from '../../types/profile.types';
 
 interface ProfileUserCardHeaderProps {
   stats: QuickStatsData;
-  onNavigateTab: ProfileNavigateTab;
+  activeSubTab: PersonalSubTab;
+  onSelectSubTab: (subTab: PersonalSubTab) => void;
+  photoshootCount?: number;
+  reviewsCount?: number;
+  offersCount?: number;
 }
 
 export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
   stats,
-  onNavigateTab
+  activeSubTab,
+  onSelectSubTab,
+  photoshootCount = 0,
+  reviewsCount = 0,
+  offersCount = 0,
 }) => {
   const { user, updateAvatar } = useAuth();
   const toast = useToast();
@@ -160,47 +169,68 @@ export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
             </span>
             <span style={{ fontSize: '11px', color: '#8C827A', fontWeight: 600 }}>Tổng chi tiêu</span>
           </div>
-          <div style={{ width: '1px', height: '24px', backgroundColor: '#EFEAE2' }} />
-          <div style={{ textAlign: 'center' }}>
-            <span style={{ display: 'block', fontSize: '14px', fontWeight: 800, color: '#B45309' }}>
-              {stats.membershipTier || 'Silver Member'}
-            </span>
-            <span style={{ fontSize: '11px', color: '#8C827A', fontWeight: 600 }}>
-              HSD: {stats.membershipExpiry || `31/12/${new Date().getFullYear()}`}
-            </span>
-          </div>
+          {MEMBERSHIP_TIER_ENABLED && (
+            <>
+              <div style={{ width: '1px', height: '24px', backgroundColor: '#EFEAE2' }} />
+              <div style={{ textAlign: 'center' }}>
+                <span style={{ display: 'block', fontSize: '14px', fontWeight: 800, color: '#B45309' }}>
+                  {stats.membershipTier || 'Silver Member'}
+                </span>
+                <span style={{ fontSize: '11px', color: '#8C827A', fontWeight: 600 }}>
+                  HSD: {stats.membershipExpiry || `31/12/${new Date().getFullYear()}`}
+                </span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       {/* Sub Navigation Tabs */}
-      <div className="lume-personal-subnav-tabs">
+      <div className="lume-personal-subnav-tabs" role="tablist" aria-label="Mục hồ sơ cá nhân">
         <button
           type="button"
-          className="lume-personal-subnav-btn active"
-          onClick={() => onNavigateTab('personal')}
+          role="tab"
+          aria-selected={activeSubTab === 'info'}
+          className={`lume-personal-subnav-btn ${activeSubTab === 'info' ? 'active' : ''}`}
+          onClick={() => onSelectSubTab('info')}
         >
           Thông tin cá nhân
         </button>
         <button
           type="button"
-          className="lume-personal-subnav-btn"
-          onClick={() => onNavigateTab('schedule', 'PHOTOSHOOT')}
+          role="tab"
+          aria-selected={activeSubTab === 'photoshoot_history'}
+          className={`lume-personal-subnav-btn ${activeSubTab === 'photoshoot_history' ? 'active' : ''}`}
+          onClick={() => onSelectSubTab('photoshoot_history')}
         >
-          Lịch sử đặt chụp
+          <span>Lịch sử đặt chụp</span>
+          {photoshootCount > 0 && (
+            <span className="lume-personal-subnav-count">{photoshootCount}</span>
+          )}
         </button>
         <button
           type="button"
-          className="lume-personal-subnav-btn"
-          onClick={() => onNavigateTab('schedule', undefined, { scheduleStatus: 'completed' })}
+          role="tab"
+          aria-selected={activeSubTab === 'reviews'}
+          className={`lume-personal-subnav-btn ${activeSubTab === 'reviews' ? 'active' : ''}`}
+          onClick={() => onSelectSubTab('reviews')}
         >
-          Đánh giá của tôi
+          <span>Đánh giá của tôi</span>
+          {reviewsCount > 0 && (
+            <span className="lume-personal-subnav-count">{reviewsCount}</span>
+          )}
         </button>
         <button
           type="button"
-          className="lume-personal-subnav-btn"
-          onClick={() => onNavigateTab('overview', undefined, { scrollTo: 'offers' })}
+          role="tab"
+          aria-selected={activeSubTab === 'offers'}
+          className={`lume-personal-subnav-btn ${activeSubTab === 'offers' ? 'active' : ''}`}
+          onClick={() => onSelectSubTab('offers')}
         >
-          Ưu đãi của tôi
+          <span>Ưu đãi của tôi</span>
+          {offersCount > 0 && (
+            <span className="lume-personal-subnav-count">{offersCount}</span>
+          )}
         </button>
       </div>
     </div>

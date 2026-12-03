@@ -4,6 +4,9 @@ import type {
   LoginResponse,
   MessageResponse,
   RegisterResponse,
+  RevokeOtherSessionsResponse,
+  RevokeSessionResponse,
+  SecurityOverviewResponse,
   VerifyEmailResponse,
 } from "../types/auth.types";
 
@@ -41,8 +44,31 @@ export const authService = {
     );
   },
 
-  async changePassword(payload: any): Promise<MessageResponse> {
+  async changePassword(payload: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<MessageResponse> {
     return httpClient.post<MessageResponse>("/auth/change-password", payload);
+  },
+
+  async setPassword(payload: { newPassword: string }): Promise<MessageResponse> {
+    return httpClient.post<MessageResponse>("/auth/set-password", payload);
+  },
+
+  async getSecurityOverview(): Promise<SecurityOverviewResponse> {
+    return httpClient.get<SecurityOverviewResponse>("/auth/security-overview");
+  },
+
+  async revokeSession(sessionId: string): Promise<RevokeSessionResponse> {
+    return httpClient.delete<RevokeSessionResponse>(
+      `/auth/sessions/${encodeURIComponent(sessionId)}`,
+    );
+  },
+
+  async revokeOtherSessions(): Promise<RevokeOtherSessionsResponse> {
+    return httpClient.post<RevokeOtherSessionsResponse>(
+      "/auth/sessions/revoke-others",
+    );
   },
 
   async forgotPassword(payload: any): Promise<ForgotPasswordResponse> {

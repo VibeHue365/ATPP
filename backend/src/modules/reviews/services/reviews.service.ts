@@ -50,6 +50,26 @@ export interface TrustScoreResult {
   reviews: CustomerReview[];
 }
 
+export interface CustomerWrittenReviewItem {
+  _id: string;
+  bookingId: string;
+  bookingCode: string;
+  bookingItemId: string;
+  providerId: string;
+  providerName: string;
+  itemType: string;
+  itemName: string;
+  itemImage: string | null;
+  targetId: string | null;
+  rating: number;
+  comment: string;
+  images: string[];
+  reply: string | null;
+  repliedAt: Date | null;
+  isHidden: boolean;
+  createdAt: Date | null;
+}
+
 @Injectable()
 export class ReviewsService {
   constructor(
@@ -230,6 +250,101 @@ export class ReviewsService {
       starsBreakdown,
       reviews,
     };
+  }
+
+  async getMyReviews(userIdStr: string): Promise<CustomerWrittenReviewItem[]> {
+    if (!Types.ObjectId.isValid(userIdStr)) {
+      return [];
+    }
+    const customerId = new Types.ObjectId(userIdStr);
+    const reviews = await this.reviewModel
+      .find({ customerId })
+      .populate('bookingId', 'bookingCode bookingType status createdAt')
+      .populate('providerId', 'businessName brandName media')
+      .populate({
+        path: 'bookingItemId',
+        select:
+          'itemType productId photographyPackageId packageSnapshot shootDate rentalFrom rentalTo',
+        populate: [
+          { path: 'productId', select: 'name images' },
+          { path: 'photographyPackageId', select: 'name images coverImage' },
+        ],
+      })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return reviews.map((review: any) => {
+      const booking =
+        review.bookingId && typeof review.bookingId === 'object'
+          ? review.bookingId
+          : null;
+      const provider =
+        review.providerId && typeof review.providerId === 'object'
+          ? review.providerId
+          : null;
+      const item =
+        review.bookingItemId && typeof review.bookingItemId === 'object'
+          ? review.bookingItemId
+          : null;
+      const product =
+        item?.productId && typeof item.productId === 'object'
+          ? item.productId
+          : null;
+      const pkg =
+        item?.photographyPackageId &&
+        typeof item.photographyPackageId === 'object'
+          ? item.photographyPackageId
+          : null;
+
+      const bookingIdStr = String(booking?._id || review.bookingId || '');
+      const bookingItemIdStr = String(item?._id || review.bookingItemId || '');
+      const providerIdStr = String(provider?._id || review.providerId || '');
+      const itemType =
+        item?.itemType ||
+        (pkg ? 'PHOTOGRAPHY_PACKAGE' : product ? 'PRODUCT' : 'SERVICE');
+      const itemName =
+        product?.name ||
+        pkg?.name ||
+        item?.packageSnapshot?.name ||
+        (itemType === 'PHOTOGRAPHY_PACKAGE'
+          ? 'Gói chụp ảnh nghệ thuật'
+          : 'Trang phục áo dài');
+      const itemImage =
+        product?.images?.[0] ||
+        pkg?.coverImage ||
+        pkg?.images?.[0] ||
+        provider?.media?.coverUrl ||
+        provider?.media?.logoUrl ||
+        null;
+      const targetId = product?._id
+        ? String(product._id)
+        : pkg?._id
+          ? String(pkg._id)
+          : null;
+
+      return {
+        _id: String(review._id),
+        bookingId: bookingIdStr,
+        bookingCode:
+          booking?.bookingCode ||
+          (bookingIdStr ? bookingIdStr.slice(-6).toUpperCase() : 'N/A'),
+        bookingItemId: bookingItemIdStr,
+        providerId: providerIdStr,
+        providerName:
+          provider?.businessName || provider?.brandName || 'Đối tác TàGo',
+        itemType,
+        itemName,
+        itemImage,
+        targetId,
+        rating: Number(review.rating) || 0,
+        comment: review.comment || '',
+        images: Array.isArray(review.images) ? review.images : [],
+        reply: review.reply || null,
+        repliedAt: review.repliedAt || null,
+        isHidden: Boolean(review.isHidden),
+        createdAt: review.createdAt || null,
+      };
+    });
   }
 
   async getReviewsForProvider(providerIdStr: string): Promise<Review[]> {

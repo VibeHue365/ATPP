@@ -12,6 +12,7 @@ import { UsersRepository } from '../../users/repositories/users.repository';
 import { AuthProviderType, UserStatus } from '../../users/schemas/user.schema';
 import { UsersService } from '../../users/services/users.service';
 import { ChangePasswordDto } from '../dto/change-password.dto';
+import { SetPasswordDto } from '../dto/set-password.dto';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { LoginDto } from '../dto/login.dto';
 import { OAuthExchangeDto } from '../dto/oauth-exchange.dto';
@@ -290,12 +291,46 @@ export class AuthService {
     return this.sessionService.logout(userId, sessionId);
   }
 
+  getSecurityOverview(
+    userId: string,
+    currentSessionId: string,
+  ): Promise<Record<string, unknown>> {
+    return this.sessionService.getSecurityOverview(userId, currentSessionId);
+  }
+
+  revokeSession(
+    userId: string,
+    targetSessionId: string,
+    currentSessionId: string,
+  ): Promise<Record<string, unknown>> {
+    return this.sessionService.revokeSession(
+      userId,
+      targetSessionId,
+      currentSessionId,
+    );
+  }
+
+  revokeOtherSessions(
+    userId: string,
+    currentSessionId: string,
+  ): Promise<Record<string, unknown>> {
+    return this.sessionService.revokeOtherSessions(userId, currentSessionId);
+  }
+
   changePassword(
     userId: string,
     dto: ChangePasswordDto,
     context: RequestContext,
   ): Promise<Record<string, unknown>> {
     return this.passwordResetService.changePassword(userId, dto, context);
+  }
+
+  setInitialPassword(
+    userId: string,
+    dto: SetPasswordDto,
+    context: RequestContext,
+  ): Promise<Record<string, unknown>> {
+    return this.passwordResetService.setInitialPassword(userId, dto, context);
   }
 
   forgotPassword(

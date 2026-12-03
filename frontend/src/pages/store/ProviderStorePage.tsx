@@ -16,6 +16,9 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
+  Ticket,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { httpClient } from '../../services/httpClient';
 import { contractService, type ProviderContractPolicyVersion } from '../../services/contractService';
@@ -109,6 +112,21 @@ interface StoreInfo {
   activeCampaign?: (PricingCampaign & { occasion: string }) | null;
 }
 
+interface StoreVoucher {
+  _id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue: number;
+  maxDiscountAmount?: number | null;
+  minOrderValue?: number;
+  remainingUses?: number | null;
+  usageLimitPerUser?: number | null;
+  isUsedUpByUser?: boolean;
+  endDate?: string;
+}
+
 const ITEMS_PER_PAGE = 12;
 
 export const ProviderStorePage: React.FC = () => {
@@ -157,6 +175,17 @@ export const ProviderStorePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'products' | 'info'>('products');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [approvedContractPolicy, setApprovedContractPolicy] = useState<ProviderContractPolicyVersion | null>(null);
+  const [shopVouchers, setShopVouchers] = useState<StoreVoucher[]>([]);
+  const [copiedVoucherId, setCopiedVoucherId] = useState<string | null>(null);
+
+  const handleCopyShopVoucher = (voucher: StoreVoucher) => {
+    if (navigator.clipboard) {
+      void navigator.clipboard.writeText(voucher.code);
+    }
+    setCopiedVoucherId(voucher._id);
+    toast.success(`Đã sao chép mã của cửa hàng: ${voucher.code}`);
+    window.setTimeout(() => setCopiedVoucherId(null), 2200);
+  };
 
   // Load Store Info
   useEffect(() => {
@@ -164,12 +193,16 @@ export const ProviderStorePage: React.FC = () => {
     const fetchStoreInfo = async () => {
       try {
         setLoadingStore(true);
-        const [data, contractPolicy] = await Promise.all([
+        const [data, contractPolicy, vouchersRes] = await Promise.all([
           httpClient.get<StoreInfo>(`/products/store-info/${id}`),
           contractService.getPublicProviderApprovedPolicy(id).catch(() => null),
+          httpClient
+            .get<StoreVoucher[]>(`/promotions/provider-promotions/${id}`)
+            .catch(() => []),
         ]);
         setStore(data);
         setApprovedContractPolicy(contractPolicy);
+        setShopVouchers(Array.isArray(vouchersRes) ? vouchersRes : []);
       } catch (err: any) {
         console.error('Lỗi khi tải thông tin cửa hàng:', err);
         setError('Không thể tải thông tin gian hàng.');
@@ -508,6 +541,229 @@ export const ProviderStorePage: React.FC = () => {
 
       {/* MAIN CONTAINER */}
       <div style={{ maxWidth: 1200, margin: '24px auto 0', padding: '0 24px' }}>
+        {/* SHOP VOUCHERS HORIZONTAL STRIP (only rendered when shop has active vouchers) */}
+        {shopVouchers.length > 0 && (
+          <section
+            aria-label="Mã giảm giá của cửa hàng"
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #EAE4DC',
+              borderRadius: 16,
+              padding: '16px 20px',
+              marginBottom: 22,
+              boxShadow: '0 4px 12px rgba(0,0,0,0.03)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                marginBottom: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 8,
+                    background: '#FDF2F4',
+                    color: '#8E1B2E',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ticket size={15} />
+                </span>
+                <h2
+                  style={{
+                    margin: 0,
+                    fontSize: 15.5,
+                    fontWeight: 800,
+                    color: '#231F20',
+                  }}
+                >
+                  Mã giảm giá của cửa hàng ({shopVouchers.length})
+                </h2>
+              </div>
+              <span style={{ fontSize: 12, color: '#78716C' }}>
+                Sao chép mã và áp dụng ngay trong Giỏ hàng khi thanh toán
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                gap: 12,
+                overflowX: 'auto',
+                paddingBottom: 4,
+              }}
+            >
+              {shopVouchers.map((voucher) => {
+                const isCopied = copiedVoucherId === voucher._id;
+                const isPercent = voucher.discountType === 'PERCENTAGE';
+                const badgeText = isPercent
+                  ? `Giảm ${voucher.discountValue}%`
+                  : `Giảm ${Number(voucher.discountValue).toLocaleString('vi-VN')}đ`;
+                const conditions: string[] = [];
+                if (Number(voucher.minOrderValue || 0) > 0) {
+                  conditions.push(`Đơn từ ${Number(voucher.minOrderValue).toLocaleString('vi-VN')}đ`);
+                } else {
+                  conditions.push('Đơn từ 0đ');
+                }
+                if (isPercent && voucher.maxDiscountAmount && voucher.maxDiscountAmount > 0) {
+                  conditions.push(`Tối đa ${Number(voucher.maxDiscountAmount).toLocaleString('vi-VN')}đ`);
+                }
+                if (voucher.remainingUses !== null && voucher.remainingUses !== undefined) {
+                  conditions.push(`Còn ${voucher.remainingUses} lượt`);
+                }
+                if (voucher.usageLimitPerUser) {
+                  conditions.push(`Tối đa ${voucher.usageLimitPerUser} lượt/khách`);
+                }
+                const isUsedUp = Boolean(voucher.isUsedUpByUser);
+
+                return (
+                  <div
+                    key={voucher._id}
+                    style={{
+                      minWidth: 285,
+                      maxWidth: 320,
+                      flexShrink: 0,
+                      border: '1px solid #F0DFE3',
+                      borderLeft: `4px solid ${isUsedUp ? '#9CA3AF' : '#8E1B2E'}`,
+                      borderRadius: 12,
+                      padding: '12px 14px',
+                      background: isUsedUp ? '#F9FAFB' : '#FFFCFD',
+                      opacity: isUsedUp ? 0.72 : 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          marginBottom: 4,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 800,
+                            color: '#8E1B2E',
+                          }}
+                        >
+                          {badgeText}
+                        </span>
+                        {voucher.endDate && (
+                          <span style={{ fontSize: 11, color: '#8C827A' }}>
+                            HSD: {new Date(voucher.endDate).toLocaleDateString('vi-VN')}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: 700,
+                          color: '#231F20',
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {voucher.name}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 11.5,
+                          color: '#6E5D55',
+                          marginTop: 4,
+                        }}
+                      >
+                        {conditions.join(' · ')}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        paddingTop: 8,
+                        borderTop: '1px dashed #EBDAD6',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: '#8E1B2E',
+                          background: '#FDF2F4',
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          border: '1px dashed #E5A7B3',
+                        }}
+                      >
+                        {voucher.code}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isUsedUp}
+                        onClick={() => {
+                          if (!isUsedUp) handleCopyShopVoucher(voucher);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '5px 11px',
+                          borderRadius: 8,
+                          border: isUsedUp
+                            ? '1px solid #D1D5DB'
+                            : isCopied
+                              ? '1px solid #047857'
+                              : '1px solid #8E1B2E',
+                          background: isUsedUp
+                            ? '#E5E7EB'
+                            : isCopied
+                              ? '#ECFDF5'
+                              : '#8E1B2E',
+                          color: isUsedUp
+                            ? '#6B7280'
+                            : isCopied
+                              ? '#047857'
+                              : '#FFFFFF',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: isUsedUp ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        {isUsedUp ? (
+                          <span>Đã hết lượt</span>
+                        ) : (
+                          <>
+                            {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                            <span>{isCopied ? 'Đã sao chép' : 'Sao chép'}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Navigation Tabs */}
         <div style={{ display: 'flex', gap: 12, borderBottom: '2px solid #EAE4DC', marginBottom: 24 }}>
           <button

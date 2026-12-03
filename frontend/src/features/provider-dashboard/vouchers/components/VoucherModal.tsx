@@ -33,6 +33,10 @@ interface VoucherModalProps {
   setVMinOrder: (val: number | '') => void;
   vUsageLimit: number | '';
   setVUsageLimit: (val: number | '') => void;
+  vUsageLimitPerUser?: number | '';
+  setVUsageLimitPerUser?: (val: number | '') => void;
+  vAudience?: 'ALL' | 'NEW_CUSTOMER';
+  setVAudience?: (val: 'ALL' | 'NEW_CUSTOMER') => void;
   vStartDate: string;
   setVStartDate: (val: string) => void;
   vEndDate: string;
@@ -60,6 +64,10 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
   setVMinOrder,
   vUsageLimit,
   setVUsageLimit,
+  vUsageLimitPerUser = 1,
+  setVUsageLimitPerUser,
+  vAudience = 'ALL',
+  setVAudience,
   vStartDate,
   setVStartDate,
   vEndDate,
@@ -108,6 +116,8 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
     minOrderValue: vMinOrder || 0,
     maxDiscountAmount: vMaxDiscount || null,
     usageLimit: vUsageLimit || 50,
+    usageLimitPerUser: vUsageLimitPerUser || null,
+    audience: vAudience || 'ALL',
     usedCount: 0,
     startDate: vStartDate || new Date().toISOString(),
     endDate: vEndDate || new Date(Date.now() + 30 * 86400000).toISOString(),
@@ -246,13 +256,16 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
                       <span>
                         {vType === 'PERCENTAGE' ? 'Phần trăm giảm (%) *' : 'Số tiền giảm (VNĐ) *'}
                       </span>
+                      {vType === 'PERCENTAGE' && (
+                        <span className="vc-field-hint">Tối đa 70%</span>
+                      )}
                     </label>
                     <input
                       type="number"
                       className="vc-input-text"
                       min={1}
-                      max={vType === 'PERCENTAGE' ? 100 : undefined}
-                      placeholder={vType === 'PERCENTAGE' ? 'VD: 15' : 'VD: 50000'}
+                      max={vType === 'PERCENTAGE' ? 70 : undefined}
+                      placeholder={vType === 'PERCENTAGE' ? 'VD: 15 (tối đa 70%)' : 'VD: 50000'}
                       required
                       value={vValue}
                       onChange={(e) =>
@@ -364,6 +377,50 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
                         )
                       }
                     />
+                  </div>
+                )}
+
+                {/* 3b. Kiểm soát lượt dùng / khách & Đối tượng */}
+                {(setVUsageLimitPerUser || setVAudience) && (
+                  <div className="vc-grid-2cols">
+                    {setVUsageLimitPerUser && (
+                      <div className="vc-field-group">
+                        <label className="vc-field-label">
+                          <span>Lượt dùng / khách hàng</span>
+                          <span className="vc-field-hint">Mặc định: 1 lượt</span>
+                        </label>
+                        <input
+                          type="number"
+                          className="vc-input-text"
+                          min={1}
+                          placeholder="VD: 1 (trống = không giới hạn)"
+                          value={vUsageLimitPerUser}
+                          onChange={(e) =>
+                            setVUsageLimitPerUser(
+                              e.target.value === '' ? '' : Number(e.target.value)
+                            )
+                          }
+                        />
+                      </div>
+                    )}
+
+                    {setVAudience && (
+                      <div className="vc-field-group">
+                        <label className="vc-field-label">
+                          <span>Đối tượng áp dụng</span>
+                        </label>
+                        <select
+                          className="vc-input-text"
+                          value={vAudience}
+                          onChange={(e) =>
+                            setVAudience(e.target.value as 'ALL' | 'NEW_CUSTOMER')
+                          }
+                        >
+                          <option value="ALL">Tất cả khách hàng</option>
+                          <option value="NEW_CUSTOMER">Khách hàng mới (đơn đầu tiên)</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
                 )}
 

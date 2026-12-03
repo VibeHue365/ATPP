@@ -457,6 +457,7 @@ export const ComboDetailPage: React.FC = () => {
     addToCart({
       itemType: 'PHOTOGRAPHY_PACKAGE',
       photographyPackageId: pkg._id,
+      providerId: rawProvId ? rawProvId.toString() : null,
       photographerName: provider.businessName,
       photographerAvatar: provider.coverImage || provider.portfolio?.[0] || '',
       packageImage: pkg.images?.[0] || provider.coverImage || combo.image || '',

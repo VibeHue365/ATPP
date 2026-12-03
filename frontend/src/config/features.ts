@@ -8,3 +8,10 @@ export const CONTRACTS_V2_ENABLED: boolean =
 
 export const CONTRACTS_TIERED_ENABLED: boolean =
   import.meta.env.VITE_CONTRACTS_TIERED_ENABLED === 'true';
+
+/**
+ * Membership Tier / VIP Loyalty UI toggle.
+ * Kept false while loyalty tier business rules are deferred; code stays intact for future enablement.
+ */
+export const MEMBERSHIP_TIER_ENABLED: boolean =
+  import.meta.env.VITE_MEMBERSHIP_TIER_ENABLED === 'true';

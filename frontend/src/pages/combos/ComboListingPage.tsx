@@ -1,10 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, PackageOpen, Scissors, Camera, MapPin, Sparkles, Calendar, Users, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, PackageOpen, RotateCcw, Scissors, Camera, MapPin, Sparkles, Calendar, Users, Search } from 'lucide-react';
 import { httpClient } from '../../services/httpClient';
 import { ROUTES } from '../../config/routes';
 import { ListingHero } from '../../components/common/ListingHero';
 import { UnifiedSearchBar, type SearchFieldConfig } from '../../components/common/UnifiedSearchBar';
+import {
+  ListingActiveFiltersBar,
+  ListingEmptyState,
+  type ActiveFilterChip,
+  type SuggestedCategoryPill,
+} from '../../components/common/ListingEmptyState';
+import { ListingSkeletonGrid } from '../../components/common/ListingSkeletonGrid';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { ServiceDatePicker } from '../../components/common/ServiceDatePicker';
 import {
@@ -145,6 +152,8 @@ export const ComboListingPage: React.FC = () => {
   // Real Dynamic API combos
   const [combos, setCombos] = useState<FigmaComboItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   // Fetch real combos from backend API
   useEffect(() => {
@@ -152,6 +161,7 @@ export const ComboListingPage: React.FC = () => {
     const fetchApiCombos = async () => {
       try {
         setLoading(true);
+        setFetchError(null);
         const data = await httpClient.get<any[]>('/combo-promotions/public');
         if (isMounted) {
           if (Array.isArray(data) && data.length > 0) {
@@ -222,7 +232,12 @@ export const ComboListingPage: React.FC = () => {
         }
       } catch (err) {
         console.warn('Lỗi tải danh sách combo:', err);
-        if (isMounted) setCombos([]);
+        if (isMounted) {
+          setCombos([]);
+          setFetchError(
+            err instanceof Error ? err.message : 'Không thể tải danh sách combo. Vui lòng thử lại.',
+          );
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -231,7 +246,7 @@ export const ComboListingPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [retryTick]);
 
   // Backward-compatibility: auto redirect if ?select=id is provided in URL
   useEffect(() => {
@@ -417,6 +432,161 @@ export const ComboListingPage: React.FC = () => {
     if (combos.length === 0) return 0;
     return Math.max(...combos.map((c) => c.discountPercent || 0));
   }, [combos]);
+
+  const fallbackCombos = useMemo(() => {
+    return [...combos]
+      .sort((a, b) => (b.discountPercent || 0) - (a.discountPercent || 0))
+      .slice(0, 3);
+  }, [combos]);
+
+  const activeFilterChips: ActiveFilterChip[] = (() => {
+    const chips: ActiveFilterChip[] = [];
+    const tabLabels: Record<ComboCategoryTabKey, string> = {
+      all: 'Tất cả combo',
+      hot: 'Hot nhất',
+      savings: 'Tiết kiệm nhất',
+      outdoor: 'Ngoại cảnh',
+      studio: 'Studio',
+      couple: 'Cặp đôi',
+    };
+    const peopleLabels: Record<string, string> = {
+      '1': '1 người',
+      '2': '2 người (Cặp đôi)',
+      '3-4': '3–4 người',
+      '5+': 'Từ 5 người',
+    };
+
+    if (debouncedComboSearch.trim()) {
+      chips.push({
+        id: 'search',
+        label: `Từ khóa: "${debouncedComboSearch.trim()}"`,
+        onRemove: () => {
+          setComboSearchText('');
+          setDebouncedComboSearch('');
+          const params = new URLSearchParams(searchParams);
+          params.delete('q');
+          params.delete('search');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    if (activeCategoryTab !== 'all') {
+      chips.push({
+        id: 'tab',
+        label: tabLabels[activeCategoryTab],
+        onRemove: () => {
+          setActiveCategoryTab('all');
+          const params = new URLSearchParams(searchParams);
+          params.delete('tab');
+          params.delete('concept');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    sidebarFilters.regions.forEach((reg) => {
+      chips.push({
+        id: `region-${reg}`,
+        label: `Khu vực: ${reg}`,
+        onRemove: () => {
+          const nextRegions = sidebarFilters.regions.filter((r) => r !== reg);
+          setSidebarFilters((prev) => ({ ...prev, regions: nextRegions }));
+          if (nextRegions.length === 0) {
+            setHeroRegion('all');
+            const params = new URLSearchParams(searchParams);
+            params.delete('location');
+            params.delete('region');
+            setSearchParams(params, { replace: true });
+          }
+          setCurrentPage(1);
+        },
+      });
+    });
+    sidebarFilters.types.forEach((type) => {
+      chips.push({
+        id: `type-${type}`,
+        label: `Loại: ${type}`,
+        onRemove: () => {
+          setSidebarFilters((prev) => ({
+            ...prev,
+            types: prev.types.filter((t) => t !== type),
+          }));
+          setCurrentPage(1);
+        },
+      });
+    });
+    if (sidebarFilters.minPrice > 0 || sidebarFilters.maxPrice < 5000000) {
+      const priceText =
+        sidebarFilters.minPrice > 0
+          ? `${(sidebarFilters.minPrice / 1000000).toFixed(1)}tr – ${(sidebarFilters.maxPrice / 1000000).toFixed(1)}tr`
+          : `Giá ≤ ${sidebarFilters.maxPrice.toLocaleString('vi-VN')}đ`;
+      chips.push({
+        id: 'price',
+        label: priceText,
+        onRemove: () => {
+          setHeroBudget('all');
+          setSidebarFilters((prev) => ({
+            ...prev,
+            minPrice: 0,
+            maxPrice: 5000000,
+            presetPrice: null,
+          }));
+          setCurrentPage(1);
+        },
+      });
+    }
+    if (heroPeople !== 'all') {
+      chips.push({
+        id: 'people',
+        label: peopleLabels[heroPeople] || `${heroPeople} người`,
+        onRemove: () => {
+          setHeroPeople('all');
+          const params = new URLSearchParams(searchParams);
+          params.delete('people');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    if (heroDate) {
+      chips.push({
+        id: 'date',
+        label: `Ngày: ${heroDate}`,
+        onRemove: () => {
+          setHeroDate('');
+          const params = new URLSearchParams(searchParams);
+          params.delete('date');
+          params.delete('timeSlot');
+          setSearchParams(params, { replace: true });
+          setCurrentPage(1);
+        },
+      });
+    }
+    return chips;
+  })();
+
+  const suggestedComboCategories: SuggestedCategoryPill[] = (
+    [
+      { key: 'all', label: 'Tất cả combo', count: categoryCounts.all },
+      { key: 'hot', label: 'Hot nhất', count: categoryCounts.hot },
+      { key: 'savings', label: 'Tiết kiệm nhất', count: categoryCounts.savings },
+      { key: 'outdoor', label: 'Ngoại cảnh', count: categoryCounts.outdoor },
+      { key: 'studio', label: 'Studio', count: categoryCounts.studio },
+      { key: 'couple', label: 'Cặp đôi', count: categoryCounts.couple },
+    ] as Array<{ key: ComboCategoryTabKey; label: string; count: number }>
+  )
+    .filter((c) => c.count > 0 && c.key !== activeCategoryTab)
+    .slice(0, 4)
+    .map((c) => ({
+      id: c.key,
+      label: c.label,
+      count: c.count,
+      onSelect: () => {
+        handleResetAll();
+        setActiveCategoryTab(c.key);
+      },
+    }));
 
   const comboSearchFields: SearchFieldConfig[] = [
     {
@@ -622,107 +792,103 @@ export const ComboListingPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Promotional Banner Strip */}
-            <div className="combo-promo-banner">
-              <div className="combo-promo-left">
-                <span className="combo-promo-tag">Tiết kiệm trọn gói</span>
-                <h4 className="combo-promo-headline">
-                  Gói Combo Áo Dài + Chụp ảnh ưu đãi lên đến 35% so với đặt riêng lẻ
-                </h4>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/promotions')}
-                className="combo-promo-link"
-              >
-                <span>Xem ưu đãi</span>
-                <ChevronRight size={14} />
-              </button>
-            </div>
+            {/* Hardcoded "up to 35% off" strip pointing to non-existent /promotions was removed
+                (consistent with PhotographersListingPage). */}
 
-            {/* Skeleton Loading State */}
+            {/* Active Filter Chips (when results exist) */}
+            {!loading && !fetchError && sortedCombos.length > 0 && (
+              <ListingActiveFiltersBar filters={activeFilterChips} onClearAll={handleResetAll} />
+            )}
+
+            {/* Skeleton Loading / Error / Empty / Grid */}
             {loading ? (
-              <div className="lume-combo-skeleton-grid">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="lume-combo-skeleton-card">
-                    <div className="lume-combo-skeleton-img" />
-                    <div className="lume-combo-skeleton-body">
-                      <div className="lume-combo-skeleton-line short" />
-                      <div className="lume-combo-skeleton-line" />
-                      <div className="lume-combo-skeleton-line medium" />
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ListingSkeletonGrid
+                count={6}
+                variant="combo"
+                label="Đang tải danh sách combo..."
+              />
+            ) : fetchError ? (
+              <ListingEmptyState
+                variant="error"
+                eyebrow="KHÔNG THỂ KẾT NỐI"
+                title="Không thể tải danh sách combo"
+                description={fetchError}
+                primaryAction={{
+                  label: 'Thử lại',
+                  onClick: () => setRetryTick((t) => t + 1),
+                  icon: <RotateCcw size={14} />,
+                }}
+              />
             ) : sortedCombos.length === 0 ? (
-              /* Empty State */
-              <div className="figma-combo-empty-state">
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: '#C4B7A6' }}>
-                  <PackageOpen size={48} />
-                </div>
-                <h4>
-                  {combos.length === 0
+              <ListingEmptyState
+                icon={<PackageOpen size={26} />}
+                eyebrow={combos.length === 0 ? 'ĐANG CẬP NHẬT' : 'KHÔNG KHỚP BỘ LỌC'}
+                title={
+                  combos.length === 0
                     ? 'Chưa có gói combo nào được tạo'
-                    : 'Không tìm thấy combo phù hợp với bộ lọc'}
-                </h4>
-                <p>
-                  {combos.length === 0
-                    ? 'Các đối tác và studio đang chuẩn bị các gói combo ưu đãi mới. Hãy quay lại sau hoặc khám phá các dịch vụ riêng lẻ.'
-                    : 'Thử điều chỉnh lại bộ lọc bên trái hoặc bấm Xóa tất cả để xem lại toàn bộ danh sách.'}
-                </p>
-
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '16px', flexWrap: 'wrap' }}>
-                  {combos.length > 0 && (
-                    <button
-                      type="button"
-                      className="empty-reset-btn"
-                      onClick={handleResetAll}
-                    >
-                      Xóa tất cả bộ lọc
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="figma-combo-empty-action-btn"
-                    onClick={() => navigate(ROUTES.RENTALS)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '8px 16px',
-                      borderRadius: '8px',
-                      border: '1px solid #ECE5DB',
-                      backgroundColor: '#FFFFFF',
-                      color: '#231F20',
-                      fontSize: '12.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Scissors size={14} /> Khám phá Áo Dài
-                  </button>
-                  <button
-                    type="button"
-                    className="figma-combo-empty-action-btn"
-                    onClick={() => navigate(ROUTES.PHOTOGRAPHERS)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '8px 16px',
-                      borderRadius: '8px',
-                      border: '1px solid #ECE5DB',
-                      backgroundColor: '#FFFFFF',
-                      color: '#231F20',
-                      fontSize: '12.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Camera size={14} /> Khám phá Thợ Ảnh
-                  </button>
-                </div>
-              </div>
+                    : 'Không tìm thấy gói combo phù hợp'
+                }
+                description={
+                  combos.length === 0
+                    ? 'Các đối tác và studio đang chuẩn bị những gói combo Áo dài & Chụp ảnh mới. Bạn có thể chọn thuê riêng lẻ trong lúc chờ nhé.'
+                    : 'Hãy thử gỡ bớt một vài bộ lọc bên dưới hoặc chuyển nhanh sang nhóm combo đang có ưu đãi.'
+                }
+                activeFilters={combos.length > 0 ? activeFilterChips : []}
+                primaryAction={
+                  combos.length > 0
+                    ? {
+                        label: 'Xóa tất cả bộ lọc',
+                        onClick: handleResetAll,
+                        icon: <RotateCcw size={14} />,
+                      }
+                    : {
+                        label: 'Khám phá Áo Dài',
+                        onClick: () => navigate(ROUTES.RENTALS),
+                        icon: <Scissors size={14} />,
+                      }
+                }
+                secondaryActions={
+                  combos.length > 0
+                    ? [
+                        {
+                          label: 'Khám phá Áo Dài',
+                          onClick: () => navigate(ROUTES.RENTALS),
+                          icon: <Scissors size={14} />,
+                        },
+                        {
+                          label: 'Khám phá Thợ Ảnh',
+                          onClick: () => navigate(ROUTES.PHOTOGRAPHERS),
+                          icon: <Camera size={14} />,
+                        },
+                      ]
+                    : [
+                        {
+                          label: 'Khám phá Thợ Ảnh',
+                          onClick: () => navigate(ROUTES.PHOTOGRAPHERS),
+                          icon: <Camera size={14} />,
+                        },
+                      ]
+                }
+                suggestedCategories={combos.length > 0 ? suggestedComboCategories : []}
+                suggestedCategoriesLabel="Nhóm combo đang có sẵn"
+                fallbackSection={
+                  combos.length > 0 && fallbackCombos.length > 0
+                    ? {
+                        title: 'Gợi ý combo ưu đãi nổi bật',
+                        subtitle: 'Các gói trọn gói tiết kiệm nhất hiện có khi nới rộng bộ lọc.',
+                        actionLabel: 'Xem tất cả combo',
+                        onAction: handleResetAll,
+                        children: (
+                          <div className="figma-combo-3col-grid">
+                            {fallbackCombos.map((item) => (
+                              <ComboFigmaCard key={item.id} combo={item} />
+                            ))}
+                          </div>
+                        ),
+                      }
+                    : undefined
+                }
+              />
             ) : (
               /* 3-Column Card Grid */
               <div className="figma-combo-3col-grid">

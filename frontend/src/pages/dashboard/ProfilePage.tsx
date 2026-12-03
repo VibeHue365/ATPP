@@ -11,7 +11,7 @@ import { ROUTES } from '../../config/routes';
 import '../../features/profile/components/ProfilePage.css';
 import { ProfileSidebar } from '../../features/profile/components/ProfileSidebar';
 import { ProfileOverviewTab } from '../../features/profile/components/overview/ProfileOverviewTab';
-import { CONTRACTS_V2_ENABLED } from '../../config/features';
+import { CONTRACTS_V2_ENABLED, MEMBERSHIP_TIER_ENABLED } from '../../config/features';
 import { contractService } from '../../services/contractService';
 import { translateError } from '../../utils/errorTranslator';
 import { getBookingStatusLabel, getBookingStatusMeta } from '../../utils/bookingStatus';
@@ -48,6 +48,7 @@ const ProfileTabLoader: React.FC = () => (
 
 import type {
   ProfileTab,
+  PersonalSubTab,
   ProfileNavigateTab,
   QuickStatsData,
   UpcomingScheduleItem,
@@ -155,6 +156,16 @@ export const ProfilePage: React.FC = () => {
   );
   const [scheduleCategory, setScheduleCategory] = useState<'RENTAL' | 'PHOTOSHOOT' | 'COMBO'>(initialCategory);
 
+  const rawSubTab = searchParams.get('subtab');
+  const parsePersonalSubTab = (val: string | null): PersonalSubTab => {
+    if (val === 'photoshoot_history' || val === 'reviews' || val === 'offers') {
+      return val;
+    }
+    return 'info';
+  };
+  const [personalSubTab, setPersonalSubTab] = useState<PersonalSubTab>(parsePersonalSubTab(rawSubTab));
+  const [reviewRefreshKey, setReviewRefreshKey] = useState(0);
+
   useEffect(() => {
     const rawTabParam = searchParams.get('tab');
     const tabParam = (rawTabParam === 'rentals' ? 'schedule' : rawTabParam) as ProfileTab | null;
@@ -170,6 +181,9 @@ export const ProfilePage: React.FC = () => {
       setScheduleCategory(catParam);
     } else if (rawTabParam === 'rentals') {
       setScheduleCategory('RENTAL');
+    }
+    if (tabParam === 'personal') {
+      setPersonalSubTab(parsePersonalSubTab(searchParams.get('subtab')));
     }
   }, [searchParams]);
 
@@ -221,6 +235,12 @@ export const ProfilePage: React.FC = () => {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  const handleSelectPersonalSubTab = (subTab: PersonalSubTab) => {
+    setPersonalSubTab(subTab);
+    setActiveTab('personal');
+    setSearchParams(subTab === 'info' ? { tab: 'personal' } : { tab: 'personal', subtab: subTab });
+  };
+
   const handleSelectTab: ProfileNavigateTab = (tab, category, options) => {
     setActiveTab(tab);
     setViewingRentalBooking(null);
@@ -235,6 +255,14 @@ export const ProfilePage: React.FC = () => {
         category: nextCategory.toLowerCase(),
         ...(options?.scheduleStatus ? { status: options.scheduleStatus } : {}),
       });
+    } else if (tab === 'personal') {
+      const nextSubTab = options?.personalSubTab || 'info';
+      setPersonalSubTab(nextSubTab);
+      setSearchParams(
+        nextSubTab === 'info'
+          ? { tab: 'personal' }
+          : { tab: 'personal', subtab: nextSubTab },
+      );
     } else if (tab === 'overview') {
       setSearchParams({});
     } else {
@@ -741,29 +769,62 @@ export const ProfilePage: React.FC = () => {
     return savings;
   }, [bookings]);
 
-  // 5. Dynamic Special Offers from DB (with tier-based fallback for cold start)
+  // 5. Dynamic Special Offers from DB
   const [dbOffers, setDbOffers] = useState<SpecialOfferItem[]>([]);
 
   useEffect(() => {
     let active = true;
     const fetchOffers = async () => {
       try {
-        const rawTier = quickStats.membershipTier.includes('Diamond')
-          ? 'DIAMOND'
-          : quickStats.membershipTier.includes('Gold')
-            ? 'GOLD'
-            : 'SILVER';
+        const rawTier = !MEMBERSHIP_TIER_ENABLED
+          ? 'STANDARD'
+          : quickStats.membershipTier.includes('Diamond')
+            ? 'DIAMOND'
+            : quickStats.membershipTier.includes('Gold')
+              ? 'GOLD'
+              : 'SILVER';
         const res: any = await httpClient.get(`/promotions/public?tier=${rawTier}`);
-        if (active && Array.isArray(res) && res.length > 0) {
-          const mapped: SpecialOfferItem[] = res.map((p: any) => ({
-            id: p._id || p.id,
-            code: p.code,
-            title: p.name || `Ưu đãi ${p.code}`,
-            description: p.description || 'Áp dụng cho các đơn đặt trên TàGo',
-            expiryDate: p.endDate ? new Date(p.endDate).toLocaleDateString('vi-VN') : 'Vô thời hạn',
-            type: p.discountType === 'PERCENTAGE' ? 'DISCOUNT_PERCENT' : 'DISCOUNT_FIXED',
-            discountValue: p.discountType === 'PERCENTAGE' ? `${p.discountValue}%` : `${Number(p.discountValue).toLocaleString('vi-VN')}đ`,
-          }));
+        if (active && Array.isArray(res)) {
+          const mapped: SpecialOfferItem[] = res.map((p: any) => {
+            const scope: 'PLATFORM' | 'SHOP' = p.scope || (p.providerId ? 'SHOP' : 'PLATFORM');
+            return {
+              id: p._id || p.id,
+              code: p.code,
+              title: p.name || `Ưu đãi ${p.code}`,
+              description:
+                p.description ||
+                (scope === 'SHOP' && p.providerName
+                  ? `Áp dụng tại cửa hàng ${p.providerName}`
+                  : 'Áp dụng cho các đơn đặt trên TàGo'),
+              expiryDate: p.endDate ? new Date(p.endDate).toLocaleDateString('vi-VN') : 'Vô thời hạn',
+              type: p.discountType === 'PERCENTAGE' ? 'DISCOUNT_PERCENT' : 'DISCOUNT_FIXED',
+              discountValue:
+                p.discountType === 'PERCENTAGE'
+                  ? `${p.discountValue}%`
+                  : `${Number(p.discountValue).toLocaleString('vi-VN')}đ`,
+              scope,
+              providerId: p.providerId ? String(p.providerId) : null,
+              providerName: p.providerName || null,
+              minOrderValue: Number(p.minOrderValue || 0),
+              maxDiscountAmount:
+                p.maxDiscountAmount !== null && p.maxDiscountAmount !== undefined
+                  ? Number(p.maxDiscountAmount)
+                  : null,
+              remainingUses:
+                p.remainingUses !== null && p.remainingUses !== undefined
+                  ? Number(p.remainingUses)
+                  : null,
+              usageLimitPerUser:
+                p.usageLimitPerUser !== null && p.usageLimitPerUser !== undefined
+                  ? Number(p.usageLimitPerUser)
+                  : null,
+              audience: p.audience === 'NEW_CUSTOMER' ? 'NEW_CUSTOMER' : 'ALL',
+              applicableBookingTypes: Array.isArray(p.applicableBookingTypes)
+                ? p.applicableBookingTypes
+                : [],
+              isUsedUpByUser: Boolean(p.isUsedUpByUser),
+            };
+          });
           setDbOffers(mapped);
         }
       } catch (err) {
@@ -776,9 +837,37 @@ export const ProfilePage: React.FC = () => {
     };
   }, [quickStats.membershipTier]);
 
+  const hasConfirmedOrderHistory = useMemo(() => {
+    const qualifyingStatuses = new Set([
+      'CONFIRMED',
+      'COMPLETED',
+      'DEPOSIT_PAID',
+      'PICKED_UP',
+      'RETURNED',
+    ]);
+    return bookings.some((b: any) => qualifyingStatuses.has(String(b?.status || '').toUpperCase()));
+  }, [bookings]);
+
   const specialOffers: SpecialOfferItem[] = useMemo(() => {
-    return dbOffers;
-  }, [dbOffers]);
+    return dbOffers
+      .map((offer) => {
+        let ineligibleReason: string | null = null;
+        if (offer.isUsedUpByUser) {
+          ineligibleReason = 'Bạn đã dùng hết lượt mã này';
+        } else if (offer.audience === 'NEW_CUSTOMER' && hasConfirmedOrderHistory) {
+          ineligibleReason = 'Chỉ áp dụng cho đơn đặt đầu tiên';
+        }
+        return { ...offer, ineligibleReason };
+      })
+      .sort((a, b) => {
+        const aUnavailable = a.ineligibleReason ? 1 : 0;
+        const bUnavailable = b.ineligibleReason ? 1 : 0;
+        if (aUnavailable !== bUnavailable) return aUnavailable - bUnavailable;
+        const aScope = (a.scope || 'PLATFORM') === 'PLATFORM' ? 0 : 1;
+        const bScope = (b.scope || 'PLATFORM') === 'PLATFORM' ? 0 : 1;
+        return aScope - bScope;
+      });
+  }, [dbOffers, hasConfirmedOrderHistory]);
 
   // Actions
   const proceedToPaymentLink = async (bookingId: string) => {
@@ -875,6 +964,7 @@ export const ProfilePage: React.FC = () => {
                 specialOffers={specialOffers}
                 onViewAllSchedule={() => handleSelectTab('schedule')}
                 onViewAllOrders={() => handleSelectTab('schedule')}
+                onViewAllOffers={() => handleSelectTab('personal', undefined, { personalSubTab: 'offers' })}
                 onViewBookingDetails={(b) => b && setActiveDetailBooking(b)}
                 onContinuePayment={handleContinuePayment}
                 onExplore={() => navigate('/rentals')}
@@ -886,7 +976,13 @@ export const ProfilePage: React.FC = () => {
               <ProfilePersonalInfoTab
                 stats={quickStats}
                 bookings={bookings}
+                specialOffers={specialOffers}
+                activeSubTab={personalSubTab}
+                onSelectSubTab={handleSelectPersonalSubTab}
                 onNavigateTab={handleSelectTab}
+                onViewBookingDetails={(b) => b && setActiveDetailBooking(b)}
+                onOpenReview={(item) => setReviewingItem(item)}
+                reviewRefreshKey={reviewRefreshKey}
               />
             )}
 
@@ -998,7 +1094,9 @@ export const ProfilePage: React.FC = () => {
 
             {activeTab === 'payments' && <ProfilePaymentsTab />}
 
-            {activeTab === 'security' && <ProfileSecurityTab />}
+            {activeTab === 'security' && (
+              <ProfileSecurityTab onNavigateTab={(tab) => handleSelectTab(tab)} />
+            )}
 
             {activeTab === 'notifications' && (
               <ProfileNotificationsTab
@@ -1090,6 +1188,7 @@ export const ProfilePage: React.FC = () => {
           onClose={() => setReviewingItem(null)}
           onSuccess={() => {
             fetchBookings();
+            setReviewRefreshKey((k) => k + 1);
           }}
         />
       )}

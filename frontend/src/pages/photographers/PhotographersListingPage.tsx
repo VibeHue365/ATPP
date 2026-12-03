@@ -1,20 +1,28 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarDays, Camera, Check, ChevronDown, Map, MapPin, Search, Sparkles, Users } from 'lucide-react';
+import { CalendarDays, Camera, Check, ChevronDown, Gift, Map, MapPin, RotateCcw, Scissors, Search, Sparkles, Users } from 'lucide-react';
 import { ConfirmModal } from '../../utils/confirmModal';
 import { useToast } from '../../components/feedback/Toast';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { photographersApi } from '../../features/photographers/api/photographers.api';
+import { toPhotographerSummary } from '../../features/photographers/mappers/photographer.mapper';
 import { categoryService } from '../../features/categories/services/categoryService';
 import type { Category } from '../../features/categories/types';
 import { PhotographerCard } from '../../features/photographers/components/PhotographerCard';
 import { usePhotographers } from '../../features/photographers/hooks/usePhotographers';
-import type { LocationSelection, PhotographerDiscoverySort, PhotographerPackageCategory } from '../../features/photographers/types/photographer.types';
+import type { LocationSelection, PhotographerDiscoverySort, PhotographerPackageCategory, PhotographerSummary } from '../../features/photographers/types/photographer.types';
 import { ROUTES } from '../../config/routes';
 import { ListingHero } from '../../components/common/ListingHero';
 import { UnifiedSearchBar, type SearchFieldConfig } from '../../components/common/UnifiedSearchBar';
 import { ListingCategoryTabs } from '../../components/common/ListingCategoryTabs';
+import {
+  ListingActiveFiltersBar,
+  ListingEmptyState,
+  type ActiveFilterChip,
+  type SuggestedCategoryPill,
+} from '../../components/common/ListingEmptyState';
+import { ListingSkeletonGrid } from '../../components/common/ListingSkeletonGrid';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { ServiceDatePicker } from '../../components/common/ServiceDatePicker';
 import './PhotographersListingPage.css';
@@ -183,7 +191,10 @@ export const PhotographersListingPage: React.FC = () => {
     };
   }, [queryString, customerLocation, searchRadiusKm]);
 
-  const { photographers, meta, isLoading, error } = usePhotographers(discoveryParams);
+  const { photographers, meta, isLoading, error, reload } = usePhotographers(discoveryParams);
+  const [fallbackPhotographers, setFallbackPhotographers] = useState<PhotographerSummary[]>([]);
+  const [isFallbackLoading, setIsFallbackLoading] = useState(false);
+  const fallbackLoadedRef = useRef(false);
   const selectedPackageCategory = discoveryParams.packageCategoryId ?? '';
   const selectedConceptCategory = discoveryParams.conceptCategoryIds?.[0] ?? '';
   const selectedStyleCategory = discoveryParams.styleCategoryIds?.[0] ?? '';
@@ -248,7 +259,7 @@ export const PhotographersListingPage: React.FC = () => {
     return () => window.clearTimeout(timeout);
   }, [searchInput, searchParams, setSearchParams]);
 
-  const updateQuery = (changes: Record<string, string | undefined>) => {
+  const updateQuery = useCallback((changes: Record<string, string | undefined>) => {
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
@@ -256,7 +267,7 @@ export const PhotographersListingPage: React.FC = () => {
     }
     if (!Object.prototype.hasOwnProperty.call(changes, 'page')) next.set('page', '1');
     setSearchParams(next);
-  };
+  }, [searchParams, setSearchParams]);
 
   // Automatically map concept from Landing Page to packageCategoryId
   useEffect(() => {
@@ -279,11 +290,13 @@ export const PhotographersListingPage: React.FC = () => {
     }
   }, [packageCategories, queryString]);
 
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setSearchInput('');
-    setSearchParams({ sort: 'rating_desc' });
+    setShootDate('');
+    setGroupSize('');
     setCustomerLocation(null);
-  };
+    setSearchParams({ sort: 'rating_desc' });
+  }, [setSearchParams]);
 
   const useCustomerLocation = () => {
     if (!navigator.geolocation) { toast.error('Trình duyệt không hỗ trợ lấy vị trí hiện tại.'); return; }
@@ -335,8 +348,193 @@ export const PhotographersListingPage: React.FC = () => {
     updateQuery({ q: searchInput.trim() || undefined });
   };
   const hasActiveFilters = Boolean(
-    discoveryParams.q || selectedPackageCategory || selectedConceptCategory || selectedStyleCategory || selectedEventCategory || discoveryParams.location || discoveryParams.minPrice !== undefined || discoveryParams.minRating !== undefined || discoveryParams.minPhotographers !== undefined || discoveryParams.requiredSlots !== undefined || Boolean(customerLocation),
+    discoveryParams.q
+      || selectedPackageCategory
+      || selectedConceptCategory
+      || selectedStyleCategory
+      || selectedEventCategory
+      || discoveryParams.location
+      || discoveryParams.minPrice !== undefined
+      || discoveryParams.maxPrice !== undefined
+      || discoveryParams.minRating !== undefined
+      || discoveryParams.minPhotographers !== undefined
+      || discoveryParams.requiredSlots !== undefined
+      || discoveryParams.date
+      || discoveryParams.timeSlot
+      || discoveryParams.groupSize
+      || Boolean(customerLocation),
   );
+
+  // Fetch top 3 unfiltered photographers on demand for empty-state fallback recommendations.
+  useEffect(() => {
+    if (isLoading || error || photographers.length > 0 || !hasActiveFilters || fallbackLoadedRef.current) {
+      return;
+    }
+    const controller = new AbortController();
+    const loadFallback = async () => {
+      setIsFallbackLoading(true);
+      try {
+        const res = await photographersApi.getAll(
+          { sort: 'rating_desc', page: 1, limit: 3 },
+          { signal: controller.signal },
+        );
+        if (!controller.signal.aborted) {
+          setFallbackPhotographers(res.data.map(toPhotographerSummary).slice(0, 3));
+          fallbackLoadedRef.current = true;
+        }
+      } catch {
+        // Fallback suggestions are non-critical; ignore transient errors.
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsFallbackLoading(false);
+        }
+      }
+    };
+    void loadFallback();
+    return () => controller.abort();
+  }, [isLoading, error, photographers.length, hasActiveFilters]);
+
+  const activeFilterChips: ActiveFilterChip[] = useMemo(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (discoveryParams.q) {
+      chips.push({
+        id: 'q',
+        label: `Từ khóa: "${discoveryParams.q}"`,
+        onRemove: () => {
+          setSearchInput('');
+          updateQuery({ q: undefined });
+        },
+      });
+    }
+    if (selectedPackageCategory) {
+      const catName =
+        packageCategories.find((c) => c.id === selectedPackageCategory)?.name || 'Loại hình đã chọn';
+      chips.push({
+        id: 'packageCategory',
+        label: catName,
+        onRemove: () => updateQuery({ packageCategoryId: undefined }),
+      });
+    }
+    if (discoveryParams.location) {
+      chips.push({
+        id: 'location',
+        label: `Khu vực: ${discoveryParams.location}`,
+        onRemove: () => updateQuery({ location: undefined }),
+      });
+    }
+    if (customerLocation) {
+      chips.push({
+        id: 'nearby',
+        label: `Gần bạn (${searchRadiusKm} km)`,
+        onRemove: () => setCustomerLocation(null),
+      });
+    }
+    if (selectedStyleCategory) {
+      const styleName =
+        styleCategories.find((c) => c.id === selectedStyleCategory)?.name || 'Phong cách';
+      chips.push({
+        id: 'style',
+        label: `Phong cách: ${styleName}`,
+        onRemove: () => updateQuery({ styleCategoryIds: undefined }),
+      });
+    }
+    if (selectedEventCategory) {
+      const eventName =
+        eventCategories.find((c) => c.id === selectedEventCategory)?.name || 'Dịp / Sự kiện';
+      chips.push({
+        id: 'event',
+        label: `Dịp: ${eventName}`,
+        onRemove: () => updateQuery({ eventCategoryIds: undefined }),
+      });
+    }
+    if (selectedPriceRange) {
+      const priceLabel =
+        selectedPriceRange === 'under2'
+          ? 'Dưới 2 triệu'
+          : selectedPriceRange === '2to5'
+            ? '2 – 5 triệu'
+            : 'Trên 5 triệu';
+      chips.push({
+        id: 'price',
+        label: `Giá: ${priceLabel}`,
+        onRemove: () => updateQuery({ minPrice: undefined, maxPrice: undefined }),
+      });
+    }
+    if (discoveryParams.date) {
+      chips.push({
+        id: 'date',
+        label: `Ngày: ${discoveryParams.date}`,
+        onRemove: () => {
+          setShootDate('');
+          updateQuery({ date: undefined, timeSlot: undefined });
+        },
+      });
+    }
+    if (discoveryParams.groupSize) {
+      chips.push({
+        id: 'groupSize',
+        label: `${discoveryParams.groupSize} người`,
+        onRemove: () => {
+          setGroupSize('');
+          updateQuery({ groupSize: undefined, people: undefined });
+        },
+      });
+    }
+    if (discoveryParams.minPhotographers !== undefined) {
+      chips.push({
+        id: 'minPhotographers',
+        label: `Từ ${discoveryParams.minPhotographers} thợ`,
+        onRemove: () => updateQuery({ minPhotographers: undefined }),
+      });
+    }
+    if (discoveryParams.requiredSlots !== undefined) {
+      chips.push({
+        id: 'requiredSlots',
+        label: `${discoveryParams.requiredSlots} ca đồng thời`,
+        onRemove: () => updateQuery({ requiredSlots: undefined }),
+      });
+    }
+    return chips;
+  }, [
+    discoveryParams,
+    selectedPackageCategory,
+    packageCategories,
+    customerLocation,
+    searchRadiusKm,
+    selectedStyleCategory,
+    styleCategories,
+    selectedEventCategory,
+    eventCategories,
+    selectedPriceRange,
+    updateQuery,
+  ]);
+
+  const suggestedPhotoCategories: SuggestedCategoryPill[] = useMemo(() => {
+    const items: SuggestedCategoryPill[] = packageCategoryCards
+      .filter((c) => c.packageCount > 0 && c.id !== selectedPackageCategory)
+      .slice(0, 4)
+      .map((c) => ({
+        id: c.id,
+        label: c.name,
+        count: c.packageCount,
+        onSelect: () => {
+          setSearchInput('');
+          setShootDate('');
+          setGroupSize('');
+          setCustomerLocation(null);
+          setSearchParams({ packageCategoryId: c.id, sort: selectedSort });
+        },
+      }));
+    if (selectedPackageCategory && totalPackageCount > 0) {
+      items.unshift({
+        id: 'all-photo',
+        label: 'Tất cả loại hình',
+        count: totalPackageCount,
+        onSelect: clearFilters,
+      });
+    }
+    return items;
+  }, [packageCategoryCards, selectedPackageCategory, totalPackageCount, selectedSort, clearFilters, setSearchParams]);
 
   const photoSearchFields: SearchFieldConfig[] = [
     {
@@ -434,7 +632,11 @@ export const PhotographersListingPage: React.FC = () => {
   ];
 
   const photoTabs = [
-    { id: '', label: 'Tất cả loại hình' },
+    {
+      id: '',
+      label: 'Tất cả loại hình',
+      ...(packageCategoryCards.length > 0 ? { count: totalPackageCount } : {}),
+    },
     ...packageCategoryCards.slice(0, 5).map((c) => ({
       id: c.id,
       label: c.name,
@@ -936,28 +1138,114 @@ export const PhotographersListingPage: React.FC = () => {
 
             {filtersError && <p className="photo-results__notice">{filtersError}</p>}
 
+            {!isLoading && !error && photographers.length > 0 && (
+              <ListingActiveFiltersBar filters={activeFilterChips} onClearAll={clearFilters} />
+            )}
+
             {isLoading ? (
-              <div className="photo-results__state">
-                <div className="vh-loading-spinner">
-                  <div className="vh-loading-double-bounce1" />
-                  <div className="vh-loading-double-bounce2" />
-                </div>
-                <span>Đang tải các gói chụp...</span>
-              </div>
+              <ListingSkeletonGrid count={6} variant="photo" label="Đang tải các gói chụp..." />
             ) : error ? (
-              <div className="photo-results__state is-error">
-                <h3>Không thể tải dữ liệu</h3>
-                <p>{error}</p>
-              </div>
+              <ListingEmptyState
+                variant="error"
+                eyebrow="KHÔNG THỂ KẾT NỐI"
+                title="Không thể tải danh sách gói chụp"
+                description={error}
+                primaryAction={{
+                  label: 'Thử lại',
+                  onClick: () => void reload(),
+                  icon: <RotateCcw size={14} />,
+                }}
+              />
             ) : photographers.length === 0 ? (
-              <div className="photo-results__state">
-                <Search size={38} />
-                <h3>Chưa có gói chụp phù hợp</h3>
-                <p>Hãy thử thay đổi bộ lọc để xem thêm lựa chọn.</p>
-                <button type="button" onClick={clearFilters}>
-                  Xóa bộ lọc
-                </button>
-              </div>
+              <ListingEmptyState
+                icon={<Camera size={26} />}
+                eyebrow={hasActiveFilters ? 'KHÔNG KHỚP BỘ LỌC' : 'ĐANG CẬP NHẬT'}
+                title={
+                  hasActiveFilters
+                    ? 'Chưa có gói chụp phù hợp với lựa chọn này'
+                    : 'Chưa có gói chụp ảnh nào được đăng tải'
+                }
+                description={
+                  hasActiveFilters
+                    ? 'Hãy thử gỡ bớt một vài điều kiện lọc bên dưới hoặc chuyển sang các loại hình chụp đang mở lịch.'
+                    : 'Các nhiếp ảnh gia và studio đang cập nhật gói dịch vụ mới. Bạn có thể tham khảo trước áo dài hoặc combo ưu đãi.'
+                }
+                activeFilters={activeFilterChips}
+                primaryAction={
+                  hasActiveFilters
+                    ? {
+                        label: 'Xóa tất cả bộ lọc',
+                        onClick: clearFilters,
+                        icon: <RotateCcw size={14} />,
+                      }
+                    : {
+                        label: 'Khám phá Áo dài',
+                        onClick: () => navigate(ROUTES.RENTALS),
+                        icon: <Scissors size={14} />,
+                      }
+                }
+                secondaryActions={
+                  hasActiveFilters
+                    ? [
+                        {
+                          label: 'Xem Combo tiết kiệm',
+                          onClick: () => navigate(ROUTES.COMBOS),
+                          icon: <Gift size={14} />,
+                        },
+                      ]
+                    : [
+                        {
+                          label: 'Xem Combo tiết kiệm',
+                          onClick: () => navigate(ROUTES.COMBOS),
+                          icon: <Gift size={14} />,
+                        },
+                      ]
+                }
+                suggestedCategories={suggestedPhotoCategories}
+                suggestedCategoriesLabel="Loại hình đang có sẵn gói chụp"
+                fallbackSection={
+                  hasActiveFilters && (isFallbackLoading || fallbackPhotographers.length > 0)
+                    ? {
+                        title: 'Gợi ý gói chụp nổi bật cho bạn',
+                        subtitle: 'Các studio được đánh giá cao nhất khi nới rộng bộ lọc hiện tại.',
+                        actionLabel: 'Xem tất cả gói chụp',
+                        onAction: clearFilters,
+                        loading: isFallbackLoading,
+                        loadingSlot: <ListingSkeletonGrid count={3} variant="photo" />,
+                        children: (
+                          <div className="photo-package-grid">
+                            {fallbackPhotographers.map((photographer) => (
+                              <PhotographerCard
+                                key={photographer.id}
+                                photographer={photographer}
+                                isFavorite={favorites.includes(photographer.id)}
+                                isCompared={compareList.includes(photographer.id)}
+                                hasAoDaiInCart={hasAoDaiInCart}
+                                onOpen={(packageId) =>
+                                  navigate(
+                                    `/photographers/${photographer.providerId || photographer.id}${
+                                      packageId ? `?packageId=${packageId}` : ''
+                                    }`,
+                                  )
+                                }
+                                onCompareChange={(event) =>
+                                  handleCompareToggle(photographer.id, event)
+                                }
+                                onToggleFavorite={(event) =>
+                                  handleToggleFavorite(photographer.id, event)
+                                }
+                                onViewPortfolio={(event) => {
+                                  event.stopPropagation();
+                                  navigate(`/photographers/${photographer.providerId || photographer.id}`);
+                                }}
+                              />
+                            ))}
+                          </div>
+                        ),
+                      }
+                    : undefined
+                }
+              />
             ) : (
               <>
                 <div className="photo-package-grid">

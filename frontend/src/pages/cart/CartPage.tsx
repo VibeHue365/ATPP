@@ -19,6 +19,10 @@ import {
   enrichCartItems,
   calculateCartTotals,
 } from './utils/cartCalculations';
+import {
+  planCartBookingUnits,
+  aggregateUnitVoucherResults,
+} from './utils/cartBookingUnits';
 import { CartEmptyState } from './components/CartEmptyState';
 import { CartComboCard } from './components/CartComboCard';
 import { CartItemCard } from './components/CartItemCard';
@@ -652,7 +656,7 @@ export const CartPage: React.FC = () => {
     };
   }, [baseTotals, selectedVoucher]);
 
-  // Fetch applicable vouchers whenever selected items change
+  // Fetch applicable vouchers per real checkout booking unit so Preview === Checkout 100%
   useEffect(() => {
     let isCancelled = false;
     const fetchVouchers = async () => {
@@ -663,54 +667,43 @@ export const CartPage: React.FC = () => {
         return;
       }
 
-      const productItems = selectedItems.filter((item) => item.itemType === 'PRODUCT');
-      const photoItems = selectedItems.filter(
-        (item) => item.itemType === 'PHOTOGRAPHY_PACKAGE',
-      );
-
-      const itemsPayload = selectedItems.map((item, idx) => ({
-        id: item.id || `item_${idx}`,
-        productId: item.productId,
-        photographyPackageId: item.photographyPackageId,
-        providerId: (item as any).providerId || '',
-        itemType: item.itemType,
-        unitPrice: item.basePrice || 0,
-        quantity: item.quantity || 1,
-        depositAmount: item.depositAmount || 0,
-        comboDiscountAmount: (item as any).comboDiscountAmount || 0,
-      }));
-
-      const bType =
-        photoItems.length > 0 && productItems.length > 0
-          ? 'COMBO'
-          : photoItems.length > 0
-          ? 'PHOTOGRAPHY'
-          : 'AODAI_RENTAL';
+      const plannedUnits = planCartBookingUnits(selectedItems, realProductList);
+      if (plannedUnits.length === 0) {
+        setApplicableVouchers([]);
+        setIneligibleVouchers([]);
+        setSelectedVoucher(null);
+        return;
+      }
 
       try {
-        const res: any = await httpClient.post('/promotions/applicable', {
-          bookingType: bType,
-          items: itemsPayload,
-          travelFee: 0,
-          serviceFee: 0,
-        });
+        const evaluations = await Promise.all(
+          plannedUnits.map(async (unit) => {
+            const res: any = await httpClient.post('/promotions/applicable', {
+              bookingType: unit.bookingType,
+              items: unit.applicableItems,
+              travelFee: 0,
+              serviceFee: 0,
+            });
+            return {
+              unit,
+              applicable: (res?.applicable || []) as ApplicableVoucherItem[],
+              ineligible: (res?.ineligible || []) as IneligibleVoucherItem[],
+            };
+          }),
+        );
 
-        if (!isCancelled && res) {
-          const applicable: ApplicableVoucherItem[] = res.applicable || [];
-          const ineligible: IneligibleVoucherItem[] = res.ineligible || [];
+        if (!isCancelled) {
+          const { applicable, ineligible } = aggregateUnitVoucherResults(evaluations);
           setApplicableVouchers(applicable);
           setIneligibleVouchers(ineligible);
 
-          if (selectedVoucher) {
+          setSelectedVoucher((prev) => {
+            if (!prev) return null;
             const matched = applicable.find(
-              (v) => v.promotion.code === selectedVoucher.promotion.code,
+              (v) => v.promotion.code === prev.promotion.code,
             );
-            if (matched) {
-              setSelectedVoucher(matched);
-            } else {
-              setSelectedVoucher(null);
-            }
-          }
+            return matched || null;
+          });
         }
       } catch (err) {
         console.error('Lỗi tải danh sách voucher:', err);
@@ -721,7 +714,7 @@ export const CartPage: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-  }, [selectedItemIds, enrichedCart]);
+  }, [selectedItemIds, enrichedCart, realProductList]);
 
   const resumePendingCheckout = async (): Promise<boolean> => {
     const selectedIds = selectedItems.map((item) => item.id).sort().join('|');
@@ -926,86 +919,25 @@ export const CartPage: React.FC = () => {
 
       const rentalItemsPayload = productItems.map(mapItemToRentalPayload);
 
-      // 1. Phân loại các mục được chọn: Combo vs Thuê riêng lẻ
-      const comboItems = selectedItems.filter((item) => Boolean(item.comboPromotionId));
-      const standaloneItems = selectedItems.filter((item) => !item.comboPromotionId);
-
-      const standalonePhotoItems = standaloneItems.filter((item) => item.itemType === 'PHOTOGRAPHY_PACKAGE');
-      const standaloneProductItems = standaloneItems.filter((item) => item.itemType === 'PRODUCT');
-
-      // Nhóm các mục Combo theo comboPromotionId
-      const comboGroupsMap = new Map<string, typeof selectedItems>();
-      comboItems.forEach((item) => {
-        const cId = item.comboPromotionId!;
-        const grp = comboGroupsMap.get(cId) || [];
-        grp.push(item);
-        comboGroupsMap.set(cId, grp);
-      });
-
-      // Hàm giải quyết thông tin Shop cho sản phẩm thuê lẻ
-      const resolveItemShopInfo = (it: typeof productItems[0]) => {
-        let pId = it.providerId;
-        let pName = (it as any).providerName;
-        if (!pId || !pName) {
-          const prod = realProductList.find(
-            (p) =>
-              p._id === it.productId ||
-              p._id === it.id ||
-              p.slug === it.productId ||
-              p.slug === it.id ||
-              (it.productId && p._id.toString() === it.productId.toString()),
-          );
-          if (prod) {
-            if (!pId) {
-              pId = prod.providerId?._id
-                ? prod.providerId._id.toString()
-                : typeof prod.providerId === 'string'
-                  ? prod.providerId
-                  : '';
-            }
-            if (!pName) {
-              pName = prod.providerId?.businessName || prod.providerId?.name;
-            }
-          }
-        }
-        return {
-          providerId: pId || 'unknown_provider',
-          providerName: pName || 'Cửa hàng',
-        };
-      };
-
-      // Nhóm các sản phẩm thuê lẻ theo (Cửa hàng + Ngày thuê) - Tuyệt đối không gộp chung với Combo
-      const rentalBatchesMap = new Map<string, typeof standaloneProductItems>();
-      standaloneProductItems.forEach((it) => {
-        const { providerId, providerName } = resolveItemShopInfo(it);
-        const from = it.rentalFrom || it.startDate || '';
-        const to = it.rentalTo || it.endDate || from;
-        const fromStr = from ? new Date(from).toISOString().split('T')[0] : '';
-        const toStr = to ? new Date(to).toISOString().split('T')[0] : '';
-        const key = `${providerId}___${fromStr}___${toStr}`;
-        const list = rentalBatchesMap.get(key) || [];
-        list.push({ ...it, providerId, providerName } as any);
-        rentalBatchesMap.set(key, list);
-      });
+      // Dùng chung bộ tách đơn với bước xem trước Voucher để đảm bảo 100% đồng nhất
+      const bookingUnits = planCartBookingUnits(selectedItems, realProductList);
 
       // Early Contract Eligibility Check per booking unit/shop (allows multi-shop Legacy + V2 carts)
       if (CONTRACTS_V2_ENABLED && rentalItemsPayload.length > 0 && typeof contractService.checkEligibility === 'function') {
         try {
           const eligibilityGroups: Array<Array<{ productId: string }>> = [];
-          comboGroupsMap.forEach((group) => {
-            const groupProdIds = group
-              .filter((it) => it.itemType === 'PRODUCT')
+          bookingUnits.forEach((unit) => {
+            const unitProducts =
+              unit.type === 'COMBO'
+                ? unit.comboProducts || []
+                : unit.type === 'STANDALONE_RENTAL'
+                  ? unit.rentalBatch?.items || []
+                  : [];
+            const groupProdIds = unitProducts
               .map(mapItemToRentalPayload)
               .filter((it) => it.productId && /^[0-9a-fA-F]{24}$/.test(it.productId))
               .map((it) => ({ productId: it.productId }));
             if (groupProdIds.length > 0) eligibilityGroups.push(groupProdIds);
-          });
-          rentalBatchesMap.forEach((batch) => {
-            const batchProdIds = batch
-              .map(mapItemToRentalPayload)
-              .filter((it) => it.productId && /^[0-9a-fA-F]{24}$/.test(it.productId))
-              .map((it) => ({ productId: it.productId }));
-            if (batchProdIds.length > 0) eligibilityGroups.push(batchProdIds);
           });
 
           for (const groupItems of eligibilityGroups) {
@@ -1025,98 +957,9 @@ export const CartPage: React.FC = () => {
         }
       }
 
-      // Xây dựng danh sách các đơn hàng độc lập sẽ được tạo
-      interface BookingPlanUnit {
-        type: 'COMBO' | 'STANDALONE_PHOTO' | 'STANDALONE_RENTAL';
-        title: string;
-        subtitle: string;
-        detailsHtml: string;
-        subTotal: number;
-        comboId?: string;
-        photoItem?: typeof selectedItems[0];
-        comboProducts?: typeof selectedItems;
-        rentalBatch?: {
-          key: string;
-          providerId: string;
-          providerName: string;
-          fromStr: string;
-          toStr: string;
-          fFrom: string;
-          fTo: string;
-          dayCount: number;
-          items: typeof standaloneProductItems;
-        };
-      }
-
-      const bookingUnits: BookingPlanUnit[] = [];
-
-      // 1. Thêm các gói Combo
-      Array.from(comboGroupsMap.entries()).forEach(([cId, group]) => {
-        const photo = group.find((i) => i.itemType === 'PHOTOGRAPHY_PACKAGE');
-        const cProds = group.filter((i) => i.itemType === 'PRODUCT');
-        const comboName = photo?.packageName || cProds[0]?.productName || 'Gói Combo trọn gói';
-        const subTotal = group.reduce((sum, i) => sum + (i.basePrice || 0) * (i.quantity || 1), 0);
-        const prodNames = cProds.map((p) => p.name || p.productName || 'Áo dài').join(', ');
-
-        bookingUnits.push({
-          type: 'COMBO',
-          title: `🎁 Gói Combo: ${comboName}`,
-          subtitle: `Dịch vụ trọn gói (Áo dài & Chụp ảnh)`,
-          detailsHtml: `<strong>Trang phục:</strong> ${prodNames || 'Áo dài'}<br/><strong>Nhiếp ảnh:</strong> ${photo?.photographerName || 'Nhiếp ảnh gia'}`,
-          subTotal,
-          comboId: cId,
-          photoItem: photo,
-          comboProducts: cProds,
-        });
-      });
-
-      // 2. Thêm các gói chụp ảnh lẻ
-      standalonePhotoItems.forEach((photo) => {
-        bookingUnits.push({
-          type: 'STANDALONE_PHOTO',
-          title: `📸 Gói chụp ảnh: ${photo.packageName || photo.name || 'Gói chụp ảnh'}`,
-          subtitle: `Nhiếp ảnh gia: ${photo.photographerName || 'Chuyên nghiệp'}`,
-          detailsHtml: `<strong>Lịch chụp:</strong> ${photo.shootDate ? new Date(photo.shootDate).toLocaleDateString('vi-VN') : 'Linh hoạt'} (${photo.shootTimeSlot || 'Chưa chọn giờ'})<br/><strong>Địa điểm:</strong> ${photo.shootLocation || 'Huế'}`,
-          subTotal: photo.basePrice || 0,
-          photoItem: photo,
-        });
-      });
-
-      // 3. Thêm các đơn thuê áo dài lẻ (tách theo từng shop & từng đợt ngày)
-      Array.from(rentalBatchesMap.entries()).forEach(([key, items]) => {
-        const [providerId, fromStr, toStr] = key.split('___');
-        const providerName = (items[0] as any)?.providerName || 'Cửa hàng';
-        const fFrom = fromStr ? new Date(fromStr).toLocaleDateString('vi-VN') : 'Chưa đặt';
-        const fTo = toStr ? new Date(toStr).toLocaleDateString('vi-VN') : '—';
-        let dayCount = 1;
-        if (fromStr && toStr) {
-          const diffMs = new Date(toStr).getTime() - new Date(fromStr).getTime();
-          dayCount = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
-        }
-        const namesWithSizes = items
-          .map((i) => `${i.name || i.productName || 'Áo dài'}${i.size ? ` (Size ${i.size})` : ''}`)
-          .join(', ');
-        const subTotal = items.reduce((sum, i) => sum + (i.basePrice || 0) * (i.quantity || 1), 0);
-
-        bookingUnits.push({
-          type: 'STANDALONE_RENTAL',
-          title: `🏪 Thuê trang phục: ${providerName}`,
-          subtitle: `Lịch nhận - trả: ${fFrom} đến ${fTo} (${dayCount} ngày)`,
-          detailsHtml: `<strong>Trang phục:</strong> ${namesWithSizes}`,
-          subTotal,
-          rentalBatch: {
-            key,
-            providerId,
-            providerName,
-            fromStr,
-            toStr,
-            fFrom,
-            fTo,
-            dayCount,
-            items,
-          },
-        });
-      });
+      const targetVoucherUnitKey =
+        selectedVoucher?.targetUnitKey ||
+        (bookingUnits.length === 1 ? bookingUnits[0]?.unitKey : undefined);
 
       // Nếu có nhiều hơn 1 đơn độc lập (ví dụ Combo + Áo dài lẻ, hoặc nhiều shop khác nhau):
       if (bookingUnits.length > 1) {
@@ -1141,8 +984,16 @@ export const CartPage: React.FC = () => {
 
         const unitsHtml = bookingUnits
           .map(
-            (u, idx) => `
-          <div style="background: #FCFAF8; border: 1px solid #ECE5DB; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; text-align: left;">
+            (u, idx) => {
+              const isVoucherTarget = Boolean(
+                selectedVoucher && targetVoucherUnitKey === u.unitKey,
+              );
+              const voucherBadgeHtml = isVoucherTarget && selectedVoucher
+                ? `<div style="margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #047857; font-size: 12px; font-weight: 700;">🎟️ Áp dụng mã ${selectedVoucher.promotion.code} (-${selectedVoucher.discountAmount.toLocaleString('vi-VN')}đ)</div>`
+                : '';
+
+              return `
+          <div style="background: #FCFAF8; border: 1px solid ${isVoucherTarget ? '#8E1B2E' : '#ECE5DB'}; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; text-align: left;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <span style="font-weight: 800; color: #8E1B2E; font-size: 13.5px;">Đơn ${idx + 1}: ${u.title}</span>
               <span style="font-weight: 700; color: #231F20; font-size: 13px;">${u.subTotal.toLocaleString('vi-VN')}đ</span>
@@ -1153,8 +1004,10 @@ export const CartPage: React.FC = () => {
             <div style="font-size: 12.5px; color: #574D4F; line-height: 1.5;">
               ${u.detailsHtml}
             </div>
+            ${voucherBadgeHtml}
           </div>
-        `,
+        `;
+            },
           )
           .join('');
 
@@ -1197,6 +1050,10 @@ export const CartPage: React.FC = () => {
 
       for (let uIdx = 0; uIdx < bookingUnits.length; uIdx++) {
         const unit = bookingUnits[uIdx];
+        const unitPromoCode =
+          selectedVoucher && targetVoucherUnitKey === unit.unitKey
+            ? selectedVoucher.promotion.code
+            : undefined;
 
         if (unit.type === 'COMBO') {
           const photo = unit.photoItem;
@@ -1219,7 +1076,7 @@ export const CartPage: React.FC = () => {
           const comboRentalPayload = (unit.comboProducts || []).map(mapItemToRentalPayload);
           const holdPayload = {
             packageId: photo.photographyPackageId,
-            promoCode: uIdx === 0 && selectedVoucher ? selectedVoucher.promotion.code : undefined,
+            promoCode: unitPromoCode,
             sessions: [
               {
                 clientId: photo.id,
@@ -1278,7 +1135,7 @@ export const CartPage: React.FC = () => {
 
           const holdPayload = {
             packageId: photo.photographyPackageId,
-            promoCode: uIdx === 0 && selectedVoucher ? selectedVoucher.promotion.code : undefined,
+            promoCode: unitPromoCode,
             sessions: [
               {
                 clientId: photo.id,
@@ -1313,7 +1170,7 @@ export const CartPage: React.FC = () => {
             items: batchPayload,
             travelFee: 0,
             serviceFee: 0,
-            promoCode: uIdx === 0 && selectedVoucher ? selectedVoucher.promotion.code : undefined,
+            promoCode: unitPromoCode,
           });
 
           createdBookings.push({
@@ -1665,6 +1522,7 @@ export const CartPage: React.FC = () => {
 
       {/* Voucher Picker Modal */}
       <VoucherPickerModal
+        key={isVoucherModalOpen ? 'voucher-modal-open' : 'voucher-modal-closed'}
         isOpen={isVoucherModalOpen}
         onClose={() => setIsVoucherModalOpen(false)}
         applicableList={applicableVouchers}

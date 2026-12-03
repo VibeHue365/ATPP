@@ -26,7 +26,8 @@ interface VoucherTabContentProps {
   // Voucher action handlers
   handleCreateOrUpdateVoucher: (e: React.FormEvent) => Promise<boolean | void> | void | Promise<void>;
   handleEditVoucher: (voucher: any) => void;
-  handleDeleteVoucher: (id: string) => Promise<void>;
+  handleToggleVoucherStatus?: (voucher: any) => Promise<void>;
+  handleDeleteVoucher: (id: string, usedCount?: number) => Promise<void>;
   clearVoucherForm: () => void;
   // Voucher modal state
   editingVoucherId: string | null;
@@ -48,6 +49,10 @@ interface VoucherTabContentProps {
   setVMinOrder: (val: number | '') => void;
   vUsageLimit: number | '';
   setVUsageLimit: (val: number | '') => void;
+  vUsageLimitPerUser?: number | '';
+  setVUsageLimitPerUser?: (val: number | '') => void;
+  vAudience?: 'ALL' | 'NEW_CUSTOMER';
+  setVAudience?: (val: 'ALL' | 'NEW_CUSTOMER') => void;
   vStartDate: string;
   setVStartDate: (val: string) => void;
   vEndDate: string;
@@ -63,6 +68,7 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
   hasAodaiCapability,
   handleCreateOrUpdateVoucher,
   handleEditVoucher,
+  handleToggleVoucherStatus,
   handleDeleteVoucher,
   clearVoucherForm,
   editingVoucherId,
@@ -84,6 +90,10 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
   setVMinOrder,
   vUsageLimit,
   setVUsageLimit,
+  vUsageLimitPerUser,
+  setVUsageLimitPerUser,
+  vAudience,
+  setVAudience,
   vStartDate,
   setVStartDate,
   vEndDate,
@@ -91,7 +101,7 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
 }) => {
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expiring' | 'expired'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expiring' | 'paused' | 'expired'>('all');
   const [sortOption, setSortOption] = useState<'newest' | 'oldest' | 'discount-desc' | 'used-desc'>('newest');
 
   // Pagination
@@ -105,6 +115,7 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
     let total = vouchers.length;
     let active = 0;
     let expiring = 0;
+    let paused = 0;
     let expired = 0;
     let totalUsed = 0;
 
@@ -112,12 +123,15 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
       const used = Number(v.usedCount) || 0;
       totalUsed += used;
 
+      const isPaused = v.status === 'INACTIVE';
       const endDate = v.endDate ? new Date(v.endDate).getTime() : null;
-      const isPast = endDate ? endDate < now : false;
+      const isPast = v.status === 'EXPIRED' || (endDate ? endDate < now : false);
       const isDepleted = v.usageLimit !== null && v.usageLimit !== undefined && used >= Number(v.usageLimit);
-      const isExpSoon = endDate && !isPast && endDate - now <= 7 * 86400000;
+      const isExpSoon = endDate && !isPast && !isPaused && endDate - now <= 7 * 86400000;
 
-      if (isPast || isDepleted) {
+      if (isPaused) {
+        paused++;
+      } else if (isPast || isDepleted) {
         expired++;
       } else if (isExpSoon) {
         expiring++;
@@ -127,25 +141,28 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
       }
     });
 
-    return { total, active, expiring, expired, totalUsed };
+    return { total, active, expiring, paused, expired, totalUsed };
   }, [vouchers, now]);
 
   // Filtered & Sorted vouchers
   const filteredVouchers = useMemo(() => {
     return vouchers
       .filter((v) => {
+        const isPaused = v.status === 'INACTIVE';
         const endDate = v.endDate ? new Date(v.endDate).getTime() : null;
-        const isPast = endDate ? endDate < now : false;
+        const isPast = v.status === 'EXPIRED' || (endDate ? endDate < now : false);
         const used = Number(v.usedCount) || 0;
         const isDepleted = v.usageLimit !== null && v.usageLimit !== undefined && used >= Number(v.usageLimit);
-        const isExpSoon = endDate && !isPast && endDate - now <= 7 * 86400000;
+        const isExpSoon = endDate && !isPast && !isPaused && endDate - now <= 7 * 86400000;
 
         if (statusFilter === 'active') {
-          if (isPast || isDepleted) return false;
+          if (isPaused || isPast || isDepleted) return false;
         } else if (statusFilter === 'expiring') {
-          if (!isExpSoon || isPast || isDepleted) return false;
+          if (!isExpSoon || isPaused || isPast || isDepleted) return false;
+        } else if (statusFilter === 'paused') {
+          if (!isPaused) return false;
         } else if (statusFilter === 'expired') {
-          if (!isPast && !isDepleted) return false;
+          if (isPaused || (!isPast && !isDepleted)) return false;
         }
 
         if (searchQuery.trim()) {
@@ -373,6 +390,17 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
             </button>
             <button
               type="button"
+              className={`vc-filter-pill ${statusFilter === 'paused' ? 'active' : ''}`}
+              onClick={() => {
+                setStatusFilter('paused');
+                setCurrentPage(1);
+              }}
+            >
+              <span>Tạm dừng</span>
+              <span className="vc-pill-count">{metrics.paused}</span>
+            </button>
+            <button
+              type="button"
               className={`vc-filter-pill ${statusFilter === 'expired' ? 'active' : ''}`}
               onClick={() => {
                 setStatusFilter('expired');
@@ -454,6 +482,7 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
               key={v._id || v.id}
               voucher={v}
               onEdit={handleEditVoucher}
+              onToggleStatus={handleToggleVoucherStatus}
               onDelete={handleDeleteVoucher}
             />
           ))}
@@ -527,6 +556,10 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
         setVMinOrder={setVMinOrder}
         vUsageLimit={vUsageLimit}
         setVUsageLimit={setVUsageLimit}
+        vUsageLimitPerUser={vUsageLimitPerUser}
+        setVUsageLimitPerUser={setVUsageLimitPerUser}
+        vAudience={vAudience}
+        setVAudience={setVAudience}
         vStartDate={vStartDate}
         setVStartDate={setVStartDate}
         vEndDate={vEndDate}

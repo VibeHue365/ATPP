@@ -152,6 +152,12 @@ export class ReviewsController {
     return this.reviewsService.reportReview(id, dto.reason);
   }
 
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  async getMyReviews(@CurrentUser() user: AuthUser) {
+    return this.reviewsService.getMyReviews(user.sub);
+  }
+
   @Get('stats')
   @UseGuards(JwtAuthGuard)
   async getStats(@CurrentUser() user: AuthUser) {

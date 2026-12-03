@@ -830,6 +830,7 @@
 }
 
 .combo-sort-dropdown {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -873,69 +874,6 @@
   transform: translateY(-50%);
   color: var(--figma-text-muted);
   pointer-events: none;
-}
-
-/* Promotional Banner */
-.combo-promo-banner {
-  background: #FFF7F8;
-  border: 1px solid #F6D8DE;
-  border-radius: 12px;
-  padding: 10px 18px;
-  color: var(--figma-text-title);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.combo-promo-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.combo-promo-tag {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #8D1E2D;
-  background: #FBE5E9;
-  padding: 3px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-}
-
-.combo-promo-headline {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 650;
-  color: #3C2D31;
-  letter-spacing: -0.01em;
-}
-
-.combo-promo-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #8D1E2D;
-  text-decoration: none;
-  white-space: nowrap;
-  padding: 5px 12px;
-  background: #FFFFFF;
-  border: 1px solid #F0C4CC;
-  border-radius: 8px;
-  transition: all 0.15s ease;
-}
-
-.combo-promo-link:hover {
-  background: #8D1E2D;
-  color: #FFFFFF;
-  border-color: #8D1E2D;
 }
 
 /* 3-Column Card Grid */

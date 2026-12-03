@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Gift, Percent, Crown, Check } from 'lucide-react';
+import { Gift, Percent, Crown, Check, Store } from 'lucide-react';
 import { useToast } from '../../../../components/feedback/Toast';
 import type { SpecialOfferItem } from '../../types/profile.types';
 
@@ -15,7 +15,11 @@ export const SpecialOffersSection: React.FC<SpecialOffersSectionProps> = ({
   const toast = useToast();
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const usableOffers = offers.filter((o) => !o.ineligibleReason);
+  const displayOffers = usableOffers.length > 0 ? usableOffers : offers;
+
   const handleCopyCode = (offer: SpecialOfferItem) => {
+    if (offer.ineligibleReason) return;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(offer.code);
     }
@@ -47,7 +51,7 @@ export const SpecialOffersSection: React.FC<SpecialOffersSectionProps> = ({
         )}
       </div>
 
-      {offers.length === 0 ? (
+      {displayOffers.length === 0 ? (
         <div
           style={{
             padding: '24px 16px',
@@ -63,10 +67,28 @@ export const SpecialOffersSection: React.FC<SpecialOffersSectionProps> = ({
         </div>
       ) : (
         <div className="lume-offers-grid">
-          {offers.map((offer) => {
+          {displayOffers.map((offer) => {
             const isCopied = copiedId === offer.id;
+            const isShop = offer.scope === 'SHOP';
+            const isUnavailable = Boolean(offer.ineligibleReason);
             return (
-              <div key={offer.id} className="lume-offer-card">
+              <div
+                key={offer.id}
+                className="lume-offer-card"
+                style={isUnavailable ? { opacity: 0.7 } : undefined}
+              >
+                <div className="lume-voucher-scope-row" style={{ marginBottom: '8px' }}>
+                  <span className={`lume-voucher-scope-badge ${isShop ? 'shop' : 'platform'}`}>
+                    {isShop ? <Store size={11} /> : <Crown size={11} />}
+                    <span>{isShop ? `Shop: ${offer.providerName || 'Đối tác'}` : 'Toàn sàn TàGo'}</span>
+                  </span>
+                  {Number(offer.minOrderValue || 0) > 0 && (
+                    <span className="lume-voucher-condition-chip">
+                      Đơn từ {Number(offer.minOrderValue).toLocaleString('vi-VN')}đ
+                    </span>
+                  )}
+                </div>
+
                 <div className="lume-offer-top">
                   <div className="lume-offer-icon-box">
                     {getOfferIcon(offer.type)}
@@ -78,18 +100,23 @@ export const SpecialOffersSection: React.FC<SpecialOffersSectionProps> = ({
                 </div>
 
                 <div className="lume-offer-bottom">
-                  <span className="lume-offer-expiry">HSD: {offer.expiryDate}</span>
+                  <span className="lume-offer-expiry">
+                    {isUnavailable ? offer.ineligibleReason : `HSD: ${offer.expiryDate}`}
+                  </span>
                   <button
                     type="button"
                     className={`lume-offer-action-btn ${isCopied ? 'copied' : ''}`}
+                    disabled={isUnavailable}
                     onClick={() => handleCopyCode(offer)}
                   >
-                    {isCopied ? (
+                    {isUnavailable ? (
+                      'Không khả dụng'
+                    ) : isCopied ? (
                       <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Check size={12} /> Đã lưu mã
+                        <Check size={12} /> Đã sao chép
                       </span>
                     ) : (
-                      `Lấy mã (${offer.code})`
+                      `Sao chép mã (${offer.code})`
                     )}
                   </button>
                 </div>

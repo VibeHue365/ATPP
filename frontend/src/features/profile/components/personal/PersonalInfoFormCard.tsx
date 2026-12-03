@@ -174,7 +174,7 @@ export const PersonalInfoFormCard: React.FC = () => {
           <div className="lume-form-input-wrapper">
             <input
               type="tel"
-              className="lume-form-input lume-form-input-with-badge"
+              className={`lume-form-input ${user?.isPhoneVerified && phone.trim() ? 'lume-form-input-with-badge' : ''}`}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="0901 xxx xxx"

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +12,7 @@ import { UsersRepository } from '../../users/repositories/users.repository';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { SetPasswordDto } from '../dto/set-password.dto';
 import { AuthRepository } from '../repositories/auth.repository';
 import { SecurityEventType } from '../schemas/security-event.schema';
 import {
@@ -23,6 +25,7 @@ import { EmailQueueService } from './email-queue.service';
 import { RateLimitService } from './rate-limit.service';
 import { SecurityLogService } from './security-log.service';
 import { PasswordPolicyService } from './password-policy.service';
+import { RedisService } from '../../../common/redis/redis.service';
 
 @Injectable()
 export class PasswordResetService {
@@ -35,6 +38,7 @@ export class PasswordResetService {
     private readonly rateLimitService: RateLimitService,
     private readonly securityLogService: SecurityLogService,
     private readonly passwordPolicyService: PasswordPolicyService,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
 
   async changePassword(
@@ -67,6 +71,10 @@ export class PasswordResetService {
     const passwordHash = await this.passwordPolicyService.hashPassword(
       dto.newPassword,
     );
+    const activeSessionIds =
+      typeof this.authRepository.listActiveRefreshTokenIds === 'function'
+        ? await this.authRepository.listActiveRefreshTokenIds(userObjectId)
+        : [];
     await Promise.all([
       this.usersRepository.updatePassword(userObjectId, passwordHash),
       this.authRepository.revokeActiveRefreshTokens(userObjectId),
@@ -77,7 +85,52 @@ export class PasswordResetService {
       }),
     ]);
 
+    if (this.redisService && activeSessionIds.length > 0) {
+      await Promise.all(
+        activeSessionIds.map((id) =>
+          this.redisService!.del(`auth:session:${id}`),
+        ),
+      );
+    }
+
     return { message: 'Password changed successfully. Please login again.' };
+  }
+
+  async setInitialPassword(
+    userId: string,
+    dto: SetPasswordDto,
+    context: RequestContext,
+  ): Promise<Record<string, unknown>> {
+    const userObjectId = new Types.ObjectId(userId);
+    const user =
+      await this.usersRepository.findUserByIdWithPassword(userObjectId);
+    if (!user) {
+      throw new UnauthorizedException('Tài khoản không tồn tại.');
+    }
+    if (user.auth?.passwordHash) {
+      throw new BadRequestException(
+        'Tài khoản này đã có mật khẩu đăng nhập. Vui lòng sử dụng chức năng Đổi mật khẩu.',
+      );
+    }
+
+    this.passwordPolicyService.assertAcceptablePassword(dto.newPassword);
+    const passwordHash = await this.passwordPolicyService.hashPassword(
+      dto.newPassword,
+    );
+
+    await Promise.all([
+      this.usersRepository.setInitialLocalPassword(userObjectId, passwordHash),
+      this.securityLogService.recordSecurityEvent({
+        type: SecurityEventType.PasswordChanged,
+        userId: userObjectId,
+        context,
+      }),
+    ]);
+
+    return {
+      message:
+        'Thiết lập mật khẩu thành công. Bạn có thể đăng nhập bằng Email và mật khẩu mới từ lần sau.',
+    };
   }
 
   async forgotPassword(

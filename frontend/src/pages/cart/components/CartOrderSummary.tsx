@@ -127,6 +127,11 @@ export const CartOrderSummary: React.FC<CartOrderSummaryProps> = ({
                     <div style={{ fontSize: '11px', color: '#27AE60', fontWeight: 600 }}>
                       Đã giảm {selectedVoucher.discountAmount.toLocaleString('vi-VN')}đ
                     </div>
+                    {selectedVoucher.isMultiUnitCart && selectedVoucher.targetUnitLabel && (
+                      <div style={{ fontSize: '10.5px', color: '#6E5D55', marginTop: '2px' }}>
+                        Áp dụng cho: <strong>{selectedVoucher.targetUnitLabel}</strong>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

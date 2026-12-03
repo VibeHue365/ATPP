@@ -4,23 +4,29 @@ import {
   Check,
   Copy,
   Edit3,
+  PauseCircle,
   Percent,
+  PlayCircle,
   Tag,
   Ticket,
-  Trash2
+  Trash2,
+  UserCheck,
+  Users
 } from 'lucide-react';
 import '../vouchersFigma.css';
 
 interface VoucherCardProps {
   voucher: any;
   onEdit?: (voucher: any) => void;
-  onDelete?: (id: string) => void;
+  onToggleStatus?: (voucher: any) => void;
+  onDelete?: (id: string, usedCount?: number) => void;
   previewOnly?: boolean;
 }
 
 export const VoucherCard: React.FC<VoucherCardProps> = ({
   voucher,
   onEdit,
+  onToggleStatus,
   onDelete,
   previewOnly = false,
 }) => {
@@ -36,22 +42,28 @@ export const VoucherCard: React.FC<VoucherCardProps> = ({
   const minOrderValue = Number(voucher.minOrderValue) || 0;
   const maxDiscountAmount = voucher.maxDiscountAmount ? Number(voucher.maxDiscountAmount) : null;
   const usageLimit = voucher.usageLimit ? Number(voucher.usageLimit) : null;
+  const usageLimitPerUser = voucher.usageLimitPerUser ? Number(voucher.usageLimitPerUser) : null;
+  const audience = voucher.audience === 'NEW_CUSTOMER' ? 'NEW_CUSTOMER' : 'ALL';
   const usedCount = Number(voucher.usedCount) || 0;
 
   const startDate = voucher.startDate ? new Date(voucher.startDate) : null;
   const endDate = voucher.endDate ? new Date(voucher.endDate) : null;
 
   // Compute status
+  const isPaused = voucher.status === 'INACTIVE';
   const isDepleted = usageLimit !== null && usedCount >= usageLimit;
-  const isExpired = endDate ? endDate.getTime() < now : false;
+  const isExpired = voucher.status === 'EXPIRED' || (endDate ? endDate.getTime() < now : false);
   const isExpiring =
-    endDate && !isExpired && endDate.getTime() - now <= 7 * 86400000;
+    endDate && !isExpired && !isPaused && endDate.getTime() - now <= 7 * 86400000;
   const isPendingStart = startDate ? startDate.getTime() > now : false;
 
   let statusKey: 'active' | 'expiring' | 'depleted' | 'expired' = 'active';
   let statusLabel = 'Đang diễn ra';
 
-  if (isExpired) {
+  if (isPaused) {
+    statusKey = 'expired';
+    statusLabel = 'Đang tạm dừng';
+  } else if (isExpired) {
     statusKey = 'expired';
     statusLabel = 'Đã hết hạn';
   } else if (isDepleted) {
@@ -179,6 +191,20 @@ export const VoucherCard: React.FC<VoucherCardProps> = ({
             </span>
           )}
 
+          {usageLimitPerUser !== null && (
+            <span className="vc-meta-tag">
+              <UserCheck size={11} color="#0F766E" />
+              {usageLimitPerUser} lượt/khách
+            </span>
+          )}
+
+          {audience === 'NEW_CUSTOMER' && (
+            <span className="vc-meta-tag">
+              <Users size={11} color="#1D4ED8" />
+              Khách hàng mới
+            </span>
+          )}
+
           <span className="vc-meta-tag">
             <Calendar size={11} color="#78716C" />
             {startDate && endDate
@@ -206,6 +232,18 @@ export const VoucherCard: React.FC<VoucherCardProps> = ({
         {/* Actions Row */}
         {!previewOnly && (
           <div className="vc-card-actions-row">
+            {onToggleStatus && !isExpired && (
+              <button
+                type="button"
+                className="vc-btn-action edit"
+                onClick={() => onToggleStatus(voucher)}
+                title={isPaused ? 'Kích hoạt lại voucher' : 'Tạm dừng voucher'}
+              >
+                {isPaused ? <PlayCircle size={13} /> : <PauseCircle size={13} />}
+                <span>{isPaused ? 'Kích hoạt' : 'Tạm dừng'}</span>
+              </button>
+            )}
+
             {onEdit && (
               <button
                 type="button"
@@ -221,11 +259,11 @@ export const VoucherCard: React.FC<VoucherCardProps> = ({
               <button
                 type="button"
                 className="vc-btn-action delete"
-                onClick={() => onDelete(vId)}
-                title="Xóa voucher"
+                onClick={() => onDelete(vId, usedCount)}
+                title={usedCount > 0 ? 'Lưu trữ / Ngừng hoạt động' : 'Xóa voucher'}
               >
                 <Trash2 size={13} />
-                <span>Xóa</span>
+                <span>{usedCount > 0 ? 'Lưu trữ' : 'Xóa'}</span>
               </button>
             )}
           </div>

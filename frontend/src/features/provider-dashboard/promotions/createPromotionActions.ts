@@ -7,7 +7,7 @@ import { toLocalDateKey } from '../shared/dateHelpers';
 import type { useProviderPromotionsState } from './useProviderPromotionsState';
 
 type Dependencies = Pick<ReturnType<typeof useProviderPromotionsState>,
-  'vCode' | 'vName' | 'vDesc' | 'vType' | 'vValue' | 'vMaxDiscount' | 'vMinOrder' | 'vUsageLimit' | 'vStartDate' | 'vEndDate' | 'editingVoucherId' | 'setEditingVoucherId' | 'setVCode' | 'setVName' | 'setVDesc' | 'setVType' | 'setVValue' | 'setVMaxDiscount' | 'setVMinOrder' | 'setVUsageLimit' | 'setVStartDate' | 'setVEndDate' | 'setIsVoucherModalOpen' | 'cProductId' | 'cPackageId' | 'photoPackages' | 'cShootPeopleCount' | 'cAoDaiQuantity' | 'cName' | 'cDiscount' | 'cValidFrom' | 'cValidTo' | 'cMaxUsage' | 'cDesc' | 'cPrice' | 'editingComboId' | 'setEditingComboId' | 'setCName' | 'setCDesc' | 'setCProductId' | 'setCPackageId' | 'setCDiscount' | 'setCPrice' | 'setCMaxUsage' | 'setCAoDaiQuantity' | 'setCShootPeopleCount' | 'setCValidFrom' | 'setCValidTo'
+  'vCode' | 'vName' | 'vDesc' | 'vType' | 'vValue' | 'vMaxDiscount' | 'vMinOrder' | 'vUsageLimit' | 'vUsageLimitPerUser' | 'vAudience' | 'vStartDate' | 'vEndDate' | 'editingVoucherId' | 'setEditingVoucherId' | 'setVCode' | 'setVName' | 'setVDesc' | 'setVType' | 'setVValue' | 'setVMaxDiscount' | 'setVMinOrder' | 'setVUsageLimit' | 'setVUsageLimitPerUser' | 'setVAudience' | 'setVStartDate' | 'setVEndDate' | 'setIsVoucherModalOpen' | 'cProductId' | 'cPackageId' | 'photoPackages' | 'cShootPeopleCount' | 'cAoDaiQuantity' | 'cName' | 'cDiscount' | 'cValidFrom' | 'cValidTo' | 'cMaxUsage' | 'cDesc' | 'cPrice' | 'editingComboId' | 'setEditingComboId' | 'setCName' | 'setCDesc' | 'setCProductId' | 'setCPackageId' | 'setCDiscount' | 'setCPrice' | 'setCMaxUsage' | 'setCAoDaiQuantity' | 'setCShootPeopleCount' | 'setCValidFrom' | 'setCValidTo'
 > &
   Pick<ReturnType<typeof useProviderInventoryState>,
     'inventorySummary'
@@ -20,9 +20,9 @@ type Dependencies = Pick<ReturnType<typeof useProviderPromotionsState>,
 
 /** Recreated each render so handlers retain the dashboard's existing closure semantics. */
 export function createPromotionActions({
-  vCode, vName, vDesc, vType, vValue, vMaxDiscount, vMinOrder, vUsageLimit, vStartDate, vEndDate,
+  vCode, vName, vDesc, vType, vValue, vMaxDiscount, vMinOrder, vUsageLimit, vUsageLimitPerUser, vAudience, vStartDate, vEndDate,
   editingVoucherId, setEditingVoucherId, setVCode, setVName, setVDesc, setVType, setVValue,
-  setVMaxDiscount, setVMinOrder, setVUsageLimit, setVStartDate, setVEndDate, setIsVoucherModalOpen,
+  setVMaxDiscount, setVMinOrder, setVUsageLimit, setVUsageLimitPerUser, setVAudience, setVStartDate, setVEndDate, setIsVoucherModalOpen,
   toast, fetchProviderData, cProductId, cPackageId, photoPackages, cShootPeopleCount, inventorySummary,
   cAoDaiQuantity, cName, cDiscount, cValidFrom, cValidTo, cMaxUsage, cDesc, cPrice, editingComboId,
   setEditingComboId, setCName, setCDesc, setCProductId, setCPackageId, setCDiscount, setCPrice,
@@ -38,6 +38,8 @@ export function createPromotionActions({
     setVMaxDiscount('');
     setVMinOrder(0);
     setVUsageLimit(50);
+    setVUsageLimitPerUser(1);
+    setVAudience('ALL');
     setVStartDate('');
     setVEndDate('');
   };
@@ -56,20 +58,22 @@ export function createPromotionActions({
       toast.error('Giá trị giảm giá phải lớn hơn 0');
       return false;
     }
-    if (vType === 'PERCENTAGE' && (Number(vValue) < 1 || Number(vValue) > 100)) {
-      toast.error('Phần trăm giảm giá phải từ 1% đến 100%');
+    if (vType === 'PERCENTAGE' && (Number(vValue) < 1 || Number(vValue) > 70)) {
+      toast.error('Mức giảm theo phần trăm của cửa hàng phải từ 1% đến tối đa 70%');
       return false;
     }
 
     const payload: any = {
       code: vCode.toUpperCase().trim(),
       name: vName.trim(),
-      description: vDesc?.trim() || undefined,
+      description: vDesc?.trim() || null,
       discountType: vType === 'FIXED_AMOUNT' ? 'FIXED_AMOUNT' : 'PERCENTAGE',
       discountValue: Number(vValue),
       minOrderValue: vMinOrder !== '' && vMinOrder !== undefined ? Number(vMinOrder) : 0,
-      maxDiscountAmount: vMaxDiscount !== '' && Number(vMaxDiscount) > 0 ? Number(vMaxDiscount) : undefined,
-      usageLimit: vUsageLimit !== '' && Number(vUsageLimit) > 0 ? Number(vUsageLimit) : undefined,
+      maxDiscountAmount: vType === 'PERCENTAGE' && vMaxDiscount !== '' && Number(vMaxDiscount) > 0 ? Number(vMaxDiscount) : null,
+      usageLimit: vUsageLimit !== '' && Number(vUsageLimit) > 0 ? Number(vUsageLimit) : null,
+      usageLimitPerUser: vUsageLimitPerUser !== '' && Number(vUsageLimitPerUser) > 0 ? Number(vUsageLimitPerUser) : null,
+      audience: vAudience || 'ALL',
       startDate: vStartDate ? new Date(vStartDate).toISOString() : new Date().toISOString(),
       endDate: vEndDate ? new Date(vEndDate).toISOString() : new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString(),
     };
@@ -103,6 +107,8 @@ export function createPromotionActions({
     setVMaxDiscount(voucher.maxDiscountAmount ?? '');
     setVMinOrder(voucher.minOrderValue ?? 0);
     setVUsageLimit(voucher.usageLimit ?? '');
+    setVUsageLimitPerUser(voucher.usageLimitPerUser ?? '');
+    setVAudience(voucher.audience === 'NEW_CUSTOMER' ? 'NEW_CUSTOMER' : 'ALL');
     setVStartDate(voucher.startDate ? toLocalDateKey(new Date(voucher.startDate)) : '');
     setVEndDate(voucher.endDate ? toLocalDateKey(new Date(voucher.endDate)) : '');
     setIsVoucherModalOpen(true);
@@ -110,22 +116,45 @@ export function createPromotionActions({
 
   const handleAddVoucher = handleCreateOrUpdateVoucher;
 
-  const handleDeleteVoucher = async (id: string) => {
+  const handleToggleVoucherStatus = async (voucher: any) => {
+    const id = voucher._id || voucher.id;
+    const nextStatus = voucher.status === 'INACTIVE' ? 'ACTIVE' : 'INACTIVE';
+    try {
+      await promotionsApi.updateVoucher(id, { status: nextStatus });
+      toast.success(
+        nextStatus === 'ACTIVE'
+          ? `Đã kích hoạt lại mã "${voucher.code}".`
+          : `Đã tạm dừng mã "${voucher.code}".`,
+      );
+      fetchProviderData();
+    } catch (err: any) {
+      toast.error(err.message || 'Không thể cập nhật trạng thái voucher');
+    }
+  };
+
+  const handleDeleteVoucher = async (id: string, usedCount?: number) => {
+    const hasUsage = Number(usedCount || 0) > 0;
     const result = await ConfirmModal.delete(
-      'Xóa mã Voucher?',
-      'Bạn có chắc chắn muốn xóa mã ưu đãi này? Khách hàng sẽ không còn áp dụng được mã sau khi xóa.',
+      hasUsage ? 'Ngừng hoạt động mã Voucher?' : 'Xóa mã Voucher?',
+      hasUsage
+        ? `Mã này đã có ${usedCount} lượt sử dụng nên hệ thống sẽ chuyển sang trạng thái Ngừng hoạt động để giữ lịch sử đối soát.`
+        : 'Bạn có chắc chắn muốn xóa mã ưu đãi này? Khách hàng sẽ không còn áp dụng được mã sau khi xóa.',
       {
-        confirmButtonText: 'Xóa voucher',
+        confirmButtonText: hasUsage ? 'Lưu trữ & Tạm dừng' : 'Xóa voucher',
         cancelButtonText: 'Hủy',
       }
     );
     if (!result.isConfirmed) return;
     try {
-      await promotionsApi.deleteVoucher(id);
-      toast.success('Đã xóa mã ưu đãi thành công!');
+      const res: any = await promotionsApi.deleteVoucher(id);
+      if (res?.action === 'archived') {
+        toast.success('Đã chuyển mã ưu đãi sang trạng thái Ngừng hoạt động.');
+      } else {
+        toast.success('Đã xóa mã ưu đãi thành công!');
+      }
       fetchProviderData();
     } catch (err: any) {
-      toast.error('Xóa voucher thất bại');
+      toast.error(err.message || 'Xóa voucher thất bại');
     }
   };
 
@@ -265,7 +294,7 @@ export function createPromotionActions({
 
   return {
     handleAddVoucher, handleCreateOrUpdateVoucher, handleEditVoucher, clearVoucherForm,
-    handleDeleteVoucher, handleCreateOrUpdateCombo, clearComboForm, handleEditCombo,
-    handleDeleteCombo,
+    handleToggleVoucherStatus, handleDeleteVoucher, handleCreateOrUpdateCombo, clearComboForm,
+    handleEditCombo, handleDeleteCombo,
   };
 }

@@ -1103,3 +1103,59 @@
   .photo-listing-page .photo-category-tabs { display:flex; }
   .photo-listing-page .photo-category-tabs button { min-width:189px; flex:0 0 189px; }
 }
+
+/* Filter warning notice & Pagination (previously missing styles) */
+.photo-results .unified-active-filters {
+  margin-bottom: 16px;
+}
+
+.photo-results__notice {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.photo-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.photo-pagination button {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--photo-border);
+  background: #FFFFFF;
+  color: var(--photo-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.photo-pagination button:hover:not(:disabled) {
+  border-color: var(--photo-primary);
+  color: var(--photo-primary);
+  background: var(--photo-soft);
+}
+
+.photo-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.photo-pagination span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--photo-muted);
+  min-width: 84px;
+  text-align: center;
+}

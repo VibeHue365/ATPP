@@ -112,11 +112,11 @@ export const RecentActivitiesCard: React.FC<RecentActivitiesCardProps> = ({ book
       ) : (
         <div className="lume-activities-list">
           {activities.map((act) => (
-            <div key={act.id} className="lume-activity-item">
-              <div className="lume-activity-left">
+            <div key={act.id} className="lume-activity-item" style={{ gap: '12px' }}>
+              <div className="lume-activity-left" style={{ flex: 1 }}>
                 <div className="lume-activity-icon-box">{act.icon}</div>
-                <div>
-                  <h4 className="lume-activity-title">{act.title}</h4>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <h4 className="lume-activity-title" title={act.title}>{act.title}</h4>
                   <p className="lume-activity-time">{act.time}</p>
                 </div>
               </div>
@@ -128,7 +128,9 @@ export const RecentActivitiesCard: React.FC<RecentActivitiesCardProps> = ({ book
                   fontSize: '11px',
                   fontWeight: 750,
                   backgroundColor: act.badgeBg,
-                  color: act.badgeColor
+                  color: act.badgeColor,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
                 }}
               >
                 {act.badgeLabel}

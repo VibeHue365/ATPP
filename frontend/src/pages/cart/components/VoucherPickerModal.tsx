@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
+  Store,
+  Crown,
 } from 'lucide-react';
 
 export interface ApplicableVoucherItem {
@@ -19,6 +21,8 @@ export interface ApplicableVoucherItem {
     minOrderValue: number;
     endDate: string;
     scope?: string;
+    providerId?: string | null;
+    providerName?: string | null;
     audience?: string;
     applicableBookingTypes?: string[];
     requiredTiers?: string[];
@@ -27,6 +31,11 @@ export interface ApplicableVoucherItem {
   platformSubsidyAmount: number;
   finalGrandTotal: number;
   isBestDeal: boolean;
+  targetUnitKey?: string;
+  targetUnitNumber?: number;
+  targetUnitLabel?: string;
+  targetUnitTitle?: string;
+  isMultiUnitCart?: boolean;
 }
 
 export interface IneligibleVoucherItem {
@@ -41,6 +50,8 @@ export interface IneligibleVoucherItem {
     minOrderValue: number;
     endDate: string;
     scope?: string;
+    providerId?: string | null;
+    providerName?: string | null;
     audience?: string;
     applicableBookingTypes?: string[];
     requiredTiers?: string[];
@@ -243,7 +254,7 @@ export const VoucherPickerModal: React.FC<VoucherPickerModalProps> = ({
           >
             <input
               type="text"
-              placeholder="Nhập mã voucher (vd: GOLD10, COMBO150)"
+              placeholder="Nhập mã voucher (vd: TAGO20, COMBO150)"
               value={manualCode}
               onChange={(e) => {
                 setManualCode(e.target.value.toUpperCase());
@@ -566,6 +577,70 @@ export const VoucherPickerModal: React.FC<VoucherPickerModalProps> = ({
                           >
                             {item.promotion.name}
                           </p>
+
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                              gap: '6px',
+                              marginBottom: '6px',
+                            }}
+                          >
+                            {item.promotion.scope === 'SHOP' || item.promotion.providerId ? (
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  fontSize: '10.5px',
+                                  fontWeight: 700,
+                                  color: '#92400E',
+                                  backgroundColor: '#FEF3C7',
+                                  border: '1px solid #FDE68A',
+                                  padding: '1px 7px',
+                                  borderRadius: '999px',
+                                }}
+                              >
+                                <Store size={10} />
+                                {item.promotion.providerName || 'Cửa hàng đối tác'}
+                              </span>
+                            ) : (
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  fontSize: '10.5px',
+                                  fontWeight: 700,
+                                  color: '#8E1B2E',
+                                  backgroundColor: '#FDF2F4',
+                                  border: '1px solid #F5CBD4',
+                                  padding: '1px 7px',
+                                  borderRadius: '999px',
+                                }}
+                              >
+                                <Crown size={10} />
+                                Toàn sàn TàGo
+                              </span>
+                            )}
+
+                            {item.isMultiUnitCart && item.targetUnitLabel && (
+                              <span
+                                style={{
+                                  fontSize: '10.5px',
+                                  fontWeight: 600,
+                                  color: '#047857',
+                                  backgroundColor: '#ECFDF5',
+                                  border: '1px solid #A7F3D0',
+                                  padding: '1px 7px',
+                                  borderRadius: '999px',
+                                }}
+                              >
+                                Áp dụng cho: {item.targetUnitLabel}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <div
@@ -651,16 +726,61 @@ export const VoucherPickerModal: React.FC<VoucherPickerModalProps> = ({
                         justifyContent: 'center',
                       }}
                     >
-                      <p
+                      <div
                         style={{
-                          margin: 0,
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          color: '#5D4037',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          flexWrap: 'wrap',
+                          marginBottom: '3px',
                         }}
                       >
-                        {item.promotion.name}
-                      </p>
+                        <p
+                          style={{
+                            margin: 0,
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            color: '#5D4037',
+                          }}
+                        >
+                          {item.promotion.name}
+                        </p>
+                        {item.promotion.scope === 'SHOP' || item.promotion.providerId ? (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              color: '#92400E',
+                              backgroundColor: '#FEF3C7',
+                              padding: '1px 6px',
+                              borderRadius: '999px',
+                            }}
+                          >
+                            <Store size={9} />
+                            {item.promotion.providerName || 'Cửa hàng'}
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              color: '#8E1B2E',
+                              backgroundColor: '#FDF2F4',
+                              padding: '1px 6px',
+                              borderRadius: '999px',
+                            }}
+                          >
+                            <Crown size={9} />
+                            Toàn sàn TàGo
+                          </span>
+                        )}
+                      </div>
                       <div
                         style={{
                           display: 'flex',

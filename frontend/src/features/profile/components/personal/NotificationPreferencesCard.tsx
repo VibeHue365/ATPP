@@ -1,22 +1,60 @@
 import React, { useState } from 'react';
+import { useAuth } from '../../../auth/hooks/useAuth';
 import { useToast } from '../../../../components/feedback/Toast';
 
 interface NotificationPreferencesCardProps {
   onViewAllNotifications: () => void;
 }
 
+interface StoredNotifPrefs {
+  promotions: boolean;
+  reminders: boolean;
+  orders: boolean;
+  newsletter: boolean;
+}
+
+const DEFAULT_PREFS: StoredNotifPrefs = {
+  promotions: true,
+  reminders: true,
+  orders: true,
+  newsletter: false,
+};
+
+const readStoredPrefs = (storageKey: string): StoredNotifPrefs => {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return DEFAULT_PREFS;
+    const parsed = JSON.parse(raw) as Partial<StoredNotifPrefs>;
+    return {
+      promotions: typeof parsed.promotions === 'boolean' ? parsed.promotions : DEFAULT_PREFS.promotions,
+      reminders: typeof parsed.reminders === 'boolean' ? parsed.reminders : DEFAULT_PREFS.reminders,
+      orders: typeof parsed.orders === 'boolean' ? parsed.orders : DEFAULT_PREFS.orders,
+      newsletter: typeof parsed.newsletter === 'boolean' ? parsed.newsletter : DEFAULT_PREFS.newsletter,
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+};
+
 export const NotificationPreferencesCard: React.FC<NotificationPreferencesCardProps> = ({
   onViewAllNotifications
 }) => {
+  const { user } = useAuth();
   const toast = useToast();
-  const [promotions, setPromotions] = useState(true);
-  const [reminders, setReminders] = useState(true);
-  const [orders, setOrders] = useState(true);
-  const [newsletter, setNewsletter] = useState(false);
+  const storageKey = `tago_notif_prefs_${user?.id || 'guest'}`;
+  const [prefs, setPrefs] = useState<StoredNotifPrefs>(() => readStoredPrefs(storageKey));
 
-  const handleToggle = (setter: React.Dispatch<React.SetStateAction<boolean>>, value: boolean) => {
-    setter(!value);
-    toast.success('Đã cập nhật tùy chọn thông báo!');
+  const handleToggle = (key: keyof StoredNotifPrefs) => {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+    toast.success('Đã lưu tùy chọn thông báo!');
   };
 
   return (
@@ -27,23 +65,21 @@ export const NotificationPreferencesCard: React.FC<NotificationPreferencesCardPr
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {/* Toggle 1 */}
         <div className="lume-toggle-item">
           <div className="lume-toggle-info">
-            <h4 className="lume-toggle-title">Khuyến mãi & ưu đãi</h4>
+            <h4 className="lume-toggle-title">Khuyến mãi &amp; ưu đãi</h4>
             <p className="lume-toggle-desc">Nhận thông tin khuyến mãi mới nhất</p>
           </div>
           <label className="lume-switch">
             <input
               type="checkbox"
-              checked={promotions}
-              onChange={() => handleToggle(setPromotions, promotions)}
+              checked={prefs.promotions}
+              onChange={() => handleToggle('promotions')}
             />
             <span className="lume-slider" />
           </label>
         </div>
 
-        {/* Toggle 2 */}
         <div className="lume-toggle-item">
           <div className="lume-toggle-info">
             <h4 className="lume-toggle-title">Nhắc lịch chụp</h4>
@@ -52,14 +88,13 @@ export const NotificationPreferencesCard: React.FC<NotificationPreferencesCardPr
           <label className="lume-switch">
             <input
               type="checkbox"
-              checked={reminders}
-              onChange={() => handleToggle(setReminders, reminders)}
+              checked={prefs.reminders}
+              onChange={() => handleToggle('reminders')}
             />
             <span className="lume-slider" />
           </label>
         </div>
 
-        {/* Toggle 3 */}
         <div className="lume-toggle-item">
           <div className="lume-toggle-info">
             <h4 className="lume-toggle-title">Cập nhật đơn hàng</h4>
@@ -68,14 +103,13 @@ export const NotificationPreferencesCard: React.FC<NotificationPreferencesCardPr
           <label className="lume-switch">
             <input
               type="checkbox"
-              checked={orders}
-              onChange={() => handleToggle(setOrders, orders)}
+              checked={prefs.orders}
+              onChange={() => handleToggle('orders')}
             />
             <span className="lume-slider" />
           </label>
         </div>
 
-        {/* Toggle 4 */}
         <div className="lume-toggle-item">
           <div className="lume-toggle-info">
             <h4 className="lume-toggle-title">Bản tin từ TàGo</h4>
@@ -84,8 +118,8 @@ export const NotificationPreferencesCard: React.FC<NotificationPreferencesCardPr
           <label className="lume-switch">
             <input
               type="checkbox"
-              checked={newsletter}
-              onChange={() => handleToggle(setNewsletter, newsletter)}
+              checked={prefs.newsletter}
+              onChange={() => handleToggle('newsletter')}
             />
             <span className="lume-slider" />
           </label>
@@ -93,7 +127,7 @@ export const NotificationPreferencesCard: React.FC<NotificationPreferencesCardPr
       </div>
 
       <p style={{ margin: 0, fontSize: '11.5px', color: '#8C827A', fontStyle: 'italic' }}>
-        * Chúng tôi sẽ gửi thông báo qua Email và App của TàGo
+        * Tùy chọn được lưu trên trình duyệt này. Xem chi tiết lịch sử thông báo tại Trung tâm thông báo.
       </p>
 
       <button
@@ -102,7 +136,7 @@ export const NotificationPreferencesCard: React.FC<NotificationPreferencesCardPr
         className="lume-recent-orders-view-all-btn"
         style={{ marginTop: '2px' }}
       >
-        Xem tất cả cài đặt thông báo
+        Mở Trung tâm thông báo
       </button>
     </div>
   );

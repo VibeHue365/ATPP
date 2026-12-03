@@ -25,6 +25,7 @@ interface ProfileOverviewTabProps {
   specialOffers?: SpecialOfferItem[];
   onViewAllSchedule: () => void;
   onViewAllOrders: () => void;
+  onViewAllOffers?: () => void;
   onViewBookingDetails: (booking: any) => void;
   onContinuePayment: (bookingId: string) => void;
   onExplore: () => void;
@@ -47,6 +48,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
   specialOffers,
   onViewAllSchedule,
   onViewAllOrders,
+  onViewAllOffers,
   onViewBookingDetails,
   onContinuePayment,
   onExplore,
@@ -162,7 +164,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
       {/* 4. Khối Ưu đãi đặc biệt */}
       <SpecialOffersSection
         offers={specialOffers}
-        onViewAll={onViewAllOrders}
+        onViewAll={onViewAllOffers || onViewAllOrders}
       />
     </div>
   );

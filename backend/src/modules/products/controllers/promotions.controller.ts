@@ -13,100 +13,25 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import {
-  IsEnum,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Min,
-} from 'class-validator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator';
 import { PromotionsService } from '../services/promotions.service';
 import {
   Provider,
-  ProviderCapability,
-  ProviderDocument,
   ProviderStatus,
 } from '../../providers/schemas/provider.schema';
 import { DiscountType } from '../schemas/promotion.schema';
 
 import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 import { GetApplicablePromotionsDto } from '../dto/get-applicable-promotions.dto';
+import {
+  CreatePromotionDto,
+  UpdatePromotionDto,
+  ValidatePromotionDto,
+} from '../dto/promotion.dto';
 
-export class CreatePromotionDto {
-  @IsString()
-  @IsNotEmpty()
-  code: string;
-
-  @IsString()
-  @IsNotEmpty()
-  name: string;
-
-  @IsString()
-  @IsOptional()
-  description?: string;
-
-  @IsEnum(DiscountType)
-  discountType: DiscountType;
-
-  @IsNumber()
-  @Min(0)
-  discountValue: number;
-
-  @IsNumber()
-  @IsOptional()
-  maxDiscountAmount?: number;
-
-  @IsNumber()
-  @Min(0)
-  minOrderValue: number;
-
-  @IsNumber()
-  @IsOptional()
-  usageLimit?: number;
-
-  @IsString()
-  @IsNotEmpty()
-  startDate: string;
-
-  @IsString()
-  @IsNotEmpty()
-  endDate: string;
-
-  @IsNumber()
-  @IsOptional()
-  usageLimitPerUser?: number;
-
-  @IsString()
-  @IsOptional()
-  audience?: 'ALL' | 'NEW_CUSTOMER';
-
-  @IsOptional()
-  applicableBookingTypes?: string[];
-
-  @IsOptional()
-  requiredTiers?: string[];
-
-  @IsOptional()
-  @IsString()
-  providerId?: string | null;
-}
-
-export class ValidatePromotionDto {
-  @IsString()
-  @IsNotEmpty()
-  code: string;
-
-  @IsNumber()
-  @Min(0)
-  orderValue: number;
-
-  @IsNotEmpty()
-  providerIds: string[];
-}
+export { CreatePromotionDto, UpdatePromotionDto, ValidatePromotionDto };
 
 @Controller('promotions')
 export class PromotionsController {
@@ -215,8 +140,11 @@ export class PromotionsController {
       providerIdStr = provider._id.toString();
     }
 
-    await this.promotionsService.deletePromotion(id, providerIdStr);
-    return { success: true };
+    const result = await this.promotionsService.deletePromotion(
+      id,
+      providerIdStr,
+    );
+    return { success: true, action: result.action };
   }
 
   @Put(':id')
@@ -224,7 +152,7 @@ export class PromotionsController {
   async update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
-    @Body() dto: Partial<CreatePromotionDto>,
+    @Body() dto: UpdatePromotionDto,
   ) {
     const { isAdmin } = this.validateRolesForPromotion(user);
     this.validateFinancialGuardrails(dto, isAdmin);
@@ -235,17 +163,30 @@ export class PromotionsController {
       providerIdStr = provider._id.toString();
     }
 
-    return this.promotionsService.updatePromotion(id, providerIdStr, dto);
+    return this.promotionsService.updatePromotion(id, providerIdStr, dto, {
+      enforceProviderCap: !isAdmin,
+    });
   }
 
   @Get('public')
-  async getPublicPromotions(@Query('tier') tier?: string) {
-    return this.promotionsService.getPublicPromotions(tier);
+  @UseGuards(OptionalJwtAuthGuard)
+  async getPublicPromotions(
+    @CurrentUser() user: AuthUser | null,
+    @Query('tier') tier?: string,
+  ) {
+    return this.promotionsService.getPublicPromotions(tier, user?.sub);
   }
 
   @Get('provider-promotions/:providerId')
-  async getPromotionsByProvider(@Param('providerId') providerId: string) {
-    return this.promotionsService.getProviderPromotions(providerId);
+  @UseGuards(OptionalJwtAuthGuard)
+  async getPromotionsByProvider(
+    @CurrentUser() user: AuthUser | null,
+    @Param('providerId') providerId: string,
+  ) {
+    return this.promotionsService.getPublicProviderPromotions(
+      providerId,
+      user?.sub,
+    );
   }
 
   @Post('applicable')
@@ -264,11 +205,16 @@ export class PromotionsController {
   }
 
   @Post('validate')
-  async validate(@Body() dto: ValidatePromotionDto) {
+  @UseGuards(OptionalJwtAuthGuard)
+  async validate(
+    @CurrentUser() user: AuthUser | null,
+    @Body() dto: ValidatePromotionDto,
+  ) {
     const promotion = await this.promotionsService.validatePromotion(
       dto.code,
       dto.orderValue,
       dto.providerIds,
+      user?.sub,
     );
 
     return {

@@ -2,7 +2,9 @@ import { randomBytes } from 'crypto';
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Param,
   Post,
   Req,
   Res,
@@ -16,6 +18,7 @@ import { GoogleAuthGuard } from '../../../common/guards/google-auth.guard';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { GoogleOAuthProfile } from '../../../common/strategies/google.strategy';
 import { ChangePasswordDto } from '../dto/change-password.dto';
+import { SetPasswordDto } from '../dto/set-password.dto';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { GoogleMobileLoginDto } from '../dto/google-mobile-login.dto';
 import { LoginDto } from '../dto/login.dto';
@@ -125,6 +128,45 @@ export class AuthController {
       dto,
       this.context(request),
     );
+  }
+
+  @Post('set-password')
+  @UseGuards(JwtAuthGuard)
+  setInitialPassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SetPasswordDto,
+    @Req() request: RequestMeta,
+  ): Promise<Record<string, unknown>> {
+    return this.authService.setInitialPassword(
+      user.sub,
+      dto,
+      this.context(request),
+    );
+  }
+
+  @Get('security-overview')
+  @UseGuards(JwtAuthGuard)
+  getSecurityOverview(
+    @CurrentUser() user: AuthUser,
+  ): Promise<Record<string, unknown>> {
+    return this.authService.getSecurityOverview(user.sub, user.sessionId);
+  }
+
+  @Delete('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard)
+  revokeSession(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId') sessionId: string,
+  ): Promise<Record<string, unknown>> {
+    return this.authService.revokeSession(user.sub, sessionId, user.sessionId);
+  }
+
+  @Post('sessions/revoke-others')
+  @UseGuards(JwtAuthGuard)
+  revokeOtherSessions(
+    @CurrentUser() user: AuthUser,
+  ): Promise<Record<string, unknown>> {
+    return this.authService.revokeOtherSessions(user.sub, user.sessionId);
   }
 
   @Post('forgot-password')

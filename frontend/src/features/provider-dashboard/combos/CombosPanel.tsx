@@ -50,6 +50,10 @@ type CombosPanelProps = Pick<
     | 'setVMinOrder'
     | 'vUsageLimit'
     | 'setVUsageLimit'
+    | 'vUsageLimitPerUser'
+    | 'setVUsageLimitPerUser'
+    | 'vAudience'
+    | 'setVAudience'
     | 'vStartDate'
     | 'setVStartDate'
     | 'vEndDate'
@@ -102,7 +106,8 @@ type CombosPanelProps = Pick<
     openCampaignModal: () => void;
     handleDeactivateCampaign: () => Promise<void>;
     handleAddVoucher: (e: FormEvent<Element>) => Promise<boolean | void>;
-    handleDeleteVoucher: (id: string) => Promise<void>;
+    handleDeleteVoucher: (id: string, usedCount?: number) => Promise<void>;
+    handleToggleVoucherStatus?: (voucher: any) => Promise<void>;
     handleCreateOrUpdateVoucher?: (e: FormEvent<Element>) => Promise<boolean | void>;
     handleEditVoucher?: (voucher: any) => void;
     clearVoucherForm?: () => void;
@@ -140,6 +145,10 @@ export const CombosPanel: React.FC<CombosPanelProps> = ({
   setVMinOrder,
   vUsageLimit,
   setVUsageLimit,
+  vUsageLimitPerUser,
+  setVUsageLimitPerUser,
+  vAudience,
+  setVAudience,
   vStartDate,
   setVStartDate,
   vEndDate,
@@ -149,6 +158,7 @@ export const CombosPanel: React.FC<CombosPanelProps> = ({
   isVoucherModalOpen,
   setIsVoucherModalOpen,
   vouchers,
+  handleToggleVoucherStatus,
   handleDeleteVoucher,
   handleCreateOrUpdateCombo,
   editingComboId,
@@ -733,6 +743,7 @@ export const CombosPanel: React.FC<CombosPanelProps> = ({
           hasAodaiCapability={hasAodaiCapability}
           handleCreateOrUpdateVoucher={handleCreateOrUpdateVoucher || handleAddVoucher}
           handleEditVoucher={handleEditVoucher || onInternalEditVoucher}
+          handleToggleVoucherStatus={handleToggleVoucherStatus}
           handleDeleteVoucher={handleDeleteVoucher}
           clearVoucherForm={clearVoucherForm || onInternalClearVoucher}
           editingVoucherId={editingVoucherId ?? internalEditingVoucherId}
@@ -754,6 +765,10 @@ export const CombosPanel: React.FC<CombosPanelProps> = ({
           setVMinOrder={setVMinOrder || setInternalVMinOrder}
           vUsageLimit={vUsageLimit ?? internalVUsageLimit}
           setVUsageLimit={setVUsageLimit || setInternalVUsageLimit}
+          vUsageLimitPerUser={vUsageLimitPerUser}
+          setVUsageLimitPerUser={setVUsageLimitPerUser}
+          vAudience={vAudience}
+          setVAudience={setVAudience}
           vStartDate={vStartDate ?? internalVStartDate}
           setVStartDate={setVStartDate || setInternalVStartDate}
           vEndDate={vEndDate ?? internalVEndDate}

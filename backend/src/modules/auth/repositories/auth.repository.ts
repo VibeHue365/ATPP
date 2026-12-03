@@ -160,6 +160,89 @@ export class AuthRepository {
     );
   }
 
+  async listActiveRefreshTokenIds(userId: Types.ObjectId): Promise<string[]> {
+    const docs = await this.refreshTokenModel
+      .find({
+        userId,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      })
+      .select('_id')
+      .lean();
+    return docs.map((doc) => doc._id.toString());
+  }
+
+  async listActiveRefreshTokens(
+    userId: Types.ObjectId,
+  ): Promise<RefreshTokenDocument[]> {
+    return this.refreshTokenModel
+      .find({
+        userId,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      })
+      .select('_id deviceName ipAddress userAgent createdAt updatedAt expiresAt')
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .limit(20)
+      .lean() as unknown as Promise<RefreshTokenDocument[]>;
+  }
+
+  async revokeSessionById(
+    refreshTokenId: Types.ObjectId,
+    userId: Types.ObjectId,
+  ): Promise<boolean> {
+    const result = await this.refreshTokenModel.updateOne(
+      { _id: refreshTokenId, userId, revokedAt: null },
+      { $set: { revokedAt: new Date(), revokedReason: 'REVOKED_BY_USER' } },
+    );
+    return result.modifiedCount === 1;
+  }
+
+  async revokeOtherRefreshTokens(
+    userId: Types.ObjectId,
+    currentSessionId: Types.ObjectId,
+  ): Promise<string[]> {
+    const docs = await this.refreshTokenModel
+      .find({
+        userId,
+        _id: { $ne: currentSessionId },
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      })
+      .select('_id')
+      .lean();
+
+    const ids = docs.map((doc) => doc._id.toString());
+    if (ids.length > 0) {
+      await this.refreshTokenModel.updateMany(
+        {
+          userId,
+          _id: { $ne: currentSessionId },
+          revokedAt: null,
+        },
+        {
+          $set: {
+            revokedAt: new Date(),
+            revokedReason: 'REVOKED_OTHER_SESSIONS',
+          },
+        },
+      );
+    }
+    return ids;
+  }
+
+  async listRecentLoginHistoryByUser(
+    userId: Types.ObjectId,
+    limit = 10,
+  ): Promise<any[]> {
+    return this.loginHistoryModel
+      .find({ userId })
+      .select('provider status ipAddress userAgent loggedInAt createdAt failureReason')
+      .sort({ loggedInAt: -1, createdAt: -1 })
+      .limit(limit)
+      .lean();
+  }
+
   async recordLogin(
     userId: Types.ObjectId | null,
     emailOrPhone: string,

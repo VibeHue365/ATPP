@@ -2,21 +2,37 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Heart, ExternalLink, Sparkles } from 'lucide-react';
 import { useAuth } from '../../../auth/hooks/useAuth';
+import { useToast } from '../../../../components/feedback/Toast';
 import { httpClient } from '../../../../services/httpClient';
 import { getFirstMediaUrl } from '../../../../shared/media/mediaUrl';
 
 export const ProfileFavoritesTab: React.FC = () => {
-  const { user } = useAuth();
+  const { user, toggleFavorite } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const [favoriteType, setFavoriteType] = useState<'aodai' | 'photographer'>('aodai');
   const [products, setProducts] = useState<any[]>([]);
   const [photographers, setPhotographers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const handleRemoveFavorite = async (
+    targetType: 'PRODUCT' | 'PROVIDER',
+    targetId: string,
+    e: React.MouseEvent,
+  ) => {
+    e.stopPropagation();
+    try {
+      await toggleFavorite(targetType, targetId);
+      toast.success('Đã bỏ khỏi danh sách yêu thích.');
+    } catch {
+      toast.error('Không thể cập nhật danh sách yêu thích.');
+    }
+  };
+
   useEffect(() => {
     setLoading(true);
     Promise.allSettled([
-      httpClient.get<any[]>('/products').then((res: any) => (Array.isArray(res) ? res : res?.data || [])),
+      httpClient.get<any[]>('/products?limit=100').then((res: any) => (Array.isArray(res) ? res : res?.data || [])),
       httpClient.get<any[]>('/photographers?limit=48').then((res: any) => (Array.isArray(res) ? res : res?.data || []))
     ])
       .then(([prodRes, photoRes]) => {
@@ -160,21 +176,27 @@ export const ProfileFavoritesTab: React.FC = () => {
                       }}
                     />
                   )}
-                  <span
+                  <button
+                    type="button"
+                    aria-label="Bỏ khỏi danh sách yêu thích"
+                    title="Bỏ yêu thích"
+                    onClick={(e) => void handleRemoveFavorite('PRODUCT', String(prod._id), e)}
                     style={{
                       position: 'absolute',
                       top: '8px',
                       right: '8px',
                       backgroundColor: '#FFFFFF',
+                      border: 'none',
                       borderRadius: '50%',
                       padding: '6px',
                       boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
                       display: 'flex',
-                      color: '#8E1B2E'
+                      color: '#8E1B2E',
+                      cursor: 'pointer'
                     }}
                   >
                     <Heart size={14} fill="currentColor" />
-                  </span>
+                  </button>
                 </div>
                 <div style={{ padding: '12px' }}>
                   <h4 style={{ margin: '0 0 4px 0', fontSize: '13.5px', fontWeight: 750, color: '#231F20' }}>
@@ -244,7 +266,7 @@ export const ProfileFavoritesTab: React.FC = () => {
                 transition: 'all 0.2s',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
               }}
-              onClick={() => navigate(`/photographers`)}
+              onClick={() => navigate(`/photographers/${photo.providerId || photo._id}`)}
             >
               <div style={{ height: '180px', position: 'relative', overflow: 'hidden', backgroundColor: '#F5F2ED' }}>
                 {(() => {
@@ -265,21 +287,27 @@ export const ProfileFavoritesTab: React.FC = () => {
                     />
                   ) : null;
                 })()}
-                <span
+                <button
+                  type="button"
+                  aria-label="Bỏ khỏi danh sách yêu thích"
+                  title="Bỏ yêu thích"
+                  onClick={(e) => void handleRemoveFavorite('PROVIDER', String(photo.providerId || photo._id), e)}
                   style={{
                     position: 'absolute',
                     top: '8px',
                     right: '8px',
                     backgroundColor: '#FFFFFF',
+                    border: 'none',
                     borderRadius: '50%',
                     padding: '6px',
                     boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
                     display: 'flex',
-                    color: '#8E1B2E'
+                    color: '#8E1B2E',
+                    cursor: 'pointer'
                   }}
                 >
                   <Heart size={14} fill="currentColor" />
-                </span>
+                </button>
               </div>
               <div style={{ padding: '12px' }}>
                 <h4 style={{ margin: '0 0 4px 0', fontSize: '14px', fontWeight: 750, color: '#231F20' }}>

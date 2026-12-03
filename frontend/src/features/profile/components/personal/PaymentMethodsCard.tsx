@@ -1,7 +1,11 @@
 import React from 'react';
 import { CreditCard, QrCode, ShieldCheck } from 'lucide-react';
 
-export const PaymentMethodsCard: React.FC = () => {
+interface PaymentMethodsCardProps {
+  onViewHistory?: () => void;
+}
+
+export const PaymentMethodsCard: React.FC<PaymentMethodsCardProps> = ({ onViewHistory }) => {
   return (
     <div className="lume-form-card">
       <div className="lume-form-card-header">
@@ -85,6 +89,17 @@ export const PaymentMethodsCard: React.FC = () => {
         <ShieldCheck size={16} color="#047857" style={{ flexShrink: 0 }} />
         <span>Giao dịch cọc và thanh toán được bảo hộ an toàn qua cổng ngân hàng.</span>
       </div>
+
+      {onViewHistory && (
+        <button
+          type="button"
+          onClick={onViewHistory}
+          className="lume-recent-orders-view-all-btn"
+          style={{ marginTop: '2px' }}
+        >
+          Xem lịch sử thanh toán &amp; hoàn tiền
+        </button>
+      )}
     </div>
   );
 };

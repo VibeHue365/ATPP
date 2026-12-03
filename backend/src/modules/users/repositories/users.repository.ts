@@ -416,6 +416,27 @@ export class UsersRepository {
     );
   }
 
+  async setInitialLocalPassword(
+    userId: Types.ObjectId,
+    passwordHash: string,
+  ): Promise<void> {
+    await this.userModel.updateOne(
+      { _id: userId },
+      {
+        $set: {
+          'auth.passwordHash': passwordHash,
+          'security.passwordChangedAt': new Date(),
+        },
+        $addToSet: {
+          'auth.authProviders': {
+            provider: 'LOCAL',
+            providerUserId: null,
+          },
+        },
+      },
+    );
+  }
+
   async markLoggedIn(userId: Types.ObjectId): Promise<void> {
     await this.userModel.updateOne(
       { _id: userId },

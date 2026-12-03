@@ -205,6 +205,7 @@ export const ProviderDashboard: React.FC = () => {
     setPackageSearch, editingComboId, setEditingComboId, editingVoucherId, setEditingVoucherId,
     vCode, setVCode, vName, setVName, vDesc, setVDesc, vType, setVType, vValue, setVValue,
     vMaxDiscount, setVMaxDiscount, vMinOrder, setVMinOrder, vUsageLimit, setVUsageLimit,
+    vUsageLimitPerUser, setVUsageLimitPerUser, vAudience, setVAudience,
     vStartDate, setVStartDate, vEndDate, setVEndDate, isVoucherModalOpen, setIsVoucherModalOpen,
   } = useProviderPromotionsState();
 
@@ -510,7 +511,7 @@ export const ProviderDashboard: React.FC = () => {
 
   const {
     handleAddVoucher, handleCreateOrUpdateVoucher, handleEditVoucher, clearVoucherForm,
-    handleDeleteVoucher, handleCreateOrUpdateCombo, clearComboForm, handleEditCombo,
+    handleToggleVoucherStatus, handleDeleteVoucher, handleCreateOrUpdateCombo, clearComboForm, handleEditCombo,
     handleDeleteCombo,
   } = createPromotionActions({
     vCode,
@@ -521,6 +522,8 @@ export const ProviderDashboard: React.FC = () => {
     vMaxDiscount,
     vMinOrder,
     vUsageLimit,
+    vUsageLimitPerUser,
+    vAudience,
     vStartDate,
     vEndDate,
     editingVoucherId,
@@ -535,6 +538,8 @@ export const ProviderDashboard: React.FC = () => {
     setVMaxDiscount,
     setVMinOrder,
     setVUsageLimit,
+    setVUsageLimitPerUser,
+    setVAudience,
     setVStartDate,
     setVEndDate,
     fetchProviderData,
@@ -1073,8 +1078,9 @@ export const ProviderDashboard: React.FC = () => {
             handleCreateOrUpdateVoucher, handleEditVoucher, clearVoucherForm,
             vCode, setVCode, vName, setVName, vDesc, setVDesc, vType, setVType, vValue, setVValue,
             vMaxDiscount, setVMaxDiscount, vMinOrder, setVMinOrder, vUsageLimit, setVUsageLimit,
+            vUsageLimitPerUser, setVUsageLimitPerUser, vAudience, setVAudience,
             vStartDate, setVStartDate, vEndDate, setVEndDate, editingVoucherId, setEditingVoucherId,
-            isVoucherModalOpen, setIsVoucherModalOpen, vouchers, handleDeleteVoucher,
+            isVoucherModalOpen, setIsVoucherModalOpen, vouchers, handleToggleVoucherStatus, handleDeleteVoucher,
             hasPhotographyCapability, handleCreateOrUpdateCombo, editingComboId, cName, setCName,
             cDesc, setCDesc, cProductId, myProductsList, setIsAoDaiModalOpen, cPackageId,
             photoPackages, setIsPackageModalOpen, cDiscount, setCDiscount, cPrice, setCPrice,

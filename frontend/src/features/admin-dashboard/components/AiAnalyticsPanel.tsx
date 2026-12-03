@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { adminStatsApi } from '../api/adminStatsApi';
+import { MEMBERSHIP_TIER_ENABLED } from '../../../config/features';
 import type {
   AdminAiInsightsResponse,
   ShopRiskProfile,
@@ -380,7 +381,7 @@ export function AiAnalyticsPanel() {
                         <th className="ai-td-center">Hoàn thành</th>
                         <th className="ai-td-right">Tổng chi tiêu</th>
                         <th className="ai-td-center">Đánh giá TB</th>
-                        <th>Loại</th>
+                        {MEMBERSHIP_TIER_ENABLED && <th>Loại</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -415,7 +416,9 @@ export function AiAnalyticsPanel() {
                           <td className="ai-td-center">
                             {item.reviewCount > 0 ? <StarRating value={item.averageRatingGiven} /> : <span className="ai-no-data">—</span>}
                           </td>
-                          <td><LoyaltyBadge tier={item.loyaltyTier} /></td>
+                          {MEMBERSHIP_TIER_ENABLED && (
+                            <td><LoyaltyBadge tier={item.loyaltyTier} /></td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
