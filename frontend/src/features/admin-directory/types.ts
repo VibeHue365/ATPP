@@ -18,6 +18,9 @@ export interface Customer {
   restrictedAt?: string | null;
   date: string;
   bookings: number;
+  completedBookings?: number;
+  cancelledBookings?: number;
+  disputes?: number;
   spent: number;
 }
 

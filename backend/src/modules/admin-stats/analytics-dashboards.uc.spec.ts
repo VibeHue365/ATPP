@@ -306,6 +306,7 @@ function createAdminStats(options: Row = {}) {
       filter.bookingType ? 7 : 30,
     ),
     aggregate: jest.fn().mockResolvedValue(options.bookingAggregate ?? []),
+    find: jest.fn().mockReturnValue(lean([])),
     db: {
       model: jest.fn().mockReturnValue({
         countDocuments: jest
@@ -343,7 +344,10 @@ function createAdminStats(options: Row = {}) {
       countDocuments: jest.fn().mockResolvedValue(1),
       find: () => lean([]),
     },
-    disputeModel: { countDocuments: jest.fn().mockResolvedValue(0) },
+    disputeModel: {
+      countDocuments: jest.fn().mockResolvedValue(0),
+      find: jest.fn().mockReturnValue(lean([])),
+    },
     reviewModel: { find: () => lean([]) },
     analyticsService: {
       getTopSearches: jest.fn().mockResolvedValue([]),
