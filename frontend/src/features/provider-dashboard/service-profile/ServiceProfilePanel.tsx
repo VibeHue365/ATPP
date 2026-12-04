@@ -21,6 +21,7 @@ import { providerApi } from '../api/providerDashboardApi';
 import { ProviderContractStatusCard } from './ProviderContractStatusCard';
 import { ProviderThresholdSettingsCard } from './ProviderThresholdSettingsCard';
 import { ProviderPolicyForm } from './ProviderPolicyForm';
+import { ProviderPhotographyPolicyForm } from './ProviderPhotographyPolicyForm';
 import type { useProviderSessionState } from '../hooks/useProviderSessionState';
 import type { useProviderProfileState } from './useProviderProfileState';
 
@@ -51,6 +52,13 @@ export function ServiceProfilePanel({
   const toast = useToast();
   const [uploadingCover, setUploadingCover] = useState(false);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const [policyRoleTab, setPolicyRoleTab] = useState<'aodai' | 'photography'>('aodai');
+  const activePolicyTab: 'aodai' | 'photography' =
+    hasAodaiCapability && hasPhotographyCapability
+      ? policyRoleTab
+      : hasPhotographyCapability && !hasAodaiCapability
+        ? 'photography'
+        : 'aodai';
 
   const handleCoverFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -471,12 +479,80 @@ export function ServiceProfilePanel({
           </section>}
 
           {profileSection === 'policy' && <section className="provider-service-panel" role="tabpanel">
-            {/* If provider has photography capability, allow them to configure photography cancellation policy */}
-            {hasPhotographyCapability ? (
+            {hasAodaiCapability && hasPhotographyCapability && (
+              <div
+                role="tablist"
+                aria-label="Phân loại chính sách theo dịch vụ"
+                style={{
+                  display: 'flex',
+                  gap: '10px',
+                  padding: '6px',
+                  background: '#faf6f0',
+                  border: '1px solid #e7dfd5',
+                  borderRadius: '12px',
+                  marginBottom: '20px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePolicyTab === 'aodai'}
+                  onClick={() => setPolicyRoleTab('aodai')}
+                  style={{
+                    flex: '1 1 220px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '10px 16px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '13.5px',
+                    fontWeight: 700,
+                    background: activePolicyTab === 'aodai' ? '#460d1d' : 'transparent',
+                    color: activePolicyTab === 'aodai' ? '#ffffff' : '#5c4b51',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <Shirt size={16} />
+                  <span>Hợp đồng &amp; Chính sách Thuê Áo dài</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePolicyTab === 'photography'}
+                  onClick={() => setPolicyRoleTab('photography')}
+                  style={{
+                    flex: '1 1 220px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '10px 16px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '13.5px',
+                    fontWeight: 700,
+                    background: activePolicyTab === 'photography' ? '#460d1d' : 'transparent',
+                    color: activePolicyTab === 'photography' ? '#ffffff' : '#5c4b51',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <FileText size={16} />
+                  <span>Chính sách Dịch vụ Chụp ảnh</span>
+                </button>
+              </div>
+            )}
+
+            {/* Photography policy section — only shown for Photography capability */}
+            {hasPhotographyCapability && activePolicyTab === 'photography' && (
               <>
                 <div className="provider-service-panel-heading">
                   <h3>Chính sách hủy dịch vụ Chụp ảnh (Photography)</h3>
-                  <p>Thiết lập từng mốc hủy và tỷ lệ hoàn cọc áp dụng riêng cho lịch hẹn Chụp ảnh. (Dịch vụ Thuê Áo dài được quản lý riêng qua Hợp đồng điện tử bên dưới).</p>
+                  <p>Thiết lập từng mốc hủy và tỷ lệ hoàn cọc áp dụng riêng cho lịch hẹn Chụp ảnh.</p>
                 </div>
                 <div className="provider-policy-builder">
                   <div className="provider-policy-builder-header">
@@ -500,26 +576,32 @@ export function ServiceProfilePanel({
                   <textarea id="provider-cancellation-notes" value={cancellationAdditionalNotes} onChange={(e) => setCancellationAdditionalNotes(e.target.value)} placeholder="Ví dụ: Khách cần báo trước để bảo lưu tiền cọc cho lần chụp sau." />
                 </div>
                 <div className="provider-service-policy-preview"><strong>Xem trước chính sách hủy chụp ảnh:</strong><p>{cancellationPolicySummary || 'Chưa thiết lập chính sách hủy lịch chụp ảnh.'}</p></div>
+                <ProviderPhotographyPolicyForm />
+                <ProviderContractStatusCard scope="PHOTOGRAPHY" />
+                <ProviderThresholdSettingsCard />
               </>
-            ) : hasAodaiCapability ? (
-              /* If provider only does Ao Dai Rental, present clean single-source-of-truth guidance */
-              <div style={{ padding: '18px 22px', borderRadius: 14, border: '1px solid #e7dfd5', background: '#fdfbf7', marginBottom: 20 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                  <FileText size={20} style={{ color: '#8b263e' }} />
-                  <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#2b181c' }}>
-                    Chính sách Hủy thuê & Hoàn tiền cọc Áo dài (Contracts V2)
-                  </h3>
-                </div>
-                <p style={{ fontSize: 13, color: '#665', lineHeight: 1.6, margin: 0 }}>
-                  Đối với dịch vụ Thuê Áo dài, chính sách hủy đơn và hoàn tiền cọc được quản lý tập trung và kiểm duyệt pháp lý thông qua <strong>Hợp đồng điện tử (Contracts V2)</strong> ở biểu mẫu bên dưới.
-                  Nội dung sau khi được Ban Quản trị phê duyệt sẽ được đồng bộ nhất quán hiển thị trên trang gian hàng, màn hình đặt thuê và hợp đồng giao kết với khách hàng.
-                </p>
-              </div>
-            ) : null}
+            )}
 
-            <ProviderPolicyForm />
-            <ProviderContractStatusCard />
-            <ProviderThresholdSettingsCard />
+            {/* Ao Dai Rental policy & Contracts V2 section — only shown for Ao Dai Rental capability */}
+            {hasAodaiCapability && activePolicyTab === 'aodai' && (
+              <>
+                <div style={{ padding: '18px 22px', borderRadius: 14, border: '1px solid #e7dfd5', background: '#fdfbf7', marginBottom: 20 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                    <FileText size={20} style={{ color: '#8b263e' }} />
+                    <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#2b181c' }}>
+                      Chính sách Hủy thuê &amp; Hoàn tiền cọc Áo dài (Contracts V2)
+                    </h3>
+                  </div>
+                  <p style={{ fontSize: 13, color: '#665', lineHeight: 1.6, margin: 0 }}>
+                    Đối với dịch vụ Thuê Áo dài, chính sách hủy đơn và hoàn tiền cọc được quản lý tập trung và kiểm duyệt pháp lý thông qua <strong>Hợp đồng điện tử (Contracts V2)</strong> ở biểu mẫu bên dưới.
+                    Nội dung sau khi được Ban Quản trị phê duyệt sẽ được đồng bộ nhất quán hiển thị trên trang gian hàng, màn hình đặt thuê và hợp đồng giao kết với khách hàng.
+                  </p>
+                </div>
+                <ProviderPolicyForm />
+                <ProviderContractStatusCard />
+                <ProviderThresholdSettingsCard />
+              </>
+            )}
           </section>}
 
           <div className="provider-service-savebar">

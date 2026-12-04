@@ -80,13 +80,19 @@ export class ContractsController {
   }
 
   @Get('provider/policy/current')
-  currentPolicy(@CurrentUser() user: AuthUser) {
-    return this.providerPolicy.getCurrentPolicy(user);
+  currentPolicy(
+    @CurrentUser() user: AuthUser,
+    @Query('scope') scope?: string,
+  ) {
+    return this.providerPolicy.getCurrentPolicy(user, scope as any);
   }
 
   @Get('provider/policy/versions')
-  policyVersions(@CurrentUser() user: AuthUser) {
-    return this.providerPolicy.getVersions(user);
+  policyVersions(
+    @CurrentUser() user: AuthUser,
+    @Query('scope') scope?: string,
+  ) {
+    return this.providerPolicy.getVersions(user, scope as any);
   }
 
   @Post('provider/policy/draft')
@@ -130,21 +136,31 @@ export class ContractsController {
   }
 
   @Get('provider/acceptance')
-  providerStatus(@CurrentUser() user: AuthUser) {
-    return this.providerApproval.status(user);
+  providerStatus(
+    @CurrentUser() user: AuthUser,
+    @Query('scope') scope?: string,
+  ) {
+    return this.providerApproval.status(user, scope as any);
   }
 
   @Post('provider/acceptance')
   acceptMechanism(
     @CurrentUser() user: AuthUser,
-    @Body() body: ProviderAcceptMechanismDto,
+    @Body() body: ProviderAcceptMechanismDto & { scope?: string },
   ) {
-    return this.providerApproval.accept(user, body.mechanismHash);
+    return this.providerApproval.accept(
+      user,
+      body.mechanismHash,
+      body.scope as any,
+    );
   }
 
   @Post('provider/acceptance/revoke')
-  revokeMechanism(@CurrentUser() user: AuthUser) {
-    return this.providerApproval.revoke(user);
+  revokeMechanism(
+    @CurrentUser() user: AuthUser,
+    @Body('scope') scope?: string,
+  ) {
+    return this.providerApproval.revoke(user, scope as any);
   }
 
   @Get('bookings/:bookingId/readiness')
@@ -171,6 +187,11 @@ export class ContractsController {
   @Get('customer/my-contracts')
   myContracts(@CurrentUser() user: AuthUser) {
     return this.reads.getMyContracts(user);
+  }
+
+  @Get('provider/my-contracts')
+  providerContracts(@CurrentUser() user: AuthUser) {
+    return this.reads.getProviderContracts(user);
   }
 
   @Get('bookings/:bookingId')

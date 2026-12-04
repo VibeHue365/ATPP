@@ -28,7 +28,7 @@ import {
   CreateProductBookingDto,
   CreatePhotographyBookingDto,
 } from '../services/bookings.service';
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsIn } from 'class-validator';
 import { PublicMediaService } from '../../storage/services/public-media.service';
 import { SkipThrottle } from '@nestjs/throttler';
 
@@ -36,6 +36,10 @@ export class CancelBookingDto {
   @IsString()
   @IsNotEmpty()
   reason: string;
+
+  @IsOptional()
+  @IsIn(['CUSTOMER_NO_SHOW', 'WEATHER_FORCE_MAJEURE'])
+  reasonCode?: 'CUSTOMER_NO_SHOW' | 'WEATHER_FORCE_MAJEURE';
 }
 
 @Controller(['bookings', 'api/bookings'])
@@ -338,6 +342,26 @@ export class BookingsController {
       user.sub,
       user.roles || [],
       dto?.reason,
+      dto?.reasonCode
+        ? {
+            customerNoShow: dto.reasonCode === 'CUSTOMER_NO_SHOW',
+            weatherForceMajeure: dto.reasonCode === 'WEATHER_FORCE_MAJEURE',
+          }
+        : undefined,
+    );
+  }
+
+  /** POST /bookings/:id/customer-refund-unprepared */
+  @Post(':id/customer-refund-unprepared')
+  async customerRefundUnprepared(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body?: { reason?: string },
+  ) {
+    return this.bookingsService.customerRefundUnpreparedRental(
+      id,
+      user.sub,
+      body?.reason,
     );
   }
 

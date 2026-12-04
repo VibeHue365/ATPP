@@ -12,6 +12,7 @@ import {
   ContractScope,
   ContractStatus,
   DigitalContract,
+  SUPPORTED_CONTRACT_SCOPES,
 } from '../bookings/schemas/digital-contract.schema';
 import {
   ContractVersion,
@@ -65,22 +66,49 @@ export class ContractPreparationService {
     const providerObjectId = contractObjectId(providerId);
     if (!context.rentalProviderIds.some((id) => id.equals(providerObjectId)))
       throw new UnprocessableEntityException('PROVIDER_HAS_NO_RENTAL_ITEMS');
+    const providerRentalItems = context.rentalItems.filter((it) =>
+      it.providerId.equals(providerObjectId),
+    );
+    const scope =
+      typeof this.policy.resolveContractScope === 'function'
+        ? this.policy.resolveContractScope(
+            context.booking,
+            providerRentalItems,
+          )
+        : ContractScope.AoDaiRental;
     await this.assertLiveHold(context, providerObjectId);
     const acceptance = await this.policy.requireAutoAcceptance(
       providerObjectId,
       template.version,
+      undefined,
+      scope,
     );
     const snapshot = await this.snapshots.build(
       context,
       providerObjectId,
       template,
     );
-    if ((snapshot.policies as any)?.isLegacyFallback) {
+    if (!acceptance?.isPlatformDefault && (snapshot.policies as any)?.isLegacyFallback) {
       throw new UnprocessableEntityException(
         'PROVIDER_POLICY_NOT_APPROVED: Shop chưa có chính sách hợp đồng cho thuê Áo dài được phê duyệt.',
       );
     }
-    if (acceptance.policyFingerprint !== hashContract(snapshot.policies)) {
+    const isPhotoScope = scope === ContractScope.Photography;
+    const {
+      contractScope: _cs,
+      photographyPolicy: _pp,
+      ...basePolicies
+    } = snapshot.policies as any;
+    const policyMatches = isPhotoScope
+      ? acceptance?.policyFingerprint ===
+          hashContract({
+            scope: ContractScope.Photography,
+            providerId: providerObjectId.toString(),
+          }) ||
+        acceptance?.policyFingerprint === hashContract(snapshot.policies)
+      : acceptance?.policyFingerprint === hashContract(basePolicies);
+
+    if (!acceptance?.isPlatformDefault && !policyMatches) {
       throw new UnprocessableEntityException(
         'PROVIDER_POLICY_ACCEPTANCE_STALE',
       );
@@ -93,9 +121,6 @@ export class ContractPreparationService {
     const damageComp = (snapshot.policies as any)?.providerDamageCompensation;
     const resolvedComp = resolveDamageCompensationRules(damageComp);
 
-    const providerRentalItems = context.rentalItems.filter((it) =>
-      it.providerId.equals(providerObjectId),
-    );
     const tierItems = providerRentalItems.map((it) => {
       let rentalDays = 1;
       if (it.rentalFrom && it.rentalTo) {
@@ -184,10 +209,12 @@ export class ContractPreparationService {
           providerObjectId,
           template.version,
           session,
+          scope,
         );
         if (
-          !currentAcceptance._id.equals(acceptance._id) ||
-          currentAcceptance.policyFingerprint !== acceptance.policyFingerprint
+          !acceptance?.isPlatformDefault &&
+          (!currentAcceptance._id?.equals?.(acceptance._id) ||
+            currentAcceptance.policyFingerprint !== acceptance.policyFingerprint)
         )
           throw new UnprocessableEntityException(
             'PROVIDER_AUTO_ACCEPTANCE_CHANGED',
@@ -195,9 +222,15 @@ export class ContractPreparationService {
         const identity = {
           bookingId: contractObjectId(bookingId),
           providerId: providerObjectId,
-          scope: ContractScope.AoDaiRental,
+          scope,
         };
-        let contract = await this.contracts.findOne(identity).session(session);
+        let contract = await this.contracts
+          .findOne({
+            bookingId: contractObjectId(bookingId),
+            providerId: providerObjectId,
+            scope: { $in: SUPPORTED_CONTRACT_SCOPES },
+          })
+          .session(session);
         if (contract && contract.flowVersion !== 2)
           throw new UnprocessableEntityException(
             'LEGACY_CONTRACT_REQUIRES_REVIEW',
@@ -446,6 +479,12 @@ export class ContractPreparationService {
     for (const item of context.rentalItems.filter((row) =>
       row.providerId.equals(providerId),
     )) {
+      if (
+        item.itemType === 'PHOTOGRAPHY_PACKAGE' ||
+        (Boolean((item as any).photographyPackageId) && item.itemType !== 'PRODUCT')
+      ) {
+        continue;
+      }
       const now = new Date();
       const reservationFilter = {
         bookingId: context.booking._id,

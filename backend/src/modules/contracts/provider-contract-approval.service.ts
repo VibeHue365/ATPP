@@ -38,12 +38,19 @@ export class ProviderContractApprovalService {
     return this.access.ownProvider(user).then(() => this.mechanism.getDraft());
   }
 
-  async status(user: AuthUser) {
+  async status(
+    user: AuthUser,
+    scope: ContractScope = ContractScope.AoDaiRental,
+  ) {
+    const targetScope =
+      scope === ContractScope.Photography
+        ? ContractScope.Photography
+        : ContractScope.AoDaiRental;
     const provider = await this.access.ownProvider(user);
     const active = await this.acceptances
       .findOne({
         providerId: provider._id,
-        scope: ContractScope.AoDaiRental,
+        scope: targetScope,
         status: ProviderAcceptanceStatus.Active,
       })
       .lean();
@@ -53,7 +60,7 @@ export class ProviderContractApprovalService {
       latestRevoked = await this.acceptances
         .findOne({
           providerId: provider._id,
-          scope: ContractScope.AoDaiRental,
+          scope: targetScope,
           status: ProviderAcceptanceStatus.Revoked,
         })
         .sort({ updatedAt: -1 })
@@ -71,7 +78,7 @@ export class ProviderContractApprovalService {
         }
       } catch {}
 
-      if (!isStale) {
+      if (!isStale && targetScope === ContractScope.AoDaiRental) {
         try {
           const currentPolicies =
             await this.snapshots.currentPoliciesForProvider(provider._id);
@@ -95,7 +102,7 @@ export class ProviderContractApprovalService {
 
     return {
       providerId: provider._id.toString(),
-      scope: ContractScope.AoDaiRental,
+      scope: targetScope,
       status: calculatedStatus,
       isStale,
       staleReason,
@@ -117,21 +124,35 @@ export class ProviderContractApprovalService {
     };
   }
 
-  async accept(user: AuthUser, expectedMechanismHash: string) {
+  async accept(
+    user: AuthUser,
+    expectedMechanismHash: string,
+    scope: ContractScope = ContractScope.AoDaiRental,
+  ) {
     if (!this.enabled)
       throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
-    const provider = await this.requireActiveRentalProvider(user);
+    const targetScope =
+      scope === ContractScope.Photography
+        ? ContractScope.Photography
+        : ContractScope.AoDaiRental;
+    const provider =
+      targetScope === ContractScope.Photography
+        ? await this.requireActivePhotoProvider(user)
+        : await this.requireActiveRentalProvider(user);
     const mechanism = this.mechanism.getApproved();
     const template = this.templates.getApproved();
     if (expectedMechanismHash !== mechanism.hash)
       throw new ConflictException('CONTRACT_MECHANISM_CHANGED');
-    const policyFingerprint = hashContract(
-      await this.snapshots.currentPoliciesForProvider(provider._id),
-    );
+    const policyFingerprint =
+      targetScope === ContractScope.Photography
+        ? hashContract({ scope: ContractScope.Photography, providerId: provider._id.toString() })
+        : hashContract(
+            await this.snapshots.currentPoliciesForProvider(provider._id),
+          );
     await this.requireAcceptanceIndex();
     const filter = {
       providerId: provider._id,
-      scope: ContractScope.AoDaiRental,
+      scope: targetScope,
       status: ProviderAcceptanceStatus.Active,
     };
     const existing = await this.acceptances.findOne(filter).lean();
@@ -158,7 +179,7 @@ export class ProviderContractApprovalService {
       const created = await this.acceptances.create({
         providerId: provider._id,
         acceptedByUserId: contractObjectId(user.sub),
-        scope: ContractScope.AoDaiRental,
+        scope: targetScope,
         mechanismVersion: mechanism.version,
         templateVersion: template.version,
         mechanismHash: mechanism.hash,
@@ -181,13 +202,23 @@ export class ProviderContractApprovalService {
     }
   }
 
-  async revoke(user: AuthUser) {
+  async revoke(
+    user: AuthUser,
+    scope: ContractScope = ContractScope.AoDaiRental,
+  ) {
     if (!this.enabled)
       throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
-    const provider = await this.requireActiveRentalProvider(user);
+    const targetScope =
+      scope === ContractScope.Photography
+        ? ContractScope.Photography
+        : ContractScope.AoDaiRental;
+    const provider =
+      targetScope === ContractScope.Photography
+        ? await this.requireActivePhotoProvider(user)
+        : await this.requireActiveRentalProvider(user);
     const current = await this.acceptances.findOne({
       providerId: provider._id,
-      scope: ContractScope.AoDaiRental,
+      scope: targetScope,
       status: ProviderAcceptanceStatus.Active,
     });
     if (!current) return { revoked: false, alreadyRevoked: true };
@@ -204,6 +235,19 @@ export class ProviderContractApprovalService {
       revoked: result.modifiedCount === 1,
       alreadyRevoked: result.modifiedCount === 0,
     };
+  }
+
+  private async requireActivePhotoProvider(user: AuthUser) {
+    const provider = await this.access.ownProvider(user);
+    const status = String(provider.status || '').toUpperCase();
+    const caps = Array.isArray(provider.capabilities)
+      ? provider.capabilities.map((c: string) => String(c).toUpperCase())
+      : [];
+    const isPhoto = caps.includes('PHOTOGRAPHY');
+
+    if (status !== 'ACTIVE' || !isPhoto)
+      throw new UnprocessableEntityException('PROVIDER_PHOTOGRAPHY_NOT_ACTIVE');
+    return provider;
   }
 
   private async requireActiveRentalProvider(user: AuthUser) {

@@ -11,6 +11,7 @@ import { AuthUser } from '../../common/decorators/current-user.decorator';
 import {
   ContractScope,
   DigitalContract,
+  SUPPORTED_CONTRACT_SCOPES,
 } from '../bookings/schemas/digital-contract.schema';
 import { ContractVersion } from './schemas/contract-version.schema';
 import {
@@ -90,7 +91,32 @@ export class ContractReadService {
       .find({ customerId })
       .sort({ createdAt: -1 })
       .lean();
+    return this.enrichContractsForList(contracts);
+  }
 
+  async getProviderContracts(user: AuthUser) {
+    if (!this.enabled) {
+      return [];
+    }
+    const conn = this.connection || (this.snapshots as any)?.connection;
+    const db = contractDb(conn);
+    const provider = await db
+      .collection('providers')
+      .findOne(
+        { userId: contractObjectId(user.sub) },
+        { projection: { _id: 1 } },
+      );
+    if (!provider) {
+      return [];
+    }
+    const contracts = await this.contracts
+      .find({ providerId: provider._id })
+      .sort({ createdAt: -1 })
+      .lean();
+    return this.enrichContractsForList(contracts);
+  }
+
+  private async enrichContractsForList(contracts: any[]) {
     if (contracts.length === 0) {
       return [];
     }
@@ -99,32 +125,78 @@ export class ContractReadService {
     const conn = this.connection || (this.snapshots as any)?.connection;
     const db = contractDb(conn);
 
-    const bookings = await db
-      .collection('bookings')
-      .find({ _id: { $in: bookingIds } })
-      .project({
-        bookingCode: 1,
-        status: 1,
-        createdAt: 1,
-        startDate: 1,
-        endDate: 1,
-        rentalStartDate: 1,
-        rentalEndDate: 1,
-        totalAmount: 1,
-        depositAmount: 1,
-        bookingType: 1,
-      })
-      .toArray();
+    const [bookings, payments] = await Promise.all([
+      db
+        .collection('bookings')
+        .find({ _id: { $in: bookingIds } })
+        .project({
+          bookingCode: 1,
+          status: 1,
+          createdAt: 1,
+          startDate: 1,
+          endDate: 1,
+          rentalStartDate: 1,
+          rentalEndDate: 1,
+          totalAmount: 1,
+          depositAmount: 1,
+          bookingType: 1,
+          customerId: 1,
+        })
+        .toArray(),
+      db
+        .collection('payments')
+        .find({
+          bookingId: { $in: bookingIds },
+          checkoutSessionId: { $ne: null },
+        })
+        .project({ bookingId: 1, checkoutSessionId: 1 })
+        .toArray(),
+    ]);
 
     const bookingMap = new Map<string, any>();
+    const customerIdSet = new Set<string>();
     for (const b of bookings) {
       bookingMap.set(b._id.toString(), b);
+      if (b.customerId) {
+        customerIdSet.add(b.customerId.toString());
+      }
+    }
+
+    const checkoutSessionMap = new Map<string, string>();
+    for (const p of payments) {
+      if (p.bookingId && p.checkoutSessionId) {
+        checkoutSessionMap.set(
+          p.bookingId.toString(),
+          p.checkoutSessionId.toString(),
+        );
+      }
+    }
+
+    const customerIds = Array.from(customerIdSet).map((id) =>
+      contractObjectId(id),
+    );
+    const customers =
+      customerIds.length > 0
+        ? await db
+            .collection('users')
+            .find({ _id: { $in: customerIds } })
+            .project({ 'profile.fullName': 1, email: 1 })
+            .toArray()
+        : [];
+    const customerMap = new Map<string, string>();
+    for (const u of customers) {
+      const name =
+        (u as any)?.profile?.fullName || (u as any)?.email || 'Khách hàng';
+      customerMap.set(u._id.toString(), name);
     }
 
     const results = await Promise.all(
       contracts.map(async (contract) => {
         const sum = await this.summary(contract);
         const booking = bookingMap.get(contract.bookingId.toString());
+        const custName = booking?.customerId
+          ? customerMap.get(booking.customerId.toString()) ?? null
+          : null;
         return {
           ...sum,
           bookingCode:
@@ -137,12 +209,14 @@ export class ContractReadService {
           totalAmount: booking?.totalAmount ?? 0,
           depositAmount: booking?.depositAmount ?? 0,
           bookingType: booking?.bookingType ?? 'AODAI_RENTAL',
+          checkoutSessionId:
+            checkoutSessionMap.get(contract.bookingId.toString()) ?? null,
+          customerName: custName,
         };
       }),
     );
 
     // Filter out contracts of CANCELLED bookings that were never signed/accepted.
-    // (As per Requirement 1 - Case A: CANCELLED before ACCEPT has no legal effect and must not be shown to Customer).
     return results.filter((c) => {
       if (c.bookingStatus === 'CANCELLED') {
         return c.isSigned;
@@ -188,10 +262,7 @@ export class ContractReadService {
       booking.holdExpiresAt = null;
     }
 
-    if (
-      booking.contractFlowVersion !== 2 ||
-      booking.bookingType === 'PHOTOGRAPHY'
-    ) {
+    if (booking.contractFlowVersion !== 2) {
       return {
         requirement: 'NOT_REQUIRED',
         bookingId,
@@ -235,7 +306,7 @@ export class ContractReadService {
           .findOne({
             bookingId: booking._id,
             providerId,
-            scope: ContractScope.AoDaiRental,
+            scope: { $in: SUPPORTED_CONTRACT_SCOPES },
           })
           .lean();
 
@@ -254,7 +325,7 @@ export class ContractReadService {
               .findOne({
                 bookingId: booking._id,
                 providerId,
-                scope: ContractScope.AoDaiRental,
+                scope: { $in: SUPPORTED_CONTRACT_SCOPES },
               })
               .lean();
           } catch (prepareErr: any) {
@@ -314,7 +385,10 @@ export class ContractReadService {
         if (status === 'ACCEPTED' && template) {
           try {
             await this.preparation.assertLiveHold(context, providerId);
-            if (!version.providerAcceptanceId)
+            if (
+              !version.providerAcceptanceId &&
+              contract.scope !== ContractScope.Photography
+            )
               status = 'PROVIDER_ACCEPTANCE_MISSING';
             else {
               const snapshot = await this.snapshots.build(

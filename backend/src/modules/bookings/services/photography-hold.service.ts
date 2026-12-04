@@ -443,7 +443,13 @@ export class PhotographyHoldService {
           'MIXED_CONTRACT_FLOW_UNSUPPORTED: Đơn hàng không thể kết hợp giữa Shop truyền thống và Shop áp dụng Hợp đồng điện tử. Quý khách vui lòng đặt hàng riêng cho từng Shop.',
         );
       }
-      contractFlowVersion = statuses.has('CONTRACT_ACTIVE') ? 2 : null;
+      contractFlowVersion =
+        statuses.has('CONTRACT_ACTIVE') ||
+        process.env.CONTRACTS_V2_ENABLED === 'true'
+          ? 2
+          : null;
+    } else if (process.env.CONTRACTS_V2_ENABLED === 'true') {
+      contractFlowVersion = 2;
     }
 
     const booking = new this.bookingModel({
@@ -1330,6 +1336,8 @@ export class PhotographyHoldService {
       customerId,
       providerIds: [photographyPackage.providerId],
       bookingType: BookingType.Photography,
+      contractFlowVersion:
+        process.env.CONTRACTS_V2_ENABLED === 'true' ? 2 : null,
       status: BookingStatus.PendingPayment,
       holdIdempotencyKey: idempotencyKey,
       holdExpiresAt,

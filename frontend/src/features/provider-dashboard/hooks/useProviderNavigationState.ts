@@ -4,6 +4,7 @@ import { useState } from 'react';
 export type ProviderDashboardView =
   | 'overview'
   | 'orders'
+  | 'contracts'
   | 'collections'
   | 'profile'
   | 'portfolio'
@@ -23,6 +24,7 @@ export type ProviderDashboardView =
 const VALID_VIEWS = new Set<ProviderDashboardView>([
   'overview',
   'orders',
+  'contracts',
   'collections',
   'profile',
   'portfolio',

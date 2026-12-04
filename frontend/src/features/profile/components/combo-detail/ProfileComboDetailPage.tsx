@@ -26,6 +26,10 @@ import { RentalReturnModal } from '../rental-detail/RentalReturnModal';
 import { AssignedStaffContactCard } from '../photoshoot-detail/AssignedStaffContactCard';
 import { formatLocationAddress } from '../../../../utils/addressFormat';
 import { getBookingStatusLabel } from '../../../../utils/bookingStatus';
+import {
+  evaluateFrontendUnpreparedRentalSla,
+  triggerUnpreparedRentalSelfRefundModal,
+} from '../../../../utils/rentalHandoverSla';
 import Swal from 'sweetalert2';
 
 interface ProfileComboDetailPageProps {
@@ -1499,6 +1503,39 @@ export const ProfileComboDetailPage: React.FC<ProfileComboDetailPageProps> = ({
               <span>Đánh giá Combo</span>
             </button>
           )}
+
+          {['CONFIRMED', 'DEPOSIT_PAID', 'PICKUP_PENDING', 'READY_FOR_PICKUP'].includes(rawStatus) &&
+            evaluateFrontendUnpreparedRentalSla(booking).isEligibleForUnpreparedRefund && (
+              <button
+                type="button"
+                onClick={() =>
+                  void triggerUnpreparedRentalSelfRefundModal({
+                    bookingId: booking?._id,
+                    bookingCode: comboCode,
+                    paidAmount: grandTotal,
+                    storeName: rentalProvider?.businessName,
+                    onSuccess: onRefreshBooking,
+                  })
+                }
+                style={{
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  backgroundColor: '#DC2626',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: 750,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)',
+                }}
+              >
+                <XCircle size={15} />
+                <span>Shop chưa giao áo — Hoàn tiền 100%</span>
+              </button>
+            )}
 
           {['CONFIRMED', 'DEPOSIT_PAID'].includes(rawStatus) && onOpenCancel && (
             <button

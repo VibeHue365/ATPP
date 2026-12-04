@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import { ContractScope } from '../../bookings/schemas/digital-contract.schema';
 
 export type ProviderContractPolicyVersionDocument =
   HydratedDocument<ProviderContractPolicyVersion>;
@@ -424,6 +425,30 @@ export class ProviderSupportContact {
   contactNote?: string | null;
 }
 
+@Schema({ _id: false })
+export class PhotographyTerms {
+  @Prop({ type: Number, default: 3, min: 1, max: 30 })
+  deliveryDaysMin: number;
+
+  @Prop({ type: Number, default: 5, min: 1, max: 60 })
+  deliveryDaysMax: number;
+
+  @Prop({ type: Number, default: 2, min: 0, max: 20 })
+  freeRevisionCount: number;
+
+  @Prop({ type: Number, default: 30, min: 5, max: 180 })
+  customerNoShowGraceMinutes: number;
+
+  @Prop({ type: Number, default: 30, min: 1, max: 180 })
+  weatherRescheduleDays: number;
+
+  @Prop({ type: String, default: null, trim: true, maxlength: 300 })
+  overtimeFeeNote?: string | null;
+
+  @Prop({ type: Boolean, default: false })
+  allowPortfolioUsage: boolean;
+}
+
 @Schema({
   collection: 'provider_contract_policies',
   timestamps: true,
@@ -439,6 +464,14 @@ export class ProviderContractPolicyVersion {
   })
   providerId: Types.ObjectId;
 
+  @Prop({
+    type: String,
+    enum: Object.values(ContractScope),
+    default: ContractScope.AoDaiRental,
+    index: true,
+  })
+  scope?: ContractScope;
+
   @Prop({ type: Number, required: true, min: 1 })
   versionNumber: number;
 
@@ -450,14 +483,17 @@ export class ProviderContractPolicyVersion {
   })
   status: ProviderPolicyReviewStatus;
 
-  @Prop({ type: GarmentCareRules, required: true })
-  garmentCare: GarmentCareRules;
+  @Prop({ type: GarmentCareRules, required: false, default: null })
+  garmentCare?: GarmentCareRules | null;
 
-  @Prop({ type: LateReturnPolicy, required: true })
-  lateReturn: LateReturnPolicy;
+  @Prop({ type: LateReturnPolicy, required: false, default: null })
+  lateReturn?: LateReturnPolicy | null;
 
-  @Prop({ type: DamageCompensationPolicy, required: true })
-  damageCompensation: DamageCompensationPolicy;
+  @Prop({ type: DamageCompensationPolicy, required: false, default: null })
+  damageCompensation?: DamageCompensationPolicy | null;
+
+  @Prop({ type: PhotographyTerms, required: false, default: null })
+  photographyTerms?: PhotographyTerms | null;
 
   @Prop({ type: CancellationPolicy, required: true })
   cancellationPolicy: CancellationPolicy;

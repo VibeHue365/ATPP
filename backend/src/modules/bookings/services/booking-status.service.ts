@@ -58,6 +58,16 @@ import { Optional } from '@nestjs/common';
 import { PolicyResolverService } from '../../system-policies/services/policy-resolver.service';
 import { pendingBookingExpiryFilter } from './booking-expiry-filter';
 import { freePaymentClaim, newPaymentClaim } from './payment-expiry-claim';
+import { evaluateUnpreparedRentalSla } from '../utils/rental-handover-sla.util';
+
+export interface CancelBookingFaultOptions {
+  forceProviderFaultFreeCancel?: boolean;
+  forceSystemRole?: boolean;
+  providerIdsToPenalize?: string[];
+  cancelActorRole?: 'CUSTOMER' | 'PROVIDER' | 'ADMIN' | 'SYSTEM';
+  customerNoShow?: boolean;
+  weatherForceMajeure?: boolean;
+}
 
 @Injectable()
 export class BookingStatusService {
@@ -388,6 +398,7 @@ export class BookingStatusService {
     rolesOrCancelledByUserId?: string | string[],
     maybeReason?: string,
     externalSession?: ClientSession,
+    faultOptions?: CancelBookingFaultOptions,
   ): Promise<
     | BookingDocument
     | {
@@ -395,6 +406,7 @@ export class BookingStatusService {
         booking: BookingDocument;
         isFreeCancel: boolean;
         refundAmount: number;
+        refundStatus?: string;
         penaltyReason: string;
       }
   > {
@@ -429,19 +441,24 @@ export class BookingStatusService {
         roles = [];
       }
 
-      const isCustomer = this.getCustomerIdStr(booking) === userId;
-      const userProviders = userId
-        ? await this.providerModel
-            .find({ userId: new Types.ObjectId(userId) })
-            .session(session)
-        : [];
+      const isSystem = Boolean(faultOptions?.forceSystemRole);
+      const isCustomer = !isSystem && this.getCustomerIdStr(booking) === userId;
+      const userProviders =
+        !isSystem && userId && Types.ObjectId.isValid(userId)
+          ? await this.providerModel
+              .find({ userId: new Types.ObjectId(userId) })
+              .session(session)
+          : [];
       const userProviderIds = userProviders.map((p) => p._id.toString());
-      const isProvider = booking.providerIds.some((id) =>
-        userProviderIds.includes(id.toString()),
-      );
-      const isAdmin = roles.includes('ADMIN') || roles.includes('admin');
+      const isProvider =
+        !isSystem &&
+        booking.providerIds.some((id) =>
+          userProviderIds.includes(id.toString()),
+        );
+      const isAdmin =
+        isSystem || roles.includes('ADMIN') || roles.includes('admin');
 
-      if (userId && !isCustomer && !isProvider && !isAdmin) {
+      if (userId && !isCustomer && !isProvider && !isAdmin && !isSystem) {
         throw new ForbiddenException('Bạn không có quyền hủy đơn đặt lịch này');
       }
 
@@ -483,6 +500,11 @@ export class BookingStatusService {
       let refundAmount = 0;
       let penaltyReason = '';
       let diffInHours: number | undefined;
+      let isProviderUnpreparedFault = Boolean(
+        faultOptions?.forceProviderFaultFreeCancel,
+      );
+      let unpreparedProviderIds: string[] =
+        faultOptions?.providerIdsToPenalize ?? [];
 
       if (isCustomer && booking.status !== BookingStatus.PendingPayment) {
         const items = await this.bookingsRepository.findBookingItems(
@@ -490,91 +512,110 @@ export class BookingStatusService {
           undefined,
           session,
         );
-        let earliestStartTime: Date | null = null;
-
-        for (const item of items) {
-          let itemStart: Date | null = null;
-          if (
-            item.rentalType === 'HOURLY' ||
-            item.itemType === BookingItemType.PhotographyPackage
-          ) {
-            if (item.shootDate) {
-              const d = new Date(item.shootDate);
-              let hour = 7;
-              let min = 0;
-              if (item.shootTimeSlot) {
-                const timePart = item.shootTimeSlot.split('-')[0].trim();
-                const [h, m] = timePart.split(':').map(Number);
-                if (!isNaN(h)) {
-                  hour = h;
-                  min = m || 0;
-                }
-              }
-              d.setHours(hour, min, 0, 0);
-              itemStart = d;
-            }
-          } else {
-            if (item.rentalFrom) {
-              const d = new Date(item.rentalFrom);
-              d.setHours(0, 0, 0, 0);
-              itemStart = d;
-            }
+        const unpreparedSla = evaluateUnpreparedRentalSla(
+          booking,
+          items,
+          now,
+        );
+        if (unpreparedSla.isEligibleForCustomerRefund) {
+          isFreeCancel = true;
+          isProviderUnpreparedFault = true;
+          if (unpreparedProviderIds.length === 0) {
+            unpreparedProviderIds = unpreparedSla.awaitingProviderIds;
           }
+        } else {
+          let earliestStartTime: Date | null = null;
 
-          if (itemStart) {
-            if (!earliestStartTime || itemStart < earliestStartTime) {
-              earliestStartTime = itemStart;
-            }
-          }
-        }
-
-        if (earliestStartTime) {
-          const diffInMs = earliestStartTime.getTime() - now.getTime();
-          diffInHours = diffInMs / (1000 * 60 * 60);
-
-          if (diffInHours >= freeCancelLimitHours) {
-            isFreeCancel = true;
-          } else {
-            const createdAtDate = new Date(
-              (booking as BookingDocument & { createdAt: Date }).createdAt ||
-                now,
-            );
-            const startMinusCreatedHours =
-              (earliestStartTime.getTime() - createdAtDate.getTime()) /
-              (1000 * 60 * 60);
-            if (startMinusCreatedHours < freeCancelLimitHours) {
-              const minsSinceCreation =
-                (now.getTime() - createdAtDate.getTime()) / (1000 * 60);
-              if (diffInHours >= urgentBeforeHours) {
-                if (minsSinceCreation <= graceNormalMinutes) {
-                  isFreeCancel = true;
-                } else {
-                  isFreeCancel = false;
-                  penaltyReason = `Đã quá thời gian ân hạn ${graceNormalMinutes} phút đối với đơn hàng đặt sát giờ (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
+          for (const item of items) {
+            let itemStart: Date | null = null;
+            if (
+              item.rentalType === 'HOURLY' ||
+              item.itemType === BookingItemType.PhotographyPackage
+            ) {
+              if (item.shootDate) {
+                const d = new Date(item.shootDate);
+                let hour = 7;
+                let min = 0;
+                if (item.shootTimeSlot) {
+                  const timePart = item.shootTimeSlot.split('-')[0].trim();
+                  const [h, m] = timePart.split(':').map(Number);
+                  if (!isNaN(h)) {
+                    hour = h;
+                    min = m || 0;
+                  }
                 }
-              } else {
-                if (minsSinceCreation <= graceUrgentMinutes) {
-                  isFreeCancel = true;
-                } else {
-                  isFreeCancel = false;
-                  penaltyReason = `Đã quá thời gian ân hạn ${graceUrgentMinutes} phút đối với đơn hàng đặt siêu gấp (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
-                }
+                d.setHours(hour, min, 0, 0);
+                itemStart = d;
               }
             } else {
-              isFreeCancel = false;
-              penaltyReason = `Hủy đơn trễ (dưới ${freeCancelLimitHours} giờ trước giờ hẹn).`;
+              if (item.rentalFrom) {
+                const d = new Date(item.rentalFrom);
+                d.setHours(0, 0, 0, 0);
+                itemStart = d;
+              }
+            }
+
+            if (itemStart) {
+              if (!earliestStartTime || itemStart < earliestStartTime) {
+                earliestStartTime = itemStart;
+              }
+            }
+          }
+
+          if (earliestStartTime) {
+            const diffInMs = earliestStartTime.getTime() - now.getTime();
+            diffInHours = diffInMs / (1000 * 60 * 60);
+
+            if (diffInHours >= freeCancelLimitHours) {
+              isFreeCancel = true;
+            } else {
+              const createdAtDate = new Date(
+                (booking as BookingDocument & { createdAt: Date }).createdAt ||
+                  now,
+              );
+              const startMinusCreatedHours =
+                (earliestStartTime.getTime() - createdAtDate.getTime()) /
+                (1000 * 60 * 60);
+              if (startMinusCreatedHours < freeCancelLimitHours) {
+                const minsSinceCreation =
+                  (now.getTime() - createdAtDate.getTime()) / (1000 * 60);
+                if (diffInHours >= urgentBeforeHours) {
+                  if (minsSinceCreation <= graceNormalMinutes) {
+                    isFreeCancel = true;
+                  } else {
+                    isFreeCancel = false;
+                    penaltyReason = `Đã quá thời gian ân hạn ${graceNormalMinutes} phút đối với đơn hàng đặt sát giờ (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
+                  }
+                } else {
+                  if (minsSinceCreation <= graceUrgentMinutes) {
+                    isFreeCancel = true;
+                  } else {
+                    isFreeCancel = false;
+                    penaltyReason = `Đã quá thời gian ân hạn ${graceUrgentMinutes} phút đối với đơn hàng đặt siêu gấp (Đặt lúc ${createdAtDate.toLocaleTimeString('vi-VN')}).`;
+                  }
+                }
+              } else {
+                isFreeCancel = false;
+                penaltyReason = `Hủy đơn trễ (dưới ${freeCancelLimitHours} giờ trước giờ hẹn).`;
+              }
             }
           }
         }
       }
 
       if (isProvider) {
+        if (faultOptions?.customerNoShow) {
+          isFreeCancel = false;
+          diffInHours = 0;
+          penaltyReason =
+            'Khách hàng vắng mặt / đến trễ quá 30 phút (Customer No-Show).';
+        } else {
+          isFreeCancel = true;
+        }
+      }
+
+      if (isProviderUnpreparedFault) {
         isFreeCancel = true;
-        await this.providerModel.findOneAndUpdate(
-          { userId: new Types.ObjectId(userId) },
-          { $inc: { violationCount: 1 } },
-          { session },
-        );
       }
 
       if (booking.status === BookingStatus.PickupPending) {
@@ -677,10 +718,20 @@ export class BookingStatusService {
           : null;
       const cancelReason =
         reason ||
-        (isProvider ? 'Nhà cung cấp chủ động hủy lịch' : 'Khách hàng hủy đơn');
-      const timelineNote = isFreeCancel
-        ? `Đơn hàng đã được hủy thành công. Hoàn tiền 100% (${refundAmount.toLocaleString('vi-VN')}đ).`
-        : `Đơn hàng đã bị hủy. Khách bị phạt tiền dịch vụ (${penaltyAmount.toLocaleString('vi-VN')}đ). Hoàn cọc giữ đồ & số dư (${refundAmount.toLocaleString('vi-VN')}đ). Lý do phạt: ${penaltyReason}`;
+        (isProvider
+          ? 'Nhà cung cấp chủ động hủy lịch'
+          : isProviderUnpreparedFault
+            ? 'Cửa hàng quá hạn chưa chuẩn bị / chưa bàn giao trang phục'
+            : 'Khách hàng hủy đơn');
+      const initialRefundStatus: 'NONE' | 'REFUND_PENDING' =
+        refundAmount > 0 ? 'REFUND_PENDING' : 'NONE';
+      const timelineNote = isProviderUnpreparedFault
+        ? `Đơn hàng đã được hủy & khởi tạo yêu cầu hoàn tiền 100% (${refundAmount.toLocaleString('vi-VN')}đ) do Cửa hàng quá hạn chưa chuẩn bị / chưa bàn giao trang phục.`
+        : isFreeCancel
+          ? refundAmount > 0
+            ? `Đơn hàng đã được hủy thành công. Đã khởi tạo yêu cầu hoàn tiền 100% (${refundAmount.toLocaleString('vi-VN')}đ).`
+            : 'Đơn hàng đã được hủy thành công (chưa phát sinh thanh toán).'
+          : `Đơn hàng đã bị hủy. Khách bị phạt tiền dịch vụ (${penaltyAmount.toLocaleString('vi-VN')}đ). Đã khởi tạo yêu cầu hoàn cọc giữ đồ & số dư (${refundAmount.toLocaleString('vi-VN')}đ). Lý do phạt: ${penaltyReason}`;
 
       const savedBooking = await this.bookingsRepository.model.findOneAndUpdate(
         { _id: booking._id, status: booking.status },
@@ -692,6 +743,7 @@ export class BookingStatusService {
               reason: cancelReason,
               cancelledAt: now,
               refundAmount,
+              refundStatus: initialRefundStatus,
             },
           },
           $inc: { revision: 1 },
@@ -713,15 +765,56 @@ export class BookingStatusService {
         );
       }
 
-      // 3. Thông báo cho khách hàng
+      // Chỉ cộng điểm vi phạm Shop SAU KHI giành được conditional update trạng thái đơn thành công
+      if (
+        isProvider &&
+        !faultOptions?.customerNoShow &&
+        !faultOptions?.weatherForceMajeure &&
+        userId &&
+        Types.ObjectId.isValid(userId)
+      ) {
+        await this.providerModel.findOneAndUpdate(
+          { userId: new Types.ObjectId(userId) },
+          { $inc: { violationCount: 1 } },
+          { session },
+        );
+      }
+
+      if (isProviderUnpreparedFault) {
+        const violationPolicy = this.policyResolverService
+          ? await this.policyResolverService
+              .getProviderViolationPolicy()
+              .catch(() => null)
+          : null;
+        const violationPoint = violationPolicy?.noShowViolationPoint ?? 1;
+        const targetsToPenalize =
+          unpreparedProviderIds.length > 0
+            ? unpreparedProviderIds
+            : (booking.providerIds || []).map((id) => id.toString());
+        for (const pId of targetsToPenalize) {
+          if (Types.ObjectId.isValid(pId)) {
+            await this.providerModel.findOneAndUpdate(
+              { _id: new Types.ObjectId(pId) },
+              { $inc: { violationCount: violationPoint } },
+              { session },
+            );
+          }
+        }
+      }
+
+      // 3. Thông báo cho khách hàng & đối tác
       try {
         const customerId = this.getCustomerIdStr(booking);
         await this.notificationsService.createNotification(
           customerId,
-          `Đơn hàng đã hủy`,
-          `Đơn hàng ${booking.bookingCode} của bạn đã bị hủy.${isFreeCancel ? ` Hoàn lại 100% tiền (${refundAmount.toLocaleString('vi-VN')}đ).` : ` Hoàn lại ${refundAmount.toLocaleString('vi-VN')}đ sau khi trừ phí phạt.`} Lý do: ${cancelReason}`,
+          isProviderUnpreparedFault
+            ? 'Đơn hủy — Đã tạo yêu cầu hoàn tiền 100%'
+            : `Đơn hàng đã hủy`,
+          isProviderUnpreparedFault
+            ? `Đơn hàng ${booking.bookingCode} đã được hủy và khởi tạo yêu cầu hoàn tiền 100% (${refundAmount.toLocaleString('vi-VN')}đ) do Cửa hàng quá giờ hẹn nhưng chưa chuẩn bị / bàn giao áo dài. Hệ thống sẽ thông báo ngay khi cổng thanh toán xác nhận hoàn tất.`
+            : `Đơn hàng ${booking.bookingCode} của bạn đã bị hủy.${isFreeCancel ? ` Đã khởi tạo yêu cầu hoàn lại 100% tiền (${refundAmount.toLocaleString('vi-VN')}đ).` : ` Đã khởi tạo yêu cầu hoàn lại ${refundAmount.toLocaleString('vi-VN')}đ sau khi trừ phí phạt.`} Lý do: ${cancelReason}`,
           NotificationType.Booking,
-          { bookingId: booking._id, refundAmount },
+          { bookingId: booking._id, refundAmount, refundStatus: initialRefundStatus },
         );
 
         if (booking.providerIds && booking.providerIds.length > 0) {
@@ -738,8 +831,12 @@ export class BookingStatusService {
             if (prov?.userId) {
               await this.notificationsService.createNotification(
                 prov.userId.toString(),
-                'Đơn hàng đã hủy',
-                `Đơn hàng ${booking.bookingCode} đã bị hủy (${isCustomer ? 'Bởi khách hàng' : isProvider ? 'Bởi nhà cung cấp' : 'Bởi hệ thống'}). Lý do: ${cancelReason}`,
+                isProviderUnpreparedFault
+                  ? 'Đơn bị hủy & tạo hoàn tiền 100% do quá hạn chuẩn bị'
+                  : 'Đơn hàng đã hủy',
+                isProviderUnpreparedFault
+                  ? `Đơn hàng ${booking.bookingCode} đã bị hủy và khởi tạo yêu cầu hoàn trả 100% tiền cho khách do quá giờ nhận đồ nhưng Cửa hàng chưa chuẩn bị / bàn giao áo dài. Hệ thống đã ghi nhận điểm vi phạm SLA.`
+                  : `Đơn hàng ${booking.bookingCode} đã bị hủy (${isCustomer ? 'Bởi khách hàng' : isProvider ? 'Bởi nhà cung cấp' : 'Bởi hệ thống'}). Lý do: ${cancelReason}`,
                 NotificationType.Booking,
                 { bookingId: booking._id },
               );
@@ -750,7 +847,50 @@ export class BookingStatusService {
         console.error('Failed to create cancelBooking notification:', e);
       }
 
-      // 4. Cập nhật lịch và giải phóng kho
+      // 4. Cập nhật lịch, trạng thái fulfillment sản phẩm và giải phóng kho
+      if (typeof this.bookingsRepository.updateManyBookingItems === 'function') {
+        const actorRole =
+          faultOptions?.cancelActorRole ||
+          (isProvider
+            ? 'PROVIDER'
+            : isCustomer
+              ? 'CUSTOMER'
+              : isSystem
+                ? 'SYSTEM'
+                : 'ADMIN');
+        await this.bookingsRepository.updateManyBookingItems(
+          {
+            bookingId: booking._id,
+            itemType: BookingItemType.Product,
+            'rentalFulfillment.status': {
+              $in: [
+                RentalFulfillmentStatus.Pending,
+                RentalFulfillmentStatus.ReadyForPickup,
+              ],
+            },
+          },
+          {
+            $set: {
+              'rentalFulfillment.status': RentalFulfillmentStatus.Cancelled,
+              'rentalFulfillment.cancelledAt': now,
+            },
+            $push: {
+              'rentalFulfillment.history': {
+                action: 'CANCELLED',
+                toStatus: RentalFulfillmentStatus.Cancelled,
+                actor: {
+                  id: userId || 'SYSTEM',
+                  role: actorRole,
+                },
+                occurredAt: now,
+                note: cancelReason,
+              },
+            },
+          },
+          session,
+        );
+      }
+
       await this.bookingsRepository.updateManySchedules(
         { bookingId: booking._id },
         { status: BookingScheduleStatus.Cancelled },
@@ -938,9 +1078,30 @@ export class BookingStatusService {
         }
       }
 
-      // 8. Đóng Escrow có điều kiện
+      let effectiveRefundStatus:
+        | 'NONE'
+        | 'REFUND_PENDING'
+        | 'PROCESSING'
+        | 'COMPLETED'
+        | 'MANUAL_REVIEW' = initialRefundStatus;
+      if (
+        refundAmount > 0 &&
+        createdRefundIntents.length === 0 &&
+        typeof this.bookingsRepository.model?.updateOne === 'function'
+      ) {
+        effectiveRefundStatus = 'MANUAL_REVIEW';
+        await this.bookingsRepository.model
+          .updateOne(
+            { _id: booking._id },
+            { $set: { 'cancellation.refundStatus': 'MANUAL_REVIEW' } },
+          )
+          .session(session);
+      }
+
+      // 8. Đóng Escrow có điều kiện (chỉ chuyển sang REFUNDED ngay khi hoàn không phát sinh intent treo;
+      // ngược lại chờ gateway xác nhận trong PaymentsService.executeRefundIntent)
       const escrowModel = this.providerModel?.db?.model?.('BookingEscrow');
-      if (escrowModel) {
+      if (escrowModel && refundAmount === 0) {
         const escrow = await escrowModel
           .findOne({ bookingId: booking._id })
           .session(session);
@@ -988,6 +1149,7 @@ export class BookingStatusService {
             booking: savedBooking,
             isFreeCancel,
             refundAmount,
+            refundStatus: effectiveRefundStatus,
             penaltyReason,
           }
         : savedBooking;
@@ -1001,6 +1163,221 @@ export class BookingStatusService {
         await session.endSession();
       }
     }
+  }
+
+  /**
+   * Allows a customer to self-cancel and claim an automatic 100% refund request
+   * only when ALL Ao Dai rental items in the booking remain unprepared/without
+   * handover evidence past pickup time + grace (no admin needed).
+   */
+  async customerRefundUnpreparedRental(
+    bookingId: string,
+    customerId: string,
+    reason?: string,
+  ): Promise<{
+    success: boolean;
+    booking: BookingDocument;
+    isFreeCancel: boolean;
+    refundAmount: number;
+    refundStatus?: string;
+    penaltyReason: string;
+    alreadyCancelled?: boolean;
+  }> {
+    const booking = await this.bookingsRepository.findBookingById(bookingId);
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy đơn đặt lịch');
+    }
+    if (this.getCustomerIdStr(booking) !== customerId) {
+      throw new ForbiddenException(
+        'Chỉ khách hàng của đơn hàng mới có quyền yêu cầu hoàn tiền.',
+      );
+    }
+
+    if (booking.status === BookingStatus.Cancelled) {
+      return {
+        success: true,
+        booking,
+        isFreeCancel: true,
+        refundAmount: Number(booking.cancellation?.refundAmount || 0),
+        refundStatus: booking.cancellation?.refundStatus || 'NONE',
+        penaltyReason: '',
+        alreadyCancelled: true,
+      };
+    }
+
+    if (
+      ![
+        BookingStatus.Confirmed,
+        BookingStatus.DepositPaid,
+        BookingStatus.PickupPending,
+      ].includes(booking.status)
+    ) {
+      throw new BadRequestException(
+        'Đơn hàng không ở trạng thái chờ chuẩn bị / nhận đồ để tự yêu cầu hoàn tiền.',
+      );
+    }
+
+    if (booking.hasPendingWeatherAction) {
+      throw new BadRequestException(
+        'Đơn hàng đang có yêu cầu đổi lịch hoặc hủy vì thời tiết đang chờ xử lý.',
+      );
+    }
+
+    const items = await this.bookingsRepository.findBookingItems({
+      bookingId: booking._id,
+    });
+    const now = new Date();
+    const sla = evaluateUnpreparedRentalSla(booking, items, now);
+
+    if (!sla.hasRentalItems) {
+      throw new BadRequestException(
+        'Chức năng hoàn tiền do chưa chuẩn bị đồ chỉ áp dụng cho đơn thuê áo dài.',
+      );
+    }
+    if (sla.hasMixedHandoverState) {
+      throw new BadRequestException(
+        'Đơn hàng đã có sản phẩm được bàn giao hoặc đã nhận trước đó, không thể tự hủy/hoàn 100% toàn bộ đơn. Vui lòng liên hệ Hỗ trợ để xử lý riêng sản phẩm còn thiếu.',
+      );
+    }
+    if (!sla.allItemsUnprepared) {
+      throw new BadRequestException(
+        'Cửa hàng đã gửi ảnh bàn giao hoặc bạn đã nhận trang phục, không thể tự hoàn tiền theo diện chưa chuẩn bị.',
+      );
+    }
+    if (!sla.isEligibleForCustomerRefund) {
+      const eligibleLabel = sla.eligibleForCustomerRefundAt
+        ? sla.eligibleForCustomerRefundAt.toLocaleString('vi-VN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+        : 'sau giờ hẹn nhận đồ 15 phút';
+      throw new BadRequestException(
+        `Chưa quá thời gian chờ cửa hàng chuẩn bị áo dài. Bạn có thể tự bấm yêu cầu hoàn tiền 100% sau ${eligibleLabel} nếu cửa hàng vẫn chưa chuẩn bị hoặc chưa gửi ảnh bàn giao.`,
+      );
+    }
+
+    const cancelReason = reason?.trim()
+      ? `[KHÁCH BÁO SHOP CHƯA GIAO ĐỒ - YÊU CẦU HOÀN 100%] ${reason.trim()}`
+      : '[KHÁCH BÁO SHOP CHƯA GIAO ĐỒ - YÊU CẦU HOÀN 100%] Quá giờ hẹn nhưng cửa hàng chưa chuẩn bị / gửi ảnh bàn giao áo dài.';
+
+    const result = (await this.cancelBooking(
+      bookingId,
+      customerId,
+      ['CUSTOMER'],
+      cancelReason,
+      undefined,
+      {
+        forceProviderFaultFreeCancel: true,
+        providerIdsToPenalize: sla.awaitingProviderIds,
+        cancelActorRole: 'CUSTOMER',
+      },
+    )) as {
+      success: boolean;
+      booking: BookingDocument;
+      isFreeCancel: boolean;
+      refundAmount: number;
+      refundStatus?: string;
+      penaltyReason: string;
+    };
+
+    return result;
+  }
+
+  /**
+   * System auto-refund for Ao Dai rentals whose hard pickup SLA expired
+   * while ALL rental items remain unprepared / without handover evidence.
+   * Re-validates status, weather lock, mixed handover, and cutoff independently.
+   */
+  async autoRefundUnpreparedOverdueRental(
+    bookingId: string,
+    reason?: string,
+  ): Promise<{
+    success: boolean;
+    booking: BookingDocument;
+    isFreeCancel: boolean;
+    refundAmount: number;
+    refundStatus?: string;
+    penaltyReason: string;
+    alreadyCancelled?: boolean;
+  }> {
+    const booking = await this.bookingsRepository.findBookingById(bookingId);
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy đơn đặt lịch');
+    }
+
+    if (booking.status === BookingStatus.Cancelled) {
+      return {
+        success: true,
+        booking,
+        isFreeCancel: true,
+        refundAmount: Number(booking.cancellation?.refundAmount || 0),
+        refundStatus: booking.cancellation?.refundStatus || 'NONE',
+        penaltyReason: '',
+        alreadyCancelled: true,
+      };
+    }
+
+    if (
+      ![
+        BookingStatus.Confirmed,
+        BookingStatus.DepositPaid,
+        BookingStatus.PickupPending,
+      ].includes(booking.status)
+    ) {
+      throw new BadRequestException(
+        `Đơn hàng đang ở trạng thái ${booking.status}, không thể tự động hủy do quá hạn chuẩn bị.`,
+      );
+    }
+
+    if (booking.hasPendingWeatherAction) {
+      throw new BadRequestException(
+        'Đơn hàng đang có yêu cầu thời tiết chờ xử lý, tạm hoãn tự động hoàn tiền.',
+      );
+    }
+
+    const items = await this.bookingsRepository.findBookingItems({
+      bookingId: booking._id,
+    });
+    const now = new Date();
+    const sla = evaluateUnpreparedRentalSla(booking, items, now);
+
+    if (
+      !sla.hasRentalItems ||
+      !sla.allItemsUnprepared ||
+      !sla.isHardOverdueForAutoRefund
+    ) {
+      throw new BadRequestException(
+        'Đơn hàng chưa đủ điều kiện quá hạn bàn giao trên toàn bộ sản phẩm để tự động hủy và hoàn tiền.',
+      );
+    }
+
+    const cancelReason =
+      reason?.trim() ||
+      '[HỆ THỐNG TỰ ĐỘNG HỦY & YÊU CẦU HOÀN 100% - SHOP QUÁ HẠN KHÔNG BÀN GIAO] Hệ thống tự động hủy và khởi tạo yêu cầu hoàn 100% tiền cho khách do cửa hàng không chuẩn bị / bàn giao trang phục trong thời hạn quy định.';
+
+    return (await this.cancelBooking(
+      bookingId,
+      'SYSTEM',
+      ['ADMIN'],
+      cancelReason,
+      undefined,
+      {
+        forceProviderFaultFreeCancel: true,
+        forceSystemRole: true,
+        providerIdsToPenalize: sla.awaitingProviderIds,
+        cancelActorRole: 'SYSTEM',
+      },
+    )) as {
+      success: boolean;
+      booking: BookingDocument;
+      isFreeCancel: boolean;
+      refundAmount: number;
+      refundStatus?: string;
+      penaltyReason: string;
+    };
   }
 
   async updateBookingStatus(

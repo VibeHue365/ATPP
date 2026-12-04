@@ -11,7 +11,15 @@ export enum ContractStatus {
 
 export enum ContractScope {
   AoDaiRental = 'AO_DAI_RENTAL',
+  Photography = 'PHOTOGRAPHY',
+  Combo = 'COMBO',
 }
+
+export const SUPPORTED_CONTRACT_SCOPES = [
+  ContractScope.AoDaiRental,
+  ContractScope.Photography,
+  ContractScope.Combo,
+] as const;
 
 export enum ContractApprovalMode {
   AutoAcceptance = 'AUTO_ACCEPTANCE',
@@ -129,8 +137,11 @@ DigitalContractSchema.path('scope').validate(function (
   this: DigitalContract,
   value: ContractScope | null,
 ) {
-  return this.flowVersion !== 2 || value === ContractScope.AoDaiRental;
-}, 'V2 contracts require an explicit rental scope');
+  return (
+    this.flowVersion !== 2 ||
+    (value != null && SUPPORTED_CONTRACT_SCOPES.includes(value))
+  );
+}, 'V2 contracts require an explicit supported contract scope');
 DigitalContractSchema.path('approvalMode').validate(function (
   this: DigitalContract,
   value: ContractApprovalMode | null,

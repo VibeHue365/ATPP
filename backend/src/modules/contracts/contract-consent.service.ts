@@ -13,6 +13,7 @@ import {
   ContractApprovalMode,
   ContractScope,
   DigitalContract,
+  SUPPORTED_CONTRACT_SCOPES,
 } from '../bookings/schemas/digital-contract.schema';
 import { canonicalizeContract, hashContract } from './canonical-contract';
 import { ContractAccessService } from './contract-access.service';
@@ -73,7 +74,7 @@ export class ContractConsentService {
     if (
       !contract ||
       contract.flowVersion !== 2 ||
-      contract.scope !== ContractScope.AoDaiRental ||
+      !SUPPORTED_CONTRACT_SCOPES.includes(contract.scope as ContractScope) ||
       contract.approvalMode !== ContractApprovalMode.AutoAcceptance
     )
       throw new NotFoundException('CONTRACT_NOT_FOUND');
@@ -121,14 +122,18 @@ export class ContractConsentService {
       throw new ConflictException('CONTRACT_RENDERED_CONTENT_MISMATCH');
     const context = await this.policy.getContext(booking._id.toString());
     await this.preparation.assertLiveHold(context, contract.providerId);
+    const targetScope = contract.scope ?? ContractScope.AoDaiRental;
     const acceptance = await this.policy.requireAutoAcceptance(
       contract.providerId,
       template.version,
+      undefined,
+      targetScope,
     );
     if (
-      !version.providerAcceptanceId?.equals(acceptance._id) ||
-      acceptance.mechanismHash !== mechanism.hash ||
-      acceptance.acceptedAt > new Date()
+      !acceptance?.isPlatformDefault &&
+      (!version.providerAcceptanceId?.equals(acceptance._id) ||
+        acceptance.mechanismHash !== mechanism.hash ||
+        acceptance.acceptedAt > new Date())
     )
       throw new ConflictException('PROVIDER_ACCEPTANCE_CHANGED');
     const snapshot = await this.snapshots.build(
@@ -136,7 +141,21 @@ export class ContractConsentService {
       contract.providerId,
       template,
     );
-    if (acceptance.policyFingerprint !== hashContract(snapshot.policies))
+    const {
+      contractScope: _cs,
+      photographyPolicy: _pp,
+      ...basePolicies
+    } = snapshot.policies as any;
+    const policyMatches =
+      targetScope === ContractScope.Photography
+        ? acceptance.policyFingerprint ===
+            hashContract({
+              scope: ContractScope.Photography,
+              providerId: contract.providerId.toString(),
+            }) ||
+          acceptance.policyFingerprint === hashContract(snapshot.policies)
+        : acceptance.policyFingerprint === hashContract(basePolicies);
+    if (!acceptance?.isPlatformDefault && !policyMatches)
       throw new ConflictException('PROVIDER_POLICY_ACCEPTANCE_STALE');
     const liveBookingFingerprint = hashContract({
       booking: snapshot.booking,
@@ -170,14 +189,17 @@ export class ContractConsentService {
           contract.providerId,
           template.version,
           session,
+          targetScope,
         );
-        if (!active._id.equals(acceptance._id))
-          throw new ConflictException('PROVIDER_ACCEPTANCE_CHANGED');
-        if (
-          active.mechanismHash !== mechanism.hash ||
-          active.policyFingerprint !== acceptance.policyFingerprint
-        )
-          throw new ConflictException('PROVIDER_ACCEPTANCE_CHANGED');
+        if (!acceptance?.isPlatformDefault) {
+          if (!active._id?.equals?.(acceptance._id))
+            throw new ConflictException('PROVIDER_ACCEPTANCE_CHANGED');
+          if (
+            active.mechanismHash !== mechanism.hash ||
+            active.policyFingerprint !== acceptance.policyFingerprint
+          )
+            throw new ConflictException('PROVIDER_ACCEPTANCE_CHANGED');
+        }
         const currentContract = await this.contracts
           .findById(contract._id)
           .session(session);

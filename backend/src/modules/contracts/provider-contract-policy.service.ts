@@ -11,6 +11,7 @@ import {
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { AuthUser } from '../../common/decorators/current-user.decorator';
+import { ContractScope } from '../bookings/schemas/digital-contract.schema';
 import { hashContract } from './canonical-contract';
 import { ContractAccessService } from './contract-access.service';
 import { contractDb, contractObjectId } from './contract-source.types';
@@ -38,10 +39,22 @@ export class ProviderContractPolicyService {
     private readonly access: ContractAccessService,
   ) {}
 
-  async getCurrentPolicy(user: AuthUser) {
+  private scopeQueryFilter(scope: ContractScope = ContractScope.AoDaiRental) {
+    if (scope === ContractScope.Photography) {
+      return { scope: ContractScope.Photography };
+    }
+    return {
+      $or: [{ scope: ContractScope.AoDaiRental }, { scope: null }, { scope: { $exists: false } }],
+    };
+  }
+
+  async getCurrentPolicy(
+    user: AuthUser,
+    scope: ContractScope = ContractScope.AoDaiRental,
+  ) {
     const provider = await this.access.ownProvider(user);
     const versions = await this.policyModel
-      .find({ providerId: provider._id })
+      .find({ providerId: provider._id, ...this.scopeQueryFilter(scope) })
       .sort({ versionNumber: -1 })
       .lean();
 
@@ -61,6 +74,7 @@ export class ProviderContractPolicyService {
 
     return {
       providerId: provider._id.toString(),
+      scope,
       active,
       pending,
       draft,
@@ -68,10 +82,13 @@ export class ProviderContractPolicyService {
     };
   }
 
-  async getVersions(user: AuthUser) {
+  async getVersions(
+    user: AuthUser,
+    scope: ContractScope = ContractScope.AoDaiRental,
+  ) {
     const provider = await this.access.ownProvider(user);
     return this.policyModel
-      .find({ providerId: provider._id })
+      .find({ providerId: provider._id, ...this.scopeQueryFilter(scope) })
       .sort({ versionNumber: -1 })
       .lean();
   }
@@ -80,50 +97,83 @@ export class ProviderContractPolicyService {
     if (!this.enabled)
       throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
     const provider = await this.access.ownProvider(user);
+    const targetScope =
+      dto.scope === ContractScope.Photography
+        ? ContractScope.Photography
+        : ContractScope.AoDaiRental;
 
     // Validate platform guardrails before saving draft
-    this.assertGuardrails(dto);
+    if (targetScope === ContractScope.AoDaiRental) {
+      this.assertGuardrails(dto);
+    }
 
-    const latest = await this.policyModel
-      .findOne({ providerId: provider._id })
+    const latestForScope = await this.policyModel
+      .findOne({ providerId: provider._id, ...this.scopeQueryFilter(targetScope) })
       .sort({ versionNumber: -1 });
 
-    if (latest && latest.status === ProviderPolicyReviewStatus.PendingReview) {
+    if (
+      latestForScope &&
+      latestForScope.status === ProviderPolicyReviewStatus.PendingReview
+    ) {
       throw new ConflictException(
         'POLICY_PENDING_REVIEW_LOCKED: Chính sách đang chờ Ban Quản trị phê duyệt, không thể chỉnh sửa.',
       );
     }
 
-    const businessApprovalRequired = this.checkBusinessApprovalRequired(dto);
+    const businessApprovalRequired =
+      targetScope === ContractScope.Photography
+        ? false
+        : this.checkBusinessApprovalRequired(dto);
+
+    const cancellationPayload =
+      targetScope === ContractScope.Photography && dto.cancellationPolicy
+        ? dto.cancellationPolicy
+        : platformCancellationPolicy();
 
     if (
-      latest &&
-      (latest.status === ProviderPolicyReviewStatus.Draft ||
-        latest.status === ProviderPolicyReviewStatus.Rejected)
+      latestForScope &&
+      (latestForScope.status === ProviderPolicyReviewStatus.Draft ||
+        latestForScope.status === ProviderPolicyReviewStatus.Rejected)
     ) {
       // Update existing draft / rejected version
-      latest.garmentCare = dto.garmentCare;
-      latest.lateReturn = dto.lateReturn;
-      latest.damageCompensation = dto.damageCompensation;
-      latest.cancellationPolicy = platformCancellationPolicy();
-      latest.supportContact = dto.supportContact;
-      latest.customTermsText = dto.customTermsText ?? null;
-      latest.status = ProviderPolicyReviewStatus.Draft;
-      latest.reviewNote = null;
-      latest.businessApprovalRequired = businessApprovalRequired;
-      return latest.save();
+      latestForScope.scope = targetScope;
+      if (targetScope === ContractScope.Photography) {
+        latestForScope.photographyTerms = dto.photographyTerms ?? null;
+      } else {
+        latestForScope.garmentCare = dto.garmentCare!;
+        latestForScope.lateReturn = dto.lateReturn!;
+        latestForScope.damageCompensation = dto.damageCompensation!;
+      }
+      latestForScope.cancellationPolicy = cancellationPayload;
+      latestForScope.supportContact = dto.supportContact;
+      latestForScope.customTermsText = dto.customTermsText ?? null;
+      latestForScope.status = ProviderPolicyReviewStatus.Draft;
+      latestForScope.reviewNote = null;
+      latestForScope.businessApprovalRequired = businessApprovalRequired;
+      return latestForScope.save();
     }
 
-    // Otherwise create a new draft version
-    const nextVersionNumber = latest ? latest.versionNumber + 1 : 1;
+    // Otherwise create a new draft version (versionNumber unique across all scopes for providerId)
+    const latestAnyScope = await this.policyModel
+      .findOne({ providerId: provider._id })
+      .sort({ versionNumber: -1 })
+      .select('versionNumber')
+      .lean();
+    const nextVersionNumber = latestAnyScope
+      ? latestAnyScope.versionNumber + 1
+      : 1;
     return this.policyModel.create({
       providerId: provider._id,
+      scope: targetScope,
       versionNumber: nextVersionNumber,
       status: ProviderPolicyReviewStatus.Draft,
-      garmentCare: dto.garmentCare,
-      lateReturn: dto.lateReturn,
-      damageCompensation: dto.damageCompensation,
-      cancellationPolicy: platformCancellationPolicy(),
+      garmentCare: targetScope === ContractScope.AoDaiRental ? dto.garmentCare : null,
+      lateReturn: targetScope === ContractScope.AoDaiRental ? dto.lateReturn : null,
+      damageCompensation:
+        targetScope === ContractScope.AoDaiRental ? dto.damageCompensation : null,
+      photographyTerms:
+        targetScope === ContractScope.Photography ? dto.photographyTerms ?? null : null,
+      cancellationPolicy: cancellationPayload,
       supportContact: dto.supportContact,
       customTermsText: dto.customTermsText ?? null,
       businessApprovalRequired,
@@ -134,6 +184,10 @@ export class ProviderContractPolicyService {
     if (!this.enabled)
       throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
     const provider = await this.access.ownProvider(user);
+    const targetScope =
+      dto?.scope === ContractScope.Photography
+        ? ContractScope.Photography
+        : ContractScope.AoDaiRental;
 
     if (dto) {
       await this.saveDraft(user, dto);
@@ -142,6 +196,7 @@ export class ProviderContractPolicyService {
     const draft = await this.policyModel
       .findOne({
         providerId: provider._id,
+        ...this.scopeQueryFilter(targetScope),
         status: {
           $in: [
             ProviderPolicyReviewStatus.Draft,
@@ -156,18 +211,29 @@ export class ProviderContractPolicyService {
     }
 
     // Rigorous submission readiness and guardrails check
-    this.assertSubmissionReadiness(draft);
+    if (targetScope === ContractScope.AoDaiRental) {
+      this.assertSubmissionReadiness(draft);
+    }
 
     const plain =
       typeof draft.toObject === 'function' ? draft.toObject() : draft;
-    const canonicalData = {
-      garmentCare: plain.garmentCare,
-      lateReturn: plain.lateReturn,
-      damageCompensation: plain.damageCompensation,
-      cancellationPolicy: plain.cancellationPolicy,
-      supportContact: plain.supportContact,
-      customTermsText: plain.customTermsText || null,
-    };
+    const canonicalData =
+      targetScope === ContractScope.Photography
+        ? {
+            scope: ContractScope.Photography,
+            photographyTerms: plain.photographyTerms,
+            cancellationPolicy: plain.cancellationPolicy,
+            supportContact: plain.supportContact,
+            customTermsText: plain.customTermsText || null,
+          }
+        : {
+            garmentCare: plain.garmentCare,
+            lateReturn: plain.lateReturn,
+            damageCompensation: plain.damageCompensation,
+            cancellationPolicy: plain.cancellationPolicy,
+            supportContact: plain.supportContact,
+            customTermsText: plain.customTermsText || null,
+          };
     const policyFingerprint = hashContract(canonicalData);
 
     draft.status = ProviderPolicyReviewStatus.PendingReview;
@@ -268,10 +334,15 @@ export class ProviderContractPolicyService {
     }
 
     if (dto.action === 'APPROVE') {
-      // Mark previously approved version as SUPERSEDED
+      const approvedScope =
+        updatedVersion.scope === ContractScope.Photography
+          ? ContractScope.Photography
+          : ContractScope.AoDaiRental;
+      // Mark previously approved version of the SAME scope as SUPERSEDED
       await this.policyModel.updateMany(
         {
           providerId: updatedVersion.providerId,
+          ...this.scopeQueryFilter(approvedScope),
           _id: { $ne: updatedVersion._id },
           status: ProviderPolicyReviewStatus.Approved,
         },

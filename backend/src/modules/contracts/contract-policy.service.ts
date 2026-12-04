@@ -50,32 +50,60 @@ export class ContractPolicyService {
     @Optional() private readonly templates?: ContractTemplateService,
   ) {}
 
+  resolveContractScope(
+    booking: BookingSource,
+    providerItems: RentalItemSource[],
+  ): ContractScope {
+    if (booking.bookingType === 'PHOTOGRAPHY') {
+      return ContractScope.Photography;
+    }
+    if (booking.bookingType === 'COMBO') {
+      const hasProduct = providerItems.some(
+        (it) => it.itemType === 'PRODUCT' || Boolean(it.productId),
+      );
+      const hasPhoto = providerItems.some(
+        (it) =>
+          it.itemType === 'PHOTOGRAPHY_PACKAGE' ||
+          Boolean((it as any).photographyPackageId),
+      );
+      if (hasProduct && hasPhoto) return ContractScope.Combo;
+      if (hasPhoto && !hasProduct) return ContractScope.Photography;
+      return ContractScope.AoDaiRental;
+    }
+    return ContractScope.AoDaiRental;
+  }
+
   async getContext(bookingId: string): Promise<RentalContractContext> {
     const db = contractDb(this.connection);
     const booking = (await db.collection('bookings').findOne({
       _id: contractObjectId(bookingId),
     })) as BookingSource | null;
     if (!booking) throw new UnprocessableEntityException('BOOKING_NOT_FOUND');
-    if (booking.bookingType === 'PHOTOGRAPHY')
-      return { booking, rentalItems: [], rentalProviderIds: [] };
-    if (!['AODAI_RENTAL', 'COMBO'].includes(booking.bookingType))
+    if (!['AODAI_RENTAL', 'PHOTOGRAPHY', 'COMBO'].includes(booking.bookingType))
       throw new UnprocessableEntityException('BOOKING_TYPE_UNSUPPORTED');
     if (!Array.isArray(booking.providerIds))
       throw new UnprocessableEntityException('BOOKING_PROVIDERS_MISSING');
+
+    const itemTypeFilter =
+      booking.bookingType === 'AODAI_RENTAL'
+        ? 'PRODUCT'
+        : { $in: ['PRODUCT', 'PHOTOGRAPHY_PACKAGE'] };
 
     const rentalItems = (await db
       .collection('booking_items')
       .find({
         bookingId: booking._id,
-        itemType: 'PRODUCT',
+        itemType: itemTypeFilter,
       })
       .toArray()) as unknown as RentalItemSource[];
     if (!rentalItems.length)
       throw new UnprocessableEntityException('RENTAL_ITEMS_MISSING');
     const providers = new Map<string, Types.ObjectId>();
     for (const item of rentalItems) {
+      const hasItemTarget =
+        Boolean(item.productId) || Boolean((item as any).photographyPackageId);
       if (
-        !item.productId ||
+        !hasItemTarget ||
         !booking.providerIds.some((id) => sameContractId(id, item.providerId))
       )
         throw new UnprocessableEntityException('RENTAL_ITEM_PROVIDER_INVALID');
@@ -94,40 +122,61 @@ export class ContractPolicyService {
     providerId: Types.ObjectId,
     templateVersion: string,
     session?: ClientSession,
+    scope: ContractScope = ContractScope.AoDaiRental,
   ) {
     const query = this.acceptanceModel.findOne({
       providerId,
-      scope: ContractScope.AoDaiRental,
+      scope:
+        scope === ContractScope.Photography
+          ? ContractScope.Photography
+          : ContractScope.AoDaiRental,
       status: ProviderAcceptanceStatus.Active,
       templateVersion,
       acceptedAt: { $lte: new Date() },
     });
     if (session) query.session(session);
     const acceptance = await query.lean();
-    if (
-      !acceptance ||
-      !acceptance.mechanismHash ||
-      !acceptance.policyFingerprint
-    )
-      throw new UnprocessableEntityException(
-        'PROVIDER_AUTO_ACCEPTANCE_MISSING',
-      );
+
     const provider = await contractDb(this.connection)
       .collection('providers')
       .findOne(
         { _id: providerId },
         { projection: { userId: 1, status: 1, capabilities: 1 }, session },
       );
+
+    if (
+      !acceptance ||
+      !acceptance.mechanismHash ||
+      !acceptance.policyFingerprint
+    ) {
+      if (scope === ContractScope.Photography && provider) {
+        return {
+          providerId,
+          scope: ContractScope.Photography,
+          status: ProviderAcceptanceStatus.Active,
+          templateVersion,
+          mechanismHash: null,
+          policyFingerprint: null,
+          isPlatformDefault: true,
+        } as any;
+      }
+      throw new UnprocessableEntityException(
+        'PROVIDER_AUTO_ACCEPTANCE_MISSING',
+      );
+    }
     const status = String(provider?.status || '').toUpperCase();
     const caps = Array.isArray(provider?.capabilities)
       ? provider.capabilities.map((c: string) => String(c).toUpperCase())
       : [];
     const isRental = caps.includes('AODAI_RENTAL') || caps.includes('RENTAL');
+    const isPhoto = caps.includes('PHOTOGRAPHY') || caps.includes('PHOTOGRAPHER');
+    const hasRequiredCap =
+      scope === ContractScope.Photography ? isPhoto : isRental;
 
     if (
       !provider ||
       status !== 'ACTIVE' ||
-      !isRental ||
+      !hasRequiredCap ||
       String(provider.userId) !== String(acceptance.acceptedByUserId)
     )
       throw new UnprocessableEntityException(

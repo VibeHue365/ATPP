@@ -15,11 +15,13 @@ import type { ContractDetail, ContractEvidenceSummary } from '../../services/con
 import { useToast } from '../feedback/Toast';
 import { ContractDocumentPreview } from './ContractDocumentPreview';
 import { ContractCodeDisplay } from './ContractCodeDisplay';
+import { mergeContractDetailsForPreview } from './mergedContractUtils';
 import './ContractReviewModal.css';
 import './ContractDocumentPreview.css';
 
 interface ContractDetailViewerModalProps {
   contractId: string | null;
+  contractIds?: string[];
   versionId?: string | null;
   isOpen: boolean;
   onClose: () => void;
@@ -28,6 +30,7 @@ interface ContractDetailViewerModalProps {
 
 export const ContractDetailViewerModal: React.FC<ContractDetailViewerModalProps> = ({
   contractId,
+  contractIds,
   versionId,
   isOpen,
   onClose,
@@ -40,8 +43,16 @@ export const ContractDetailViewerModal: React.FC<ContractDetailViewerModalProps>
   const [evidence, setEvidence] = useState<ContractEvidenceSummary | null>(null);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
 
+  const targetIds =
+    contractIds && contractIds.length > 0
+      ? contractIds
+      : contractId
+        ? [contractId]
+        : [];
+  const targetIdsKey = targetIds.join(',');
+
   useEffect(() => {
-    if (!isOpen || !contractId) {
+    if (!isOpen || targetIds.length === 0) {
       return;
     }
 
@@ -51,24 +62,19 @@ export const ContractDetailViewerModal: React.FC<ContractDetailViewerModalProps>
       try {
         setLoading(true);
         setError(null);
-        const [detailRes, evidenceRes] = await Promise.allSettled([
-          contractService.getContractDetail(contractId),
-          contractService.getEvidence(contractId, versionId || undefined),
+        const primaryId = targetIds[0];
+        const [detailsRes, evidenceRes] = await Promise.all([
+          Promise.all(targetIds.map((id) => contractService.getContractDetail(id))),
+          contractService.getEvidence(primaryId, versionId || undefined).catch(() => null),
         ]);
 
         if (!isMounted) return;
 
-        if (detailRes.status === 'fulfilled') {
-          setContractDetail(detailRes.value);
-        } else {
-          throw detailRes.reason;
-        }
+        const merged = mergeContractDetailsForPreview(detailsRes);
+        setContractDetail(merged);
 
-        if (evidenceRes.status === 'fulfilled') {
-          setEvidence(evidenceRes.value);
-        } else {
-          // Evidence might not be ready or return 404 for draft contracts
-          console.warn('Could not fetch evidence summary:', evidenceRes.reason);
+        if (evidenceRes) {
+          setEvidence(evidenceRes);
         }
       } catch (err: unknown) {
         if (!isMounted) return;
@@ -88,18 +94,23 @@ export const ContractDetailViewerModal: React.FC<ContractDetailViewerModalProps>
       setEvidence(null);
       setError(null);
     };
-  }, [isOpen, contractId, versionId]);
+  }, [isOpen, targetIdsKey, versionId]);
 
-  if (!isOpen || !contractId) return null;
+  if (!isOpen || targetIds.length === 0) return null;
 
   const handleDownloadPdf = async () => {
     if (isDownloading) return;
     setIsDownloading(true);
     try {
-      const res = await contractService.triggerPdfDownload(contractId, versionId || undefined);
-      toast.success(
-        `Đã tải xuống thành công tài liệu: ${res.filename} (SHA-256: ${res.sha256 ? res.sha256.substring(0, 8) + '...' : 'N/A'})`,
-      );
+      for (const id of targetIds) {
+        const res = await contractService.triggerPdfDownload(
+          id,
+          targetIds.length === 1 ? versionId || undefined : undefined,
+        );
+        toast.success(
+          `Đã tải xuống thành công tài liệu: ${res.filename} (SHA-256: ${res.sha256 ? res.sha256.substring(0, 8) + '...' : 'N/A'})`,
+        );
+      }
     } catch (err: unknown) {
       console.error('Download contract PDF error:', err);
       const apiErr = err as { status?: number; message?: string };

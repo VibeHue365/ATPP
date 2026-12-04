@@ -84,6 +84,8 @@ export interface CustomerContractItem extends ContractSummary {
   totalAmount?: number;
   depositAmount?: number;
   bookingType?: string;
+  checkoutSessionId?: string | null;
+  customerName?: string | null;
 }
 
 export interface ContractDetail extends ContractSummary {
@@ -422,6 +424,16 @@ export interface ProviderContractPolicyVersion {
   customTermsText?: string | null;
   submittedAt?: string | null;
   reviewedAt?: string | null;
+  scope?: 'AO_DAI_RENTAL' | 'PHOTOGRAPHY';
+  photographyTerms?: {
+    deliveryDaysMin: number;
+    deliveryDaysMax: number;
+    freeRevisionCount: number;
+    customerNoShowGraceMinutes: number;
+    weatherRescheduleDays: number;
+    overtimeFeeNote?: string | null;
+    allowPortfolioUsage: boolean;
+  } | null;
   reviewNote?: string | null;
   approvedAt?: string | null;
   policyFingerprint?: string | null;
@@ -580,9 +592,11 @@ export const contractService = {
   /**
    * Retrieves active auto-acceptance status for the authenticated provider.
    */
-  async getProviderAcceptanceStatus(): Promise<ProviderAcceptanceStatusResponse> {
+  async getProviderAcceptanceStatus(
+    scope: 'AO_DAI_RENTAL' | 'PHOTOGRAPHY' = 'AO_DAI_RENTAL',
+  ): Promise<ProviderAcceptanceStatusResponse> {
     return httpClient.get<ProviderAcceptanceStatusResponse>(
-      '/api/contracts/provider/acceptance',
+      `/api/contracts/provider/acceptance?scope=${encodeURIComponent(scope)}`,
     );
   },
 
@@ -592,41 +606,48 @@ export const contractService = {
    */
   async acceptProviderMechanism(
     mechanismHash: string,
+    scope: 'AO_DAI_RENTAL' | 'PHOTOGRAPHY' = 'AO_DAI_RENTAL',
   ): Promise<{ acceptanceId: string; reused: boolean }> {
     return httpClient.post<{ acceptanceId: string; reused: boolean }>(
       '/api/contracts/provider/acceptance',
-      { mechanismHash },
+      { mechanismHash, scope },
     );
   },
 
   /**
    * Revokes existing active auto-acceptance for the authenticated provider.
    */
-  async revokeProviderAcceptance(): Promise<{
+  async revokeProviderAcceptance(
+    scope: 'AO_DAI_RENTAL' | 'PHOTOGRAPHY' = 'AO_DAI_RENTAL',
+  ): Promise<{
     revoked: boolean;
     alreadyRevoked: boolean;
   }> {
     return httpClient.post<{
       revoked: boolean;
       alreadyRevoked: boolean;
-    }>('/api/contracts/provider/acceptance/revoke', {});
+    }>('/api/contracts/provider/acceptance/revoke', { scope });
   },
 
   /**
    * Retrieves the current policy state for the authenticated provider.
    */
-  async getProviderCurrentPolicy(): Promise<CurrentPolicyResponse> {
+  async getProviderCurrentPolicy(
+    scope: 'AO_DAI_RENTAL' | 'PHOTOGRAPHY' = 'AO_DAI_RENTAL',
+  ): Promise<CurrentPolicyResponse> {
     return httpClient.get<CurrentPolicyResponse>(
-      '/api/contracts/provider/policy/current',
+      `/api/contracts/provider/policy/current?scope=${encodeURIComponent(scope)}`,
     );
   },
 
   /**
    * Lists all historical policy versions for the authenticated provider.
    */
-  async getProviderPolicyVersions(): Promise<ProviderContractPolicyVersion[]> {
+  async getProviderPolicyVersions(
+    scope: 'AO_DAI_RENTAL' | 'PHOTOGRAPHY' = 'AO_DAI_RENTAL',
+  ): Promise<ProviderContractPolicyVersion[]> {
     return httpClient.get<ProviderContractPolicyVersion[]>(
-      '/api/contracts/provider/policy/versions',
+      `/api/contracts/provider/policy/versions?scope=${encodeURIComponent(scope)}`,
     );
   },
 
@@ -649,12 +670,15 @@ export const contractService = {
    * Saves a draft policy version.
    */
   async saveProviderPolicyDraft(
-    payload: SavePolicyPayload,
+    payload: SavePolicyPayload | Record<string, any>,
   ): Promise<ProviderContractPolicyVersion> {
-    const sanitized = sanitizePolicyPayload(payload);
+    const body =
+      (payload as any)?.scope === 'PHOTOGRAPHY'
+        ? payload
+        : sanitizePolicyPayload(payload as SavePolicyPayload);
     return httpClient.post<ProviderContractPolicyVersion>(
       '/api/contracts/provider/policy/draft',
-      sanitized,
+      body,
     );
   },
 
@@ -662,12 +686,16 @@ export const contractService = {
    * Submits a policy version for platform admin review.
    */
   async submitProviderPolicyForReview(
-    payload?: SavePolicyPayload,
+    payload?: SavePolicyPayload | Record<string, any>,
   ): Promise<ProviderContractPolicyVersion> {
-    const sanitized = payload ? sanitizePolicyPayload(payload) : undefined;
+    const body = payload
+      ? (payload as any)?.scope === 'PHOTOGRAPHY'
+        ? payload
+        : sanitizePolicyPayload(payload as SavePolicyPayload)
+      : undefined;
     return httpClient.post<ProviderContractPolicyVersion>(
       '/api/contracts/provider/policy/submit',
-      sanitized || {},
+      body || {},
     );
   },
 
@@ -877,5 +905,9 @@ export const contractService = {
    */
   async getMyContracts(): Promise<CustomerContractItem[]> {
     return httpClient.get<CustomerContractItem[]>('/api/contracts/customer/my-contracts');
+  },
+
+  async getProviderContracts(): Promise<CustomerContractItem[]> {
+    return httpClient.get<CustomerContractItem[]>('/api/contracts/provider/my-contracts');
   },
 };
