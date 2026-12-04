@@ -961,6 +961,7 @@ export const ProfilePage: React.FC = () => {
                 upcomingSchedule={upcomingSchedule}
                 recentOrders={recentOrders}
                 monthlySpending={monthlySpending}
+                paymentHistory={paymentHistory}
                 savingsAmount={totalSavings}
                 specialOffers={specialOffers}
                 onViewAllSchedule={() => handleSelectTab('schedule')}

@@ -1,35 +1,67 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Gift, ChevronDown } from 'lucide-react';
 import type { MonthlySpending } from '../../types/profile.types';
+import {
+  computeMonthlyNetSpending,
+  computeYearlyNetSpent,
+  type PaymentRecord,
+} from '../../utils/paymentTotals';
 
 interface AnnualSpendingCardProps {
   totalSpent: number;
   savingsAmount?: number;
   monthlyData?: MonthlySpending[];
+  paymentHistory?: PaymentRecord[];
 }
 
 export const AnnualSpendingCard: React.FC<AnnualSpendingCardProps> = ({
   totalSpent = 0,
   savingsAmount = 0,
-  monthlyData
+  monthlyData,
+  paymentHistory,
 }) => {
-  const currentYear = new Date().getFullYear().toString();
-  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const currentYearNum = new Date().getFullYear();
+  const initialYear = currentYearNum === 2025 ? '2025' : '2026';
+  const [selectedYear, setSelectedYear] = useState(initialYear);
   const [hoveredMonth, setHoveredMonth] = useState<MonthlySpending | null>(null);
 
+  const selectedYearNum = Number(selectedYear) || currentYearNum;
+
+  const yearTotalSpent = useMemo(() => {
+    if (Array.isArray(paymentHistory)) {
+      return computeYearlyNetSpent(paymentHistory, selectedYearNum);
+    }
+    return totalSpent;
+  }, [paymentHistory, selectedYearNum, totalSpent]);
+
   // Dynamic 12 months array (all 0 by default)
-  const months: MonthlySpending[] = monthlyData || Array.from({ length: 12 }, (_, i) => ({
-    month: `T${i + 1}`,
-    monthNumber: i + 1,
-    amount: 0,
-    heightPercent: 12
-  }));
+  const months: MonthlySpending[] = useMemo(() => {
+    if (Array.isArray(paymentHistory)) {
+      const rawMonths = computeMonthlyNetSpending(paymentHistory, selectedYearNum);
+      const maxAmount = Math.max(1, ...rawMonths);
+      return rawMonths.map((amount, i) => ({
+        month: `T${i + 1}`,
+        monthNumber: i + 1,
+        amount,
+        heightPercent: amount > 0 ? Math.max(15, Math.round((amount / maxAmount) * 100)) : 12,
+      }));
+    }
+    return (
+      monthlyData ||
+      Array.from({ length: 12 }, (_, i) => ({
+        month: `T${i + 1}`,
+        monthNumber: i + 1,
+        amount: 0,
+        heightPercent: 12,
+      }))
+    );
+  }, [paymentHistory, selectedYearNum, monthlyData]);
 
   const formattedTotal = new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND'
   })
-    .format(totalSpent)
+    .format(yearTotalSpent)
     .replace('₫', 'đ');
 
   const formattedSavings = new Intl.NumberFormat('vi-VN', {
@@ -80,7 +112,7 @@ export const AnnualSpendingCard: React.FC<AnnualSpendingCardProps> = ({
       <div className="lume-spending-amount-row">
         <span className="lume-spending-total">{formattedTotal}</span>
         <span className="lume-spending-trend">
-          {totalSpent > 0 ? (
+          {yearTotalSpent > 0 ? (
             <>
               <ArrowUpRight size={13} /> Năm {selectedYear}
             </>

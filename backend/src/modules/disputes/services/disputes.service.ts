@@ -935,7 +935,10 @@ export class DisputesService {
             refundRequestId: refundResult?._id || null,
           };
           if (!booking.paymentSummary) (booking as any).paymentSummary = {};
-          booking.paymentSummary.totalRefunded = totalRefundAmount;
+          booking.paymentSummary.totalRefunded = Math.max(
+            Number(booking.paymentSummary.totalRefunded || 0),
+            totalRefundAmount,
+          );
           booking.paymentSummary.paymentStatus = 'REFUNDED' as any;
         } else {
           try {
@@ -1477,7 +1480,10 @@ export class DisputesService {
           rentalDepositReason: notes,
         };
         if (!booking.paymentSummary) (booking as any).paymentSummary = {};
-        booking.paymentSummary.totalRefunded = refundAmount;
+        booking.paymentSummary.totalRefunded = Math.max(
+          Number(booking.paymentSummary.totalRefunded || 0),
+          refundAmount,
+        );
         booking.paymentSummary.paymentStatus = 'REFUNDED' as any;
       } else {
         // Khi refundAmount === 0 (Provider đúng, giữ tiền cọc):

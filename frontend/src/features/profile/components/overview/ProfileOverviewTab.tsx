@@ -6,6 +6,7 @@ import { UpcomingScheduleCard } from './UpcomingScheduleCard';
 import { RecentOrdersCard } from './RecentOrdersCard';
 import { AnnualSpendingCard } from './AnnualSpendingCard';
 import { SpecialOffersSection } from './SpecialOffersSection';
+import type { PaymentRecord } from '../../utils/paymentTotals';
 import type {
   QuickStatsData,
   UpcomingScheduleItem,
@@ -21,6 +22,7 @@ interface ProfileOverviewTabProps {
   upcomingSchedule: UpcomingScheduleItem[];
   recentOrders: RecentOrderItem[];
   monthlySpending?: MonthlySpending[];
+  paymentHistory?: PaymentRecord[];
   savingsAmount?: number;
   specialOffers?: SpecialOfferItem[];
   onViewAllSchedule: () => void;
@@ -44,6 +46,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
   upcomingSchedule,
   recentOrders,
   monthlySpending,
+  paymentHistory,
   savingsAmount,
   specialOffers,
   onViewAllSchedule,
@@ -158,6 +161,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
           totalSpent={stats.totalSpent}
           savingsAmount={savingsAmount}
           monthlyData={monthlySpending}
+          paymentHistory={paymentHistory}
         />
       </div>
 

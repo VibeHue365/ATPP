@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import {
   Booking,
   BookingStatus,
@@ -428,62 +428,86 @@ export class RefundWorkflowService {
 
   private async complete(refund: any) {
     const amount = refund.approvedAmount;
-    for (const allocation of refund.allocations) {
-      const payment = await this.paymentModel.findOneAndUpdate(
-        {
-          _id: allocation.paymentId,
-          refundReservedAmount: { $gte: allocation.amount },
-        },
-        {
-          $inc: {
-            refundReservedAmount: -allocation.amount,
-            refundedAmount: allocation.amount,
+    const executeComplete = async (session?: ClientSession) => {
+      for (const allocation of refund.allocations) {
+        const payment = await this.paymentModel.findOneAndUpdate(
+          {
+            _id: allocation.paymentId,
+            refundReservedAmount: { $gte: allocation.amount },
           },
+          {
+            $inc: {
+              refundReservedAmount: -allocation.amount,
+              refundedAmount: allocation.amount,
+            },
+          },
+          session ? { new: true, session } : { new: true },
+        );
+        if (!payment)
+          throw new ConflictException('REFUND_RESERVATION_NOT_FOUND');
+      }
+      const updated = await this.refundModel.findOneAndUpdate(
+        { _id: refund._id, status: RefundStatus.Processing },
+        {
+          $set: {
+            status: RefundStatus.Completed,
+            processedAmount: amount,
+            reservedAmount: 0,
+          },
+          $inc: { version: 1 },
         },
-        { new: true },
+        session ? { new: true, session } : { new: true },
       );
-      if (!payment) throw new ConflictException('REFUND_RESERVATION_NOT_FOUND');
-    }
-    const updated = await this.refundModel.findOneAndUpdate(
-      { _id: refund._id, status: RefundStatus.Processing },
-      {
-        $set: {
-          status: RefundStatus.Completed,
-          processedAmount: amount,
-          reservedAmount: 0,
+      await this.bookingModel.updateOne(
+        { _id: refund.bookingId },
+        {
+          $inc: { 'paymentSummary.totalRefunded': amount },
+          $set: { 'paymentSummary.paymentStatus': BookingPaymentStatus.Refunded },
         },
-        $inc: { version: 1 },
-      },
-      { new: true },
-    );
-    await this.bookingModel.updateOne(
-      { _id: refund.bookingId },
-      {
-        $inc: { 'paymentSummary.totalRefunded': amount },
-        $set: { 'paymentSummary.paymentStatus': BookingPaymentStatus.Refunded },
-      },
-    );
-    await this.applySettlementImpact(refund, amount);
-
-    try {
-      const refundPaymentCode = `REF${Date.now().toString().slice(-8)}${Math.floor(10 + Math.random() * 90)}`;
-      await this.paymentModel.create({
-        bookingId: refund.bookingId,
-        paymentCode: refundPaymentCode,
-        amount: amount,
-        purpose: PaymentPurpose.DepositRefund,
-        paymentMethod: 'PAYOS_REFUND',
-        status: PaymentStatus.Success,
-        paidAt: new Date(),
-      });
-    } catch (createRefundErr) {
-      console.error(
-        `Failed to create refund payment record for booking ${refund.bookingId}:`,
-        createRefundErr,
+        session ? { session } : undefined,
       );
+      await this.applySettlementImpact(refund, amount, session);
+
+      try {
+        const refundPaymentCode = `REF${Date.now().toString().slice(-8)}${Math.floor(10 + Math.random() * 90)}`;
+        const refundPayload = {
+          bookingId: refund.bookingId,
+          paymentCode: refundPaymentCode,
+          amount: amount,
+          purpose: PaymentPurpose.DepositRefund,
+          paymentMethod: 'PAYOS_REFUND',
+          status: PaymentStatus.Success,
+          paidAt: new Date(),
+        };
+        if (session) {
+          await this.paymentModel.create([refundPayload], { session });
+        } else {
+          await this.paymentModel.create(refundPayload);
+        }
+      } catch (createRefundErr) {
+        console.error(
+          `Failed to create refund payment record for booking ${refund.bookingId}:`,
+          createRefundErr,
+        );
+      }
+
+      return updated;
+    };
+
+    if (typeof this.refundModel?.db?.startSession === 'function') {
+      const session = await this.refundModel.db.startSession();
+      try {
+        let result: any;
+        await session.withTransaction(async () => {
+          result = await executeComplete(session);
+        });
+        return result;
+      } finally {
+        await session.endSession();
+      }
     }
 
-    return updated;
+    return executeComplete();
   }
 
   private async fail(refund: any, reason: string) {
@@ -602,11 +626,19 @@ export class RefundWorkflowService {
     );
   }
 
-  private async applySettlementImpact(refund: any, amount: number) {
+  private async applySettlementImpact(
+    refund: any,
+    amount: number,
+    session?: ClientSession,
+  ) {
     let remaining = amount;
-    const settlements = await this.settlementModel
+    const settlementQuery = this.settlementModel
       .find({ bookingId: refund.bookingId })
       .sort({ payableAmount: -1 });
+    if (session && typeof settlementQuery.session === 'function') {
+      settlementQuery.session(session);
+    }
+    const settlements = await settlementQuery;
     for (const settlement of settlements) {
       if (remaining <= 0) break;
       const adjustment = Math.min(
@@ -629,7 +661,7 @@ export class RefundWorkflowService {
               reason: `Refund ${refund.code}`,
             },
           },
-          { upsert: true },
+          session ? { upsert: true, session } : { upsert: true },
         );
       } else if (
         [SettlementStatus.ReadyToSettle, SettlementStatus.OnHold].includes(
@@ -639,6 +671,7 @@ export class RefundWorkflowService {
         await this.settlementModel.updateOne(
           { _id: settlement._id },
           { $inc: { refundAmount: adjustment, payableAmount: -adjustment } },
+          session ? { session } : undefined,
         );
       }
       remaining -= adjustment;

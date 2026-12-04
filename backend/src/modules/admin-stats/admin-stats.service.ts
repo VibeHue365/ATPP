@@ -315,16 +315,31 @@ export class AdminStatsService {
         {
           $match: {
             status: { $in: [PaymentStatus.Success, 'SUCCESS', 'PAID'] },
+            isCheckoutAnchor: { $ne: true },
             purpose: {
               $in: [
                 PaymentPurpose.DepositPayment,
                 PaymentPurpose.RemainingPayment,
                 PaymentPurpose.FullPayment,
+                PaymentPurpose.DepositRefund,
               ],
             },
           },
         },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+        {
+          $group: {
+            _id: null,
+            total: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                  { $multiply: ['$amount', -1] },
+                  '$amount',
+                ],
+              },
+            },
+          },
+        },
       ]),
       this.bookingModel.aggregate([
         { $match: { status: { $ne: 'CANCELLED' } } },
@@ -369,7 +384,7 @@ export class AdminStatsService {
       }),
     ]);
 
-    const totalRevenue = revenueTotals[0]?.total ?? 0;
+    const totalRevenue = Math.max(0, revenueTotals[0]?.total ?? 0);
     const platformCommission =
       await this.computePlatformCommission(totalRevenue);
 
@@ -679,14 +694,19 @@ export class AdminStatsService {
         {
           $match: {
             status: { $in: [PaymentStatus.Success, 'SUCCESS', 'PAID'] },
+            isCheckoutAnchor: { $ne: true },
             purpose: {
               $in: [
                 PaymentPurpose.DepositPayment,
                 PaymentPurpose.RemainingPayment,
                 PaymentPurpose.FullPayment,
+                PaymentPurpose.DepositRefund,
               ],
             },
-            createdAt: { $gte: rangeStart, $lte: rangeEnd },
+            $or: [
+              { paidAt: { $gte: rangeStart, $lte: rangeEnd } },
+              { paidAt: null, createdAt: { $gte: rangeStart, $lte: rangeEnd } },
+            ],
           },
         },
         {
@@ -694,11 +714,19 @@ export class AdminStatsService {
             _id: {
               $dateToString: {
                 format: mongoFormat,
-                date: '$createdAt',
+                date: { $ifNull: ['$paidAt', '$createdAt'] },
                 timezone: 'Asia/Ho_Chi_Minh',
               },
             },
-            totalAmount: { $sum: '$amount' },
+            totalAmount: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                  { $multiply: ['$amount', -1] },
+                  '$amount',
+                ],
+              },
+            },
           },
         },
       ]),
@@ -751,7 +779,7 @@ export class AdminStatsService {
     }
 
     return slots.map((slot) => {
-      const gmv = paymentMap.get(slot.key) ?? 0;
+      const gmv = Math.max(0, paymentMap.get(slot.key) ?? 0);
       return {
         day: slot.day,
         label: slot.day,
@@ -783,14 +811,19 @@ export class AdminStatsService {
         {
           $match: {
             status: { $in: [PaymentStatus.Success, 'SUCCESS', 'PAID'] },
+            isCheckoutAnchor: { $ne: true },
             purpose: {
               $in: [
                 PaymentPurpose.DepositPayment,
                 PaymentPurpose.RemainingPayment,
                 PaymentPurpose.FullPayment,
+                PaymentPurpose.DepositRefund,
               ],
             },
-            createdAt: { $gte: range.start, $lt: range.end },
+            $or: [
+              { paidAt: { $gte: range.start, $lt: range.end } },
+              { paidAt: null, createdAt: { $gte: range.start, $lt: range.end } },
+            ],
           },
         },
         {
@@ -798,11 +831,19 @@ export class AdminStatsService {
             _id: {
               $dateToString: {
                 format: dateFormat,
-                date: '$createdAt',
+                date: { $ifNull: ['$paidAt', '$createdAt'] },
                 timezone: 'Asia/Ho_Chi_Minh',
               },
             },
-            totalAmount: { $sum: '$amount' },
+            totalAmount: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                  { $multiply: ['$amount', -1] },
+                  '$amount',
+                ],
+              },
+            },
           },
         },
       ]),
@@ -831,7 +872,7 @@ export class AdminStatsService {
     const paymentMap = new Map(paymentsByBucket.map((entry) => [entry._id, entry.totalAmount]));
     const bookingMap = new Map(bookingsByBucket.map((entry) => [entry._id, entry.count]));
     const makePoint = (key: string, day: string, fullLabel: string) => {
-      const gmv = paymentMap.get(key) ?? 0;
+      const gmv = Math.max(0, paymentMap.get(key) ?? 0);
       return {
         day,
         label: day,
@@ -988,21 +1029,39 @@ export class AdminStatsService {
         {
           $match: {
             status: { $in: [PaymentStatus.Success, 'SUCCESS', 'PAID'] },
+            isCheckoutAnchor: { $ne: true },
             purpose: {
               $in: [
                 PaymentPurpose.DepositPayment,
                 PaymentPurpose.RemainingPayment,
                 PaymentPurpose.FullPayment,
+                PaymentPurpose.DepositRefund,
               ],
             },
-            createdAt: { $gte: prevStart, $lte: prevEnd },
+            $or: [
+              { paidAt: { $gte: prevStart, $lte: prevEnd } },
+              { paidAt: null, createdAt: { $gte: prevStart, $lte: prevEnd } },
+            ],
           },
         },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+        {
+          $group: {
+            _id: null,
+            total: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                  { $multiply: ['$amount', -1] },
+                  '$amount',
+                ],
+              },
+            },
+          },
+        },
       ]),
     ]);
 
-    const prevGmv = prevGmvAgg[0]?.total ?? 0;
+    const prevGmv = Math.max(0, prevGmvAgg[0]?.total ?? 0);
     const calcPct = (curr: number, prev: number) => {
       if (prev <= 0) return curr > 0 ? 100 : 0;
       return Number((((curr - prev) / prev) * 100).toFixed(1));
@@ -3001,17 +3060,30 @@ export class AdminStatsService {
       {
         $match: {
           status: { $in: [PaymentStatus.Success, 'SUCCESS', 'PAID'] },
+          isCheckoutAnchor: { $ne: true },
           purpose: {
             $in: [
               PaymentPurpose.DepositPayment,
               PaymentPurpose.RemainingPayment,
               PaymentPurpose.FullPayment,
+              PaymentPurpose.DepositRefund,
             ],
           },
-          createdAt: {
-            $gte: buckets[0].start,
-            $lte: buckets[buckets.length - 1].end,
-          },
+          $or: [
+            {
+              paidAt: {
+                $gte: buckets[0].start,
+                $lte: buckets[buckets.length - 1].end,
+              },
+            },
+            {
+              paidAt: null,
+              createdAt: {
+                $gte: buckets[0].start,
+                $lte: buckets[buckets.length - 1].end,
+              },
+            },
+          ],
         },
       },
       {
@@ -3019,18 +3091,26 @@ export class AdminStatsService {
           _id: {
             $dateToString: {
               format,
-              date: '$createdAt',
+              date: { $ifNull: ['$paidAt', '$createdAt'] },
               timezone: 'Asia/Bangkok',
             },
           },
-          value: { $sum: '$amount' },
+          value: {
+            $sum: {
+              $cond: [
+                { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                { $multiply: ['$amount', -1] },
+                '$amount',
+              ],
+            },
+          },
         },
       },
     ]);
     const values = new Map(rows.map((row) => [row._id, row.value]));
     return buckets.map(({ key, label }) => ({
       label,
-      value: values.get(key) ?? 0,
+      value: Math.max(0, values.get(key) ?? 0),
     }));
   }
 
