@@ -277,10 +277,24 @@ export function formatNotification(item: NotificationItem): FormattedNotificatio
   const bookingId = String(meta.bookingId ?? nestedBooking._id ?? '');
   const contractId = String(meta.contractId ?? '');
   const paymentCode = String(meta.paymentCode ?? meta.code ?? '');
-  const targetRole =
+  const explicitTargetRole =
     meta.targetRole === 'provider' || meta.targetRole === 'customer'
       ? meta.targetRole
       : undefined;
+  const reminderKey = String(meta.reminderKey ?? '');
+  const slaEvent = String(meta.slaEvent ?? '').toUpperCase();
+  const refundStatus = String(meta.refundStatus ?? '').toUpperCase();
+  const isUnpreparedCustomerWarning =
+    reminderKey.startsWith('unprepared_warn_customer_');
+  const isUnpreparedProviderWarning =
+    reminderKey.startsWith('unprepared_warn_provider_');
+  const targetRole =
+    explicitTargetRole ??
+    (isUnpreparedProviderWarning
+      ? 'provider'
+      : isUnpreparedCustomerWarning
+        ? 'customer'
+        : undefined);
 
   // Detect raw BE message like: "Đơn hàng VH-... của bạn đã chuyển sang trạng thái: PICKUP_PENDING"
   const rawContent = String(item.content || '');
@@ -308,6 +322,46 @@ export function formatNotification(item: NotificationItem): FormattedNotificatio
       '',
   ).trim();
   const codeLabel = bookingCode ? `Đơn #${bookingCode.replace(/^#/, '')}` : 'Đơn hàng';
+
+  const isUnpreparedRefundStarted =
+    slaEvent === 'UNPREPARED_HANDOVER_REFUND_STARTED';
+  const isRefundLifecycleNotification = [
+    'REFUND_PENDING',
+    'PROCESSING',
+    'COMPLETED',
+    'MANUAL_REVIEW',
+  ].includes(refundStatus);
+
+  if (
+    isUnpreparedCustomerWarning ||
+    isUnpreparedProviderWarning ||
+    isUnpreparedRefundStarted ||
+    isRefundLifecycleNotification
+  ) {
+    const category: NotificationCategory = isUnpreparedProviderWarning
+      ? 'HANDOVER'
+      : 'REFUND';
+    const style = NOTIFICATION_CATEGORY_STYLE[category];
+    return {
+      id: item._id,
+      category,
+      categoryLabel: style.label,
+      title: rawTitle || 'Thông báo SLA bàn giao',
+      content: rawContent,
+      icon: style.icon,
+      color: style.color,
+      bg: style.bg,
+      bookingId,
+      contractId,
+      paymentCode,
+      statusCode: detectedStatus,
+      targetRole,
+      actionRequired:
+        isUnpreparedCustomerWarning ||
+        isUnpreparedProviderWarning ||
+        refundStatus === 'MANUAL_REVIEW',
+    };
+  }
 
   // If this is a locally synthesized rental notification that already has specific
   // contextual title/content from resolveBookingDisplayState, preserve that exact message

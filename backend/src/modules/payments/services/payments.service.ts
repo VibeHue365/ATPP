@@ -1140,6 +1140,7 @@ export class PaymentsService {
                       bookingId: updated.bookingId,
                       refundStatus: 'COMPLETED',
                       amount: updated.amount,
+                      targetRole: 'customer',
                     },
                   )
                   .catch(() => undefined);
