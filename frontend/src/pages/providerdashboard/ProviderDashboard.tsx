@@ -752,6 +752,19 @@ export const ProviderDashboard: React.FC = () => {
 
   const { socket } = useSocket();
   const [chatUnreadCount, setChatUnreadCount] = React.useState(0);
+  const [supportRoomId, setSupportRoomId] = React.useState<string | null>(null);
+  const [supportChatRequest, setSupportChatRequest] = React.useState(0);
+
+  const handleOpenSupportChat = React.useCallback(async () => {
+    try {
+      const room = await chatService.getOrCreateSupportRoom();
+      setSupportRoomId(room.id);
+      setSupportChatRequest((current) => current + 1);
+      setCurrentView('chat');
+    } catch (error: any) {
+      toast.error(error?.message || 'Không thể mở cuộc trò chuyện hỗ trợ với Admin.');
+    }
+  }, [setCurrentView, toast]);
 
   const refreshChatUnreadCount = React.useCallback(async () => {
     try {
@@ -985,7 +998,7 @@ export const ProviderDashboard: React.FC = () => {
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', fontFamily: 'var(--font-body)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-light-bg)' }}>
       {/* SIDEBAR */}
-      <ProviderSidebar {...{ setCurrentView, currentView, hasAodaiCapability, setCollectionTab, collectionTab, hasPhotographyCapability, navigate, handleLogoutClick, isSidebarCollapsed, toggleSidebar, chatUnreadCount }} />
+      <ProviderSidebar {...{ setCurrentView, currentView, hasAodaiCapability, setCollectionTab, collectionTab, hasPhotographyCapability, navigate, handleLogoutClick, isSidebarCollapsed, toggleSidebar, chatUnreadCount, onOpenSupportChat: handleOpenSupportChat }} />
 
       {/* MAIN CONTENT AREA */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, height: '100vh', overflowY: 'auto', backgroundColor: 'var(--color-light-bg)' }}>
@@ -1022,8 +1035,10 @@ export const ProviderDashboard: React.FC = () => {
         {currentView === 'chat' && (
           <main style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
             <ChatPage
+              key={`provider-chat-${supportChatRequest}`}
               embedded
               mode="provider"
+              initialRoomId={supportRoomId}
               excludeProviderId={provider?._id}
               onUnreadCountChange={setChatUnreadCount}
             />

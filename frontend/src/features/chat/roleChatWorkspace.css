@@ -1,6 +1,7 @@
 .rcw-root {
   display: flex;
   flex-direction: row;
+  box-sizing: border-box;
   width: 100%;
   background: #fdfbf7;
   color: #231f20;
@@ -19,8 +20,13 @@
 }
 
 .rcw-root.rcw-embedded {
-  height: calc(100vh - 148px);
+  height: 100%;
   min-height: 520px;
+}
+
+.chat-page-embedded {
+  height: 100%;
+  min-height: 0;
 }
 
 .rcw-sidebar {

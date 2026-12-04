@@ -17,7 +17,10 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(async () => ({ isConfirmed: true })),
 }));
 
-vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate }));
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => mocks.navigate,
+  useLocation: () => ({ pathname: '/provider', state: null }),
+}));
 vi.mock('../src/features/auth/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user, isAuthenticated: mocks.authenticated, logout: mocks.logout }) }));
 vi.mock('../src/components/feedback/Toast', () => ({ useToast: () => mocks.toast }));
 vi.mock('../src/context/SocketContext', () => ({ useSocket: () => ({ socket: mocks.socket }) }));
@@ -105,6 +108,40 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('Provider dashboard behavior', () => {
   for (const [version, Dashboard] of versions) {
     describe(version, () => {
+      it('opens the Admin support room from the sidebar support button', async () => {
+        const supportRoom = {
+          id: 'support-room-test',
+          roomCategory: 'USER_TO_ADMIN',
+          otherParticipant: {
+            id: 'admin-test',
+            fullName: 'System Admin',
+            avatarUrl: null,
+            participantRole: 'ADMIN',
+            roleBadge: 'Quản trị viên',
+          },
+          lastMessage: null,
+          lastMessageAt: null,
+          unreadCount: 0,
+        };
+        mocks.responses['/chat/support-room'] = supportRoom;
+        mocks.responses['/chat/rooms'] = [supportRoom];
+
+        const view = render(<Dashboard />);
+        await settle();
+        fireEvent.click(view.container.querySelector('.p-support-btn')!);
+        await settle();
+
+        expect(
+          mocks.requests.some(
+            (request) =>
+              request.method === 'POST' && request.path === '/chat/support-room',
+          ),
+        ).toBe(true);
+        expect(
+          view.container.querySelector('.rcw-root[data-chat-mode="provider"]'),
+        ).not.toBeNull();
+      });
+
       it('loads every inventory item once and filters the detail tab without refetching', async () => {
         mocks.responses['/inventory'] = { items: [
           { _id: 'inventory-a', sku: 'AO-01', productId: { _id: 'product-a', name: 'Áo mẫu' }, size: 'M', color: 'WHITE', status: 'AVAILABLE', conditionStatus: 'GOOD' },
