@@ -27,7 +27,7 @@ export interface ContractVersionSnapshot {
   bookingId: string;
   customerId: string;
   providerId: string;
-  bookingType: 'AODAI_RENTAL' | 'COMBO';
+  bookingType: 'AODAI_RENTAL' | 'PHOTOGRAPHY' | 'COMBO';
   bookingItemIds: string[];
   booking: Record<string, unknown>;
   customer: Record<string, unknown>;
@@ -61,6 +61,7 @@ export function isContractVersionSnapshot(
       (key) => typeof snapshot[key] === 'string' && !!snapshot[key],
     ) &&
     (snapshot.bookingType === 'AODAI_RENTAL' ||
+      snapshot.bookingType === 'PHOTOGRAPHY' ||
       snapshot.bookingType === 'COMBO') &&
     Array.isArray(snapshot.bookingItemIds) &&
     snapshot.bookingItemIds.length > 0 &&

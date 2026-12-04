@@ -70,13 +70,16 @@ export class ContractSnapshotService {
     const items = context.rentalItems
       .filter((item) => sameContractId(item.providerId, providerId))
       .sort((a, b) => a._id.toString().localeCompare(b._id.toString()));
-    const mixed =
-      booking.bookingType === 'COMBO' ||
-      booking.providerIds.length > 1 ||
-      context.rentalProviderIds.length > 1;
+    const isMultiProvider =
+      booking.providerIds.length > 1 || context.rentalProviderIds.length > 1;
+    const mixed = booking.bookingType === 'COMBO' || isMultiProvider;
+    const unallocatedFieldsToCheck =
+      booking.bookingType === 'COMBO' && !isMultiProvider
+        ? UNALLOCATED_BOOKING_FIELDS.filter((f) => f !== 'comboDiscountTotal')
+        : UNALLOCATED_BOOKING_FIELDS;
     if (
       mixed &&
-      UNALLOCATED_BOOKING_FIELDS.some(
+      unallocatedFieldsToCheck.some(
         (field) => Number(booking.pricingSummary[field] ?? 0) !== 0,
       )
     )
@@ -114,19 +117,113 @@ export class ContractSnapshotService {
       provider.policies.cancellationPolicy =
         'Hủy trước 48h hoàn trả 100% cọc. Sau 48h mất cọc.';
     }
+    const hasAoDaiItem = items.some(
+      (it) => it.itemType === 'PRODUCT' || Boolean(it.productId),
+    );
+    const hasPhotoItem = items.some(
+      (it) =>
+        it.itemType === 'PHOTOGRAPHY_PACKAGE' ||
+        Boolean((it as any).photographyPackageId),
+    );
+    const contractScope =
+      booking.bookingType === 'PHOTOGRAPHY'
+        ? 'PHOTOGRAPHY'
+        : booking.bookingType === 'COMBO' && hasAoDaiItem && hasPhotoItem
+          ? 'COMBO'
+          : booking.bookingType === 'COMBO' && hasPhotoItem && !hasAoDaiItem
+            ? 'PHOTOGRAPHY'
+            : 'AO_DAI_RENTAL';
+
     const policies = await this.resolvePolicySnapshot(provider);
+    if (contractScope === 'PHOTOGRAPHY' || contractScope === 'COMBO') {
+      (policies as any).contractScope = contractScope;
+      const platformCancel =
+        typeof (this.policyResolver as any)?.getCancellationPolicy === 'function'
+          ? await (this.policyResolver as any)
+              .getCancellationPolicy()
+              .catch(() => null)
+          : null;
+      const freeHours = platformCancel?.freeCancelBeforeHours ?? 24;
+      const graceNormal = platformCancel?.gracePeriodMinutesNormal ?? 30;
+      const graceUrgent = platformCancel?.gracePeriodMinutesUrgent ?? 15;
+      const studioCustomCancel =
+        provider.policies?.cancellationPolicy &&
+        String(provider.policies.cancellationPolicy).trim() !==
+          'Hủy trước 48h hoàn trả 100% cọc. Sau 48h mất cọc.'
+          ? String(provider.policies.cancellationPolicy).trim()
+          : null;
+
+      const approvedPhotoPolicy =
+        typeof db.collection('provider_contract_policies')?.findOne ===
+        'function'
+          ? await db.collection('provider_contract_policies').findOne(
+              {
+                providerId,
+                scope: 'PHOTOGRAPHY',
+                status: 'APPROVED',
+              },
+              { sort: { versionNumber: -1 } },
+            )
+          : null;
+
+      const photoTerms = approvedPhotoPolicy?.photographyTerms;
+      const dMin = photoTerms?.deliveryDaysMin ?? 3;
+      const dMax = photoTerms?.deliveryDaysMax ?? 5;
+      const freeRevs = photoTerms?.freeRevisionCount ?? 2;
+      const noShowMins = photoTerms?.customerNoShowGraceMinutes ?? 30;
+      const weatherDays = photoTerms?.weatherRescheduleDays ?? 30;
+      const allowPortfolio = photoTerms?.allowPortfolioUsage ?? false;
+      const overtimeNote =
+        photoTerms?.overtimeFeeNote ||
+        'Hai bên có mặt đúng giờ hẹn. Thời gian chụp vượt quá gói đã đặt sẽ tính phụ thu theo bảng giá niêm yết của Studio.';
+
+      (policies as any).photographyPolicy = {
+        policyVersion: approvedPhotoPolicy?.versionNumber ?? null,
+        freeCancelBeforeHours: freeHours,
+        gracePeriodMinutesNormal: graceNormal,
+        gracePeriodMinutesUrgent: graceUrgent,
+        deliveryTimeline:
+          `Bên A bàn giao ảnh chỉnh sửa hoàn chỉnh trong vòng ${dMin}–${dMax} ngày làm việc kể từ ngày chụp (hỗ trợ tối đa ${freeRevs} lần chỉnh sửa nhẹ miễn phí). Sau khi giao ảnh (AWAITING_REVIEW), Bên B có 48 giờ để kiểm tra và nghiệm thu; quá 48 giờ hệ thống tự động xác nhận hoàn tất.`,
+        rescheduleAndCancel:
+          `Hủy trước giờ chụp từ ${freeHours} giờ trở lên (hoặc trong thời gian ân hạn ${graceNormal} phút với đơn đặt sát giờ, ${graceUrgent} phút với đơn siêu gấp < 2 giờ): Hoàn 100% số tiền đã thanh toán. Hủy từ 12 giờ đến dưới ${freeHours} giờ trước giờ chụp: Khấu trừ 50% tiền cọc giữ lịch. Hủy dưới 12 giờ trước giờ chụp: Khấu trừ 100% tiền cọc giữ lịch (tối đa 30% giá trị nếu thanh toán trọn gói).`,
+        customerNoShowAndLate:
+          `Thời gian Bên B đến trễ được tính vào thời lượng gói chụp. Trường hợp Bên B đến trễ quá ${noShowMins} phút không báo trước hoặc vắng mặt (Customer No-Show), đơn hàng được xử lý theo mức phạt hủy sát giờ (< 12 giờ): khấu trừ 100% tiền cọc giữ lịch.`,
+        studioNoShowAndFault:
+          `Nếu Bên A tự ý hủy lịch, đến trễ quá ${noShowMins} phút hoặc vắng mặt (Studio No-Show), Bên B được hoàn lại 100% số tiền đã thanh toán và Bên A bị ghi nhận điểm vi phạm quy chế nền tảng.`,
+        weatherAndForceMajeure:
+          `Trường hợp thời tiết xấu (mưa bão, thiên tai) không thể chụp ngoại cảnh, hai bên thống nhất dời lịch miễn phí 01 lần trong vòng ${weatherDays} ngày hoặc hủy đơn hoàn 100% cọc (lý do bất khả kháng).`,
+        attendanceAndOvertime: overtimeNote,
+        usageRights: allowPortfolio
+          ? 'Bên B có toàn quyền sử dụng hình ảnh cho mục đích cá nhân; Bên B đồng ý cho phép Bên A sử dụng một số hình ảnh tiêu biểu làm portfolio giới thiệu dịch vụ.'
+          : 'Bên B có toàn quyền sử dụng hình ảnh cho mục đích cá nhân; Bên A chỉ được sử dụng ảnh làm portfolio quảng bá khi có sự đồng ý của Bên B.',
+        ...(studioCustomCancel
+          ? { studioCancellationPolicy: studioCustomCancel }
+          : {}),
+        ...(approvedPhotoPolicy?.customTermsText
+          ? { customTermsText: approvedPhotoPolicy.customTermsText }
+          : {}),
+      };
+    }
 
     const providerItems: Record<string, unknown>[] = [];
-    for (const item of items) {
-      // Ensure valid rental dates (deterministic fallback based on booking createdAt)
+    for (const rawItem of items) {
+      const item = { ...rawItem };
+      const isPhotoItem =
+        item.itemType === 'PHOTOGRAPHY_PACKAGE' ||
+        Boolean((item as any).photographyPackageId);
+
+      // Ensure valid rental/shoot dates (deterministic fallback based on booking createdAt)
       const fallbackDate = (context.booking as any).createdAt
         ? new Date((context.booking as any).createdAt)
         : new Date(0);
+      const photoMeta = (item as any).photographyMeta || {};
       let rFrom = item.rentalFrom
         ? new Date(item.rentalFrom)
-        : (item as any).shootDate
-          ? new Date((item as any).shootDate)
-          : fallbackDate;
+        : photoMeta.shootDate
+          ? new Date(photoMeta.shootDate)
+          : (item as any).shootDate
+            ? new Date((item as any).shootDate)
+            : fallbackDate;
       if (isNaN(rFrom.getTime())) rFrom = fallbackDate;
 
       let rTo = item.rentalTo ? new Date(item.rentalTo) : null;
@@ -142,11 +239,13 @@ export class ContractSnapshotService {
           ? item._id.toString()
           : item.productId
             ? item.productId.toString()
-            : '000000000000000000000001';
+            : (item as any).photographyPackageId
+              ? (item as any).photographyPackageId.toString()
+              : '000000000000000000000001';
         item.priceVersionId = contractObjectId(baseId);
       }
       if (!item.selectedSize) {
-        item.selectedSize = 'Freesize';
+        item.selectedSize = isPhotoItem ? 'Gói chụp' : 'Freesize';
       }
       if (!Number.isFinite(item.unitPrice)) {
         item.unitPrice = Number((item as any).price ?? 0);
@@ -170,16 +269,20 @@ export class ContractSnapshotService {
         // Rendering is responsible for joining them once; otherwise old
         // fallback snapshots produce duplicated ward/district/city strings.
         const formattedAddress =
-          (loc?.addressLine || loc?.fullAddress || loc?.address || '').trim() ||
-          'Tại cửa hàng cung cấp';
+          (isPhotoItem && photoMeta.shootLocation
+            ? String(photoMeta.shootLocation).trim()
+            : (loc?.addressLine || loc?.fullAddress || loc?.address || '').trim()) ||
+          'Tại cửa hàng / địa điểm hẹn';
         const hasValidGeo =
           Array.isArray(loc?.geo?.coordinates) &&
           loc.geo.coordinates.length === 2;
         item.pickupReturnLocationSnapshot = {
           locationKey:
-            !useBusinessAddress && customPickup
-              ? `CUSTOM_PICKUP_LOCATION:${providerId.toString()}`
-              : `BUSINESS_ADDRESS:${providerId.toString()}`,
+            isPhotoItem && photoMeta.shootLocation
+              ? `PHOTO_LOCATION:${providerId.toString()}`
+              : !useBusinessAddress && customPickup
+                ? `CUSTOM_PICKUP_LOCATION:${providerId.toString()}`
+                : `BUSINESS_ADDRESS:${providerId.toString()}`,
           address: formattedAddress,
           ...(loc?.ward ? { ward: loc.ward } : {}),
           ...(loc?.district ? { district: loc.district } : {}),
@@ -189,8 +292,11 @@ export class ContractSnapshotService {
             : { type: 'Point', coordinates: [107.590866, 16.463713] },
         };
       }
+      const targetId = isPhotoItem
+        ? (item as any).photographyPackageId || item.productId
+        : item.productId;
       if (
-        !item.productId ||
+        !targetId ||
         !item.priceVersionId ||
         !item.rentalFrom ||
         !item.rentalTo ||
@@ -204,7 +310,7 @@ export class ContractSnapshotService {
         item.quantity < 1
       ) {
         console.error('[ContractSnapshotService] Item validation failed:', {
-          productId: item.productId,
+          targetId,
           priceVersionId: item.priceVersionId,
           rentalFrom: item.rentalFrom,
           rentalTo: item.rentalTo,
@@ -217,28 +323,29 @@ export class ContractSnapshotService {
           'CONTRACT_ITEM_SNAPSHOT_INCOMPLETE',
         );
       }
-      const prodId = item.productId
-        ? contractObjectId(item.productId.toString())
-        : item._id
-          ? contractObjectId(item._id.toString())
-          : contractObjectId('000000000000000000000002');
+      const prodId = contractObjectId(targetId.toString());
+      const collectionName = isPhotoItem ? 'photography_packages' : 'products';
       let product = (await db
-        .collection('products')
+        .collection(collectionName)
         .findOne({ _id: prodId })) as ProductSource | null;
-      if (!product && item.productId) {
+      if (!product && targetId) {
         product = (await db
-          .collection('products')
-          .findOne({ _id: item.productId })) as ProductSource | null;
+          .collection(collectionName)
+          .findOne({ _id: targetId })) as ProductSource | null;
       }
       if (!product) {
         product = {
           _id: prodId,
           providerId,
           name:
+            (item as any).packageSnapshot?.name ||
             (item as any).productName ||
             (item as any).name ||
-            'Áo dài truyền thống Huế',
-          slug: (item as any).productSlug || (item as any).slug || 'ao-dai-hue',
+            (isPhotoItem ? 'Gói chụp ảnh nghệ thuật' : 'Áo dài truyền thống Huế'),
+          slug:
+            (item as any).productSlug ||
+            (item as any).slug ||
+            (isPhotoItem ? 'goi-chup-anh' : 'ao-dai-hue'),
         };
       }
       if (!sameContractId(product.providerId, providerId)) {
@@ -248,53 +355,56 @@ export class ContractSnapshotService {
       let itemReplacementValue: number | null = null;
       let replacementStatus: 'VALID' | 'MISSING' | 'UNAPPROVED' = 'MISSING';
 
-      const parsedItemVal = parseValidReplacementValue(item.replacementValue);
-      if (parsedItemVal !== null && parsedItemVal > 0) {
-        itemReplacementValue = parsedItemVal;
-        replacementStatus = 'VALID';
-      } else if (product) {
-        const parsedProductVal = parseValidReplacementValue(
-          (product as any).replacementValue,
-        );
-        if (parsedProductVal !== null && parsedProductVal > 0) {
-          const isApproved =
-            (product as any).moderationStatus === 'APPROVED' ||
-            (product as any).moderationStatus === undefined;
-          if (isApproved) {
-            itemReplacementValue = parsedProductVal;
-            replacementStatus = 'VALID';
+      if (!isPhotoItem) {
+        const parsedItemVal = parseValidReplacementValue(item.replacementValue);
+        if (parsedItemVal !== null && parsedItemVal > 0) {
+          itemReplacementValue = parsedItemVal;
+          replacementStatus = 'VALID';
+        } else if (product) {
+          const parsedProductVal = parseValidReplacementValue(
+            (product as any).replacementValue,
+          );
+          if (parsedProductVal !== null && parsedProductVal > 0) {
+            const isApproved =
+              (product as any).moderationStatus === 'APPROVED' ||
+              (product as any).moderationStatus === undefined;
+            if (isApproved) {
+              itemReplacementValue = parsedProductVal;
+              replacementStatus = 'VALID';
+            } else {
+              replacementStatus = 'UNAPPROVED';
+            }
           } else {
-            replacementStatus = 'UNAPPROVED';
+            replacementStatus = 'MISSING';
           }
-        } else {
-          replacementStatus = 'MISSING';
         }
-      }
 
-      const damageComp = policies.providerDamageCompensation as any;
-      const resolvedComp = resolveDamageCompensationRules(damageComp);
+        const damageComp = policies.providerDamageCompensation as any;
+        const resolvedComp = resolveDamageCompensationRules(damageComp);
 
-      // Contracts V2 Fail-Closed: Only if provider policy uses PERCENTAGE_ON_ASSET for any tier,
-      // a valid, approved replacement value is mandatory to prevent ambiguous financial compensation.
-      if (resolvedComp.requiresAssetValue) {
-        if (replacementStatus === 'UNAPPROVED') {
-          throw new UnprocessableEntityException(
-            'CONTRACT_PRODUCT_REPLACEMENT_VALUE_UNAPPROVED',
-          );
-        }
-        if (
-          replacementStatus === 'MISSING' ||
-          !itemReplacementValue ||
-          itemReplacementValue <= 0
-        ) {
-          throw new UnprocessableEntityException(
-            'CONTRACT_PRODUCT_REPLACEMENT_VALUE_MISSING',
-          );
+        // Contracts V2 Fail-Closed: Only if provider policy uses PERCENTAGE_ON_ASSET for any tier,
+        // a valid, approved replacement value is mandatory to prevent ambiguous financial compensation.
+        if (resolvedComp.requiresAssetValue) {
+          if (replacementStatus === 'UNAPPROVED') {
+            throw new UnprocessableEntityException(
+              'CONTRACT_PRODUCT_REPLACEMENT_VALUE_UNAPPROVED',
+            );
+          }
+          if (
+            replacementStatus === 'MISSING' ||
+            !itemReplacementValue ||
+            itemReplacementValue <= 0
+          ) {
+            throw new UnprocessableEntityException(
+              'CONTRACT_PRODUCT_REPLACEMENT_VALUE_MISSING',
+            );
+          }
         }
       }
 
       providerItems.push({
         bookingItemId: item._id.toString(),
+        itemType: isPhotoItem ? 'PHOTOGRAPHY_PACKAGE' : 'PRODUCT',
         productId: product._id.toString(),
         productName: product.name,
         productSlug: product.slug,
@@ -304,6 +414,9 @@ export class ContractSnapshotService {
         quantity: item.quantity,
         rentalFrom: item.rentalFrom,
         rentalTo: item.rentalTo,
+        shootDate: photoMeta.shootDate ?? (item as any).shootDate ?? null,
+        shootTimeSlot: photoMeta.shootTimeSlot ?? (item as any).shootTimeSlot ?? null,
+        shootLocation: photoMeta.shootLocation ?? (item as any).shootLocation ?? null,
         pickupReturnLocation: item.pickupReturnLocationSnapshot,
         unitPrice: item.unitPrice,
         depositAmount: item.depositAmount,
@@ -319,7 +432,7 @@ export class ContractSnapshotService {
       bookingId: booking._id.toString(),
       customerId: customer._id.toString(),
       providerId: providerId.toString(),
-      bookingType: booking.bookingType as 'AODAI_RENTAL' | 'COMBO',
+      bookingType: booking.bookingType as 'AODAI_RENTAL' | 'PHOTOGRAPHY' | 'COMBO',
       bookingItemIds: items.map((item) => item._id.toString()),
       booking: {
         bookingCode: booking.bookingCode,

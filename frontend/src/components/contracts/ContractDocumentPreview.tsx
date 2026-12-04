@@ -116,6 +116,16 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
     const pricing = snapshotData.pricing || {};
     const summary = pricing.bookingSummary || {};
     const policies = snapshotData.policies || {};
+    const contractScope: string =
+      policies.contractScope ||
+      (snapshotData.bookingType === 'PHOTOGRAPHY'
+        ? 'PHOTOGRAPHY'
+        : snapshotData.bookingType === 'COMBO'
+          ? 'COMBO'
+          : 'AO_DAI_RENTAL');
+    const isPhotoOnly = contractScope === 'PHOTOGRAPHY';
+    const isCombo = contractScope === 'COMBO';
+    const photographyPolicy = policies.photographyPolicy;
     const garmentCare = policies.providerGarmentCare;
     const lateReturn = policies.providerLateReturn;
     const damageComp = policies.providerDamageCompensation;
@@ -153,13 +163,22 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
     const grandTotal =
       Number(summary.grandTotal) || Math.max(0, rentalTotal + depositTotal - discountAmount);
 
-    const rentalSchedules = items.map((it: any) => ({
-      label: `${it.productName || 'Trang phục'}${it.size ? ` · Size ${it.size}` : ''}${it.color ? ` · ${it.color}` : ''}`,
-      period: formatRentalPeriod(it),
-    }));
+    const rentalSchedules = items.map((it: any) => {
+      const isPhotoItem = it.itemType === 'PHOTOGRAPHY_PACKAGE' || Boolean(it.shootDate);
+      if (isPhotoItem) {
+        return {
+          label: `${it.productName || 'Gói chụp ảnh'}`,
+          period: `Ngày chụp ${formatShortDate(it.shootDate || it.rentalFrom)}${it.shootTimeSlot ? ` · Khung giờ ${it.shootTimeSlot}` : ''}${it.shootLocation ? ` · Tại ${it.shootLocation}` : ''}`,
+        };
+      }
+      return {
+        label: `${it.productName || 'Trang phục'}${it.size ? ` · Size ${it.size}` : ''}${it.color ? ` · ${it.color}` : ''}`,
+        period: formatRentalPeriod(it),
+      };
+    });
     const pickupLoc = formatAddress(
       items[0]?.pickupReturnLocation || provider.address,
-      'Tại cửa hàng Bên Cho Thuê',
+      isPhotoOnly ? 'Theo địa điểm chụp đã đặt' : 'Tại cửa hàng Bên Cho Thuê',
     );
 
     const isAccepted = providerStatus === 'ACCEPTED';
@@ -171,7 +190,13 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
           <div className="vh-doc-nation">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>{' '}
           <div className="vh-doc-motto">Độc lập - Tự do - Hạnh phúc</div>{' '}
           <div className="vh-doc-divider">-------------------o0o-------------------</div>
-          <h2 className="vh-doc-title">HỢP ĐỒNG ĐIỆN TỬ THUÊ TRANG PHỤC ÁO DÀI</h2>
+          <h2 className="vh-doc-title">
+            {isPhotoOnly
+              ? 'HỢP ĐỒNG ĐIỆN TỬ DỊCH VỤ CHỤP ẢNH NGHỆ THUẬT'
+              : isCombo
+                ? 'HỢP ĐỒNG ĐIỆN TỬ COMBO THUÊ ÁO DÀI & CHỤP ẢNH'
+                : 'HỢP ĐỒNG ĐIỆN TỬ THUÊ TRANG PHỤC ÁO DÀI'}
+          </h2>
 
           <div className="vh-doc-meta-bar">
             <div>
@@ -207,7 +232,13 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
             <div className="vh-doc-party-card">
               <div className="vh-party-header">
                 <Store size={15} />
-                <span>BÊN CHO THUÊ (BÊN A)</span>
+                <span>
+                  {isPhotoOnly
+                    ? 'BÊN CUNG CẤP DỊCH VỤ (BÊN A)'
+                    : isCombo
+                      ? 'BÊN CUNG CẤP (BÊN A)'
+                      : 'BÊN CHO THUÊ (BÊN A)'}
+                </span>
               </div>
               <div className="vh-party-name">{provName}</div>
               <div className="vh-party-field">
@@ -224,7 +255,13 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
             <div className="vh-doc-party-card">
               <div className="vh-party-header">
                 <User size={15} />
-                <span>BÊN THUÊ (BÊN B)</span>
+                <span>
+                  {isPhotoOnly
+                    ? 'BÊN SỬ DỤNG DỊCH VỤ (BÊN B)'
+                    : isCombo
+                      ? 'BÊN ĐẶT DỊCH VỤ (BÊN B)'
+                      : 'BÊN THUÊ (BÊN B)'}
+                </span>
               </div>
               <div className="vh-party-name">{custName}</div>
               <div className="vh-party-field">
@@ -260,6 +297,7 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
                   const uPrice = Number(it.unitPrice) || Number(it.rentalPrice) || 0;
                   const q = Number(it.quantity) || 1;
                   const lTotal = uPrice * q;
+                  const isPhotoItem = it.itemType === 'PHOTOGRAPHY_PACKAGE' || Boolean(it.shootDate);
                   const desc = it.color ? `${it.productName} (Màu: ${it.color})` : it.productName;
                   return (
                     <tr key={idx}>
@@ -267,9 +305,11 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
                       <td>
                         <strong>{desc}</strong>
                         <div style={{ fontSize: '11px', color: '#334155', marginTop: '3px' }}>
-                          Lịch thuê: {formatRentalPeriod(it)}
+                          {isPhotoItem
+                            ? `Lịch chụp: ${formatShortDate(it.shootDate || it.rentalFrom)}${it.shootTimeSlot ? ` · ${it.shootTimeSlot}` : ''}${it.shootLocation ? ` · ${it.shootLocation}` : ''}`
+                            : `Lịch thuê: ${formatRentalPeriod(it)}`}
                         </div>
-                        {Number(it.replacementValue || it.declaredValue) > 0 && (
+                        {!isPhotoItem && Number(it.replacementValue || it.declaredValue) > 0 && (
                           <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
                             Giá trị bồi hoàn: {formatVnd(Number(it.replacementValue || it.declaredValue))}
                           </div>
@@ -318,11 +358,17 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
             </div>
             <div className="vh-fin-summary">
               <div className="vh-fin-row">
-                <span>Tiền thuê trang phục:</span>
+                <span>
+                  {isPhotoOnly
+                    ? 'Giá trị gói chụp ảnh:'
+                    : isCombo
+                      ? 'Tổng giá trị dịch vụ Combo:'
+                      : 'Tiền thuê trang phục:'}
+                </span>
                 <span className="vh-fin-val">{formatVnd(rentalTotal)}</span>
               </div>
               <div className="vh-fin-row">
-                <span>Tiền đặt cọc giữ đồ:</span>
+                <span>{isPhotoOnly ? 'Tiền đặt cọc giữ lịch:' : 'Tiền đặt cọc giữ đồ:'}</span>
                 <span className="vh-fin-val">{formatVnd(depositTotal)}</span>
               </div>
               {discountAmount > 0 && (
@@ -343,10 +389,68 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
         {/* Section IV: Terms & Conditions */}
         <div className="vh-doc-section">
           <div className="vh-doc-section-title">
-            IV. ĐIỀU KHOẢN VÀ ĐIỀU KIỆN THUÊ TRANG PHỤC
+            {isPhotoOnly
+              ? 'IV. ĐIỀU KHOẢN VÀ ĐIỀU KIỆN DỊCH VỤ CHỤP ẢNH'
+              : isCombo
+                ? 'IV. ĐIỀU KHOẢN DỊCH VỤ COMBO THUÊ ÁO DÀI & CHỤP ẢNH'
+                : 'IV. ĐIỀU KHOẢN VÀ ĐIỀU KIỆN THUÊ TRANG PHỤC'}
             {policies.providerPolicyVersion ? ` (THEO CHÍNH SÁCH SHOP ĐÃ PHÊ DUYỆT V${policies.providerPolicyVersion})` : ''}
           </div>
           <div className="vh-doc-articles">
+            {(isPhotoOnly || isCombo) && (
+              <div className="vh-article-block">
+                <h5>{isCombo ? 'ĐIỀU KHOẢN DỊCH VỤ CHỤP ẢNH NGHỆ THUẬT' : 'ĐIỀU 1: QUY ĐỊNH DỊCH VỤ CHỤP ẢNH & BÀN GIAO SẢN PHẨM'}</h5>
+                <ul>
+                  <li>
+                    <strong>Thời gian &amp; địa điểm thực hiện:</strong> Bên A có trách nhiệm bố trí thợ chụp và thiết bị đúng khung giờ, ngày chụp và địa điểm đã ghi nhận tại Phần II.
+                  </li>
+                  <li>
+                    <strong>Thời hạn bàn giao &amp; nghiệm thu ảnh:</strong>{' '}
+                    {photographyPolicy?.deliveryTimeline ||
+                      'Bên A bàn giao ảnh chỉnh sửa hoàn chỉnh trong vòng 3–5 ngày làm việc kể từ ngày chụp (hỗ trợ tối đa 02 lần chỉnh sửa nhẹ miễn phí). Sau khi giao ảnh (AWAITING_REVIEW), Bên B có 48 giờ để kiểm tra và nghiệm thu; quá 48 giờ hệ thống tự động xác nhận hoàn tất.'}
+                  </li>
+                  <li>
+                    <strong>Chính sách hủy lịch &amp; hoàn tiền cọc:</strong>{' '}
+                    {photographyPolicy?.rescheduleAndCancel ||
+                      'Hủy trước giờ chụp từ 24 giờ trở lên (hoặc trong thời gian ân hạn 30 phút với đơn đặt sát giờ, 15 phút với đơn siêu gấp < 2 giờ): Hoàn 100% số tiền đã thanh toán. Hủy từ 12 giờ đến dưới 24 giờ trước giờ chụp: Khấu trừ 50% tiền cọc giữ lịch. Hủy dưới 12 giờ trước giờ chụp: Khấu trừ 100% tiền cọc giữ lịch.'}
+                  </li>
+                  {photographyPolicy?.studioCancellationPolicy && (
+                    <li>
+                      <strong>Lưu ý hủy lịch riêng từ Studio (Bên A):</strong>{' '}
+                      {photographyPolicy.studioCancellationPolicy}
+                    </li>
+                  )}
+                  <li>
+                    <strong>Khách hàng đến trễ / vắng mặt (Customer No-Show):</strong>{' '}
+                    {photographyPolicy?.customerNoShowAndLate ||
+                      'Thời gian Bên B đến trễ được tính vào thời lượng gói chụp. Trường hợp Bên B đến trễ quá 30 phút không báo trước hoặc vắng mặt (Customer No-Show), đơn hàng được xử lý theo mức phạt hủy sát giờ (< 12 giờ): khấu trừ 100% tiền cọc giữ lịch.'}
+                  </li>
+                  <li>
+                    <strong>Studio hủy lịch / đến trễ / vắng mặt (Studio No-Show):</strong>{' '}
+                    {photographyPolicy?.studioNoShowAndFault ||
+                      'Nếu Bên A tự ý hủy lịch, đến trễ quá 30 phút hoặc vắng mặt (Studio No-Show), Bên B được hoàn lại 100% số tiền đã thanh toán và Bên A bị ghi nhận điểm vi phạm quy chế nền tảng.'}
+                  </li>
+                  <li>
+                    <strong>Thời tiết xấu &amp; bất khả kháng:</strong>{' '}
+                    {photographyPolicy?.weatherAndForceMajeure ||
+                      'Trường hợp thời tiết xấu (mưa bão, thiên tai) không thể chụp ngoại cảnh, hai bên thống nhất dời lịch miễn phí 01 lần trong vòng 30 ngày hoặc hủy đơn hoàn 100% cọc (lý do bất khả kháng).'}
+                  </li>
+                  <li>
+                    <strong>Đúng giờ &amp; phụ thu phát sinh:</strong>{' '}
+                    {photographyPolicy?.attendanceAndOvertime ||
+                      'Hai bên có mặt đúng giờ hẹn. Thời gian chụp vượt quá gói đã đặt sẽ tính phụ thu theo bảng giá niêm yết của Studio.'}
+                  </li>
+                  <li>
+                    <strong>Quyền sử dụng hình ảnh:</strong>{' '}
+                    {photographyPolicy?.usageRights ||
+                      'Bên B có toàn quyền sử dụng hình ảnh cho mục đích cá nhân; Bên A chỉ được sử dụng ảnh làm portfolio quảng bá khi có sự đồng ý của Bên B.'}
+                  </li>
+                </ul>
+              </div>
+            )}
+
+            {!isPhotoOnly && (
+            <>
             <div className="vh-article-block">
               <h5>ĐIỀU 1: QUYỀN VÀ NGHĨA VỤ CỦA BÊN CHO THUÊ (BÊN A)</h5>
               <ul>
@@ -592,8 +696,11 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
               </div>
             )}
 
+            </>
+            )}
+
             <div className="vh-article-block">
-              <h5>ĐIỀU {customTerms && customTerms.trim() ? 7 : 6}: HIỆU LỰC HỢP ĐỒNG VÀ XÁC NHẬN GIAO KẾT ĐIỆN TỬ</h5>
+              <h5>{isPhotoOnly ? 'ĐIỀU 2' : `ĐIỀU ${customTerms && customTerms.trim() ? 7 : 6}`}: HIỆU LỰC HỢP ĐỒNG VÀ XÁC NHẬN GIAO KẾT ĐIỆN TỬ</h5>
               <ul>
                 <li>Hợp đồng điện tử này được xác lập (formedAt) tại thời điểm Bên B hoàn tất xác nhận chấp thuận điện tử trên hệ thống TàGo theo quy định của Luật Giao dịch điện tử.</li>
                 <li>Điều kiện thực thi và hiệu lực cung cấp dịch vụ (effectiveAt) bắt đầu khi đơn hàng hoàn tất nghĩa vụ thanh toán (paidAt) và được hệ thống xác nhận hợp lệ theo Quy chế nền tảng.</li>

@@ -72,6 +72,7 @@ const CalendarPanel = React.lazy(() => import('../../features/provider-dashboard
 const CollectionsPanel = React.lazy(() => import('../../features/provider-dashboard/collections/CollectionsPanel').then(m => ({ default: m.CollectionsPanel })));
 const InventoryPanel = React.lazy(() => import('../../features/provider-dashboard/inventory/InventoryPanel').then(m => ({ default: m.InventoryPanel })));
 const OrdersPanel = React.lazy(() => import('../../features/provider-dashboard/orders/OrdersPanel').then(m => ({ default: m.OrdersPanel })));
+const ProviderContractsPanel = React.lazy(() => import('../../features/provider-dashboard/contracts/ProviderContractsPanel').then(m => ({ default: m.ProviderContractsPanel })));
 const PayoutsPanel = React.lazy(() => import('../../features/provider-dashboard/payouts/PayoutsPanel').then(m => ({ default: m.PayoutsPanel })));
 const PortfolioPanel = React.lazy(() => import('../../features/provider-dashboard/portfolio/PortfolioPanel').then(m => ({ default: m.PortfolioPanel })));
 const CombosPanel = React.lazy(() => import('../../features/provider-dashboard/combos/CombosPanel').then(m => ({ default: m.CombosPanel })));
@@ -1034,6 +1035,11 @@ export const ProviderDashboard: React.FC = () => {
             {...{ toast, tabs, attentionTabs, setOrderTab, orderTab, hasAodaiCapability, hasPhotographyCapability, orders, filterBaseOrders: monthFilteredOrders, allTimeBaseOrders: roleFilteredOrders, setBookingTypeFilter, bookingTypeFilter, orderMonthFilter, setOrderMonthFilter, monthlyRevenue, loadingOrders, filteredOrders, setSelectedBookingId, setIsDetailModalOpen, setActionMenuId, actionMenuId, resolveRescheduleRequest, changeOrderStatus, setReportingOrder, setSelectedItemId, setIncidentDesc, setIncidentPhotos, setIncidentAmount, setIncidentActionType, activePage, setActivePage, fetchOrders }}
             onOpenChat={() => setCurrentView('chat')}
           />
+        )}
+        {currentView === 'contracts' && (
+          <main style={{ flex: 1, padding: '28px 32px' }}>
+            <ProviderContractsPanel />
+          </main>
         )}
         {currentView === 'collections' && (
           <CollectionsPanel {...{ collectionTab, openAddModal, setCollectionTab, prodSearch, setProdSearch, setProdPage, prodSizeFilter, setProdSizeFilter, prodColorFilter, setProdColorFilter, prodSortBy, setProdSortBy, loadingProducts, products, openEditModal, handleDuplicateProduct, handleDeleteProduct, prodTotal, prodSummary, prodLimit, prodPage, renderInventoryView, categories, fetchProducts, inventorySummary, toast, provider }} />

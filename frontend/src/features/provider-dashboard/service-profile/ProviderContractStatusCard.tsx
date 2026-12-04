@@ -18,7 +18,9 @@ import {
   type ProviderMechanismResponse,
 } from '../../../services/contractService';
 
-export const ProviderContractStatusCard: React.FC = () => {
+export const ProviderContractStatusCard: React.FC<{
+  scope?: 'AO_DAI_RENTAL' | 'PHOTOGRAPHY';
+}> = ({ scope = 'AO_DAI_RENTAL' }) => {
   const [loading, setLoading] = useState<boolean>(CONTRACTS_V2_ENABLED);
   const [status, setStatus] = useState<ProviderAcceptanceStatusResponse | null>(null);
   const [mechanism, setMechanism] = useState<ProviderMechanismResponse | null>(null);
@@ -37,7 +39,7 @@ export const ProviderContractStatusCard: React.FC = () => {
     try {
       setLoadError(null);
       const [statusData, mechData] = await Promise.all([
-        contractService.getProviderAcceptanceStatus().catch(() => null),
+        contractService.getProviderAcceptanceStatus(scope).catch(() => null),
         contractService.getProviderMechanism().catch(() => null),
       ]);
       setStatus(statusData);
@@ -49,7 +51,7 @@ export const ProviderContractStatusCard: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     void loadData();
@@ -80,7 +82,7 @@ export const ProviderContractStatusCard: React.FC = () => {
     setSubmitting(true);
     setActionError(null);
     try {
-      await contractService.acceptProviderMechanism(mechanism.hash);
+      await contractService.acceptProviderMechanism(mechanism.hash, scope);
       setActionSuccess('Chấp thuận Quy chế sàn giao dịch TàGo thành công!');
       setIsModalOpen(false);
       setAgreementChecked(false);
@@ -100,7 +102,7 @@ export const ProviderContractStatusCard: React.FC = () => {
     setSubmitting(true);
     setActionError(null);
     try {
-      await contractService.revokeProviderAcceptance();
+      await contractService.revokeProviderAcceptance(scope);
       setActionSuccess('Đã rút lại chấp thuận quy chế.');
       setIsRevokeModalOpen(false);
       await loadData();
@@ -219,7 +221,7 @@ export const ProviderContractStatusCard: React.FC = () => {
             <div className="bg-white p-3 rounded-lg border border-stone-200">
               <span className="text-stone-400 block mb-0.5">Phạm vi chấp thuận</span>
               <strong className="text-stone-800 font-mono">
-                {status?.scope || 'AO_DAI_RENTAL'}
+                {status?.scope || scope}
               </strong>
             </div>
 

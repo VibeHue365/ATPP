@@ -93,25 +93,43 @@ describe('Phase 3 contract policy, snapshot and canonicalization', () => {
     expect(context.rentalItems).toHaveLength(1);
     expect(findItems).toHaveBeenCalledWith({
       bookingId,
-      itemType: 'PRODUCT',
+      itemType: { $in: ['PRODUCT', 'PHOTOGRAPHY_PACKAGE'] },
     });
   });
 
-  it('never treats a photography-only booking as a rental contract', async () => {
+  it('resolves photography package provider for a photography-only booking', async () => {
+    const photoItem = {
+      _id: new Types.ObjectId(),
+      bookingId,
+      itemType: 'PHOTOGRAPHY_PACKAGE',
+      photographyPackageId: new Types.ObjectId(),
+      providerId: photoProviderId,
+      unitPrice: 500000,
+      depositAmount: 100000,
+      quantity: 1,
+    };
+    const findItems = jest
+      .fn()
+      .mockReturnValue({ toArray: jest.fn().mockResolvedValue([photoItem]) });
     const database = {
-      collection: jest.fn().mockReturnValue({
-        findOne: jest
-          .fn()
-          .mockResolvedValue(booking({ bookingType: 'PHOTOGRAPHY' })),
-      }),
+      collection: jest.fn((name: string) =>
+        name === 'bookings'
+          ? {
+              findOne: jest
+                .fn()
+                .mockResolvedValue(booking({ bookingType: 'PHOTOGRAPHY' })),
+            }
+          : { find: findItems },
+      ),
     };
     const service = new ContractPolicyService(
       { db: database } as unknown as Connection,
       {} as Model<ProviderContractAcceptance>,
     );
-    expect(
-      (await service.getContext(bookingId.toString())).rentalProviderIds,
-    ).toHaveLength(0);
+    const ctx = await service.getContext(bookingId.toString());
+    expect(ctx.rentalProviderIds.map(String)).toEqual([
+      photoProviderId.toString(),
+    ]);
   });
 
   it('requires a separate rental contract for each provider with a product item', async () => {

@@ -51,6 +51,27 @@ function buildMergedShopContract(entries: ReviewEntry[]) {
       ? entry.contract.snapshot.providerItems
       : [],
   );
+  const mergedPhotographyPolicy =
+    entries.find((entry) => entry.contract?.snapshot?.policies?.photographyPolicy)?.contract
+      ?.snapshot?.policies?.photographyPolicy || primarySnapshot.policies?.photographyPolicy;
+  const hasPhotoEntry = entries.some(
+    (entry) =>
+      entry.contract?.scope === 'PHOTOGRAPHY' ||
+      entry.contract?.snapshot?.bookingType === 'PHOTOGRAPHY' ||
+      entry.contract?.snapshot?.policies?.contractScope === 'PHOTOGRAPHY',
+  );
+  const hasAoDaiEntry = entries.some(
+    (entry) =>
+      entry.contract?.scope === 'AO_DAI_RENTAL' ||
+      entry.contract?.snapshot?.bookingType === 'AODAI_RENTAL' ||
+      (!entry.contract?.scope && entry.contract?.snapshot?.bookingType !== 'PHOTOGRAPHY'),
+  );
+  const mergedContractScope =
+    hasPhotoEntry && hasAoDaiEntry
+      ? 'COMBO'
+      : hasPhotoEntry
+        ? 'PHOTOGRAPHY'
+        : primarySnapshot.policies?.contractScope;
 
   let sumSubTotal = 0;
   let sumDepositTotal = 0;
@@ -105,9 +126,18 @@ function buildMergedShopContract(entries: ReviewEntry[]) {
       .join(' | '),
     snapshot: {
       ...primarySnapshot,
+      bookingType:
+        mergedContractScope === 'COMBO'
+          ? 'COMBO'
+          : primarySnapshot.bookingType,
       booking: {
         ...(primarySnapshot.booking || {}),
         bookingCode: bookingCodes || primarySnapshot.booking?.bookingCode,
+      },
+      policies: {
+        ...(primarySnapshot.policies || {}),
+        ...(mergedContractScope ? { contractScope: mergedContractScope } : {}),
+        ...(mergedPhotographyPolicy ? { photographyPolicy: mergedPhotographyPolicy } : {}),
       },
       providerItems: allItems,
       pricing: {
@@ -197,6 +227,9 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
           readiness: await contractService.getBookingReadiness(booking.bookingId),
         })),
       );
+      const blockerMessages = readinessRows.flatMap(({ readiness }) =>
+        Array.isArray(readiness?.blockers) ? readiness.blockers : [],
+      );
       const details = await Promise.all(
         readinessRows.flatMap(({ booking, readiness }) =>
           (readiness.providers || [])
@@ -209,6 +242,13 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
             })),
         ),
       );
+      if (blockerMessages.length > 0 && details.length === 0) {
+        const firstMsg = translateError(blockerMessages[0]) || blockerMessages[0];
+        setError(`Không thể khởi tạo hợp đồng điện tử: ${firstMsg}`);
+      } else if (blockerMessages.length > 0) {
+        const firstMsg = translateError(blockerMessages[0]) || blockerMessages[0];
+        setError(`Một số đơn hàng chưa thể khởi tạo hợp đồng: ${firstMsg}`);
+      }
       setEntries(details);
       const grouped = buildGroups(details);
       setActiveIndex((current) => Math.min(current, Math.max(0, grouped.length - 1)));

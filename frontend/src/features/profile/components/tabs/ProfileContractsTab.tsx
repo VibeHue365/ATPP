@@ -18,6 +18,7 @@ import { contractService } from '../../../../services/contractService';
 import type { CustomerContractItem } from '../../../../services/contractService';
 import { ContractDetailViewerModal } from '../../../../components/contracts/ContractDetailViewerModal';
 import { ContractCodeDisplay } from '../../../../components/contracts/ContractCodeDisplay';
+import { groupContractsByCheckoutSession } from '../../../../components/contracts/mergedContractUtils';
 import { getBookingStatusLabel } from '../../../../utils/bookingStatus';
 
 interface ProfileContractsTabProps {
@@ -30,6 +31,7 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
   const [error, setError] = useState<string | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<'active' | 'history'>('active');
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
+  const [selectedContractIds, setSelectedContractIds] = useState<string[] | undefined>(undefined);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const fetchContracts = async () => {
@@ -52,14 +54,20 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
     void fetchContracts();
   }, []);
 
-  const handleDownloadPdf = async (contractId: string) => {
+  const handleDownloadPdf = async (contractIds: string | string[]) => {
+    const ids = Array.isArray(contractIds) ? contractIds : [contractIds];
+    const primaryId = ids[0];
     try {
-      setDownloadingId(contractId);
-      const res = await contractService.triggerPdfDownload(contractId);
+      setDownloadingId(primaryId);
+      const filenames: string[] = [];
+      for (const id of ids) {
+        const res = await contractService.triggerPdfDownload(id);
+        filenames.push(res.filename);
+      }
       await Swal.fire({
         icon: 'success',
         title: 'Tải hợp đồng thành công',
-        text: `Tệp ${res.filename} đã được tải về máy an toàn (Mã SHA-256 xác thực).`,
+        text: `Đã tải về an toàn ${filenames.join(', ')} (Mã SHA-256 xác thực).`,
         timer: 3000,
         showConfirmButton: false,
       });
@@ -118,7 +126,10 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
     return isCompleted;
   });
 
-  const displayedContracts = activeSubTab === 'active' ? activeContracts : historyContracts;
+  const groupedActiveContracts = groupContractsByCheckoutSession(activeContracts);
+  const groupedHistoryContracts = groupContractsByCheckoutSession(historyContracts);
+  const displayedContracts =
+    activeSubTab === 'active' ? groupedActiveContracts : groupedHistoryContracts;
 
   return (
     <div data-testid="profile-contracts-tab" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -200,7 +211,7 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
               fontWeight: 700,
             }}
           >
-            {activeContracts.length}
+            {groupedActiveContracts.length}
           </span>
         </button>
 
@@ -236,7 +247,7 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
               fontWeight: 700,
             }}
           >
-            {historyContracts.length}
+            {groupedHistoryContracts.length}
           </span>
         </button>
       </div>
@@ -348,18 +359,21 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
       {/* Contract Items List */}
       {!loading && !error && displayedContracts.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {displayedContracts.map((c) => {
-            const isBookingCancelled = c.bookingStatus === 'CANCELLED';
-            const isQuick = c.presentationMode === 'QUICK';
-            const isAccepted =
-              Boolean(c.isSigned) ||
-              ['ACCEPTED', 'EFFECTIVE', 'TERMINATED', 'SUPERSEDED'].includes(c.state || '') ||
-              c.legacyStatus === 'ACCEPTED' ||
-              c.legacyStatus === 'SIGNED';
+          {displayedContracts.map((group) => {
+            const c = group.primary;
+            const isBookingCancelled = group.items.every((it) => it.bookingStatus === 'CANCELLED');
+            const isQuick = group.items.every((it) => it.presentationMode === 'QUICK');
+            const isAccepted = group.items.every(
+              (it) =>
+                Boolean(it.isSigned) ||
+                ['ACCEPTED', 'EFFECTIVE', 'TERMINATED', 'SUPERSEDED'].includes(it.state || '') ||
+                it.legacyStatus === 'ACCEPTED' ||
+                it.legacyStatus === 'SIGNED',
+            );
 
             return (
               <div
-                key={c.contractId}
+                key={group.key}
                 data-testid={`contract-item-card-${c.contractId}`}
                 style={{
                   backgroundColor: '#ffffff',
@@ -382,10 +396,25 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
                     gap: '8px',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '14px', fontWeight: 750, color: '#1e293b' }}>
-                      Đơn hàng #{c.bookingCode || c.bookingId.slice(-6).toUpperCase()}
+                      Đơn hàng {group.isGrouped ? group.bookingCodesLabel : `#${c.bookingCode || c.bookingId.slice(-6).toUpperCase()}`}
                     </span>
+                    {group.isGrouped && (
+                      <span
+                        style={{
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          backgroundColor: '#fef2f2',
+                          color: '#8e1b2e',
+                          border: '1px solid #fecdd3',
+                        }}
+                      >
+                        Hợp đồng tổng hợp ({group.items.length} dịch vụ)
+                      </span>
+                    )}
                     {c.bookingCreatedAt && (
                       <span style={{ fontSize: '12px', color: '#64748b' }}>
                         Ngày tạo: {new Date(c.bookingCreatedAt).toLocaleDateString('vi-VN')}
@@ -601,7 +630,10 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
                     <button
                       type="button"
                       data-testid={`view-contract-btn-${c.contractId}`}
-                      onClick={() => setSelectedContractId(c.contractId)}
+                      onClick={() => {
+                        setSelectedContractIds(group.contractIds);
+                        setSelectedContractId(c.contractId);
+                      }}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -624,7 +656,7 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
                       <button
                         type="button"
                         data-testid={`download-pdf-btn-${c.contractId}`}
-                        onClick={() => void handleDownloadPdf(c.contractId)}
+                        onClick={() => void handleDownloadPdf(group.contractIds)}
                         disabled={downloadingId === c.contractId}
                         style={{
                           display: 'inline-flex',
@@ -664,8 +696,12 @@ export const ProfileContractsTab: React.FC<ProfileContractsTabProps> = ({ onNavi
       {selectedContractId && (
         <ContractDetailViewerModal
           contractId={selectedContractId}
+          contractIds={selectedContractIds}
           isOpen={Boolean(selectedContractId)}
-          onClose={() => setSelectedContractId(null)}
+          onClose={() => {
+            setSelectedContractId(null);
+            setSelectedContractIds(undefined);
+          }}
           viewerRole="customer"
         />
       )}

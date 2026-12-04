@@ -11,6 +11,7 @@ import {
   ContractApprovalMode,
   ContractScope,
   DigitalContract,
+  SUPPORTED_CONTRACT_SCOPES,
 } from '../bookings/schemas/digital-contract.schema';
 import {
   ContractPaymentBinding,
@@ -65,10 +66,7 @@ export class ContractCheckoutGuard {
   ): Promise<CheckoutDecision> {
     const context = await this.policy.getContext(bookingId);
     const { booking } = context;
-    if (
-      booking.contractFlowVersion !== 2 ||
-      booking.bookingType === 'PHOTOGRAPHY'
-    )
+    if (booking.contractFlowVersion !== 2)
       return { binding: null, context: null };
     if (!this.enabled)
       throw new ServiceUnavailableException('CONTRACTS_V2_DISABLED');
@@ -109,7 +107,7 @@ export class ContractCheckoutGuard {
         .findOne({
           bookingId: booking._id,
           providerId,
-          scope: ContractScope.AoDaiRental,
+          scope: { $in: SUPPORTED_CONTRACT_SCOPES },
           flowVersion: 2,
           approvalMode: ContractApprovalMode.AutoAcceptance,
         })
@@ -140,14 +138,18 @@ export class ContractCheckoutGuard {
         .lean();
       if (!consent || !consent.contractId.equals(contract._id))
         throw new ConflictException('CONTRACT_CONSENT_MISSING');
+      const targetScope = contract.scope ?? ContractScope.AoDaiRental;
       const acceptance = await this.policy.requireAutoAcceptance(
         providerId,
         template.version,
+        undefined,
+        targetScope,
       );
       if (
-        !version.providerAcceptanceId?.equals(acceptance._id) ||
-        acceptance.mechanismHash !== mechanism.hash ||
-        acceptance.mechanismVersion !== mechanism.version
+        !acceptance?.isPlatformDefault &&
+        (!version.providerAcceptanceId?.equals(acceptance._id) ||
+          acceptance.mechanismHash !== mechanism.hash ||
+          acceptance.mechanismVersion !== mechanism.version)
       )
         throw new ConflictException('PROVIDER_ACCEPTANCE_STALE');
       const snapshot = await this.snapshots.build(
@@ -155,6 +157,20 @@ export class ContractCheckoutGuard {
         providerId,
         template,
       );
+      const {
+        contractScope: _cs,
+        photographyPolicy: _pp,
+        ...basePolicies
+      } = snapshot.policies as any;
+      const policyMatches =
+        targetScope === ContractScope.Photography
+          ? acceptance.policyFingerprint ===
+              hashContract({
+                scope: ContractScope.Photography,
+                providerId: providerId.toString(),
+              }) ||
+            acceptance.policyFingerprint === hashContract(snapshot.policies)
+          : acceptance.policyFingerprint === hashContract(basePolicies);
       const fingerprint = hashContract({
         booking: snapshot.booking,
         providerItems: snapshot.providerItems,
@@ -165,7 +181,7 @@ export class ContractCheckoutGuard {
         hashContract({ template, snapshot }) !== version.contentHash ||
         createHash('sha256').update(version.renderedText).digest('hex') !==
           version.contentHash ||
-        acceptance.policyFingerprint !== hashContract(snapshot.policies)
+        (!acceptance?.isPlatformDefault && !policyMatches)
       )
         throw new ConflictException('CONTRACT_SNAPSHOT_STALE');
       versions.push({
@@ -204,15 +220,16 @@ export class ContractCheckoutGuard {
         session,
       );
       await this.preparation.assertLiveHold(context, row.providerId, session);
-      const acceptance = await this.policy.requireAutoAcceptance(
-        row.providerId,
-        this.templates.getApproved().version,
-        session,
-      );
       const contract = await this.contracts
         .findById(row.contractId)
         .session(session)
         .lean();
+      const acceptance = await this.policy.requireAutoAcceptance(
+        row.providerId,
+        this.templates.getApproved().version,
+        session,
+        contract?.scope ?? ContractScope.AoDaiRental,
+      );
       const version = await this.versions
         .findById(row.contractVersionId)
         .session(session)

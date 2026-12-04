@@ -11,8 +11,10 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { ContractScope } from '../../bookings/schemas/digital-contract.schema';
 import {
   IncidentCompensationMethod,
   IncidentTierKey,
@@ -177,18 +179,65 @@ export class ProviderSupportContactDto {
   contactNote?: string | null;
 }
 
+export class PhotographyTermsDto {
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  deliveryDaysMin: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  deliveryDaysMax: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(20)
+  freeRevisionCount: number;
+
+  @IsInt()
+  @Min(5)
+  @Max(180)
+  customerNoShowGraceMinutes: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(180)
+  weatherRescheduleDays: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  overtimeFeeNote?: string | null;
+
+  @IsBoolean()
+  allowPortfolioUsage: boolean;
+}
+
 export class SaveProviderPolicyDraftDto {
+  @IsOptional()
+  @IsEnum(ContractScope)
+  scope?: ContractScope;
+
+  @ValidateIf((o) => o.scope !== ContractScope.Photography)
   @ValidateNested()
   @Type(() => GarmentCareDto)
-  garmentCare: GarmentCareDto;
+  garmentCare?: GarmentCareDto;
 
+  @ValidateIf((o) => o.scope !== ContractScope.Photography)
   @ValidateNested()
   @Type(() => LateReturnDto)
-  lateReturn: LateReturnDto;
+  lateReturn?: LateReturnDto;
 
+  @ValidateIf((o) => o.scope !== ContractScope.Photography)
   @ValidateNested()
   @Type(() => DamageCompensationDto)
-  damageCompensation: DamageCompensationDto;
+  damageCompensation?: DamageCompensationDto;
+
+  @ValidateIf((o) => o.scope === ContractScope.Photography)
+  @ValidateNested()
+  @Type(() => PhotographyTermsDto)
+  photographyTerms?: PhotographyTermsDto;
 
   @ValidateNested()
   @Type(() => CancellationPolicyDto)

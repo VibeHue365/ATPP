@@ -5,6 +5,7 @@ import {
   Calendar,
   Camera,
   DollarSign,
+  FileText,
   Headphones,
   Layers,
   LayoutDashboard,
@@ -135,6 +136,20 @@ export function ProviderSidebar({
             <div className="p-nav-item-left">
               <ShoppingBag size={20} />
               <span>Đơn đặt lịch</span>
+            </div>
+          </button>
+
+          {/* 2b. Hợp đồng điện tử */}
+          <button
+            onClick={() => setCurrentView('contracts')}
+            className={`p-nav-item ${currentView === 'contracts' ? 'active' : ''}`}
+            aria-label="Hợp đồng điện tử"
+            title="Hợp đồng điện tử"
+            type="button"
+          >
+            <div className="p-nav-item-left">
+              <FileText size={20} />
+              <span>Hợp đồng điện tử</span>
             </div>
           </button>
 

@@ -5162,6 +5162,10 @@ export class BookingsService implements OnApplicationBootstrap {
     userIdOrReason: string,
     rolesOrCancelledByUserId?: string | string[],
     maybeReason?: string,
+    faultOptions?: {
+      customerNoShow?: boolean;
+      weatherForceMajeure?: boolean;
+    },
   ): Promise<any> {
     if (this.bookingStatusService) {
       return this.bookingStatusService.cancelBooking(
@@ -5169,6 +5173,8 @@ export class BookingsService implements OnApplicationBootstrap {
         userIdOrReason,
         rolesOrCancelledByUserId,
         maybeReason,
+        undefined,
+        faultOptions,
       );
     }
     const booking = await this.bookingModel.findById(bookingId);

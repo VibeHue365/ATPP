@@ -65,6 +65,8 @@ export interface CancelBookingFaultOptions {
   forceSystemRole?: boolean;
   providerIdsToPenalize?: string[];
   cancelActorRole?: 'CUSTOMER' | 'PROVIDER' | 'ADMIN' | 'SYSTEM';
+  customerNoShow?: boolean;
+  weatherForceMajeure?: boolean;
 }
 
 @Injectable()
@@ -602,7 +604,14 @@ export class BookingStatusService {
       }
 
       if (isProvider) {
-        isFreeCancel = true;
+        if (faultOptions?.customerNoShow) {
+          isFreeCancel = false;
+          diffInHours = 0;
+          penaltyReason =
+            'Khách hàng vắng mặt / đến trễ quá 30 phút (Customer No-Show).';
+        } else {
+          isFreeCancel = true;
+        }
       }
 
       if (isProviderUnpreparedFault) {
@@ -757,7 +766,13 @@ export class BookingStatusService {
       }
 
       // Chỉ cộng điểm vi phạm Shop SAU KHI giành được conditional update trạng thái đơn thành công
-      if (isProvider && userId && Types.ObjectId.isValid(userId)) {
+      if (
+        isProvider &&
+        !faultOptions?.customerNoShow &&
+        !faultOptions?.weatherForceMajeure &&
+        userId &&
+        Types.ObjectId.isValid(userId)
+      ) {
         await this.providerModel.findOneAndUpdate(
           { userId: new Types.ObjectId(userId) },
           { $inc: { violationCount: 1 } },

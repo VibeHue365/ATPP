@@ -87,6 +87,88 @@ export const AO_DAI_RENTAL_V2: ContractTemplate = Object.freeze({
   ),
 });
 
+export const PHOTOGRAPHY_V2: ContractTemplate = Object.freeze({
+  version: 'ao-dai-rental-v2',
+  status: 'APPROVED',
+  approvedAt: '2026-10-31T00:00:00.000Z',
+  title: 'HỢP ĐỒNG ĐIỆN TỬ DỊCH VỤ CHỤP ẢNH NGHỆ THUẬT',
+  sections: Object.freeze(
+    [
+      {
+        id: 'parties',
+        heading: 'Các bên tham gia hợp đồng',
+        source: 'snapshot.customer/provider',
+      },
+      {
+        id: 'items',
+        heading: 'Danh mục gói chụp ảnh đã đặt',
+        source: 'snapshot.providerItems',
+      },
+      {
+        id: 'schedule',
+        heading: 'Thời gian, khung giờ và địa điểm chụp ảnh',
+        source: 'snapshot.providerItems',
+      },
+      {
+        id: 'pricing',
+        heading: 'Giá dịch vụ, tiền đặt cọc và thanh toán',
+        source: 'snapshot.pricing',
+      },
+      {
+        id: 'policies',
+        heading: 'Chính sách chụp ảnh, bàn giao sản phẩm và hủy/dời lịch',
+        source: 'snapshot.policies',
+      },
+      {
+        id: 'consent',
+        heading: 'Xác nhận và cam kết điện tử của các bên',
+        source: 'contract consent records',
+      },
+    ].map((section) => Object.freeze(section)),
+  ),
+});
+
+export const COMBO_V2: ContractTemplate = Object.freeze({
+  version: 'ao-dai-rental-v2',
+  status: 'APPROVED',
+  approvedAt: '2026-10-31T00:00:00.000Z',
+  title: 'HỢP ĐỒNG ĐIỆN TỬ COMBO THUÊ ÁO DÀI & CHỤP ẢNH',
+  sections: Object.freeze(
+    [
+      {
+        id: 'parties',
+        heading: 'Các bên tham gia hợp đồng',
+        source: 'snapshot.customer/provider',
+      },
+      {
+        id: 'items',
+        heading: 'Danh mục trang phục thuê & gói chụp ảnh',
+        source: 'snapshot.providerItems',
+      },
+      {
+        id: 'schedule',
+        heading: 'Lịch nhận/trả trang phục và lịch chụp ảnh',
+        source: 'snapshot.providerItems',
+      },
+      {
+        id: 'pricing',
+        heading: 'Giá dịch vụ, tiền đặt cọc và thanh toán',
+        source: 'snapshot.pricing',
+      },
+      {
+        id: 'policies',
+        heading: 'Chính sách thuê đồ, chụp ảnh và cam kết bồi thường',
+        source: 'snapshot.policies',
+      },
+      {
+        id: 'consent',
+        heading: 'Xác nhận và cam kết điện tử của các bên',
+        source: 'contract consent records',
+      },
+    ].map((section) => Object.freeze(section)),
+  ),
+});
+
 @Injectable()
 export class ContractTemplateService {
   getDraft(): ContractTemplate {
@@ -101,5 +183,12 @@ export class ContractTemplateService {
     if (template.status !== 'APPROVED' || !template.approvedAt)
       throw new UnprocessableEntityException('CONTRACT_TEMPLATE_NOT_APPROVED');
     return template;
+  }
+
+  getApprovedForScope(scope: string): ContractTemplate {
+    const base = this.getApproved();
+    if (scope === 'PHOTOGRAPHY') return PHOTOGRAPHY_V2;
+    if (scope === 'COMBO') return COMBO_V2;
+    return base;
   }
 }

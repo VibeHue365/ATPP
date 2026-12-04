@@ -308,7 +308,17 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <Store size={15} className="text-stone-400 shrink-0" />
                         <div>
-                          <p className="font-semibold">{item.providerInfo?.shopName || 'Shop đối tác'}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-semibold">{item.providerInfo?.shopName || 'Shop đối tác'}</p>
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${item.scope === 'PHOTOGRAPHY'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}
+                            >
+                              {item.scope === 'PHOTOGRAPHY' ? 'Chụp ảnh' : 'Thuê Áo dài'}
+                            </span>
+                          </div>
                           <p className="text-[11px] text-stone-400 font-normal">
                             {item.providerInfo?.email || item.supportContact?.hotline}
                           </p>
@@ -329,21 +339,43 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                     </td>
 
                     <td className="py-3 px-4 text-stone-700">
-                      <div>
-                        {Number(item.lateReturn?.hourlyLateFee || 0).toLocaleString()}đ/h •{' '}
-                        {Number(item.lateReturn?.dailyLateFee || 0).toLocaleString()}đ/ngày
-                      </div>
-                      <div className="text-[11px] text-stone-400">
-                        Ân hạn: {item.lateReturn?.gracePeriodHours ?? 0}h
-                      </div>
+                      {item.scope === 'PHOTOGRAPHY' ? (
+                        <div>
+                          <div>Giao ảnh: {item.photographyTerms?.deliveryDaysMin ?? 3}–{item.photographyTerms?.deliveryDaysMax ?? 5} ngày</div>
+                          <div className="text-[11px] text-stone-400">
+                            Chờ No-Show: {item.photographyTerms?.customerNoShowGraceMinutes ?? 30} phút
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            {Number(item.lateReturn?.hourlyLateFee || 0).toLocaleString()}đ/h •{' '}
+                            {Number(item.lateReturn?.dailyLateFee || 0).toLocaleString()}đ/ngày
+                          </div>
+                          <div className="text-[11px] text-stone-400">
+                            Ân hạn: {item.lateReturn?.gracePeriodHours ?? 0}h
+                          </div>
+                        </>
+                      )}
                     </td>
 
                     <td className="py-3 px-4 text-stone-700">
-                      <div>Lỗi nhỏ: {Number(item.damageCompensation?.minorDamageFee || 0).toLocaleString()}đ</div>
-                      <div className="text-[11px] text-stone-400">
-                        Vừa: {item.damageCompensation?.moderateDamagePercent}% • Mất:{' '}
-                        {item.damageCompensation?.severeDamageOrLossPercent}%
-                      </div>
+                      {item.scope === 'PHOTOGRAPHY' ? (
+                        <div>
+                          <div>Sửa ảnh miễn phí: {item.photographyTerms?.freeRevisionCount ?? 2} lần</div>
+                          <div className="text-[11px] text-stone-400">
+                            Dời lịch thời tiết: {item.photographyTerms?.weatherRescheduleDays ?? 30} ngày
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div>Lỗi nhỏ: {Number(item.damageCompensation?.minorDamageFee || 0).toLocaleString()}đ</div>
+                          <div className="text-[11px] text-stone-400">
+                            Vừa: {item.damageCompensation?.moderateDamagePercent}% • Mất:{' '}
+                            {item.damageCompensation?.severeDamageOrLossPercent}%
+                          </div>
+                        </>
+                      )}
                     </td>
 
                     <td className="py-3 px-4 text-stone-700">
@@ -522,91 +554,123 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                         </div>
 
                         <div className="space-y-2.5 text-[11px]">
-                          <div>
-                            <strong className="text-stone-800 block">1. Bảo quản:</strong>
-                            <p className="text-stone-700">
-                              Ủi: {detailData.current.garmentCare?.allowIroning ? 'Cho phép' : 'Cấm'} • Giặt:{' '}
-                              {detailData.current.garmentCare?.allowWashing ? 'Cho phép' : 'Cấm'}
-                            </p>
-                            {detailData.current.garmentCare?.prohibitedActions?.length ? (
-                              <p className="text-rose-700 text-[10px] mt-0.5">
-                                Cấm: {detailData.current.garmentCare.prohibitedActions.join(', ')}
-                              </p>
-                            ) : null}
-                          </div>
+                          {detailData.current.scope === 'PHOTOGRAPHY' ? (
+                            <>
+                              <div>
+                                <strong className="text-stone-800 block">1. Bàn giao ảnh &amp; chỉnh sửa:</strong>
+                                <p className="text-stone-700">
+                                  Giao ảnh: <strong>{detailData.current.photographyTerms?.deliveryDaysMin ?? 3}–{detailData.current.photographyTerms?.deliveryDaysMax ?? 5} ngày làm việc</strong> • Chỉnh sửa miễn phí: <strong>{detailData.current.photographyTerms?.freeRevisionCount ?? 2} lần</strong>
+                                </p>
+                              </div>
+                              <div>
+                                <strong className="text-stone-800 block">2. Chờ No-Show &amp; Thời tiết xấu:</strong>
+                                <p className="text-stone-700">
+                                  Chờ khách trễ: <strong>{detailData.current.photographyTerms?.customerNoShowGraceMinutes ?? 30} phút</strong> • Dời lịch thời tiết: <strong>{detailData.current.photographyTerms?.weatherRescheduleDays ?? 30} ngày</strong>
+                                </p>
+                                {detailData.current.photographyTerms?.overtimeFeeNote && (
+                                  <p className="text-stone-500 text-[10px] mt-0.5">
+                                    Overtime: {detailData.current.photographyTerms.overtimeFeeNote}
+                                  </p>
+                                )}
+                              </div>
+                              <div>
+                                <strong className="text-stone-800 block">3. Quyền dùng ảnh Portfolio:</strong>
+                                <p className="text-stone-700">
+                                  {detailData.current.photographyTerms?.allowPortfolioUsage
+                                    ? 'Studio được phép dùng ảnh làm portfolio'
+                                    : 'Chỉ dùng ảnh khi có sự đồng ý của khách'}
+                                </p>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div>
+                                <strong className="text-stone-800 block">1. Bảo quản:</strong>
+                                <p className="text-stone-700">
+                                  Ủi: {detailData.current.garmentCare?.allowIroning ? 'Cho phép' : 'Cấm'} • Giặt:{' '}
+                                  {detailData.current.garmentCare?.allowWashing ? 'Cho phép' : 'Cấm'}
+                                </p>
+                                {detailData.current.garmentCare?.prohibitedActions?.length ? (
+                                  <p className="text-rose-700 text-[10px] mt-0.5">
+                                    Cấm: {detailData.current.garmentCare.prohibitedActions.join(', ')}
+                                  </p>
+                                ) : null}
+                              </div>
 
-                          <div>
-                            <strong className="text-stone-800 block">2. Trả trễ:</strong>
-                            <p className="text-stone-700">
-                              Phí giờ: <strong>{Number(detailData.current.lateReturn?.hourlyLateFee || 0).toLocaleString()}đ/h</strong> •{' '}
-                              Phí ngày: <strong>{Number(detailData.current.lateReturn?.dailyLateFee || 0).toLocaleString()}đ/ngày</strong>
-                            </p>
-                            <p className="text-stone-500 text-[10px]">
-                              Ân hạn: {detailData.current.lateReturn?.gracePeriodHours}h • Tối đa trễ: {detailData.current.lateReturn?.maxLateDaysAllowed} ngày
-                            </p>
-                          </div>
+                              <div>
+                                <strong className="text-stone-800 block">2. Trả trễ:</strong>
+                                <p className="text-stone-700">
+                                  Phí giờ: <strong>{Number(detailData.current.lateReturn?.hourlyLateFee || 0).toLocaleString()}đ/h</strong> •{' '}
+                                  Phí ngày: <strong>{Number(detailData.current.lateReturn?.dailyLateFee || 0).toLocaleString()}đ/ngày</strong>
+                                </p>
+                                <p className="text-stone-500 text-[10px]">
+                                  Ân hạn: {detailData.current.lateReturn?.gracePeriodHours}h • Tối đa trễ: {detailData.current.lateReturn?.maxLateDaysAllowed} ngày
+                                </p>
+                              </div>
 
-                          <div>
-                            <strong className="text-stone-800 block mb-1">3. Hư hỏng/Mất (4 cấp độ):</strong>
-                            {renderDamageReviewSummary(detailData.current.damageCompensation)}
-                          </div>
+                              <div>
+                                <strong className="text-stone-800 block mb-1">3. Hư hỏng/Mất (4 cấp độ):</strong>
+                                {renderDamageReviewSummary(detailData.current.damageCompensation)}
+                              </div>
 
-                          <div>
-                            <strong className="text-stone-800 block">4. Hủy thuê & Hoàn tiền:</strong>
-                            <div className="mt-1 space-y-1">
-                              {detailData.current.cancellationPolicy?.refundRules?.map((rule, idx) => (
-                                <div key={idx} className="flex justify-between text-stone-600 bg-white/70 px-2 py-0.5 rounded-sm border border-stone-200">
-                                  <span>Hủy trước ≥ {rule.daysBeforeRental} ngày:</span>
-                                  <strong className="text-stone-800">{rule.refundPercentage}% tiền thuê</strong>
+                              <div>
+                                <strong className="text-stone-800 block">4. Hủy thuê & Hoàn tiền:</strong>
+                                <div className="mt-1 space-y-1">
+                                  {detailData.current.cancellationPolicy?.refundRules?.map((rule, idx) => (
+                                    <div key={idx} className="flex justify-between text-stone-600 bg-white/70 px-2 py-0.5 rounded-sm border border-stone-200">
+                                      <span>Hủy trước ≥ {rule.daysBeforeRental} ngày:</span>
+                                      <strong className="text-stone-800">{rule.refundPercentage}% tiền thuê</strong>
+                                    </div>
+                                  ))}
                                 </div>
-                              ))}
-                            </div>
-                            <p className="text-emerald-700 text-[10px] mt-1 font-medium">
-                              ✓ Tiền cọc luôn hoàn 100% khi chưa nhận đồ
-                            </p>
-                          </div>
+                                <p className="text-emerald-700 text-[10px] mt-1 font-medium">
+                                  ✓ Tiền cọc luôn hoàn 100% khi chưa nhận đồ
+                                </p>
+                              </div>
 
-                          <div className="pt-2 border-t border-amber-200">
-                            <strong className="text-stone-800 block mb-1">
-                              5. Cơ chế giải quyết tranh chấp (Nguyên văn từ Shop):
-                            </strong>
-                            {(() => {
-                              const resolvedCurrent = resolveDamageCompensationRules(detailData.current.damageCompensation);
-                              const clause = resolvedCurrent.disputeResolutionTerms;
-                              if (!clause) {
-                                return (
-                                  <div className="p-2 bg-stone-100 rounded text-stone-600 text-[11px] italic">
-                                    Shop không nhập điều khoản riêng. Sẽ áp dụng Quy chế hòa giải trung gian chuẩn của Sàn TàGo (không phán quyết bắt buộc, không tự động giữ cọc).
-                                  </div>
-                                );
-                              }
-                              const check = validateDisputeResolutionClause(clause);
-                              return (
-                                <div className="space-y-1.5">
-                                  <div className="p-2 bg-white rounded border border-stone-200 text-stone-800 text-[11px] whitespace-pre-wrap font-mono">
-                                    {clause}
-                                  </div>
-                                  {!check.isValid ? (
-                                    <div className="p-2 rounded bg-rose-50 border border-rose-300 text-rose-800 text-[11px] flex items-start gap-1.5">
-                                      <AlertTriangle size={15} className="shrink-0 text-rose-600 mt-0.5" />
-                                      <div>
-                                        <strong>CẢNH BÁO VI PHẠM THẨM QUYỀN SÀN:</strong>
-                                        <p className="mt-0.5">{check.errorMessage}</p>
-                                        <p className="mt-1 font-semibold text-rose-900">
-                                          → Đề nghị Admin BẤM 'TỪ CHỐI CHÍNH SÁCH' và yêu cầu Shop chỉnh sửa điều khoản phù hợp trước khi phê duyệt.
-                                        </p>
+                              <div className="pt-2 border-t border-amber-200">
+                                <strong className="text-stone-800 block mb-1">
+                                  5. Cơ chế giải quyết tranh chấp (Nguyên văn từ Shop):
+                                </strong>
+                                {(() => {
+                                  const resolvedCurrent = resolveDamageCompensationRules(detailData.current.damageCompensation);
+                                  const clause = resolvedCurrent.disputeResolutionTerms;
+                                  if (!clause) {
+                                    return (
+                                      <div className="p-2 bg-stone-100 rounded text-stone-600 text-[11px] italic">
+                                        Shop không nhập điều khoản riêng. Sẽ áp dụng Quy chế hòa giải trung gian chuẩn của Sàn TàGo (không phán quyết bắt buộc, không tự động giữ cọc).
                                       </div>
+                                    );
+                                  }
+                                  const check = validateDisputeResolutionClause(clause);
+                                  return (
+                                    <div className="space-y-1.5">
+                                      <div className="p-2 bg-white rounded border border-stone-200 text-stone-800 text-[11px] whitespace-pre-wrap font-mono">
+                                        {clause}
+                                      </div>
+                                      {!check.isValid ? (
+                                        <div className="p-2 rounded bg-rose-50 border border-rose-300 text-rose-800 text-[11px] flex items-start gap-1.5">
+                                          <AlertTriangle size={15} className="shrink-0 text-rose-600 mt-0.5" />
+                                          <div>
+                                            <strong>CẢNH BÁO VI PHẠM THẨM QUYỀN SÀN:</strong>
+                                            <p className="mt-0.5">{check.errorMessage}</p>
+                                            <p className="mt-1 font-semibold text-rose-900">
+                                              → Đề nghị Admin BẤM 'TỪ CHỐI CHÍNH SÁCH' và yêu cầu Shop chỉnh sửa điều khoản phù hợp trước khi phê duyệt.
+                                            </p>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <div className="p-1.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex items-center gap-1.5">
+                                          <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+                                          <span>Điều khoản tuân thủ giới hạn hòa giải trung gian thiện chí của Nền tảng.</span>
+                                        </div>
+                                      )}
                                     </div>
-                                  ) : (
-                                    <div className="p-1.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex items-center gap-1.5">
-                                      <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
-                                      <span>Điều khoản tuân thủ giới hạn hòa giải trung gian thiện chí của Nền tảng.</span>
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })()}
-                          </div>
+                                  );
+                                })()}
+                              </div>
+                            </>
+                          )}
 
                           {detailData.current.customTermsText && (
                             <div className="pt-1 border-t border-amber-200">
@@ -619,142 +683,141 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Version History */}
-                  {detailData.history?.length > 1 && (
-                    <div className="space-y-2 pt-2">
-                      <span className="font-semibold text-stone-700 block">Lịch sử các phiên bản trước đó:</span>
-                      <div className="flex flex-wrap gap-2">
-                        {detailData.history.map((h) => {
-                          const historyStatusLabel =
-                            h.status === 'SUPERSEDED'
-                              ? 'Đã thay thế'
-                              : getModerationStatusMeta(h.status).label;
-                          return (
-                            <span
-                              key={h.id || h.versionNumber}
-                              className={`px-2.5 py-1 rounded-md text-[11px] border font-mono ${
-                                h.status === 'APPROVED'
+                    {/* Version History */}
+                    {detailData.history?.length > 1 && (
+                      <div className="space-y-2 pt-2">
+                        <span className="font-semibold text-stone-700 block">Lịch sử các phiên bản trước đó:</span>
+                        <div className="flex flex-wrap gap-2">
+                          {detailData.history.map((h) => {
+                            const historyStatusLabel =
+                              h.status === 'SUPERSEDED'
+                                ? 'Đã thay thế'
+                                : getModerationStatusMeta(h.status).label;
+                            return (
+                              <span
+                                key={h.id || h.versionNumber}
+                                className={`px-2.5 py-1 rounded-md text-[11px] border font-mono ${h.status === 'APPROVED'
                                   ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                                   : h.status === 'REJECTED'
-                                  ? 'bg-rose-50 border-rose-300 text-rose-800'
-                                  : h.status === 'SUPERSEDED'
-                                  ? 'bg-stone-100 border-stone-200 text-stone-500 line-through'
-                                  : 'bg-amber-50 border-amber-300 text-amber-800'
-                              }`}
-                            >
-                              v{h.versionNumber} ({historyStatusLabel})
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Action Review Form / Decision Trigger */}
-                  <div className="pt-4 border-t border-stone-200">
-                    {reviewAction !== 'REJECT' ? (
-                      <div className="flex items-center justify-end gap-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReviewAction('REJECT');
-                            setActionError(null);
-                          }}
-                          disabled={actionSubmitting}
-                          className="px-4 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold text-xs transition-colors disabled:opacity-50"
-                          data-testid="trigger-reject-btn"
-                        >
-                          Từ chối chính sách
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => void handleDirectApprove()}
-                          disabled={actionSubmitting}
-                          className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                          data-testid="trigger-approve-btn"
-                        >
-                          {actionSubmitting ? (
-                            <>
-                              <Loader2 size={13} className="animate-spin" />
-                              Đang phê duyệt...
-                            </>
-                          ) : (
-                            'Phê duyệt (APPROVE)'
-                          )}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/30 space-y-3 animate-in fade-in">
-                        <div className="flex items-center justify-between">
-                          <strong className="text-xs uppercase font-bold flex items-center gap-1.5 text-rose-700">
-                            <ShieldAlert size={16} />
-                            Xác nhận Từ chối yêu cầu
-                          </strong>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReviewAction(null);
-                              setReviewNote('');
-                              setActionError(null);
-                            }}
-                            className="text-stone-400 hover:text-stone-600 text-xs"
-                          >
-                            Hủy bỏ
-                          </button>
-                        </div>
-
-                        <div>
-                          <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-                            Lý do từ chối (Bắt buộc cung cấp cho Shop): *
-                          </label>
-                          <textarea
-                            rows={3}
-                            placeholder="Nêu rõ điều khoản hoặc mức phí vi phạm để Shop điều chỉnh lại..."
-                            value={reviewNote}
-                            onChange={(e) => setReviewNote(e.target.value)}
-                            className="w-full text-xs p-2.5 rounded-lg border border-stone-300 focus:outline-hidden focus:ring-1 focus:ring-rose-500 bg-white"
-                            data-testid="review-note-input"
-                          />
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReviewAction(null);
-                              setReviewNote('');
-                              setActionError(null);
-                            }}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-200"
-                            disabled={actionSubmitting}
-                          >
-                            Quay lại
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => void handleRejectPolicy()}
-                            disabled={actionSubmitting}
-                            className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 transition-colors bg-rose-600 hover:bg-rose-700 disabled:opacity-50"
-                            data-testid="confirm-review-decision-btn"
-                          >
-                            {actionSubmitting && <Loader2 size={13} className="animate-spin" />}
-                            Gửi Từ chối
-                          </button>
+                                    ? 'bg-rose-50 border-rose-300 text-rose-800'
+                                    : h.status === 'SUPERSEDED'
+                                      ? 'bg-stone-100 border-stone-200 text-stone-500 line-through'
+                                      : 'bg-amber-50 border-amber-300 text-amber-800'
+                                  }`}
+                              >
+                                v{h.versionNumber} ({historyStatusLabel})
+                              </span>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
+
+                    {/* Action Review Form / Decision Trigger */}
+                    <div className="pt-4 border-t border-stone-200">
+                      {reviewAction !== 'REJECT' ? (
+                        <div className="flex items-center justify-end gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReviewAction('REJECT');
+                              setActionError(null);
+                            }}
+                            disabled={actionSubmitting}
+                            className="px-4 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold text-xs transition-colors disabled:opacity-50"
+                            data-testid="trigger-reject-btn"
+                          >
+                            Từ chối chính sách
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleDirectApprove()}
+                            disabled={actionSubmitting}
+                            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                            data-testid="trigger-approve-btn"
+                          >
+                            {actionSubmitting ? (
+                              <>
+                                <Loader2 size={13} className="animate-spin" />
+                                Đang phê duyệt...
+                              </>
+                            ) : (
+                              'Phê duyệt (APPROVE)'
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/30 space-y-3 animate-in fade-in">
+                          <div className="flex items-center justify-between">
+                            <strong className="text-xs uppercase font-bold flex items-center gap-1.5 text-rose-700">
+                              <ShieldAlert size={16} />
+                              Xác nhận Từ chối yêu cầu
+                            </strong>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewAction(null);
+                                setReviewNote('');
+                                setActionError(null);
+                              }}
+                              className="text-stone-400 hover:text-stone-600 text-xs"
+                            >
+                              Hủy bỏ
+                            </button>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                              Lý do từ chối (Bắt buộc cung cấp cho Shop): *
+                            </label>
+                            <textarea
+                              rows={3}
+                              placeholder="Nêu rõ điều khoản hoặc mức phí vi phạm để Shop điều chỉnh lại..."
+                              value={reviewNote}
+                              onChange={(e) => setReviewNote(e.target.value)}
+                              className="w-full text-xs p-2.5 rounded-lg border border-stone-300 focus:outline-hidden focus:ring-1 focus:ring-rose-500 bg-white"
+                              data-testid="review-note-input"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewAction(null);
+                                setReviewNote('');
+                                setActionError(null);
+                              }}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-200"
+                              disabled={actionSubmitting}
+                            >
+                              Quay lại
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleRejectPolicy()}
+                              disabled={actionSubmitting}
+                              className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 transition-colors bg-rose-600 hover:bg-rose-700 disabled:opacity-50"
+                              data-testid="confirm-review-decision-btn"
+                            >
+                              {actionSubmitting && <Loader2 size={13} className="animate-spin" />}
+                              Gửi Từ chối
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </>
               ) : null}
+                </div>
             </div>
           </div>
-        </div>
       )}
-    </div>
-  );
+        </div>
+      );
 };
