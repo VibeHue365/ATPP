@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -84,6 +85,20 @@ export class CreateReviewDto {
   @IsString()
   @IsOptional()
   photographyPackageId?: string;
+
+  @Transform(({ value }) => {
+    if (!value) return undefined;
+    if (typeof value === 'object' && value._id) return value._id.toString();
+    if (typeof value === 'string') return value.trim() || undefined;
+    return value;
+  })
+  @IsString()
+  @IsOptional()
+  comboPromotionId?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isCombo?: boolean;
 }
 
 export class ReplyReviewDto {
@@ -181,6 +196,11 @@ export class ReviewsController {
   @Get('item/:itemId')
   async getByItem(@Param('itemId') itemId: string) {
     return this.reviewsService.getReviewsForItem(itemId);
+  }
+
+  @Get('combo/:comboId')
+  async getByCombo(@Param('comboId') comboId: string) {
+    return this.reviewsService.getReviewsForCombo(comboId);
   }
 
   @Post('customer')

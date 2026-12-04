@@ -15,6 +15,7 @@ import {
   Store,
   ExternalLink,
   CheckCircle2,
+  Star,
 } from 'lucide-react';
 import { httpClient } from '../../services/httpClient';
 import { useCart } from '../../context/CartContext';
@@ -107,6 +108,28 @@ interface ComboDetail {
   maxUsage: number;
   usedCount: number;
   image?: string;
+  rating?: {
+    averageRating: number;
+    totalReviews: number;
+  };
+}
+
+interface ComboReviewItem {
+  _id: string;
+  rating: number;
+  comment?: string;
+  images?: string[];
+  reply?: string | null;
+  repliedAt?: string | null;
+  createdAt?: string;
+  customerId?: {
+    fullName?: string;
+    avatarUrl?: string;
+    profile?: {
+      fullName?: string;
+      avatarUrl?: string;
+    };
+  };
 }
 
 export const ComboDetailPage: React.FC = () => {
@@ -120,6 +143,8 @@ export const ComboDetailPage: React.FC = () => {
   const [combo, setCombo] = useState<ComboDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [comboReviews, setComboReviews] = useState<ComboReviewItem[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
 
   // Gallery state
   const [activeImg, setActiveImg] = useState(0);
@@ -174,6 +199,51 @@ export const ComboDetailPage: React.FC = () => {
     };
     fetchCombo();
   }, [id]);
+
+  // Fetch combo reviews
+  useEffect(() => {
+    if (!id) return;
+    let isCancelled = false;
+    const fetchComboReviews = async () => {
+      try {
+        setReviewsLoading(true);
+        const data = await httpClient.get<ComboReviewItem[]>(`/reviews/combo/${id}`);
+        if (!isCancelled && Array.isArray(data)) {
+          setComboReviews(data);
+        }
+      } catch (err) {
+        console.error('Lỗi khi tải đánh giá combo:', err);
+      } finally {
+        if (!isCancelled) setReviewsLoading(false);
+      }
+    };
+    void fetchComboReviews();
+    return () => {
+      isCancelled = true;
+    };
+  }, [id]);
+
+  const comboRatingStats = useMemo(() => {
+    const total = comboReviews.length;
+    if (total === 0) {
+      return {
+        averageRating: combo?.rating?.averageRating || 0,
+        totalReviews: combo?.rating?.totalReviews || 0,
+        counts: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } as Record<number, number>,
+      };
+    }
+    const sum = comboReviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
+    const counts: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    comboReviews.forEach((r) => {
+      const star = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 0)));
+      counts[star] = (counts[star] || 0) + 1;
+    });
+    return {
+      averageRating: Math.round((sum / total) * 10) / 10,
+      totalReviews: total,
+      counts,
+    };
+  }, [comboReviews, combo?.rating]);
 
   // Busy slots for provider
   useEffect(() => {
@@ -547,11 +617,15 @@ export const ComboDetailPage: React.FC = () => {
                   <span>
                     Cung cấp bởi: <strong>{provider.businessName}</strong>
                   </span>
-                  {provider.rating?.averageRating ? (
+                  {comboRatingStats.totalReviews > 0 ? (
                     <span className="vh-combo-rating">
-                      ★ {provider.rating.averageRating} ({provider.rating.totalReviews || 0} đánh giá)
+                      ★ {comboRatingStats.averageRating.toFixed(1)} ({comboRatingStats.totalReviews} đánh giá combo)
                     </span>
-                  ) : null}
+                  ) : (
+                    <span className="vh-combo-rating" style={{ opacity: 0.75 }}>
+                      ★ Chưa có đánh giá
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -784,6 +858,122 @@ export const ComboDetailPage: React.FC = () => {
               </div>
             </section>
           )}
+
+          {/* 6. Đánh giá từ khách hàng */}
+          <section className="vh-combo-card-section vh-combo-reviews-section" id="combo-reviews-section">
+            <div className="vh-combo-section-header">
+              <div className="vh-step-circle">
+                <Star size={16} fill="currentColor" />
+              </div>
+              <div>
+                <h2>Đánh giá từ khách hàng ({comboRatingStats.totalReviews})</h2>
+                <p>Trải nghiệm thực tế của khách hàng đã sử dụng gói Combo này.</p>
+              </div>
+            </div>
+
+            {reviewsLoading ? (
+              <div className="vh-combo-reviews-empty">
+                <Loader2 size={24} className="vh-spin" />
+                <span>Đang tải đánh giá combo...</span>
+              </div>
+            ) : comboReviews.length === 0 ? (
+              <div className="vh-combo-reviews-empty">
+                <Star size={30} color="#CBD5E1" />
+                <p>Chưa có đánh giá nào cho combo này.</p>
+                <span>Hãy là người đầu tiên trải nghiệm và chia sẻ cảm nhận sau khi hoàn thành đơn!</span>
+              </div>
+            ) : (
+              <div className="vh-combo-reviews-body">
+                <div className="vh-combo-reviews-summary">
+                  <div className="vh-combo-reviews-score">
+                    <strong>{comboRatingStats.averageRating.toFixed(1)}</strong>
+                    <div className="vh-combo-stars-row">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          size={16}
+                          fill={s <= Math.round(comboRatingStats.averageRating) ? '#D4AF37' : 'none'}
+                          color="#D4AF37"
+                        />
+                      ))}
+                    </div>
+                    <span>{comboRatingStats.totalReviews} đánh giá thực tế</span>
+                  </div>
+
+                  <div className="vh-combo-reviews-bars">
+                    {[5, 4, 3, 2, 1].map((star) => {
+                      const count = comboRatingStats.counts[star] || 0;
+                      const pct = comboReviews.length > 0 ? Math.round((count / comboReviews.length) * 100) : 0;
+                      return (
+                        <div key={star} className="vh-combo-bar-row">
+                          <span className="vh-combo-bar-label">{star} sao</span>
+                          <div className="vh-combo-bar-track">
+                            <div className="vh-combo-bar-fill" style={{ width: `${pct}%` }} />
+                          </div>
+                          <span className="vh-combo-bar-count">{count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="vh-combo-reviews-list">
+                  {comboReviews.map((rev) => {
+                    const customerName =
+                      rev.customerId?.profile?.fullName ||
+                      rev.customerId?.fullName ||
+                      'Khách hàng TàGo';
+                    const avatarUrl =
+                      rev.customerId?.profile?.avatarUrl || rev.customerId?.avatarUrl;
+                    const createdLabel = rev.createdAt
+                      ? new Date(rev.createdAt).toLocaleDateString('vi-VN')
+                      : '';
+                    return (
+                      <article key={rev._id} className="vh-combo-review-item">
+                        <div className="vh-combo-review-avatar">
+                          {avatarUrl ? (
+                            <img src={getImageUrl(avatarUrl)} alt={customerName} />
+                          ) : (
+                            <span>{customerName.charAt(0).toLocaleUpperCase('vi')}</span>
+                          )}
+                        </div>
+                        <div className="vh-combo-review-content">
+                          <div className="vh-combo-review-top">
+                            <strong>{customerName}</strong>
+                            {createdLabel && <span>{createdLabel}</span>}
+                          </div>
+                          <div className="vh-combo-stars-row">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                size={13}
+                                fill={s <= rev.rating ? '#D4AF37' : 'none'}
+                                color="#D4AF37"
+                              />
+                            ))}
+                          </div>
+                          {rev.comment && <p className="vh-combo-review-text">{rev.comment}</p>}
+                          {Array.isArray(rev.images) && rev.images.length > 0 && (
+                            <div className="vh-combo-review-images">
+                              {rev.images.map((img, i) => (
+                                <img key={i} src={getImageUrl(img)} alt={`Ảnh đánh giá ${i + 1}`} />
+                              ))}
+                            </div>
+                          )}
+                          {rev.reply && (
+                            <div className="vh-combo-review-reply">
+                              <strong>Phản hồi từ cửa hàng:</strong>
+                              <p>{rev.reply}</p>
+                            </div>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
         </div>
 
         {/* ===== CỘT PHẢI: STICKY BOOKING CARD ===== */}

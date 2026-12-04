@@ -278,6 +278,7 @@ export const PersonalReviewsSubTab: React.FC<PersonalReviewsSubTabProps> = ({
             const createdLabel = review.createdAt
               ? new Date(review.createdAt).toLocaleDateString('vi-VN')
               : 'Gần đây';
+            const isCombo = review.itemType === 'COMBO';
             const isPhoto = review.itemType === 'PHOTOGRAPHY_PACKAGE';
 
             return (
@@ -287,7 +288,7 @@ export const PersonalReviewsSubTab: React.FC<PersonalReviewsSubTabProps> = ({
                     <div className="lume-review-thumb">
                       {thumb ? (
                         <img src={thumb} alt={review.itemName} loading="lazy" />
-                      ) : isPhoto ? (
+                      ) : isPhoto || isCombo ? (
                         <Camera size={22} />
                       ) : (
                         <Scissors size={22} />
@@ -297,9 +298,9 @@ export const PersonalReviewsSubTab: React.FC<PersonalReviewsSubTabProps> = ({
                       <div className="lume-photo-history-top" style={{ marginBottom: '4px' }}>
                         <span className="lume-photo-history-code">#{review.bookingCode}</span>
                         <span
-                          className={`lume-schedule-type-badge ${isPhoto ? 'photo' : 'rental'}`}
+                          className={`lume-schedule-type-badge ${isCombo ? 'combo' : isPhoto ? 'photo' : 'rental'}`}
                         >
-                          {isPhoto ? 'Chụp ảnh' : 'Thuê áo dài'}
+                          {isCombo ? 'Combo trọn gói' : isPhoto ? 'Chụp ảnh' : 'Thuê áo dài'}
                         </span>
                       </div>
                       <h4 className="lume-photo-history-name" style={{ fontSize: '14.5px' }}>

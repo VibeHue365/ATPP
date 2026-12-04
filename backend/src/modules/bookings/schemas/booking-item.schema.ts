@@ -239,6 +239,14 @@ export class BookingItem {
 
   @Prop({ type: Number, default: 0 })
   platformVoucherDiscountAmount: number;
+
+  @Prop({
+    type: Types.ObjectId,
+    ref: 'ComboPromotion',
+    default: null,
+    index: true,
+  })
+  comboPromotionId?: Types.ObjectId | null;
 }
 
 export const BookingItemSchema = SchemaFactory.createForClass(BookingItem);

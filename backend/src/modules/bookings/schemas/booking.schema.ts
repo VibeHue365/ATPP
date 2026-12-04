@@ -121,6 +121,14 @@ export class Booking {
   bookingType: BookingType;
 
   @Prop({
+    type: Types.ObjectId,
+    ref: 'ComboPromotion',
+    default: null,
+    index: true,
+  })
+  comboPromotionId?: Types.ObjectId | null;
+
+  @Prop({
     type: String,
     enum: Object.values(BookingStatus),
     default: BookingStatus.Draft,

@@ -43,16 +43,29 @@ export const ProfileReviewModal: React.FC<ProfileReviewModalProps> = ({
       toIdStr(item?.itemId) ||
       toIdStr(item?._id);
 
-    const productId =
-      toIdStr(item?.productId) ||
-      toIdStr(item?.product?._id) ||
-      toIdStr(item?.product);
+    const isCombo = Boolean(
+      item?.isCombo ||
+      item?.booking?.bookingType === 'COMBO' ||
+      item?.comboPromotionId ||
+      item?.booking?.comboPromotionId
+    );
 
-    const photographyPackageId =
-      toIdStr(item?.photographyPackageId) ||
-      toIdStr(item?.packageId) ||
-      toIdStr(item?.photographyPackage?._id) ||
-      toIdStr(item?.photographyPackage);
+    const comboPromotionId =
+      toIdStr(item?.comboPromotionId) ||
+      toIdStr(item?.booking?.comboPromotionId);
+
+    const productId = isCombo
+      ? undefined
+      : toIdStr(item?.productId) ||
+        toIdStr(item?.product?._id) ||
+        toIdStr(item?.product);
+
+    const photographyPackageId = isCombo
+      ? undefined
+      : toIdStr(item?.photographyPackageId) ||
+        toIdStr(item?.packageId) ||
+        toIdStr(item?.photographyPackage?._id) ||
+        toIdStr(item?.photographyPackage);
 
     if (!bookingId) {
       toast.error('Không tìm thấy mã đơn hàng để gửi đánh giá.');
@@ -71,7 +84,8 @@ export const ProfileReviewModal: React.FC<ProfileReviewModalProps> = ({
         rating,
         comment: comment.trim(),
         productId,
-        photographyPackageId
+        photographyPackageId,
+        ...(isCombo ? { isCombo: true, comboPromotionId } : {})
       });
 
       toast.success('Gửi đánh giá dịch vụ thành công!');

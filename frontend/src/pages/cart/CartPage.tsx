@@ -1079,6 +1079,7 @@ export const CartPage: React.FC = () => {
           const comboRentalPayload = (unit.comboProducts || []).map(mapItemToRentalPayload);
           const holdPayload = {
             packageId: photo.photographyPackageId,
+            comboPromotionId: isMongoObjectId(unit.comboId) ? unit.comboId : undefined,
             promoCode: unitPromoCode,
             sessions: [
               {
@@ -1138,6 +1139,7 @@ export const CartPage: React.FC = () => {
 
           const holdPayload = {
             packageId: photo.photographyPackageId,
+            comboPromotionId: isMongoObjectId(unit.comboId) ? unit.comboId : undefined,
             promoCode: unitPromoCode,
             sessions: [
               {

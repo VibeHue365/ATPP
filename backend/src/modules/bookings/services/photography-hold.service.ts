@@ -459,11 +459,38 @@ export class PhotographyHoldService {
       contractFlowVersion = 2;
     }
 
+    let resolvedComboPromotionId: Types.ObjectId | null =
+      dto.comboPromotionId && Types.ObjectId.isValid(dto.comboPromotionId)
+        ? new Types.ObjectId(dto.comboPromotionId)
+        : null;
+    if (!resolvedComboPromotionId && aodaiReservations[0]?.product?._id) {
+      try {
+        const matchedCombo = (await this.bookingModel.db
+          .model('ComboPromotion')
+          .findOne({
+            providerId: photographyPackage.providerId,
+            productId: aodaiReservations[0].product._id,
+            photographyPackageId: photographyPackage._id,
+          })
+          .sort({ status: 1, createdAt: -1 })
+          .select('_id')
+          .session(session)
+          .lean()
+          .exec()) as { _id?: Types.ObjectId } | null;
+        if (matchedCombo?._id) {
+          resolvedComboPromotionId = matchedCombo._id;
+        }
+      } catch (e) {
+        console.warn('Failed to resolve ComboPromotion ID:', e);
+      }
+    }
+
     const booking = new this.bookingModel({
       bookingCode: this.createBookingCode(),
       customerId,
       providerIds,
       bookingType: BookingType.Combo,
+      comboPromotionId: resolvedComboPromotionId,
       contractFlowVersion,
       status: BookingStatus.PendingPayment,
       holdIdempotencyKey: idempotencyKey,
@@ -521,6 +548,7 @@ export class PhotographyHoldService {
       providerId: photographyPackage.providerId,
       itemType: BookingItemType.PhotographyPackage,
       photographyPackageId: photographyPackage._id,
+      comboPromotionId: resolvedComboPromotionId,
       priceVersionId: photographyPriceVersion._id,
       unitPrice: quote.totalAmount,
       depositAmount: photoDeposit,
@@ -617,6 +645,7 @@ export class PhotographyHoldService {
           providerId: reservation.product.providerId,
           itemType: BookingItemType.Product,
           productId: reservation.product._id,
+          comboPromotionId: resolvedComboPromotionId,
           inventoryItemId,
           priceVersionId: productPriceVersion._id,
           unitPrice: reservation.unitPrice,
@@ -661,17 +690,19 @@ export class PhotographyHoldService {
 
     // Increment usedCount on ComboPromotion
     const firstProductRes = aodaiReservations[0];
-    if (firstProductRes?.product?._id) {
+    if (resolvedComboPromotionId || firstProductRes?.product?._id) {
       try {
         await this.bookingModel.db
           .model('ComboPromotion')
           .updateOne(
-            {
-              providerId: photographyPackage.providerId,
-              productId: firstProductRes.product._id,
-              photographyPackageId: photographyPackage._id,
-              status: 'ACTIVE',
-            },
+            resolvedComboPromotionId
+              ? { _id: resolvedComboPromotionId }
+              : {
+                  providerId: photographyPackage.providerId,
+                  productId: firstProductRes.product._id,
+                  photographyPackageId: photographyPackage._id,
+                  status: 'ACTIVE',
+                },
             { $inc: { usedCount: 1 } },
           )
           .session(session)

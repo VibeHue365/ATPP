@@ -473,22 +473,26 @@ export const PhotographerDetailPage: React.FC = () => {
     setMultiSessions([]);
   }, [selectedPkg?._id]);
 
-  // Handle Cart Autofill logic
+  // Handle Cart Autofill logic (run once per photographer + rentalDate, not on every busyDates refresh)
+  const handledCartAutofillKeyRef = React.useRef<string | null>(null);
   useEffect(() => {
     const rentalDate = aoDaiInCart?.rentalFrom || aoDaiInCart?.startDate;
-    if (rentalDate) {
-      if (busyDates.includes(rentalDate)) {
-        setSelectedDate('');
-        toast.error(`Nhiếp ảnh gia đã bận vào ngày thuê Áo dài của bạn (${formatSingleDate(rentalDate)}). Vui lòng chọn ngày chụp khác!`);
-      } else {
-        setSelectedDate(rentalDate);
-      }
+    if (!rentalDate) return;
+    const autofillKey = `${photographer?._id || ''}:${rentalDate}`;
+    if (handledCartAutofillKeyRef.current === autofillKey) return;
+    handledCartAutofillKeyRef.current = autofillKey;
+
+    if (busyDates.includes(rentalDate)) {
+      setSelectedDate('');
+      toast.error(`Nhiếp ảnh gia đã bận vào ngày thuê Áo dài của bạn (${formatSingleDate(rentalDate)}). Vui lòng chọn ngày chụp khác!`);
+    } else {
+      setSelectedDate(rentalDate);
     }
 
-    if (aoDaiInCart) {
-      if (aoDaiInCart.startTime) setStartTime(aoDaiInCart.startTime);
+    if (aoDaiInCart?.startTime) {
+      setStartTime(aoDaiInCart.startTime);
     }
-  }, [aoDaiInCart, busyDates]);
+  }, [aoDaiInCart, busyDates, photographer?._id]);
 
   const bookedSlotsOnSelectedDate = useMemo(() => {
     if (!selectedDate) return [];

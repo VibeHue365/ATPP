@@ -289,7 +289,7 @@ function OrderDetailDrawerContent({
     );
   }, [order.items]);
 
-  const isSingleRentalItem = (rentalItems.length === 1 || (rentalItems.length === 0 && isAoDai)) && !isPhoto;
+  const isSingleRentalItem = (rentalItems.length === 1 || (rentalItems.length === 0 && isAoDai)) && !isPhoto && !isCombo;
   const singleRentalItem = rentalItems[0] || primaryItem;
   const singleRf = singleRentalItem?.rentalFulfillment;
   const singleFulfillmentStatus = (singleRf?.status || '').toUpperCase();
