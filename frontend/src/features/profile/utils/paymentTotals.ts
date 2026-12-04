@@ -64,3 +64,20 @@ export function computeMonthlyNetSpending(payments: PaymentRecord[], year: numbe
   // A month with more refunds than payments (deposit returned later) shows as 0, not negative.
   return months.map((value) => Math.max(0, value));
 }
+
+export function computeYearlyNetSpent(payments: PaymentRecord[], year: number): number {
+  let paid = 0;
+  let refunded = 0;
+  for (const p of payments) {
+    if (!isSuccessfulPayment(p)) continue;
+    const date = new Date((p.paidAt || p.createdAt) as string);
+    if (Number.isNaN(date.getTime()) || date.getFullYear() !== year) continue;
+    const amount = Number(p.amount) || 0;
+    if (isRefundPayment(p)) {
+      refunded += amount;
+    } else {
+      paid += amount;
+    }
+  }
+  return Math.max(0, paid - refunded);
+}
