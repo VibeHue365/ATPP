@@ -35,6 +35,17 @@ export function openNotificationData(
     } as unknown as Href);
     return true;
   }
+  if (isProviderTarget && contractId) {
+    router.push({
+      pathname: "/provider/store-hub",
+      params: { tab: "CONTRACTS" },
+    } as unknown as Href);
+    return true;
+  }
+  if (isProviderTarget && paymentCode) {
+    router.push("/provider/(tabs)/orders" as Href);
+    return true;
+  }
 
   if (paymentCode) {
     router.push({

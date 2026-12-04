@@ -51,7 +51,10 @@
 /* Sidebar Filter Panel */
 .photo-filter-panel {
   position: sticky;
-  top: 90px;
+  top: 88px;
+  max-height: calc(100vh - 108px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   background: #FFFFFF;
   border: 1px solid var(--photo-border);
   border-radius: 16px;
@@ -91,34 +94,49 @@
   transition: opacity 0.15s;
 }
 
-.photo-reset-btn:hover {
+.photo-reset-btn:hover:not(:disabled) {
   opacity: 0.8;
   text-decoration: underline;
 }
 
-/* Profile Strip */
+.photo-reset-btn.is-muted,
+.photo-reset-btn:disabled {
+  color: #B2A6A8;
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* Profile Strip — Compact Editorial Warm Stone */
 .photo-profile-strip {
-  background: #FAF6F7;
-  border: 1px solid #EFE4E6;
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin-bottom: 16px;
+  background: #FAF7F3;
+  border: 1px solid #EAE2D8;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
 }
 
 .photo-profile-strip-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .photo-profile-strip-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--photo-ink);
+}
+
+.photo-profile-strip-summary {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6B5D5F;
+  line-height: 1.4;
 }
 
 .photo-sparkle-icon {
@@ -317,7 +335,22 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+
+.photo-checkbox-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-item-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: #9A858A;
+  margin-left: 6px;
+  flex-shrink: 0;
 }
 
 .photo-custom-checkbox {

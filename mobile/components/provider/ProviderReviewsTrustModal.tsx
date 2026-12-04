@@ -112,14 +112,10 @@ export function ProviderReviewsTrustModal({
       const res = await providerApi.getCustomerTrust(customerId);
       setTrustResult(res);
       show('Đã tra cứu điểm tín nhiệm khách hàng!', 'success');
-    } catch {
-      setTrustResult({
-        trustScore: 98,
-        totalCompletedRentals: 5,
-        incidentCount: 0,
-        badge: 'Khách hàng Uy tín Cố Đô',
-      });
-      show('Đã đồng bộ hồ sơ tín nhiệm khách hàng', 'info');
+    } catch (err: any) {
+      setTrustResult(null);
+      const msg = err?.response?.data?.message || 'Không thể tải điểm tín nhiệm khách hàng';
+      show(Array.isArray(msg) ? msg[0] : msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -156,7 +152,9 @@ export function ProviderReviewsTrustModal({
       ? reviewStats.recentReviews
       : [];
 
-  const completedOrActiveBookings = bookings.slice(0, 10);
+  const completedOrActiveBookings = bookings
+    .filter((b: any) => ['COMPLETED', 'RETURNED'].includes(String(b?.status || '').toUpperCase()))
+    .slice(0, 20);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>

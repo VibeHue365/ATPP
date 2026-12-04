@@ -23,6 +23,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
+import { IdentityCardSecureViewer } from '../../components/identity/IdentityCardSecureViewer';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { providerVerificationService } from '../../features/provider-verifications/services/providerVerificationService';
 import { API_BASE_URL } from '../../config/env';
@@ -1745,6 +1746,10 @@ function DocumentStepV2({
   const proofDocs = verification.documents.filter((doc) =>
     ['SHOP_PHOTO_PROOF', 'STUDIO_PORTFOLIO_PROOF', 'PROFESSIONAL_CERTIFICATE'].includes(doc.documentType)
   );
+  const [cccdAuditOpen, setCccdAuditOpen] = useState(false);
+  const hasUploadedCccd = identityDocs.some(
+    (d) => d.current?.uploadStatus === 'UPLOADED',
+  );
 
   return (
     <div className="vh-provider-section">
@@ -1764,6 +1769,57 @@ function DocumentStepV2({
                 <p>Căn cước công dân hoặc Hộ chiếu người đại diện</p>
               </div>
             </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+                padding: '10px 14px',
+                marginBottom: 14,
+                borderRadius: 12,
+                backgroundColor: '#F0FDF4',
+                border: '1px solid #BBF7D0',
+                color: '#166534',
+                fontSize: 12.5,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 320px' }}>
+                <ShieldCheck size={17} style={{ flexShrink: 0 }} />
+                <span>
+                  <strong>Bảo mật NĐ 13/2023/NĐ-CP:</strong> Ảnh CCCD được xóa EXIF, mã hóa phong bì AES-256-GCM, đóng Watermark động khi Admin duyệt và <strong>tự động xóa vật lý sau 72 giờ</strong> kể từ khi có kết quả thẩm định.
+                </span>
+              </div>
+              {hasUploadedCccd && (
+                <button
+                  type="button"
+                  onClick={() => setCccdAuditOpen(true)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: '1px solid #86EFAC',
+                    backgroundColor: '#FFFFFF',
+                    color: '#166534',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Xem Vault &amp; Audit Log CCCD
+                </button>
+              )}
+            </div>
+
+            <IdentityCardSecureViewer
+              asModal
+              isOpen={cccdAuditOpen}
+              purpose="PROVIDER_KYC"
+              contextId={verification.verificationId}
+              viewerRole="CUSTOMER"
+              onClose={() => setCccdAuditOpen(false)}
+            />
              <div className="vh-provider-id-grid">
               {identityDocs.map((doc) => (
                 <UploadDropZone

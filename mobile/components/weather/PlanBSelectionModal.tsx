@@ -30,11 +30,15 @@ interface PlanBSelectionModalProps {
 }
 
 const TIME_SLOTS = [
-  '07:00 - 09:00',
-  '09:00 - 11:00',
-  '14:00 - 16:00',
-  '16:00 - 18:00',
+  '07:00-09:00',
+  '09:00-11:00',
+  '14:00-16:00',
+  '16:00-18:00',
 ];
+
+function normalizeWeatherSlot(slot: string): string {
+  return slot.replace(/\s*-\s*/g, '-').trim();
+}
 
 export function PlanBSelectionModal({
   visible,
@@ -52,7 +56,7 @@ export function PlanBSelectionModal({
   const [spots, setSpots] = useState<HeritageSpot[]>([]);
   const [selectedSpot, setSelectedSpot] = useState<HeritageSpot | null>(null);
   const [targetDate, setTargetDate] = useState(originalDate);
-  const [targetSlot, setTargetSlot] = useState(originalTimeSlot);
+  const [targetSlot, setTargetSlot] = useState(() => normalizeWeatherSlot(originalTimeSlot));
   const [loadingSpots, setLoadingSpots] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -92,7 +96,8 @@ export function PlanBSelectionModal({
         changeType,
         proposedSpotId: selectedSpot?._id,
         proposedDate: changeType === 'LOCATION_ONLY' ? undefined : targetDate,
-        proposedTimeSlot: changeType === 'LOCATION_ONLY' ? undefined : targetSlot,
+        proposedTimeSlot:
+          changeType === 'LOCATION_ONLY' ? undefined : normalizeWeatherSlot(targetSlot),
       });
 
       toast.show('Đã gửi đề xuất Plan B thành công tới đối tác.', 'success');

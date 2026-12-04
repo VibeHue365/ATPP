@@ -44,6 +44,24 @@ const DEFAULT_SIDEBAR_VALUES: SidebarFilterValues = {
 const BASE_REGIONS = ['Huế', 'Đà Nẵng', 'Hội An', 'Đà Lạt', 'Hà Nội', 'TP.HCM'];
 const BASE_TYPES = ['Ngoại cảnh', 'Studio', 'Cặp đôi', 'Gia đình', 'Sự kiện'];
 
+const normalizeComboRegion = (raw?: string | null): string => {
+  if (!raw || !raw.trim()) return 'Huế';
+  const cleaned = raw
+    .trim()
+    .replace(/^(Thành phố|TP\.?|Tỉnh)\s+/i, '')
+    .trim();
+  const lower = cleaned.toLowerCase();
+  if (lower.includes('huế') || lower.includes('hue')) return 'Huế';
+  if (lower.includes('đà nẵng') || lower.includes('da nang')) return 'Đà Nẵng';
+  if (lower.includes('hội an') || lower.includes('hoi an')) return 'Hội An';
+  if (lower.includes('đà lạt') || lower.includes('da lat')) return 'Đà Lạt';
+  if (lower.includes('hà nội') || lower.includes('ha noi')) return 'Hà Nội';
+  if (lower.includes('hồ chí minh') || lower.includes('ho chi minh') || lower.includes('hcm')) {
+    return 'TP.HCM';
+  }
+  return cleaned || 'Huế';
+};
+
 export const ComboListingPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -51,7 +69,7 @@ export const ComboListingPage: React.FC = () => {
 
   const getInitialRegion = (): string => {
     const loc = searchParams.get('location') || searchParams.get('region');
-    return loc && loc !== 'all' ? loc : 'all';
+    return loc && loc !== 'all' ? normalizeComboRegion(loc) : 'all';
   };
 
   const getInitialTab = (): ComboCategoryTabKey => {
@@ -122,7 +140,7 @@ export const ComboListingPage: React.FC = () => {
     const tab = searchParams.get('tab');
 
     if (loc !== null) {
-      const reg = loc && loc !== 'all' ? loc : 'all';
+      const reg = loc && loc !== 'all' ? normalizeComboRegion(loc) : 'all';
       setHeroRegion(reg);
       setSidebarFilters((prev) => ({ ...prev, regions: reg !== 'all' ? [reg] : [] }));
     }
@@ -147,7 +165,6 @@ export const ComboListingPage: React.FC = () => {
   const userHasOnboarding = Boolean(user?.hasCompletedOnboarding && userPreferences);
   const userPrefOccasion = userPreferences?.preferredOccasions?.[0] || '';
   const userPrefStyle = userPreferences?.preferredAoDaiStyles?.[0] || '';
-  const userPrefSize = (userPreferences?.sizeInfo?.preferredSize || '').toUpperCase();
 
   // Real Dynamic API combos
   const [combos, setCombos] = useState<FigmaComboItem[]>([]);
@@ -171,7 +188,9 @@ export const ComboListingPage: React.FC = () => {
                 const { originalPrice, discountedPrice } = calculateComboPricing(c);
                 const discount = c.discountPercent || 0;
                 const people = c.shootPeopleCount || c.photographyPackageId?.maxPeople || 2;
-                const regionName = c.providerId?.address?.city || c.productId?.location || 'Huế';
+                const regionName = normalizeComboRegion(
+                  c.providerId?.address?.city || c.productId?.location,
+                );
 
                 // Determine location type
                 const pkgName = (c.photographyPackageId?.name || '').toLowerCase();
@@ -268,21 +287,36 @@ export const ComboListingPage: React.FC = () => {
     };
   }, [combos]);
 
-  // Compute dynamic region options with real counts
+  // Compute dynamic region options with real counts (hide empty non-selected regions)
   const regionOptions: FilterOptionWithCount[] = useMemo(() => {
-    return BASE_REGIONS.map((reg) => ({
+    const orderedRegions = Array.from(
+      new Set([
+        ...BASE_REGIONS,
+        ...combos.map((c) => c.region).filter(Boolean),
+        ...sidebarFilters.regions,
+      ]),
+    );
+    const counted = orderedRegions.map((reg) => ({
       label: reg,
       count: combos.filter((c) => c.region === reg).length,
     }));
-  }, [combos]);
+    const visible = counted.filter(
+      (opt) => opt.count > 0 || sidebarFilters.regions.includes(opt.label),
+    );
+    return visible.length > 0 ? visible : [{ label: 'Huế', count: 0 }];
+  }, [combos, sidebarFilters.regions]);
 
-  // Compute dynamic type options with real counts
+  // Compute dynamic type options with real counts (prioritize available types)
   const typeOptions: FilterOptionWithCount[] = useMemo(() => {
-    return BASE_TYPES.map((t) => ({
+    const counted = BASE_TYPES.map((t) => ({
       label: t,
       count: combos.filter((c) => c.locationType === t).length,
     }));
-  }, [combos]);
+    const visible = counted.filter(
+      (opt) => opt.count > 0 || sidebarFilters.types.includes(opt.label),
+    );
+    return visible.length > 0 ? visible : counted;
+  }, [combos, sidebarFilters.types]);
 
   // Reset all filters
   const handleResetAll = () => {
@@ -611,12 +645,7 @@ export const ComboListingPage: React.FC = () => {
           onChange={(val) => setHeroRegion(val)}
           options={[
             { value: 'all', label: 'Tất cả khu vực' },
-            { value: 'Huế', label: 'Huế' },
-            { value: 'Đà Nẵng', label: 'Đà Nẵng' },
-            { value: 'Hội An', label: 'Hội An' },
-            { value: 'Đà Lạt', label: 'Đà Lạt' },
-            { value: 'Hà Nội', label: 'Hà Nội' },
-            { value: 'TP.HCM', label: 'TP.HCM' },
+            ...regionOptions.map((opt) => ({ value: opt.label, label: opt.label })),
           ]}
         />
       ),
@@ -707,9 +736,9 @@ export const ComboListingPage: React.FC = () => {
           title="Gói combo Áo dài & Chụp ảnh"
           description="Trải nghiệm trọn gói tiện lợi, đồng bộ phong cách với mức giá ưu đãi nhất."
           stats={[
-            { value: `${combos.length > 0 ? combos.length : '30'}+`, label: 'Gói combo' },
-            { value: `Tiết kiệm ${maxDiscount > 0 ? maxDiscount : 25}%`, label: 'Ưu đãi trọn gói' },
-            { value: '4.9★', label: 'Hài lòng' },
+            { value: combos.length > 0 ? String(combos.length) : '—', label: 'Gói combo' },
+            { value: maxDiscount > 0 ? `Đến ${maxDiscount}%` : 'Ưu đãi', label: 'Tiết kiệm trọn gói' },
+            { value: 'Huế', label: 'Khu vực áp dụng' },
           ]}
         />
 
@@ -761,7 +790,6 @@ export const ComboListingPage: React.FC = () => {
             userHasOnboarding={userHasOnboarding}
             userPrefOccasion={userPrefOccasion}
             userPrefStyle={userPrefStyle}
-            userPrefSize={userPrefSize}
           />
 
           {/* Right Product Grid Column */}

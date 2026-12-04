@@ -274,15 +274,16 @@ export function OrderStaffAssignmentSection({
             <View style={{ gap: 8 }}>
               {candidates.map((cand) => {
                 const selected = selectedStaffId === cand.staffId;
+                const isDisabled = !cand.available && !cand.isCurrentAssigned;
                 return (
                   <Pressable
                     key={cand.staffId}
-                    disabled={!cand.available}
+                    disabled={isDisabled}
                     onPress={() => setSelectedStaffId(cand.staffId)}
                     style={[
                       styles.candRow,
                       selected && styles.candRowSelected,
-                      !cand.available && styles.candRowDisabled,
+                      isDisabled && styles.candRowDisabled,
                     ]}
                   >
                     <View style={{ flex: 1 }}>
@@ -336,133 +337,96 @@ export function OrderStaffAssignmentSection({
         </View>
       )}
 
-      {/* Read-only Chat Supervision Modal */}
-      <Modal
-        visible={supervisionOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSupervisionOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setSupervisionOpen(false)}
-          />
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>
-                  Giám sát chat Khách ↔ Thợ
-                </Text>
-                <Text style={styles.modalSub}>
-                  Đơn #{supervisionData?.bookingCode || order.bookingCode}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setSupervisionOpen(false)}
-                style={styles.closeIconBtn}
-              >
-                <Ionicons name="close" size={20} color="#475569" />
-              </Pressable>
-            </View>
-
-            <View style={styles.readOnlyBanner}>
-              <Ionicons name="lock-closed-outline" size={14} color="#0369A1" />
-              <Text style={styles.readOnlyText}>
-                Chế độ chỉ đọc — tin nhắn của Khách và Thợ không bị đánh dấu đã đọc.
+      {/* Inline Read-only Chat Supervision Panel (avoids iOS nested native Modal freeze) */}
+      {supervisionOpen && (
+        <View style={styles.inlinePanel}>
+          <View style={styles.modalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalTitle}>Giám sát chat Khách ↔ Thợ</Text>
+              <Text style={styles.modalSub}>
+                Đơn #{supervisionData?.bookingCode || order.bookingCode}
               </Text>
             </View>
-
-            {loadingSupervision ? (
-              <View style={styles.modalCenter}>
-                <ActivityIndicator size="small" color="#BA0049" />
-              </View>
-            ) : !supervisionData?.messages?.length ? (
-              <View style={styles.modalCenter}>
-                <Text style={styles.emptyChat}>
-                  {supervisionData?.note ||
-                    'Khách hàng và thợ chụp chưa phát sinh tin nhắn nào trong đơn này.'}
-                </Text>
-              </View>
-            ) : (
-              <ScrollView
-                style={styles.msgList}
-                contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
-              >
-                {supervisionData.messages.map((m) => {
-                  const isStaffMsg =
-                    m.senderId === supervisionData.staff?.linkedUserId;
-                  return (
-                    <View
-                      key={m._id}
-                      style={[
-                        styles.msgBubble,
-                        isStaffMsg ? styles.msgStaff : styles.msgCustomer,
-                      ]}
-                    >
-                      <Text style={styles.msgSender}>
-                        {isStaffMsg
-                          ? `Thợ: ${supervisionData.staff?.name || 'Staff'}`
-                          : `Khách: ${supervisionData.customer?.fullName || 'Khách hàng'}`}
-                      </Text>
-                      <Text style={styles.msgBody}>
-                        {m.messageText || '[Đính kèm hình ảnh]'}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </ScrollView>
-            )}
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={checkInPreviewOpen && Boolean(schedule.checkInPhotoUrl)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setCheckInPreviewOpen(false)}
-      >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(15, 23, 42, 0.85)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 20,
-          }}
-        >
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setCheckInPreviewOpen(false)}
-          />
-          <View style={{ width: '100%', maxWidth: 420, position: 'relative' }}>
-            {schedule.checkInPhotoUrl ? (
-              <Image
-                source={{ uri: schedule.checkInPhotoUrl }}
-                style={{ width: '100%', height: 420, borderRadius: 14 }}
-                resizeMode="contain"
-              />
-            ) : null}
             <Pressable
-              style={{
-                position: 'absolute',
-                top: -12,
-                right: -6,
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPress={() => setCheckInPreviewOpen(false)}
+              onPress={() => setSupervisionOpen(false)}
+              style={styles.closeIconBtn}
             >
-              <Ionicons name="close" size={20} color="#111418" />
+              <Ionicons name="close" size={20} color="#475569" />
             </Pressable>
           </View>
+
+          <View style={styles.readOnlyBanner}>
+            <Ionicons name="lock-closed-outline" size={14} color="#0369A1" />
+            <Text style={styles.readOnlyText}>
+              Chế độ chỉ đọc — tin nhắn của Khách và Thợ không bị đánh dấu đã đọc.
+            </Text>
+          </View>
+
+          {loadingSupervision ? (
+            <View style={styles.modalCenter}>
+              <ActivityIndicator size="small" color="#BA0049" />
+            </View>
+          ) : !supervisionData?.messages?.length ? (
+            <View style={styles.modalCenter}>
+              <Text style={styles.emptyChat}>
+                {supervisionData?.note ||
+                  'Khách hàng và thợ chụp chưa phát sinh tin nhắn nào trong đơn này.'}
+              </Text>
+            </View>
+          ) : (
+            <ScrollView
+              nestedScrollEnabled
+              style={styles.msgList}
+              contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
+            >
+              {supervisionData.messages.map((m) => {
+                const isStaffMsg =
+                  m.senderId === supervisionData.staff?.linkedUserId;
+                return (
+                  <View
+                    key={m._id}
+                    style={[
+                      styles.msgBubble,
+                      isStaffMsg ? styles.msgStaff : styles.msgCustomer,
+                    ]}
+                  >
+                    <Text style={styles.msgSender}>
+                      {isStaffMsg
+                        ? `Thợ: ${supervisionData.staff?.name || 'Staff'}`
+                        : `Khách: ${supervisionData.customer?.fullName || 'Khách hàng'}`}
+                    </Text>
+                    <Text style={styles.msgBody}>
+                      {m.messageText || '[Đính kèm hình ảnh]'}
+                    </Text>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          )}
         </View>
-      </Modal>
+      )}
+
+      {/* Inline Check-in Photo Preview Panel (avoids iOS nested native Modal freeze) */}
+      {checkInPreviewOpen && Boolean(schedule.checkInPhotoUrl) && (
+        <View style={styles.inlinePanel}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Ảnh check-in tại điểm chụp</Text>
+            <Pressable
+              onPress={() => setCheckInPreviewOpen(false)}
+              style={styles.closeIconBtn}
+            >
+              <Ionicons name="close" size={20} color="#475569" />
+            </Pressable>
+          </View>
+          {schedule.checkInPhotoUrl ? (
+            <Image
+              source={{ uri: schedule.checkInPhotoUrl }}
+              style={{ width: '100%', height: 320, borderRadius: 12, backgroundColor: '#0F172A' }}
+              resizeMode="contain"
+            />
+          ) : null}
+        </View>
+      )}
     </View>
   );
 }
@@ -656,6 +620,15 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 22,
     padding: 18,
     maxHeight: '78%',
+    gap: 10,
+  },
+  inlinePanel: {
+    marginTop: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
     gap: 10,
   },
   modalHeader: {

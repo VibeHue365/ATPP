@@ -44,12 +44,12 @@ export function StoreProfileHeaderCard({
     (profile?._id ? `#TG-${profile._id.slice(-4).toUpperCase()}` : '#TG-PARTNER');
 
   const avgRating =
-    performance?.averageRating ?? profile?.rating?.averageRating ?? 4.98;
+    performance?.averageRating ?? profile?.rating?.averageRating ?? 0;
   const totalReviews =
     performance?.totalReviews ??
     profile?.rating?.totalReviews ??
     profile?.rating?.reviewCount ??
-    340;
+    0;
 
   const resolvedAvatarUri = resolveProviderAvatarUri(profile);
   useEffect(() => {

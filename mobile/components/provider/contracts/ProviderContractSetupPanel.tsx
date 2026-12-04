@@ -827,108 +827,30 @@ export function ProviderContractSetupPanel({
           }
         />
 
-        {/* Mục 4: Hủy đơn & Hoàn cọc */}
-        <Text style={styles.sectionHeading}>4. Chính sách Hủy thuê & Hoàn tiền</Text>
-        {form.cancellationPolicy.refundRules.map((rule, idx) => (
-          <View key={idx} style={styles.cancelRuleRow}>
-            <View style={{ flex: 1 }}>
-              <NumberField
-                label="Trước ngày thuê (ngày)"
-                value={rule.daysBeforeRental}
-                editable={!isLockedPending}
-                onChange={(n) =>
-                  setForm((p) => ({
-                    ...p,
-                    cancellationPolicy: {
-                      ...p.cancellationPolicy,
-                      refundRules: p.cancellationPolicy.refundRules.map((r, i) =>
-                        i === idx ? { ...r, daysBeforeRental: n } : r,
-                      ),
-                    },
-                  }))
-                }
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <NumberField
-                label="Hoàn tiền thuê (%)"
-                value={rule.refundPercentage}
-                editable={!isLockedPending}
-                onChange={(n) =>
-                  setForm((p) => ({
-                    ...p,
-                    cancellationPolicy: {
-                      ...p.cancellationPolicy,
-                      refundRules: p.cancellationPolicy.refundRules.map((r, i) =>
-                        i === idx
-                          ? { ...r, refundPercentage: Math.min(100, n) }
-                          : r,
-                      ),
-                    },
-                  }))
-                }
-              />
-            </View>
-            {!isLockedPending && form.cancellationPolicy.refundRules.length > 1 && (
-              <Pressable
-                style={styles.removeRuleBtn}
-                onPress={() =>
-                  setForm((p) => ({
-                    ...p,
-                    cancellationPolicy: {
-                      ...p.cancellationPolicy,
-                      refundRules: p.cancellationPolicy.refundRules.filter(
-                        (_, i) => i !== idx,
-                      ),
-                    },
-                  }))
-                }
-              >
-                <Ionicons name="trash-outline" size={16} color="#DC2626" />
-              </Pressable>
-            )}
+        {/* Mục 4: Chính sách Hủy thuê & Tiền cọc (Sàn quản lý đồng bộ Backend) */}
+        <Text style={styles.sectionHeading}>4. Chính sách Hủy thuê & Tiền cọc</Text>
+        <View
+          style={{
+            backgroundColor: '#EFF6FF',
+            borderWidth: 1,
+            borderColor: '#BFDBFE',
+            borderRadius: 12,
+            padding: 12,
+            gap: 4,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="shield-checkmark" size={16} color="#1D4ED8" />
+            <Text style={{ fontFamily: FontFamily.bodyBold, fontSize: 12, color: '#1E3A8A' }}>
+              Do Sàn TàGo quản lý thống nhất
+            </Text>
           </View>
-        ))}
-
-        {!isLockedPending && (
-          <Pressable
-            style={styles.addRuleBtn}
-            onPress={() =>
-              setForm((p) => ({
-                ...p,
-                cancellationPolicy: {
-                  ...p.cancellationPolicy,
-                  refundRules: [
-                    ...p.cancellationPolicy.refundRules,
-                    { daysBeforeRental: 2, refundPercentage: 50 },
-                  ],
-                },
-              }))
-            }
-          >
-            <Ionicons name="add-circle-outline" size={16} color="#BA0049" />
-            <Text style={styles.addRuleText}>Thêm mốc hủy đơn</Text>
-          </Pressable>
-        )}
-
-        <Text style={styles.fieldLabel}>Ghi chú chính sách hủy</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          multiline
-          editable={!isLockedPending}
-          placeholder="VD: Tiền cọc hoàn 100% nếu hủy trước khi nhận đồ..."
-          placeholderTextColor="#94A3B8"
-          value={form.cancellationPolicy.cancellationNotes ?? ''}
-          onChangeText={(v) =>
-            setForm((p) => ({
-              ...p,
-              cancellationPolicy: {
-                ...p.cancellationPolicy,
-                cancellationNotes: v,
-              },
-            }))
-          }
-        />
+          <Text style={{ fontFamily: FontFamily.body, fontSize: 11.5, lineHeight: 17, color: '#1E40AF' }}>
+            Mốc hủy đơn thuê áo dài, tỷ lệ hoàn tiền và quy chế bảo vệ/hoàn trả tiền cọc Escrow
+            được áp dụng tự động theo quy chế chung của Sàn TàGo. Shop vui lòng không tự ghi
+            điều khoản giữ cọc/hoàn cọc trong các ô văn bản tự do.
+          </Text>
+        </View>
 
         {/* Mục 5: Hỗ trợ & Điều khoản riêng */}
         <Text style={styles.sectionHeading}>

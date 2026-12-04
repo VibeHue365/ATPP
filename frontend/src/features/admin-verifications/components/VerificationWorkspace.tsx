@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, ShieldCheck } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { AdminReloadButton } from '../../../pages/admin/components/AdminReloadButton';
+import { IdentityCardSecureViewer } from '../../../components/identity/IdentityCardSecureViewer';
+import {
+  identityService,
+  type IdentityChainVerificationResult,
+} from '../../../services/identityService';
 import type { ProviderDocumentType } from '../../provider-verifications/types';
 import {
   useAdminVerifications,
@@ -222,6 +227,27 @@ function VerificationDetail({
   onStartReview: VerificationAction;
 }) {
   const [actionError, setActionError] = useState<string | null>(null);
+  const [identityModalOpen, setIdentityModalOpen] = useState(false);
+  const [chainResult, setChainResult] =
+    useState<IdentityChainVerificationResult | null>(null);
+  const [checkingChain, setCheckingChain] = useState(false);
+
+  const handleVerifyChain = async () => {
+    setCheckingChain(true);
+    try {
+      const res = await identityService.adminVerifyAuditChain();
+      setChainResult(res);
+    } catch {
+      setChainResult({
+        valid: false,
+        checkedCount: 0,
+        brokenAtId: 'NETWORK_ERROR',
+        checkedAt: new Date().toISOString(),
+      });
+    } finally {
+      setCheckingChain(false);
+    }
+  };
 
   const execute = async (action: () => Promise<AdminVerificationActionResult>) => {
     setActionError(null);
@@ -314,6 +340,103 @@ function VerificationDetail({
       {actionError && <p className="admin-verification-error" role="alert">{actionError}</p>}
 
       <VerificationDocuments detail={detail} disabled={isSaving} onRunOcr={onRunOcr} />
+
+      <section
+        style={{
+          marginTop: 12,
+          padding: '12px 14px',
+          borderRadius: 12,
+          background: '#F8FAFC',
+          border: '1px solid #E2E8F0',
+          display: 'grid',
+          gap: 8,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: '#0F172A',
+            }}
+          >
+            <ShieldCheck size={15} color="#8E1B2E" />
+            Bảo mật CCCD & Audit Hash Chain
+          </span>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setIdentityModalOpen(true)}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 8,
+                border: '1px solid #FECDD3',
+                background: '#FFF1F2',
+                color: '#8E1B2E',
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Xem Vault & Audit Log
+            </button>
+            <button
+              type="button"
+              disabled={checkingChain}
+              onClick={() => void handleVerifyChain()}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 8,
+                border: '1px solid #CBD5E1',
+                background: '#FFFFFF',
+                color: '#334155',
+                fontSize: 11.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {checkingChain ? 'Đang kiểm tra...' : 'Kiểm tra Hash Chain'}
+            </button>
+          </div>
+        </div>
+        {chainResult && (
+          <div
+            style={{
+              fontSize: 11.5,
+              padding: '6px 10px',
+              borderRadius: 8,
+              background: chainResult.valid ? '#ECFDF5' : '#FEF2F2',
+              color: chainResult.valid ? '#065F46' : '#991B1B',
+              border: `1px solid ${chainResult.valid ? '#A7F3D0' : '#FECACA'}`,
+            }}
+          >
+            {chainResult.valid
+              ? `✓ Chuỗi Audit Log toàn vẹn (${chainResult.checkedCount} bản ghi đã đối chiếu SHA-256).`
+              : `⚠ Phát hiện sai lệch chuỗi tại ${chainResult.brokenAtId || 'N/A'}.`}
+          </div>
+        )}
+      </section>
+
+      <IdentityCardSecureViewer
+        asModal
+        isOpen={identityModalOpen}
+        purpose="PROVIDER_KYC"
+        contextId={detail.verificationId}
+        viewerRole="ADMIN"
+        adminReason="KYC_REVIEW"
+        onClose={() => setIdentityModalOpen(false)}
+      />
 
       <div className="admin-verification-actions">
         {detail.status === 'SUBMITTED' && (

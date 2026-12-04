@@ -363,7 +363,7 @@ export default function CartScreen() {
             ) : hasOnlyAoDai ? (
               <Pressable
                 style={styles.upsellBanner}
-                onPress={() => router.push('/(tabs)/photographers' as Href)}>
+                onPress={() => router.push('/(tabs)/photography' as Href)}>
                 <View style={styles.upsellIconBox}>
                   <Ionicons name="camera" size={18} color="#D97706" />
                 </View>

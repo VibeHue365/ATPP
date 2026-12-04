@@ -18,6 +18,7 @@ import { providerApi } from '@/apis/providerApi';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { useToast } from '@/contexts/ToastContext';
 import { FontFamily } from '@/constants/theme';
+import { prepareImageUploadPart } from '@/utils/imageUpload';
 import { getMediaUrl } from '@/utils/media';
 import { getItemSkuOrCode, getRentalItems, hasPickupEvidence } from '@/utils/rentalState';
 
@@ -141,16 +142,13 @@ export function ProviderOrderWorkflowModal({
           return;
         }
         const formData = new FormData();
-        targetAssets.forEach((asset, i) => {
-          formData.append(
-            'images',
-            (asset.file ?? {
-              uri: asset.uri,
-              name: asset.fileName ?? `handover_${i}.jpg`,
-              type: asset.mimeType ?? 'image/jpeg',
-            }) as unknown as Blob,
+        for (let i = 0; i < targetAssets.length; i += 1) {
+          const part = await prepareImageUploadPart(
+            targetAssets[i],
+            `handover_${i}.jpg`,
           );
-        });
+          formData.append('images', part);
+        }
         const res = await providerApi.uploadRentalEvidence(
           order._id,
           selectedItemId,
@@ -171,16 +169,14 @@ export function ProviderOrderWorkflowModal({
         }
       } else if (mode === 'REPORT_INCIDENT') {
         const formData = new FormData();
-        assets.slice(0, 5).forEach((asset, i) => {
-          formData.append(
-            'images',
-            (asset.file ?? {
-              uri: asset.uri,
-              name: asset.fileName ?? `incident_${i}.jpg`,
-              type: asset.mimeType ?? 'image/jpeg',
-            }) as unknown as Blob,
+        const incidentAssets = assets.slice(0, 5);
+        for (let i = 0; i < incidentAssets.length; i += 1) {
+          const part = await prepareImageUploadPart(
+            incidentAssets[i],
+            `incident_${i}.jpg`,
           );
-        });
+          formData.append('images', part);
+        }
         const res = await providerApi.uploadIncidentEvidence(formData);
         if (res?.urls?.length) {
           setUploadedPhotos((prev) => [
@@ -196,15 +192,9 @@ export function ProviderOrderWorkflowModal({
         const nextEntries: UploadedPhotoEntry[] = [];
         for (let i = 0; i < assets.length; i++) {
           const asset = assets[i];
+          const part = await prepareImageUploadPart(asset, `deliver_${i}.jpg`);
           const formData = new FormData();
-          formData.append(
-            'file',
-            (asset.file ?? {
-              uri: asset.uri,
-              name: asset.fileName ?? `deliver_${i}.jpg`,
-              type: asset.mimeType ?? 'image/jpeg',
-            }) as unknown as Blob,
-          );
+          formData.append('file', part);
           const res = await providerApi.uploadReference(formData);
           if (res?.url) {
             nextEntries.push({

@@ -351,7 +351,10 @@
   padding: 18px 18px 22px;
   box-shadow: 0 4px 16px rgba(71, 37, 44, 0.03);
   position: sticky;
-  top: 90px;
+  top: 88px;
+  max-height: calc(100vh - 108px);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .lume-sidebar-header {
@@ -567,33 +570,51 @@
   box-shadow: 0 4px 10px rgba(181, 43, 71, 0.2);
 }
 
-/* Color Circles */
+/* Labeled Color Swatch Pills */
 .lume-color-options {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.lume-color-pill {
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-
-.lume-color-swatch {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid #EAE2D8;
+  background: #FFFFFF;
+  color: #4A3E40;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  position: relative;
-  transition: transform 0.15s, box-shadow 0.15s;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  padding: 0;
-  outline: none;
+  transition: all 0.15s ease;
+  font-family: inherit;
 }
 
-.lume-color-swatch:hover {
-  transform: scale(1.18);
+.lume-color-pill:hover {
+  border-color: var(--lume-primary);
+  color: var(--lume-primary);
 }
 
-.lume-color-swatch.is-selected {
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--lume-primary);
-  transform: scale(1.1);
+.lume-color-pill.is-selected {
+  border-color: var(--lume-primary);
+  background: #FDF4F5;
+  color: var(--lume-primary);
+  font-weight: 700;
+}
+
+.lume-color-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(41, 35, 36, 0.16);
+}
+
+.lume-color-dot.is-light {
+  border: 1.5px solid #C9BEB2;
 }
 
 /* Price Range Slider */
@@ -1295,28 +1316,34 @@
 }
 
 /* --------------------------------------------------------------------------
-   Onboarding Profile Strip & iOS Switch
+   Onboarding Profile Strip & iOS Switch — Compact Warm Stone
    -------------------------------------------------------------------------- */
 .lume-profile-strip {
-  background: #FAF6F7;
-  border: 1px solid #EFE4E6;
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin-bottom: 16px;
+  background: #FAF7F3;
+  border: 1px solid #EAE2D8;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
 }
 
 .lume-profile-strip-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  gap: 8px;
+}
+
+.lume-profile-strip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .lume-profile-strip-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--lume-ink);
 }
@@ -1340,8 +1367,8 @@
 .lume-profile-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 5px;
+  margin-top: 8px;
 }
 
 .lume-profile-chip {

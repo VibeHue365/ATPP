@@ -157,7 +157,25 @@ export default function ProviderQrScannerScreen() {
             },
           },
           {
-            text: 'Đưa vào Giặt ủi / Bảo dưỡng',
+            text: 'Chuyển sang Giặt ủi',
+            onPress: async () => {
+              setProcessing(true);
+              try {
+                await providerApi.updateInventoryItem(matchedChip._id, {
+                  status: 'CLEANING',
+                });
+                bumpBookingSync();
+                show(`Chip ${matchedChip.sku} đã chuyển sang Giặt ủi!`, 'success');
+                router.back();
+              } catch {
+                show('Không thể cập nhật chip RFID', 'error');
+              } finally {
+                setProcessing(false);
+              }
+            },
+          },
+          {
+            text: 'Chuyển sang Bảo dưỡng',
             onPress: async () => {
               setProcessing(true);
               try {
@@ -223,26 +241,36 @@ export default function ProviderQrScannerScreen() {
     }> = [{ text: 'Đóng', style: 'cancel' }];
 
     if (stage === 'DEPOSIT_PAID') {
-      buttons.push({
-        text: 'Xác nhận đơn & Chuẩn bị đồ',
-        onPress: async () => {
-          setProcessing(true);
-          try {
-            await providerApi.updateBookingStatus(
-              matchedOrder._id,
-              'CONFIRMED',
-              'Quét QR xác nhận chuẩn bị đơn',
-            );
-            bumpBookingSync(matchedOrder._id);
-            show(`Đã xác nhận đơn #${matchedOrder.bookingCode || clean}!`, 'success');
-            openOrderInTab(matchedOrder._id);
-          } catch (e: any) {
-            show(e?.response?.data?.message || 'Không thể xác nhận đơn', 'error');
-          } finally {
-            setProcessing(false);
-          }
-        },
-      });
+      const hasPhoto =
+        matchedOrder.bookingType === 'PHOTOGRAPHY' ||
+        matchedOrder.bookingType === 'COMBO';
+      if (hasPhoto) {
+        buttons.push({
+          text: 'Mở đơn để duyệt & chọn thợ chụp',
+          onPress: () => openOrderInTab(matchedOrder._id),
+        });
+      } else {
+        buttons.push({
+          text: 'Xác nhận đơn & Chuẩn bị đồ',
+          onPress: async () => {
+            setProcessing(true);
+            try {
+              await providerApi.updateBookingStatus(
+                matchedOrder._id,
+                'CONFIRMED',
+                'Quét QR xác nhận chuẩn bị đơn',
+              );
+              bumpBookingSync(matchedOrder._id);
+              show(`Đã xác nhận đơn #${matchedOrder.bookingCode || clean}!`, 'success');
+              openOrderInTab(matchedOrder._id);
+            } catch (e: any) {
+              show(e?.response?.data?.message || 'Không thể xác nhận đơn', 'error');
+            } finally {
+              setProcessing(false);
+            }
+          },
+        });
+      }
     } else if (stage === 'PREPARING' && firstRental?._id) {
       buttons.push({
         text: 'Xác nhận đã soạn xong áo',

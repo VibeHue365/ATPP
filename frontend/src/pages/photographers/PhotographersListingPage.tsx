@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarDays, Camera, Check, ChevronDown, Gift, Map, MapPin, RotateCcw, Scissors, Search, Sparkles, Users } from 'lucide-react';
+import { CalendarDays, Camera, Check, ChevronDown, Gift, Map, MapPin, RotateCcw, Scissors, Search, Users } from 'lucide-react';
 import { ConfirmModal } from '../../utils/confirmModal';
 import { useToast } from '../../components/feedback/Toast';
 import { useCart } from '../../context/CartContext';
@@ -33,6 +33,12 @@ const sortOptions: Array<{ value: PhotographerDiscoverySort; label: string }> = 
   { value: 'price_asc', label: 'Giá thấp đến cao' },
   { value: 'price_desc', label: 'Giá cao đến thấp' },
 ];
+
+const isGenericPhotoCategory = (category: { slug?: string; name?: string }): boolean => {
+  const slug = (category.slug || '').trim().toLowerCase();
+  const name = (category.name || '').trim().toLowerCase();
+  return slug === 'goi-chup-anh' || name === 'gói chụp ảnh';
+};
 
 const readCategoryIds = (value: string | null): string[] | undefined => {
   const ids = (value ?? '').split(',').map((item) => item.trim()).filter(Boolean);
@@ -112,14 +118,14 @@ export const PhotographersListingPage: React.FC = () => {
     if (qVal !== null) setSearchInput(qVal);
   }, [queryString]);
 
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({
     type: true,
-    team: true,
+    team: Boolean(searchParams.get('minPhotographers') || searchParams.get('requiredSlots')),
     location: true,
     style: true,
     event: true,
     price: true,
-  });
+  }));
   const toggleSection = (section: string) => {
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
@@ -128,11 +134,6 @@ export const PhotographersListingPage: React.FC = () => {
   const userHasOnboarding = Boolean(user?.hasCompletedOnboarding && userPreferences);
   const userPrefOccasion = userPreferences?.preferredOccasions?.[0] || '';
   const userPrefStyle = userPreferences?.preferredAoDaiStyles?.[0] || '';
-  const [isPersonalizedFilterActive, setIsPersonalizedFilterActive] = useState(true);
-  const [disabledProfilePrefs, setDisabledProfilePrefs] = useState<{
-    occasion?: boolean;
-    style?: boolean;
-  }>({});
 
   const formatOccasionName = (val?: string): string => {
     if (!val) return '';
@@ -343,6 +344,18 @@ export const PhotographersListingPage: React.FC = () => {
     setCompareList((current) => current.filter((item) => item !== id));
   };
   const totalPackageCount = packageCategoryCards.reduce((total, category) => total + category.packageCount, 0);
+  const specificPackageCategoryCards = useMemo(
+    () => packageCategoryCards.filter((category) => !isGenericPhotoCategory(category)),
+    [packageCategoryCards],
+  );
+  const preferenceTags = useMemo(
+    () =>
+      [
+        userPrefOccasion ? `Dịp ${formatOccasionName(userPrefOccasion)}` : '',
+        userPrefStyle ? `Gu ${formatStyleName(userPrefStyle)}` : '',
+      ].filter(Boolean),
+    [userPrefOccasion, userPrefStyle],
+  );
   const submitQuickSearch = (event: React.FormEvent) => {
     event.preventDefault();
     updateQuery({ q: searchInput.trim() || undefined });
@@ -510,7 +523,7 @@ export const PhotographersListingPage: React.FC = () => {
   ]);
 
   const suggestedPhotoCategories: SuggestedCategoryPill[] = useMemo(() => {
-    const items: SuggestedCategoryPill[] = packageCategoryCards
+    const items: SuggestedCategoryPill[] = specificPackageCategoryCards
       .filter((c) => c.packageCount > 0 && c.id !== selectedPackageCategory)
       .slice(0, 4)
       .map((c) => ({
@@ -534,7 +547,7 @@ export const PhotographersListingPage: React.FC = () => {
       });
     }
     return items;
-  }, [packageCategoryCards, selectedPackageCategory, totalPackageCount, selectedSort, clearFilters, setSearchParams]);
+  }, [specificPackageCategoryCards, selectedPackageCategory, totalPackageCount, selectedSort, clearFilters, setSearchParams]);
 
   const photoSearchFields: SearchFieldConfig[] = [
     {
@@ -635,9 +648,9 @@ export const PhotographersListingPage: React.FC = () => {
     {
       id: '',
       label: 'Tất cả loại hình',
-      ...(packageCategoryCards.length > 0 ? { count: totalPackageCount } : {}),
+      ...(totalPackageCount > 0 ? { count: totalPackageCount } : {}),
     },
-    ...packageCategoryCards.slice(0, 5).map((c) => ({
+    ...specificPackageCategoryCards.slice(0, 5).map((c) => ({
       id: c.id,
       label: c.name,
       count: c.packageCount,
@@ -658,9 +671,9 @@ export const PhotographersListingPage: React.FC = () => {
           title="Đặt lịch chụp ảnh theo cách của bạn"
           description="Khám phá photographer, studio và concept phù hợp cho khoảnh khắc đáng nhớ."
           stats={[
-            { value: `${totalPackageCount > 0 ? totalPackageCount : 45}+`, label: 'Gói chụp' },
-            { value: `${photographers.length > 0 ? photographers.length : 20}+`, label: 'Nhiếp ảnh gia' },
-            { value: '4.9★', label: 'Hài lòng' },
+            { value: totalPackageCount > 0 ? String(totalPackageCount) : '—', label: 'Gói chụp' },
+            { value: (meta?.total ?? photographers.length) > 0 ? String(meta?.total ?? photographers.length) : '—', label: 'Nhiếp ảnh gia' },
+            { value: 'Huế', label: 'Khu vực hoạt động' },
           ]}
         />
 
@@ -684,84 +697,31 @@ export const PhotographersListingPage: React.FC = () => {
             <div className="photo-filter-panel__header">
               <div className="photo-filter-title-row">
                 <h2>Bộ lọc</h2>
-                {hasActiveFilters && (
-                  <button type="button" className="photo-reset-btn" onClick={clearFilters}>
-                    Xóa tất cả
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={`photo-reset-btn ${!hasActiveFilters ? 'is-muted' : ''}`}
+                  onClick={clearFilters}
+                  disabled={!hasActiveFilters}
+                >
+                  Xóa tất cả
+                </button>
               </div>
             </div>
 
-            {/* Profile strip if user has preferences */}
-            {userHasOnboarding && (
+            {/* Compact User Preference Summary */}
+            {userHasOnboarding && preferenceTags.length > 0 && (
               <div className="photo-profile-strip">
                 <div className="photo-profile-strip-header">
-                  <div className="photo-profile-strip-title">
-                    <Sparkles size={14} className="photo-sparkle-icon" />
-                    <span>Hồ sơ gợi ý</span>
-                  </div>
+                  <span className="photo-profile-strip-title">Sở thích của bạn</span>
                   <Link
                     to={ROUTES.ONBOARDING}
                     className="photo-profile-edit-link"
-                    title="Chỉnh sửa số đo & sở thích"
+                    title="Chỉnh sửa sở thích cá nhân"
                   >
-                    Đổi sở thích
+                    Chỉnh sửa
                   </Link>
                 </div>
-
-                <div className="photo-profile-chips">
-                  {userPrefOccasion && !disabledProfilePrefs.occasion && (
-                    <span className="photo-profile-chip">
-                      <span>Dịp {formatOccasionName(userPrefOccasion)}</span>
-                      <button
-                        type="button"
-                        className="photo-profile-chip-remove"
-                        onClick={() => setDisabledProfilePrefs((p) => ({ ...p, occasion: true }))}
-                        title="Bỏ lọc dịp"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  )}
-                  {userPrefStyle && !disabledProfilePrefs.style && (
-                    <span className="photo-profile-chip">
-                      <span>Gu {formatStyleName(userPrefStyle)}</span>
-                      <button
-                        type="button"
-                        className="photo-profile-chip-remove"
-                        onClick={() => setDisabledProfilePrefs((p) => ({ ...p, style: true }))}
-                        title="Bỏ lọc phong cách"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  )}
-                  {Object.values(disabledProfilePrefs).some(Boolean) && (
-                    <button
-                      type="button"
-                      className="photo-profile-chip-reset"
-                      onClick={() => setDisabledProfilePrefs({})}
-                    >
-                      Khôi phục
-                    </button>
-                  )}
-                </div>
-
-                <div className="photo-profile-toggle-row">
-                  <span className="photo-toggle-text">
-                    {isPersonalizedFilterActive ? "Gợi ý cá nhân hóa" : "Toàn bộ danh mục"}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isPersonalizedFilterActive}
-                    onClick={() => setIsPersonalizedFilterActive(!isPersonalizedFilterActive)}
-                    className={`photo-switch ${isPersonalizedFilterActive ? "is-active" : ""}`}
-                    title="Bật/Tắt gợi ý cá nhân hóa"
-                  >
-                    <span className="photo-switch-thumb" />
-                  </button>
-                </div>
+                <p className="photo-profile-strip-summary">{preferenceTags.join(' · ')}</p>
               </div>
             )}
 
@@ -781,7 +741,7 @@ export const PhotographersListingPage: React.FC = () => {
               {openSections.type && (
                 <div className="photo-accordion-content">
                   <div className="photo-checkbox-list">
-                    {packageCategories.slice(0, 6).map((category) => (
+                    {specificPackageCategoryCards.slice(0, 6).map((category) => (
                       <label key={category.id} className="photo-checkbox-label">
                         <div className="photo-checkbox-left">
                           <input
@@ -799,8 +759,9 @@ export const PhotographersListingPage: React.FC = () => {
                           <div className="photo-custom-checkbox">
                             {selectedPackageCategory === category.id && <Check size={12} color="#FFFFFF" />}
                           </div>
-                          <span>{category.name}</span>
+                          <span className="photo-checkbox-text">{category.name}</span>
                         </div>
+                        <span className="photo-item-count">({category.packageCount})</span>
                       </label>
                     ))}
                   </div>
@@ -808,14 +769,14 @@ export const PhotographersListingPage: React.FC = () => {
               )}
             </div>
 
-            {/* Accordion 1b: Quy mô đội ngũ & Slot chụp */}
+            {/* Accordion 1b: Tùy chọn đoàn & nhóm lớn (collapsed by default) */}
             <div className="photo-accordion-section">
               <button
                 type="button"
                 className="photo-accordion-trigger"
                 onClick={() => toggleSection('team')}
               >
-                <span className="photo-accordion-title">Quy mô đội ngũ &amp; Slot</span>
+                <span className="photo-accordion-title">Tùy chọn đoàn &amp; nhóm lớn</span>
                 <ChevronDown
                   size={15}
                   className={`photo-accordion-chevron ${openSections.team ? "is-open" : ""}`}
@@ -825,7 +786,7 @@ export const PhotographersListingPage: React.FC = () => {
                 <div className="photo-accordion-content" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <div>
                     <div style={{ fontSize: '12px', fontWeight: 700, color: '#4A3F35', marginBottom: '6px' }}>
-                      Số thợ chụp của Studio
+                      Số lượng thợ chụp
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {[
@@ -862,13 +823,13 @@ export const PhotographersListingPage: React.FC = () => {
 
                   <div>
                     <div style={{ fontSize: '12px', fontWeight: 700, color: '#4A3F35', marginBottom: '6px' }}>
-                      Số ca trống cùng lúc
+                      Số nhóm chụp cùng giờ
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {[
-                        { value: undefined, label: '1 ca' },
-                        { value: '2', label: '2 ca đồng thời' },
-                        { value: '3', label: '3 ca đồng thời' },
+                        { value: undefined, label: '1 nhóm' },
+                        { value: '2', label: '2 nhóm cùng lúc' },
+                        { value: '3', label: '3 nhóm cùng lúc' },
                       ].map((opt) => {
                         const isActive =
                           (opt.value === undefined && discoveryParams.requiredSlots === undefined) ||
@@ -896,7 +857,7 @@ export const PhotographersListingPage: React.FC = () => {
                     </div>
                     {discoveryParams.requiredSlots && (!discoveryParams.date || !discoveryParams.timeSlot) && (
                       <p style={{ margin: '6px 0 0', fontSize: '11px', color: '#92400E', lineHeight: 1.4 }}>
-                        Chọn thêm <strong>Ngày &amp; Ca chụp</strong> ở thanh tìm kiếm trên để lọc chính xác slot trống theo giờ.
+                        Chọn thêm <strong>Ngày &amp; Giờ chụp</strong> ở thanh tìm kiếm trên để lọc chính xác lịch trống.
                       </p>
                     )}
                   </div>

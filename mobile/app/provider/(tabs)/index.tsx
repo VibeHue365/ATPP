@@ -230,9 +230,11 @@ export default function ProviderDashboardScreen() {
 
   // Weather location change action
   const handleWeatherAlertAction = () => {
+    const currentLoc = weatherAlert?.currentLocationName || 'điểm chụp ban đầu';
+    const nextLoc = weatherAlert?.suggestedLocation || 'điểm chụp thay thế';
     TagoAlert.alert(
       '🌧️ Đề xuất đổi điểm chụp',
-      'Cung An Định đang mưa lớn. Khách hàng và hệ thống đề xuất dời sang Cung Diên Thọ hoặc Studio.\n\nBạn có đồng ý phê duyệt điểm chụp mới?',
+      `${currentLoc} đang có cảnh báo thời tiết. Khách hàng đề xuất dời sang ${nextLoc}.\n\nBạn có đồng ý phê duyệt điểm chụp mới?`,
       [
         {
           text: 'Từ chối',
@@ -336,14 +338,9 @@ export default function ProviderDashboardScreen() {
     );
   };
 
-  // Show transparent wallet reconciliation guidance instead of a simulated withdrawal
+  // Navigate directly to Bank Account & Payout Request tab inside Store Hub
   const handleWithdraw = () => {
-    const available = walletData?.wallet?.availableBalance ?? 0;
-    TagoAlert.alert(
-      'Đối soát & Rút doanh thu ví TàGo',
-      `Số dư khả dụng hiện tại: ${available.toLocaleString('vi-VN')} đ.\nTiền cọc Escrow đang tạm giữ: ${escrowHeldAmount.toLocaleString('vi-VN')} đ.\n\nKhoản doanh thu khả dụng được hệ thống TàGo tổng hợp đối soát định kỳ về tài khoản ngân hàng đã liên kết. Nếu cần đối soát sớm, vui lòng liên hệ TàGo Care.`,
-      [{ text: 'Đã hiểu', style: 'default' }],
-    );
+    router.push('/provider/store-hub?tab=PAYOUTS' as Href);
   };
 
   // Order Management Actions right on Home screen (100% synced with RentalFulfillment + Photoshoot)

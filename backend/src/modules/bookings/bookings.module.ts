@@ -43,6 +43,7 @@ import { SettlementsModule } from '../settlements/settlements.module';
 import { SystemPoliciesModule } from '../system-policies/system-policies.module';
 import { StorageModule } from '../storage/storage.module';
 import { ContractsModule } from '../contracts/contracts.module';
+import { IdentityModule } from '../identity/identity.module';
 
 import { BookingStatusService } from './services/booking-status.service';
 import { BookingCreationService } from './services/booking-creation.service';
@@ -80,6 +81,7 @@ export const bookingModels = MongooseModule.forFeature([
     SystemPoliciesModule,
     StorageModule,
     ContractsModule,
+    IdentityModule,
   ],
   controllers: [
     BookingsController,

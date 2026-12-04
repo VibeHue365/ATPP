@@ -17,7 +17,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { httpClient } from '../../services/httpClient';
-import { API_BASE_URL } from '../../config/env';
+import { getMediaUrl } from '../../shared/media/mediaUrl';
 import { ListingHero } from '../../components/common/ListingHero';
 import { includesVietnamese } from '../../utils/vietnameseUtils';
 import './StoresListingPage.css';
@@ -52,15 +52,7 @@ interface ProviderStoreItem {
 }
 
 
-const getImageUrl = (url?: string | null) => {
-  if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:') || url.startsWith('blob:')) return url;
-  if (url.startsWith('/uploads/') || url.startsWith('uploads/')) {
-    const normalized = url.startsWith('/') ? url : `/${url}`;
-    return `${API_BASE_URL}${normalized}`;
-  }
-  return url.startsWith('/') ? url : `/${url}`;
-};
+const getImageUrl = (url?: string | null) => getMediaUrl(url) || '';
 
 export const StoresListingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -148,9 +140,9 @@ export const StoresListingPage: React.FC = () => {
           title="Showroom Áo Dài & Studio Nhiếp Ảnh Tại Huế"
           description="Khám phá các tiệm áo dài truyền thống lâu đời, showroom cổ phục tinh xảo và studio nhiếp ảnh uy tín nhất tại Cố đô Huế đã được TàGo kiểm định chất lượng."
           stats={[
-            { value: stores.length > 0 ? `${stores.length}+` : '15+', label: 'Đối tác xác minh' },
+            { value: stores.length > 0 ? String(stores.length) : '—', label: 'Đối tác xác minh' },
             { value: '100%', label: 'Kiểm định uy tín' },
-            { value: '4.9★', label: 'Đánh giá xuất sắc' },
+            { value: 'Huế', label: 'Khu vực hoạt động' },
           ]}
         />
 
@@ -332,15 +324,21 @@ export const StoresListingPage: React.FC = () => {
                       </h2>
 
                       {/* Rating */}
-                      <div className="stores-card-rating">
-                        <Star size={14} fill="#F59E0B" color="#F59E0B" />
-                        <span className="stores-rating-val">
-                          {store.rating?.averageRating ? store.rating.averageRating.toFixed(1) : '4.9'}
-                        </span>
-                        <span className="stores-reviews-count">
-                          ({store.rating?.totalReviews || 12} đánh giá)
-                        </span>
-                      </div>
+                      {store.rating?.totalReviews && store.rating.totalReviews > 0 && store.rating?.averageRating ? (
+                        <div className="stores-card-rating">
+                          <Star size={14} fill="#F59E0B" color="#F59E0B" />
+                          <span className="stores-rating-val">
+                            {store.rating.averageRating.toFixed(1)}
+                          </span>
+                          <span className="stores-reviews-count">
+                            ({store.rating.totalReviews} đánh giá)
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="stores-card-rating">
+                          <span className="stores-reviews-count">Mới tham gia</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Capability Tags */}

@@ -48,10 +48,11 @@ export function HeritageWeatherCard({
       try {
         setLoading(true);
         setError(null);
+        const normalizedSlot = timeSlot.replace(/\s*-\s*/g, '-').trim();
         if (spotId) {
           const res = await weatherAdvisorApi.assessSpotSlot(spotId, {
             date: shootDate,
-            timeSlot,
+            timeSlot: normalizedSlot,
           });
           if (isMounted) setAssessment(res.assessment);
         } else {
@@ -59,21 +60,22 @@ export function HeritageWeatherCard({
           const res = await weatherAdvisorApi.getForecast({ date: shootDate });
           const daySummary = res.dailySummaries?.[0];
           if (isMounted && daySummary) {
+            const isRed = Boolean(daySummary.hasRedAlert ?? daySummary.isRedAlert);
             setAssessment({
               date: shootDate,
-              timeSlot,
+              timeSlot: normalizedSlot,
               spaceType: 'OUTDOOR',
               slotScore: daySummary.dailyScore || 8.0,
-              isRedAlert: daySummary.isRedAlert || false,
+              isRedAlert: isRed,
               confidence: 'HIGH',
-              advisoryTitle: daySummary.isRedAlert
+              advisoryTitle: isRed
                 ? 'Cảnh báo thời tiết xấu'
                 : 'Điều kiện thuận lợi',
-              recommendation: daySummary.isRedAlert
+              recommendation: isRed
                 ? 'Dự báo có mưa hoặc dông sét tại Huế. Bạn nên cân nhắc đổi lịch hoặc chuyển điểm chụp.'
                 : 'Thời tiết phù hợp cho buổi chụp ảnh di sản ngoài trời.',
               hourlyBreakdown: [],
-              canRescheduleFree: daySummary.isRedAlert || false,
+              canRescheduleFree: isRed,
             });
           }
         }

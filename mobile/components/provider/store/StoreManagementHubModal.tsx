@@ -23,7 +23,7 @@ import { ProviderContractSetupPanel } from '@/components/provider/contracts/Prov
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { FontFamily } from '@/constants/theme';
-import type { ProviderProfile } from '@/types/provider';
+import type { ProviderProfile, ProviderWalletResponse } from '@/types/provider';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { detectCityFromText, resolveEntityCoords } from '@/utils/geo';
 import { prepareImageUploadPart } from '@/utils/imageUpload';
@@ -44,7 +44,27 @@ export type StoreHubTab =
   | 'CONTRACTS'
   | 'VOUCHERS'
   | 'PACKAGES'
+  | 'PAYOUTS'
   | 'ANALYTICS';
+
+const POPULAR_BANKS = [
+  { name: 'Vietcombank', code: 'VCB' },
+  { name: 'Techcombank', code: 'TCB' },
+  { name: 'BIDV', code: 'BIDV' },
+  { name: 'VietinBank', code: 'CTG' },
+  { name: 'MB Bank', code: 'MB' },
+  { name: 'ACB', code: 'ACB' },
+  { name: 'TPBank', code: 'TPB' },
+  { name: 'Sacombank', code: 'STB' },
+] as const;
+
+const PAYOUT_STATUS_META: Record<string, { label: string; bg: string; color: string }> = {
+  PENDING: { label: 'Chờ Admin duyệt', bg: '#FEF3C7', color: '#B45309' },
+  APPROVED: { label: 'Đã duyệt', bg: '#ECFDF3', color: '#065F46' },
+  PAID: { label: 'Đã giải ngân', bg: '#ECFDF3', color: '#065F46' },
+  COMPLETED: { label: 'Đã giải ngân', bg: '#ECFDF3', color: '#065F46' },
+  REJECTED: { label: 'Từ chối', bg: '#FEF2F2', color: '#B42318' },
+};
 
 interface StoreManagementHubModalProps {
   visible: boolean;
@@ -112,6 +132,18 @@ export function StoreManagementHubModal({
   // 4. Analytics State
   const [analytics, setAnalytics] = useState<any | null>(null);
 
+  // 5. Payouts & Bank Account State
+  const [walletInfo, setWalletInfo] = useState<ProviderWalletResponse | null>(null);
+  const [bankAccounts, setBankAccounts] = useState<any[]>([]);
+  const [payoutRequests, setPayoutRequests] = useState<any[]>([]);
+  const [bankName, setBankName] = useState('');
+  const [bankCode, setBankCode] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [accountHolder, setAccountHolder] = useState('');
+  const [payoutNote, setPayoutNote] = useState('');
+  const [savingBank, setSavingBank] = useState(false);
+  const [requestingPayout, setRequestingPayout] = useState(false);
+
   useEffect(() => {
     if (visible) {
       setActiveTab(initialTab);
@@ -177,8 +209,40 @@ export function StoreManagementHubModal({
         if (portRes.status === 'fulfilled') {
           setPortfolios(Array.isArray(portRes.value) ? portRes.value : []);
         }
+      } else if (tab === 'PAYOUTS') {
+        const [walletRes, bankRes, reqRes] = await Promise.allSettled([
+          providerApi.getWallet(),
+          providerApi.getBankAccounts(),
+          providerApi.getPayoutRequests(),
+        ]);
+        if (walletRes.status === 'fulfilled' && walletRes.value) {
+          setWalletInfo(walletRes.value);
+        }
+        if (bankRes.status === 'fulfilled' && bankRes.value) {
+          const accounts = Array.isArray(bankRes.value?.paymentAccounts)
+            ? bankRes.value.paymentAccounts
+            : Array.isArray(bankRes.value)
+              ? bankRes.value
+              : [];
+          setBankAccounts(accounts);
+          const primary = accounts.find((a: any) => a?.isDefault) ?? accounts[0];
+          if (primary) {
+            setBankName(primary.bankName || '');
+            setBankCode(primary.bankCode || '');
+            setAccountNumber(primary.accountNumber || '');
+            setAccountHolder(primary.accountHolder || '');
+          }
+        }
+        if (reqRes.status === 'fulfilled' && reqRes.value) {
+          const items = Array.isArray(reqRes.value)
+            ? reqRes.value
+            : Array.isArray(reqRes.value?.items)
+              ? reqRes.value.items
+              : [];
+          setPayoutRequests(items);
+        }
       } else if (tab === 'ANALYTICS') {
-        const data = await providerApi.getAnalytics('30d');
+        const data = await providerApi.getAnalytics('month');
         setAnalytics(data);
       }
     } catch {
@@ -307,7 +371,7 @@ export function StoreManagementHubModal({
 
       await providerApi.createVoucher({
         code: vCode.trim().toUpperCase(),
-        title: vTitle.trim(),
+        name: vTitle.trim(),
         discountType: vType,
         discountValue: Number(vValue) || 10,
         minOrderValue: Number(vMinOrder) || 0,
@@ -321,18 +385,21 @@ export function StoreManagementHubModal({
       setVTitle('');
       void fetchTabContent('VOUCHERS');
     } catch (e: any) {
-      show(e?.response?.data?.message || 'Không thể tạo voucher', 'error');
+      show(getApiErrorMessage(e, 'Không thể tạo voucher'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleToggleVoucher = async (v: any) => {
+    const isCurrentlyActive =
+      String(v.status || '').toUpperCase() === 'ACTIVE' || Boolean(v.isActive);
+    const nextStatus = isCurrentlyActive ? 'INACTIVE' : 'ACTIVE';
     try {
-      await providerApi.updateVoucher(v._id, { isActive: !v.isActive });
+      await providerApi.updateVoucher(v._id, { status: nextStatus });
       void fetchTabContent('VOUCHERS');
-    } catch {
-      show('Lỗi cập nhật trạng thái voucher', 'error');
+    } catch (e: any) {
+      show(getApiErrorMessage(e, 'Lỗi cập nhật trạng thái voucher'), 'error');
     }
   };
 
@@ -439,20 +506,17 @@ export function StoreManagementHubModal({
       show('Vui lòng nhập tên Album Portfolio', 'error');
       return;
     }
+    if (portfolioImages.length === 0) {
+      show('Vui lòng tải lên ít nhất 1 ảnh cho Album Portfolio', 'error');
+      return;
+    }
     setSaving(true);
     try {
+      const cleanLocation = portfolioLocation.trim();
       await providerApi.createPortfolioItem({
         title: portfolioTitle.trim(),
-        location: portfolioLocation.trim() || 'Đại Nội Huế',
-        images:
-          portfolioImages.length > 0
-            ? portfolioImages
-            : [
-                'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=600&q=80',
-              ],
-        coverImage:
-          portfolioImages[0] ||
-          'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=600&q=80',
+        ...(cleanLocation ? { description: `Bối cảnh: ${cleanLocation}` } : {}),
+        images: portfolioImages,
       });
       show('Đã tạo Album Portfolio nghệ thuật mới!', 'success');
       setShowNewPortfolio(false);
@@ -461,9 +525,71 @@ export function StoreManagementHubModal({
       void fetchTabContent('PACKAGES');
       onUpdated();
     } catch (e: any) {
-      show(e?.response?.data?.message || 'Không thể tạo Album Portfolio', 'error');
+      show(getApiErrorMessage(e, 'Không thể tạo Album Portfolio'), 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveBankAccount = async () => {
+    const cleanBankName = bankName.trim();
+    const cleanBankCode = bankCode.trim().toUpperCase();
+    const cleanNumber = accountNumber.replace(/\s+/g, '');
+    const cleanHolder = accountHolder.trim();
+
+    if (!cleanBankName) {
+      show('Vui lòng chọn hoặc nhập tên ngân hàng.', 'error');
+      return;
+    }
+    if (!/^[0-9]{6,20}$/.test(cleanNumber)) {
+      show('Số tài khoản chỉ gồm chữ số (từ 6 đến 20 ký tự).', 'error');
+      return;
+    }
+    if (!cleanHolder) {
+      show('Vui lòng nhập tên chủ tài khoản.', 'error');
+      return;
+    }
+
+    setSavingBank(true);
+    try {
+      const res = await providerApi.saveBankAccount({
+        bankName: cleanBankName,
+        ...(cleanBankCode ? { bankCode: cleanBankCode } : {}),
+        accountNumber: cleanNumber,
+        accountHolder: cleanHolder,
+      });
+      const accounts = Array.isArray(res?.paymentAccounts) ? res.paymentAccounts : [];
+      if (accounts.length > 0) setBankAccounts(accounts);
+      show('Đã lưu tài khoản ngân hàng nhận quyết toán!', 'success');
+      await fetchTabContent('PAYOUTS');
+      onUpdated();
+    } catch (e: any) {
+      show(getApiErrorMessage(e, 'Không thể lưu tài khoản ngân hàng'), 'error');
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
+  const handleRequestAllPayout = async () => {
+    setRequestingPayout(true);
+    try {
+      const created = await providerApi.requestAllPayout(payoutNote);
+      setPayoutNote('');
+      show(
+        created?.requestCode
+          ? `Đã gửi yêu cầu quyết toán ${created.requestCode} chờ Admin duyệt!`
+          : 'Đã gửi yêu cầu rút toàn bộ số dư khả dụng!',
+        'success',
+      );
+      await fetchTabContent('PAYOUTS');
+      onUpdated();
+    } catch (e: any) {
+      show(
+        getApiErrorMessage(e, 'Không thể gửi yêu cầu rút tiền đối soát'),
+        'error',
+      );
+    } finally {
+      setRequestingPayout(false);
     }
   };
 
@@ -501,6 +627,7 @@ export function StoreManagementHubModal({
                 { key: 'CONTRACTS', label: 'Hợp đồng V2', icon: 'document-text-outline' },
                 { key: 'VOUCHERS', label: 'Mã giảm giá', icon: 'pricetag-outline' },
                 { key: 'PACKAGES', label: 'Gói chụp & Album', icon: 'camera-outline' },
+                { key: 'PAYOUTS', label: 'Ngân hàng & Rút tiền', icon: 'wallet-outline' },
                 { key: 'ANALYTICS', label: 'Báo cáo doanh thu', icon: 'stats-chart-outline' },
               ] as const
             ).map((t) => {
@@ -834,7 +961,10 @@ export function StoreManagementHubModal({
                           </Text>
                         </View>
                         <Switch
-                          value={Boolean(v.isActive)}
+                          value={
+                            String(v.status || '').toUpperCase() === 'ACTIVE' ||
+                            Boolean(v.isActive)
+                          }
                           onValueChange={() => handleToggleVoucher(v)}
                           trackColor={{ false: '#CBD5E1', true: '#BA0049' }}
                           thumbColor="#FFFFFF"
@@ -1051,18 +1181,26 @@ export function StoreManagementHubModal({
                 <View style={styles.section}>
                   <View style={styles.analyticsGrid}>
                     <View style={styles.metricCard}>
-                      <Text style={styles.metricLabel}>Tổng doanh thu (30 ngày)</Text>
+                      <Text style={styles.metricLabel}>Tổng doanh thu (tháng)</Text>
                       <Text style={styles.metricValue}>
-                        {Number(analytics?.summary?.totalRevenue || 5668200).toLocaleString(
-                          'vi-VN',
-                        )}{' '}
+                        {Number(
+                          analytics?.totalRevenue ??
+                            analytics?.summary?.totalRevenue ??
+                            0,
+                        ).toLocaleString('vi-VN')}{' '}
                         đ
                       </Text>
                     </View>
                     <View style={styles.metricCard}>
-                      <Text style={styles.metricLabel}>Đơn hoàn tất</Text>
+                      <Text style={styles.metricLabel}>Đơn thuê cổ phục</Text>
                       <Text style={styles.metricValue}>
-                        {analytics?.summary?.completedBookings ?? 9} đơn
+                        {Number(
+                          analytics?.rentalOrderCount ??
+                            analytics?.rentalStats?.orderCount ??
+                            analytics?.summary?.completedBookings ??
+                            0,
+                        )}{' '}
+                        đơn
                       </Text>
                     </View>
                   </View>
@@ -1071,13 +1209,38 @@ export function StoreManagementHubModal({
                     <View style={styles.metricCard}>
                       <Text style={styles.metricLabel}>Tỷ lệ hoàn tất</Text>
                       <Text style={[styles.metricValue, { color: '#059669' }]}>
-                        {analytics?.summary?.completionRate ?? 98}%
+                        {Number(
+                          analytics?.successRate ??
+                            analytics?.summary?.completionRate ??
+                            0,
+                        )}
+                        %
                       </Text>
                     </View>
                     <View style={styles.metricCard}>
                       <Text style={styles.metricLabel}>Điểm đánh giá TB</Text>
                       <Text style={[styles.metricValue, { color: '#D97706' }]}>
-                        ★ {profile?.rating?.averageRating?.toFixed(1) || '5.0'}
+                        ★{' '}
+                        {Number(
+                          analytics?.averageRating ??
+                            profile?.rating?.averageRating ??
+                            0,
+                        ).toFixed(1)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.analyticsGrid}>
+                    <View style={styles.metricCard}>
+                      <Text style={styles.metricLabel}>Phí nền tảng</Text>
+                      <Text style={styles.metricValue}>
+                        {Number(analytics?.commissionFee ?? 0).toLocaleString('vi-VN')} đ
+                      </Text>
+                    </View>
+                    <View style={styles.metricCard}>
+                      <Text style={styles.metricLabel}>Tỷ lệ hủy đơn</Text>
+                      <Text style={[styles.metricValue, { color: '#DC2626' }]}>
+                        {Number(analytics?.cancelRate ?? 0)}%
                       </Text>
                     </View>
                   </View>
@@ -1092,6 +1255,293 @@ export function StoreManagementHubModal({
                   onChanged={onUpdated}
                 />
               )}
+
+              {/* TAB 6: BANK ACCOUNT & PAYOUT REQUESTS */}
+              {activeTab === 'PAYOUTS' && (() => {
+                const availableBalance = Number(walletInfo?.wallet?.availableBalance ?? 0);
+                const pendingBalance = Number(walletInfo?.wallet?.pendingBalance ?? 0);
+                const totalEarned = Number(walletInfo?.wallet?.totalEarned ?? 0);
+                const activeBank =
+                  bankAccounts.find((a) => a?.isDefault) ?? bankAccounts[0] ?? null;
+                const pendingRequest = payoutRequests.find(
+                  (r) => String(r?.status || '').toUpperCase() === 'PENDING',
+                );
+
+                return (
+                  <View style={styles.section}>
+                    {/* Wallet Balance Summary */}
+                    <View style={styles.analyticsGrid}>
+                      <View style={styles.metricCard}>
+                        <Text style={styles.metricLabel}>Sẵn sàng quyết toán</Text>
+                        <Text style={[styles.metricValue, { color: '#059669' }]}>
+                          {availableBalance.toLocaleString('vi-VN')} đ
+                        </Text>
+                      </View>
+                      <View style={styles.metricCard}>
+                        <Text style={styles.metricLabel}>Đang chờ đối soát</Text>
+                        <Text style={[styles.metricValue, { color: '#D97706' }]}>
+                          {pendingBalance.toLocaleString('vi-VN')} đ
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.metricCard}>
+                      <Text style={styles.metricLabel}>Tổng doanh thu đã tích lũy</Text>
+                      <Text style={styles.metricValue}>
+                        {totalEarned.toLocaleString('vi-VN')} đ
+                      </Text>
+                    </View>
+
+                    {/* Bank Account Setup */}
+                    <Text style={[styles.sectionHeading, { marginTop: 6 }]}>
+                      1. Tài khoản ngân hàng nhận giải ngân
+                    </Text>
+
+                    {activeBank ? (
+                      <View style={styles.createCard}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.itemTitle}>
+                            {activeBank.bankName}
+                            {activeBank.bankCode ? ` (${activeBank.bankCode})` : ''}
+                          </Text>
+                          <View style={styles.voucherBadge}>
+                            <Text style={styles.voucherCodeText}>Mặc định</Text>
+                          </View>
+                        </View>
+                        <Text style={styles.itemSub}>
+                          STK: {activeBank.accountNumberMasked || activeBank.accountNumber} • Chủ TK:{' '}
+                          {activeBank.accountHolder}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={styles.emptyBox}>
+                        <Ionicons name="card-outline" size={26} color="#BA0049" />
+                        <Text style={styles.emptyText}>
+                          Chưa liên kết tài khoản ngân hàng. Hãy cập nhật bên dưới để gửi yêu cầu rút tiền.
+                        </Text>
+                      </View>
+                    )}
+
+                    <View style={styles.bankChipWrap}>
+                      {POPULAR_BANKS.map((bank) => {
+                        const selected = bankName.toLowerCase() === bank.name.toLowerCase();
+                        return (
+                          <Pressable
+                            key={bank.code}
+                            style={[
+                              styles.bankChip,
+                              selected && styles.bankChipActive,
+                            ]}
+                            onPress={() => {
+                              setBankName(bank.name);
+                              setBankCode(bank.code);
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.bankChipText,
+                                selected && styles.bankChipTextActive,
+                              ]}
+                            >
+                              {bank.name}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <Text style={styles.label}>Tên ngân hàng *</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={bankName}
+                      onChangeText={setBankName}
+                      placeholder="VD: Vietcombank, Techcombank, BIDV..."
+                    />
+
+                    <View style={styles.twoCol}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.label}>Mã ngân hàng (tuỳ chọn)</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={bankCode}
+                          onChangeText={setBankCode}
+                          autoCapitalize="characters"
+                          placeholder="VD: VCB"
+                        />
+                      </View>
+                      <View style={{ flex: 1.6 }}>
+                        <Text style={styles.label}>Số tài khoản (6–20 chữ số) *</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={accountNumber}
+                          onChangeText={(v) => setAccountNumber(v.replace(/[^0-9]/g, ''))}
+                          keyboardType="number-pad"
+                          maxLength={20}
+                          placeholder="Chỉ nhập chữ số"
+                        />
+                      </View>
+                    </View>
+
+                    <Text style={styles.label}>Tên chủ tài khoản (không dấu) *</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={accountHolder}
+                      onChangeText={setAccountHolder}
+                      autoCapitalize="characters"
+                      placeholder="VD: NGUYEN VAN A"
+                    />
+
+                    <Pressable
+                      style={[styles.primarySaveBtn, savingBank && { opacity: 0.6 }]}
+                      disabled={savingBank}
+                      onPress={() => void handleSaveBankAccount()}
+                    >
+                      {savingBank ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Ionicons name="save-outline" size={17} color="#FFFFFF" />
+                          <Text style={styles.primarySaveBtnText}>
+                            Lưu tài khoản ngân hàng
+                          </Text>
+                        </>
+                      )}
+                    </Pressable>
+
+                    {/* Request Payout */}
+                    <Text style={[styles.sectionHeading, { marginTop: 12 }]}>
+                      2. Yêu cầu rút toàn bộ số dư đối soát
+                    </Text>
+
+                    <View style={styles.createCard}>
+                      <Text style={styles.itemSub}>
+                        Hệ thống sẽ gom toàn bộ các đơn đã sẵn sàng quyết toán thành 1 phiếu yêu cầu gửi Admin chuyển khoản về tài khoản ngân hàng mặc định.
+                      </Text>
+                      <TextInput
+                        style={styles.input}
+                        value={payoutNote}
+                        onChangeText={setPayoutNote}
+                        placeholder="Ghi chú cho bộ phận kế toán (tuỳ chọn)..."
+                      />
+                      {pendingRequest ? (
+                        <View style={styles.pendingBanner}>
+                          <Ionicons name="time-outline" size={16} color="#B45309" />
+                          <Text style={styles.pendingBannerText}>
+                            Đang có yêu cầu {pendingRequest.requestCode} (
+                            {Number(pendingRequest.totalAmount || 0).toLocaleString('vi-VN')} đ) chờ
+                            Admin duyệt.
+                          </Text>
+                        </View>
+                      ) : null}
+                      <Pressable
+                        style={[
+                          styles.primarySaveBtn,
+                          (requestingPayout || Boolean(pendingRequest) || !activeBank) && {
+                            opacity: 0.55,
+                          },
+                        ]}
+                        disabled={requestingPayout || Boolean(pendingRequest) || !activeBank}
+                        onPress={() => void handleRequestAllPayout()}
+                      >
+                        {requestingPayout ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <>
+                            <Ionicons name="cash-outline" size={17} color="#FFFFFF" />
+                            <Text style={styles.primarySaveBtnText}>
+                              Gửi yêu cầu rút toàn bộ số dư
+                            </Text>
+                          </>
+                        )}
+                      </Pressable>
+                    </View>
+
+                    {/* Payout Request History */}
+                    <Text style={[styles.sectionHeading, { marginTop: 8 }]}>
+                      3. Lịch sử yêu cầu rút tiền ({payoutRequests.length})
+                    </Text>
+
+                    {payoutRequests.length === 0 ? (
+                      <View style={styles.emptyBox}>
+                        <Ionicons name="receipt-outline" size={26} color="#8C7A82" />
+                        <Text style={styles.emptyText}>
+                          Chưa có yêu cầu quyết toán nào được gửi.
+                        </Text>
+                      </View>
+                    ) : (
+                      payoutRequests.map((req, idx) => {
+                        const statusKey = String(req?.status || 'PENDING').toUpperCase();
+                        const meta = PAYOUT_STATUS_META[statusKey] ?? {
+                          label: statusKey,
+                          bg: '#F1F5F9',
+                          color: '#475569',
+                        };
+                        return (
+                          <View
+                            key={req?._id || req?.requestCode || idx}
+                            style={styles.itemRowCard}
+                          >
+                            <View style={styles.pkgIconBox}>
+                              <Ionicons name="wallet-outline" size={18} color="#BA0049" />
+                            </View>
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <View style={styles.rowBetween}>
+                                <Text style={styles.itemTitle}>
+                                  {req?.requestCode || `Yêu cầu #${idx + 1}`}
+                                </Text>
+                                <View
+                                  style={[
+                                    styles.payoutStatusPill,
+                                    { backgroundColor: meta.bg },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.payoutStatusText,
+                                      { color: meta.color },
+                                    ]}
+                                  >
+                                    {meta.label}
+                                  </Text>
+                                </View>
+                              </View>
+                              <Text style={[styles.itemTitle, { color: '#059669' }]}>
+                                {Number(req?.totalAmount || 0).toLocaleString('vi-VN')} đ
+                                {req?.settlementCount
+                                  ? ` · ${req.settlementCount} đơn đối soát`
+                                  : ''}
+                              </Text>
+                              {req?.bankSnapshot?.bankName ? (
+                                <Text style={styles.itemSub}>
+                                  {req.bankSnapshot.bankName} ·{' '}
+                                  {req.bankSnapshot.accountNumberMasked ||
+                                    req.bankSnapshot.accountNumber}
+                                </Text>
+                              ) : null}
+                              {req?.createdAt ? (
+                                <Text style={styles.itemSub}>
+                                  Gửi lúc:{' '}
+                                  {new Date(req.createdAt).toLocaleString('vi-VN', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </Text>
+                              ) : null}
+                              {req?.rejectionReason ? (
+                                <Text style={[styles.itemSub, { color: '#B42318' }]}>
+                                  Lý do từ chối: {req.rejectionReason}
+                                </Text>
+                              ) : null}
+                            </View>
+                          </View>
+                        );
+                      })
+                    )}
+                  </View>
+                );
+              })()}
             </ScrollView>
           )}
       </KeyboardAvoidingView>
@@ -1392,5 +1842,56 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: FontFamily.bodyBold,
     color: '#1B1C1C',
+  },
+  bankChipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  bankChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 99,
+    backgroundColor: '#FBF9F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  bankChipActive: {
+    backgroundColor: '#FFF0F3',
+    borderColor: '#BA0049',
+  },
+  bankChipText: {
+    fontSize: 11,
+    fontFamily: FontFamily.bodySemiBold,
+    color: '#475569',
+  },
+  bankChipTextActive: {
+    color: '#BA0049',
+    fontFamily: FontFamily.bodyBold,
+  },
+  pendingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  pendingBannerText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontFamily: FontFamily.bodySemiBold,
+    color: '#92400E',
+  },
+  payoutStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+  },
+  payoutStatusText: {
+    fontSize: 10,
+    fontFamily: FontFamily.bodyBold,
   },
 });

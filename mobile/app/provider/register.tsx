@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { providerApi } from '@/apis/providerApi';
+import { IdentityCardSecureViewer } from '@/components/identity/IdentityCardSecureViewer';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
@@ -21,6 +22,7 @@ import { FontFamily, Radius, Shadow } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { prepareImageUploadPart } from '@/utils/imageUpload';
 
 const CAPABILITIES = [
   {
@@ -46,32 +48,59 @@ const PHOTO_STYLES = [
 
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 
-const DOC_TYPES = [
-  {
-    type: 'CCCD_FRONT',
-    label: 'CCCD / CMND Mặt trước',
-    hint: 'Ảnh chụp rõ nét 4 góc, không lóa sáng',
-    required: true,
-  },
-  {
-    type: 'CCCD_BACK',
-    label: 'CCCD / CMND Mặt sau',
-    hint: 'Hiển thị rõ thông tin ngày cấp & đặc điểm',
-    required: true,
-  },
-  {
-    type: 'SELFIE',
-    label: 'Ảnh Chân dung Chủ tiệm / Nhiếp ảnh gia',
-    hint: 'Dùng để đối chiếu xác thực chính chủ KYC',
-    required: true,
-  },
-  {
+const CONSENT_VERSION = 'provider-verification-consent-v1';
+
+interface KycDocConfig {
+  type:
+    | 'IDENTITY_CARD_FRONT'
+    | 'IDENTITY_CARD_BACK'
+    | 'SHOP_PHOTO_PROOF'
+    | 'STUDIO_PORTFOLIO_PROOF'
+    | 'BUSINESS_LICENSE';
+  label: string;
+  hint: string;
+  required: boolean;
+}
+
+function getKycDocConfigs(capabilities: string[]): KycDocConfig[] {
+  const docs: KycDocConfig[] = [
+    {
+      type: 'IDENTITY_CARD_FRONT',
+      label: 'CCCD / CMND Mặt trước',
+      hint: 'Ảnh chụp rõ nét 4 góc, không lóa sáng',
+      required: true,
+    },
+    {
+      type: 'IDENTITY_CARD_BACK',
+      label: 'CCCD / CMND Mặt sau',
+      hint: 'Hiển thị rõ thông tin ngày cấp & đặc điểm',
+      required: true,
+    },
+  ];
+  if (capabilities.includes('AODAI_RENTAL')) {
+    docs.push({
+      type: 'SHOP_PHOTO_PROOF',
+      label: 'Ảnh cửa hàng Áo dài thực tế',
+      hint: 'Chụp mặt tiền tiệm hoặc không gian trưng bày trang phục',
+      required: true,
+    });
+  }
+  if (capabilities.includes('PHOTOGRAPHY')) {
+    docs.push({
+      type: 'STUDIO_PORTFOLIO_PROOF',
+      label: 'Ảnh minh chứng Studio / Portfolio',
+      hint: 'Ảnh không gian studio hoặc tác phẩm tiêu biểu của bạn',
+      required: true,
+    });
+  }
+  docs.push({
     type: 'BUSINESS_LICENSE',
-    label: 'Giấy phép Kinh doanh / Ảnh Tiệm thực tế',
-    hint: 'Tăng 100% độ tin cậy để duyệt nhanh trong 24h',
+    label: 'Giấy phép Kinh doanh (tùy chọn)',
+    hint: 'Tăng độ tin cậy để thẩm định nhanh trong 24h',
     required: false,
-  },
-] as const;
+  });
+  return docs;
+}
 
 export default function ProviderRegisterRoute() {
   return (
@@ -123,6 +152,7 @@ function ProviderRegisterScreen() {
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
   const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
+  const [kycRefreshKey, setKycRefreshKey] = useState(0);
 
   const isAlreadyPartner = Boolean(
     user?.roles?.some((r) => ['PROVIDER', 'PHOTOGRAPHER', 'ADMIN'].includes(r.toUpperCase())),
@@ -131,9 +161,16 @@ function ProviderRegisterScreen() {
   const hydrateFromRecord = useCallback(
     (rec: any) => {
       if (!rec) return;
-      if (rec._id || rec.id) setVerificationId(String(rec._id || rec.id));
+      const resolvedId = rec.verificationId || rec._id || rec.id;
+      if (resolvedId) setVerificationId(String(resolvedId));
       if (rec.status) setVerificationStatus(String(rec.status));
-      if (rec.rejectionReason) setRejectionReason(String(rec.rejectionReason));
+      const reason =
+        rec.review?.reason ||
+        rec.review?.rejectionReason ||
+        rec.review?.note ||
+        rec.rejectionReason ||
+        null;
+      if (reason) setRejectionReason(String(reason));
       if (Array.isArray(rec.requestedCapabilities) && rec.requestedCapabilities.length > 0) {
         setCapabilities(rec.requestedCapabilities);
       }
@@ -152,6 +189,12 @@ function ProviderRegisterScreen() {
       if (ad.depositPolicy) setDepositPolicy(ad.depositPolicy);
       if (Array.isArray(ad.sizeSupport) && ad.sizeSupport.length > 0) {
         setSizeSupport(ad.sizeSupport);
+      } else if (typeof ad.sizeSupport === 'string' && ad.sizeSupport.trim()) {
+        const parsedSizes = ad.sizeSupport
+          .split(',')
+          .map((item: string) => item.trim().toUpperCase())
+          .filter((item: string) => SIZES.includes(item));
+        if (parsedSizes.length > 0) setSizeSupport(parsedSizes);
       }
 
       const ph = rec.photographyInfo || {};
@@ -163,13 +206,15 @@ function ProviderRegisterScreen() {
       if (Array.isArray(rec.documents)) {
         const map: Record<string, string> = {};
         rec.documents.forEach((doc: any) => {
-          if (doc?.documentType && (doc?.fileUrl || doc?.url)) {
-            map[doc.documentType] = doc.fileUrl || doc.url;
+          const uploadStatus = doc?.current?.uploadStatus || doc?.uploadStatus;
+          const preview = doc?.fileUrl || doc?.url;
+          if (doc?.documentType && (preview || uploadStatus === 'UPLOADED')) {
+            map[doc.documentType] = preview || 'UPLOADED';
           }
         });
-        setUploadedDocs(map);
+        setUploadedDocs((prev) => ({ ...prev, ...map }));
       }
-      if (rec.consentAccepted || rec.consent?.accepted) {
+      if (rec.consentAccepted || rec.consent?.accepted || rec.consent?.acceptedAt) {
         setConsentChecked(true);
       }
     },
@@ -205,7 +250,7 @@ function ProviderRegisterScreen() {
     const created = await providerApi.createVerification({
       requestedCapabilities: capabilities,
     });
-    const newId = String(created?._id || created?.id || '');
+    const newId = String(created?.verificationId || created?._id || created?.id || '');
     if (!newId) throw new Error('Không thể khởi tạo hồ sơ KYC');
     setVerificationId(newId);
     return newId;
@@ -247,7 +292,7 @@ function ProviderRegisterScreen() {
               rentalPolicy: rentalPolicy.trim(),
               depositPolicy: depositPolicy.trim(),
               pickupAddress: address.trim(),
-              sizeSupport,
+              sizeSupport: sizeSupport.join(', '),
             }
           : undefined,
         photographyInfo: capabilities.includes('PHOTOGRAPHY')
@@ -269,6 +314,16 @@ function ProviderRegisterScreen() {
   };
 
   const handlePickDocument = async (docType: string) => {
+    if (
+      (docType === 'IDENTITY_CARD_FRONT' || docType === 'IDENTITY_CARD_BACK') &&
+      !consentChecked
+    ) {
+      show(
+        'Vui lòng tích đồng ý bảo mật CCCD theo NĐ 13/2023 bên trên trước khi tải ảnh.',
+        'error',
+      );
+      return;
+    }
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       show('Vui lòng cấp quyền truy cập thư viện ảnh để tải giấy tờ KYC', 'error');
@@ -284,15 +339,19 @@ function ProviderRegisterScreen() {
     setUploadingDocType(docType);
     try {
       const id = await ensureVerificationRecord();
+      if (consentChecked) {
+        await providerApi.acceptVerificationConsent(id, '1.0').catch(() => null);
+      }
+      const part = await prepareImageUploadPart(
+        asset,
+        `${docType.toLowerCase()}.jpg`,
+      );
       const formData = new FormData();
       formData.append('documentType', docType);
-      formData.append('file', {
-        uri: asset.uri,
-        name: asset.fileName || `${docType.toLowerCase()}.jpg`,
-        type: asset.mimeType || 'image/jpeg',
-      } as any);
+      formData.append('file', part);
       await providerApi.uploadVerificationDocument(id, formData);
       setUploadedDocs((prev) => ({ ...prev, [docType]: asset.uri }));
+      setKycRefreshKey((k) => k + 1);
       show('Đã tải giấy tờ xác thực thành công', 'success');
     } catch (cause) {
       show(getApiErrorMessage(cause, 'Không thể tải tài liệu KYC'), 'error');
@@ -301,9 +360,17 @@ function ProviderRegisterScreen() {
     }
   };
 
+  const kycDocs = getKycDocConfigs(capabilities);
+
   const handleSubmitKyc = async () => {
-    if (!uploadedDocs.CCCD_FRONT || !uploadedDocs.CCCD_BACK || !uploadedDocs.SELFIE) {
-      show('Vui lòng tải đủ CCCD mặt trước, mặt sau và ảnh chân dung chính chủ', 'error');
+    const missingRequired = kycDocs.filter(
+      (doc) => doc.required && !uploadedDocs[doc.type],
+    );
+    if (missingRequired.length > 0) {
+      show(
+        `Vui lòng tải đủ giấy tờ bắt buộc: ${missingRequired.map((d) => d.label).join(', ')}`,
+        'error',
+      );
       return;
     }
     if (!consentChecked) {
@@ -313,7 +380,7 @@ function ProviderRegisterScreen() {
     setSaving(true);
     try {
       const id = await ensureVerificationRecord();
-      await providerApi.acceptVerificationConsent(id, '1.0');
+      await providerApi.acceptVerificationConsent(id, CONSENT_VERSION);
       const submitted = await providerApi.submitVerification(id);
       hydrateFromRecord(submitted);
       setVerificationStatus(submitted?.status || 'SUBMITTED');
@@ -620,10 +687,55 @@ function ProviderRegisterScreen() {
               nền tảng TàGo.
             </Text>
 
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: 11,
+                borderRadius: Radius.md,
+                backgroundColor: '#ECFDF5',
+                borderWidth: 1,
+                borderColor: '#A7F3D0',
+              }}
+            >
+              <Ionicons name="shield-checkmark-outline" size={18} color="#065F46" />
+              <Text
+                style={{
+                  flex: 1,
+                  fontFamily: FontFamily.bodyMedium,
+                  fontSize: 11.5,
+                  color: '#065F46',
+                  lineHeight: 16,
+                }}
+              >
+                Bảo mật NĐ 13/2023: Ảnh CCCD được xóa GPS/EXIF, mã hóa AES-256-GCM, gắn Watermark
+                khi đối chiếu và tự động hủy khóa giải mã sau 72 giờ kể từ khi duyệt hoặc từ chối hồ
+                sơ (có Audit Log SHA-256).
+              </Text>
+            </View>
+
+            <Pressable
+              style={s.consentRow}
+              onPress={() => setConsentChecked((v) => !v)}
+            >
+              <Ionicons
+                name={consentChecked ? 'checkbox' : 'square-outline'}
+                size={22}
+                color={consentChecked ? '#BA0049' : '#8C7A82'}
+              />
+              <Text style={s.consentText}>
+                Tôi cam kết thông tin kê khai là chính xác, đồng ý với Quy chế Đối tác TàGo Partner
+                Pro &amp; Cơ chế Bảo lãnh Đặt cọc Escrow, và cho phép mã hóa/xử lý ảnh CCCD phục vụ
+                thẩm định KYC (tự hủy sau 72 giờ quyết định theo NĐ 13/2023/NĐ-CP).
+              </Text>
+            </Pressable>
+
             <View style={{ gap: 12 }}>
-              {DOC_TYPES.map((doc) => {
+              {kycDocs.map((doc) => {
                 const uri = uploadedDocs[doc.type];
                 const isUploading = uploadingDocType === doc.type;
+                const hasPreviewUri = Boolean(uri && uri !== 'UPLOADED');
                 return (
                   <View key={doc.type} style={s.docCard}>
                     <View style={{ flex: 1, gap: 3 }}>
@@ -647,8 +759,13 @@ function ProviderRegisterScreen() {
                     >
                       {isUploading ? (
                         <ActivityIndicator size="small" color="#BA0049" />
-                      ) : uri ? (
+                      ) : hasPreviewUri ? (
                         <Image source={{ uri }} style={s.docPreview} contentFit="cover" />
+                      ) : uri ? (
+                        <>
+                          <Ionicons name="checkmark-circle" size={20} color="#127A48" />
+                          <Text style={[s.uploadBtnText, { color: '#127A48' }]}>Đổi ảnh</Text>
+                        </>
                       ) : (
                         <>
                           <Ionicons name="cloud-upload-outline" size={18} color="#BA0049" />
@@ -661,20 +778,24 @@ function ProviderRegisterScreen() {
               })}
             </View>
 
-            <Pressable
-              style={s.consentRow}
-              onPress={() => setConsentChecked((v) => !v)}
-            >
-              <Ionicons
-                name={consentChecked ? 'checkbox' : 'square-outline'}
-                size={22}
-                color={consentChecked ? '#BA0049' : '#8C7A82'}
-              />
-              <Text style={s.consentText}>
-                Tôi cam kết thông tin kê khai là chính xác và đồng ý với Quy chế Đối tác TàGo
-                Partner Pro & Cơ chế Bảo lãnh Đặt cọc Escrow.
-              </Text>
-            </Pressable>
+            {verificationId &&
+              (uploadedDocs.IDENTITY_CARD_FRONT || uploadedDocs.IDENTITY_CARD_BACK) && (
+                <IdentityCardSecureViewer
+                  purpose="PROVIDER_KYC"
+                  contextId={verificationId}
+                  viewerRole="CUSTOMER"
+                  refreshTrigger={kycRefreshKey}
+                  onDeleted={() => {
+                    setUploadedDocs((prev) => {
+                      const next = { ...prev };
+                      delete next.IDENTITY_CARD_FRONT;
+                      delete next.IDENTITY_CARD_BACK;
+                      return next;
+                    });
+                    setKycRefreshKey((k) => k + 1);
+                  }}
+                />
+              )}
 
             <AppButton
               title="Gửi Hồ Sơ Xét Duyệt KYC"

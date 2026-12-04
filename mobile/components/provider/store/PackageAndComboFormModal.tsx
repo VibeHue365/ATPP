@@ -18,6 +18,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { providerApi } from '@/apis/providerApi';
 import { useToast } from '@/contexts/ToastContext';
 import { FontFamily } from '@/constants/theme';
+import { prepareImageUploadPart } from '@/utils/imageUpload';
 import { getMediaUrl } from '@/utils/media';
 
 export type PackageComboModalMode = 'PACKAGE' | 'COMBO' | null;
@@ -162,16 +163,13 @@ export function PackageAndComboFormModal({
     setUploadingImage(true);
     try {
       const formData = new FormData();
-      res.assets.forEach((asset, idx) => {
-        formData.append(
-          'images',
-          (asset.file ?? {
-            uri: asset.uri,
-            name: asset.fileName ?? `pkg_sample_${idx}.jpg`,
-            type: asset.mimeType ?? 'image/jpeg',
-          }) as unknown as Blob,
+      for (let idx = 0; idx < res.assets.length; idx += 1) {
+        const part = await prepareImageUploadPart(
+          res.assets[idx],
+          `pkg_sample_${idx}.jpg`,
         );
-      });
+        formData.append('images', part);
+      }
       const uploaded = await providerApi.uploadImages(formData);
       if (uploaded?.urls?.length) {
         setPkgImages((prev) => [...prev, ...uploaded.urls]);
@@ -190,8 +188,8 @@ export function PackageAndComboFormModal({
       return;
     }
     const priceNum = Number(pkgPrice);
-    if (!priceNum || priceNum <= 0) {
-      show('Giá gói chụp phải lớn hơn 0', 'error');
+    if (!Number.isFinite(priceNum) || priceNum < 50_000 || priceNum > 50_000_000) {
+      show('Giá gói chụp phải từ 50.000đ đến 50.000.000đ', 'error');
       return;
     }
 
@@ -211,7 +209,6 @@ export function PackageAndComboFormModal({
       };
       if (pkgImages.length > 0) {
         payload.images = pkgImages;
-        payload.coverImage = pkgImages[0];
       }
 
       if (editingItem?._id) {

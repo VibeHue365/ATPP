@@ -23,6 +23,7 @@ import { useSocket } from '@/contexts/SocketContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { ChatMessage } from '@/types/chat';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { prepareImageUploadPart } from '@/utils/imageUpload';
 import { getMediaUrl } from '@/utils/media';
 import { isPartnerPortalUser, isStaffPortalUser } from '@/utils/navigation';
 
@@ -119,12 +120,17 @@ function Conversation() {
     return () => clearInterval(timer);
   }, [isConnected, load]);
 
+  const lastWsDraftRef = useRef<{ text: string; attachments: string[] } | null>(null);
+
   useEffect(() => {
     if (!socket || !isConnected) return;
     socket.emit('join_room', { roomId: id });
     socket.emit('mark_read', { roomId: id });
     const onMessage = (message: ChatMessage) => {
       if (String(message.roomId) !== id) return;
+      if (String(message.senderId) === user?.id) {
+        lastWsDraftRef.current = null;
+      }
       setMessages((current) => mergeMessages(current, [message]));
       if (String(message.senderId) !== user?.id) socket.emit('mark_read', { roomId: id });
     };
@@ -136,13 +142,25 @@ function Conversation() {
         )
       );
     };
+    const onSocketError = (payload: { message?: string } | string) => {
+      const msg = typeof payload === 'string' ? payload : payload?.message;
+      const draft = lastWsDraftRef.current;
+      if (draft) {
+        if (draft.text) setText(draft.text);
+        if (draft.attachments.length) setAttachments(draft.attachments);
+        lastWsDraftRef.current = null;
+      }
+      show(msg || 'Không thể gửi tin nhắn, vui lòng thử lại', 'error');
+    };
     socket.on('new_message', onMessage);
     socket.on('messages_read', onRead);
+    socket.on('error', onSocketError);
     return () => {
       socket.off('new_message', onMessage);
       socket.off('messages_read', onRead);
+      socket.off('error', onSocketError);
     };
-  }, [socket, isConnected, id, user?.id]);
+  }, [socket, isConnected, id, user?.id, show]);
 
   useEffect(() => {
     const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
@@ -166,16 +184,9 @@ function Conversation() {
     try {
       const urls: string[] = [];
       for (const asset of result.assets.slice(0, 5 - attachments.length)) {
+        const part = await prepareImageUploadPart(asset, `chat-${Date.now()}.jpg`);
         const body = new FormData();
-        body.append(
-          'file',
-          asset.file ??
-            ({
-              uri: asset.uri,
-              name: asset.fileName ?? `chat-${Date.now()}.jpg`,
-              type: asset.mimeType ?? 'image/jpeg',
-            } as unknown as Blob)
-        );
+        body.append('file', part);
         const uploaded = await chatApi.upload(body);
         urls.push(uploaded.url);
       }
@@ -194,6 +205,7 @@ function Conversation() {
     if (!presetText) setText('');
     setAttachments([]);
     if (socket && isConnected) {
+      lastWsDraftRef.current = { text: presetText ? '' : value, attachments: pending };
       socket.emit('send_message', { roomId: id, messageText: value, attachments: pending });
       return;
     }

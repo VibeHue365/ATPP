@@ -168,11 +168,24 @@ export default function ProviderSchedulesScreen() {
         setStaffSummary(staffRes.value.summary ?? null);
       }
       if (schedRes.status === 'fulfilled' && Array.isArray(schedRes.value)) {
-        const blocked = schedRes.value
-          .filter((s: any) => s.isAvailable === false && s.date)
-          .map((s: any) => toVnDayKey(s.date))
-          .filter(Boolean);
-        setBlockedDates(blocked);
+        const blockedSet = new Set<string>();
+        for (const s of schedRes.value) {
+          if (s?.scheduleType === 'SPECIFIC_DATE' || s?.specificDate || Array.isArray(s?.offDays)) {
+            if (Array.isArray(s?.offDays) && s.offDays.length > 0) {
+              for (const d of s.offDays) {
+                const key = toVnDayKey(d);
+                if (key) blockedSet.add(key);
+              }
+            } else if (s?.specificDate && (!Array.isArray(s?.customSlots) || s.customSlots.length === 0)) {
+              const key = toVnDayKey(s.specificDate);
+              if (key) blockedSet.add(key);
+            }
+          } else if (s?.isAvailable === false && s?.date) {
+            const key = toVnDayKey(s.date);
+            if (key) blockedSet.add(key);
+          }
+        }
+        setBlockedDates(Array.from(blockedSet));
       }
     } catch {
       show('Không thể tải lịch hẹn đối tác', 'error');
@@ -745,6 +758,17 @@ export default function ProviderSchedulesScreen() {
     );
   };
 
+  const resolveProviderScheduleCapability = (): 'AODAI_RENTAL' | 'PHOTOGRAPHY' | undefined => {
+    const caps: string[] = Array.isArray(providerProfile?.capabilities)
+      ? providerProfile.capabilities
+      : [];
+    const hasRental = caps.includes('AODAI_RENTAL');
+    const hasPhoto = caps.includes('PHOTOGRAPHY');
+    if (hasRental && !hasPhoto) return 'AODAI_RENTAL';
+    if (hasPhoto && !hasRental) return 'PHOTOGRAPHY';
+    return undefined;
+  };
+
   const handleSaveRecurringWorkingHours = async () => {
     if (selectedScheduleDays.length === 0) {
       show('Vui lòng chọn ít nhất 1 ngày mở cửa trong tuần', 'error');
@@ -752,10 +776,11 @@ export default function ProviderSchedulesScreen() {
     }
     setSavingScheduleConfig(true);
     try {
+      const cap = resolveProviderScheduleCapability();
       await providerApi.saveRecurringSchedules({
         dayOfWeeks: selectedScheduleDays,
         workingHours: [{ start: openTime.trim() || '08:00', end: closeTime.trim() || '20:00' }],
-        capability: 'AODAI_RENTAL',
+        ...(cap ? { capability: cap } : {}),
       });
       show(
         `Đã lưu giờ mở cửa cố định (${openTime} - ${closeTime}) cho ${selectedScheduleDays.length} ngày/tuần!`,
@@ -781,12 +806,12 @@ export default function ProviderSchedulesScreen() {
 
     setSavingScheduleConfig(true);
     try {
+      const cap = resolveProviderScheduleCapability();
       await providerApi.blockDate({
         date: targetDay,
         isOffDay: !isBlocked,
-        isAvailable: isBlocked,
         customSlots: [],
-        capability: 'AODAI_RENTAL',
+        ...(cap ? { capability: cap } : {}),
         reason: isBlocked ? 'Mở lại lịch' : blockReason.trim() || 'Tiệm bận / Đầy lịch',
       });
       show(

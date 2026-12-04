@@ -377,15 +377,35 @@ export class ProductsService implements OnModuleInit {
       .exec();
 
     let countMap = new Map<string, number>();
+    const productImagesMap = new Map<string, string[]>();
     try {
       const productModel = this.connection.model(Product.name);
       const counts = await productModel.aggregate([
         { $match: { status: 'ACTIVE', moderationStatus: 'APPROVED' } },
-        { $group: { _id: '$providerId', productCount: { $sum: 1 } } },
+        {
+          $group: {
+            _id: '$providerId',
+            productCount: { $sum: 1 },
+            sampleImageArrays: { $push: '$images' },
+          },
+        },
       ]);
       countMap = new Map(
         counts.map((c: any) => [c._id?.toString(), c.productCount]),
       );
+      for (const row of counts) {
+        const key = row._id?.toString();
+        if (!key || !Array.isArray(row.sampleImageArrays)) continue;
+        const flat = row.sampleImageArrays
+          .flat()
+          .filter(
+            (img: unknown): img is string =>
+              typeof img === 'string' && img.trim().length > 0,
+          );
+        if (flat.length > 0) {
+          productImagesMap.set(key, Array.from(new Set<string>(flat)).slice(0, 4));
+        }
+      }
     } catch {
       // Ignore aggregate error if product collection is empty
     }
@@ -394,6 +414,8 @@ export class ProductsService implements OnModuleInit {
     // studio with an active package or an approved portfolio item. The stores page uses this flag
     // so it does not link studios without either to a "not found" page.
     const publicPhotographyIds = new Set<string>();
+    const packageCountMap = new Map<string, number>();
+    const packageImagesMap = new Map<string, string[]>();
     try {
       const [packageOwners, portfolioOwners] = await Promise.all([
         this.connection.model('PhotographyPackage').distinct('providerId', { status: 'ACTIVE' }),
@@ -404,18 +426,87 @@ export class ProductsService implements OnModuleInit {
       // Models missing (e.g. isolated tests): leave the flag false.
     }
 
-    return providers.map((p: any) => ({
-      _id: p._id,
-      businessName: p.businessName,
-      capabilities: p.capabilities || [],
-      contact: p.contact,
-      address: p.address,
-      media: p.media,
-      rating: p.rating,
-      comboDiscountPercent: p.comboDiscountPercent,
-      productCount: countMap.get(p._id?.toString()) || 0,
-      hasPublicPhotography: publicPhotographyIds.has(String(p._id)),
-    }));
+    try {
+      const pkgModel = this.connection.model('PhotographyPackage');
+      if (typeof pkgModel?.aggregate === 'function') {
+        const pkgRows = await pkgModel.aggregate([
+          { $match: { status: 'ACTIVE' } },
+          {
+            $group: {
+              _id: '$providerId',
+              packageCount: { $sum: 1 },
+              sampleImageArrays: { $push: '$images' },
+            },
+          },
+        ]);
+        for (const row of pkgRows) {
+          const key = row._id?.toString();
+          if (!key) continue;
+          packageCountMap.set(key, row.packageCount || 0);
+          const flat = (row.sampleImageArrays || [])
+            .flat()
+            .filter(
+              (img: unknown): img is string =>
+                typeof img === 'string' && img.trim().length > 0,
+            );
+          if (flat.length > 0) {
+            packageImagesMap.set(key, Array.from(new Set<string>(flat)).slice(0, 4));
+          }
+        }
+      }
+    } catch {
+      // Ignore if PhotographyPackage model is missing or mocked without aggregate.
+    }
+
+    return providers.map((p: any) => {
+      const providerKey = p._id?.toString() || '';
+      const existingMedia = p.media || {};
+      const existingCover =
+        typeof existingMedia.coverUrl === 'string' && existingMedia.coverUrl.trim()
+          ? existingMedia.coverUrl.trim()
+          : null;
+      const existingImages = Array.isArray(existingMedia.images)
+        ? existingMedia.images.filter(
+            (img: unknown): img is string =>
+              typeof img === 'string' && img.trim().length > 0,
+          )
+        : [];
+      const fallbackImages = Array.from(
+        new Set([
+          ...(productImagesMap.get(providerKey) || []),
+          ...(packageImagesMap.get(providerKey) || []),
+        ]),
+      ).slice(0, 4);
+
+      const resolvedCover = existingCover || existingImages[0] || fallbackImages[0] || null;
+      const resolvedImages =
+        existingImages.length > 0
+          ? existingImages
+          : existingCover
+            ? [existingCover, ...fallbackImages.filter((img) => img !== existingCover)].slice(0, 4)
+            : fallbackImages;
+
+      return {
+        _id: p._id,
+        businessName: p.businessName,
+        capabilities: p.capabilities || [],
+        contact: p.contact,
+        address: p.address,
+        media:
+          existingMedia.logoUrl || resolvedCover || resolvedImages.length > 0
+            ? {
+                ...existingMedia,
+                coverUrl: resolvedCover,
+                images: resolvedImages,
+              }
+            : p.media,
+        rating: p.rating,
+        comboDiscountPercent: p.comboDiscountPercent,
+        productCount: countMap.get(providerKey) || 0,
+        packageCount: packageCountMap.get(providerKey) || 0,
+        hasPublicPhotography: publicPhotographyIds.has(String(p._id)),
+      };
+    });
   }
 
   async getProductById(productId: string): Promise<any | null> {

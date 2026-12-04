@@ -15,6 +15,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chatApi } from '@/apis/chatApi';
 import { promotionApi, type PublicPromotion } from '@/apis/promotionApi';
+import {
+  storeApi,
+  type StoreComboPromotion,
+  type StorePhotographyPackage,
+  type StorePortfolioItem,
+} from '@/apis/storeApi';
 import { ProductCard } from '@/components/product/ProductCard';
 import { TagoMapView } from '@/components/map/TagoMapView';
 import { TagoDirectionsModal } from '@/components/map/TagoDirectionsModal';
@@ -25,9 +31,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useProviderStore } from '@/hooks/useProviderStore';
+import {
+  resolveDamageCompensationRules,
+  type ProviderContractPolicyVersion,
+} from '@/types/contract';
 import type { Product } from '@/types/product';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { formatCampaignRange, isSurchargeCampaign } from '@/utils/campaignPricing';
+import { formatDamageTierValue } from '@/utils/contractFormat';
 import { buildLoginHref } from '@/utils/navigation';
 import {
   detectCityFromText,
@@ -38,6 +49,7 @@ import {
   resolveEntityCoords,
 } from '@/utils/geo';
 import {
+  getMediaUrl,
   resolveProviderCoverUri,
   resolveProviderLogoUri,
 } from '@/utils/media';
@@ -67,7 +79,7 @@ export default function ProviderStoreScreen() {
   const { count } = useCart();
   const { show } = useToast();
 
-  const [tab, setTab] = useState<'products' | 'info'>('products');
+  const [tab, setTab] = useState<'products' | 'packages' | 'combos' | 'info'>('products');
   const [query, setQuery] = useState('');
   const [size, setSize] = useState('Tất cả');
   const [color, setColor] = useState('Tất cả');
@@ -76,17 +88,45 @@ export default function ProviderStoreScreen() {
   const [startingChat, setStartingChat] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [vouchers, setVouchers] = useState<PublicPromotion[]>([]);
+  const [approvedPolicy, setApprovedPolicy] = useState<Partial<ProviderContractPolicyVersion> | null>(null);
+  const [storePackages, setStorePackages] = useState<StorePhotographyPackage[]>([]);
+  const [storePortfolio, setStorePortfolio] = useState<StorePortfolioItem[]>([]);
+  const [storeCombos, setStoreCombos] = useState<StoreComboPromotion[]>([]);
   const [showDirectionsModal, setShowDirectionsModal] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     let active = true;
-    promotionApi
-      .listByProvider(id)
-      .then((res) => {
-        if (active && Array.isArray(res)) setVouchers(res);
-      })
-      .catch(() => null);
+    Promise.allSettled([
+      promotionApi.listByProvider(id),
+      storeApi.publicPolicy(id),
+      storeApi.photographerShowcase(id),
+      storeApi.publicCombos(),
+    ]).then(([voucherRes, policyRes, photoRes, comboRes]) => {
+      if (!active) return;
+      if (voucherRes.status === 'fulfilled' && Array.isArray(voucherRes.value)) {
+        setVouchers(voucherRes.value);
+      }
+      if (policyRes.status === 'fulfilled') {
+        setApprovedPolicy(policyRes.value ?? null);
+      }
+      if (photoRes.status === 'fulfilled' && photoRes.value) {
+        setStorePackages(Array.isArray(photoRes.value.packages) ? photoRes.value.packages : []);
+        setStorePortfolio(
+          Array.isArray(photoRes.value.portfolioItems) ? photoRes.value.portfolioItems : [],
+        );
+      }
+      if (comboRes.status === 'fulfilled' && Array.isArray(comboRes.value)) {
+        setStoreCombos(
+          comboRes.value.filter(
+            (c) =>
+              String(
+                typeof c.providerId === 'object' ? c.providerId?._id : c.providerId ?? '',
+              ) === id,
+          ),
+        );
+      }
+    });
     return () => {
       active = false;
     };
@@ -333,7 +373,11 @@ export default function ProviderStoreScreen() {
           </View>
         </View>
 
-        <View style={s.tabs}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.tabs}
+        >
           <Pressable
             onPress={() => setTab('products')}
             style={[s.tab, tab === 'products' && s.tabActive]}>
@@ -341,12 +385,30 @@ export default function ProviderStoreScreen() {
               Bộ sưu tập ({products.length})
             </Text>
           </Pressable>
+          {storePackages.length > 0 || storePortfolio.length > 0 ? (
+            <Pressable
+              onPress={() => setTab('packages')}
+              style={[s.tab, tab === 'packages' && s.tabActive]}>
+              <Text style={[s.tabText, tab === 'packages' && s.tabTextActive]}>
+                Gói chụp ({storePackages.length})
+              </Text>
+            </Pressable>
+          ) : null}
+          {storeCombos.length > 0 ? (
+            <Pressable
+              onPress={() => setTab('combos')}
+              style={[s.tab, tab === 'combos' && s.tabActive]}>
+              <Text style={[s.tabText, tab === 'combos' && s.tabTextActive]}>
+                Combo ({storeCombos.length})
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable onPress={() => setTab('info')} style={[s.tab, tab === 'info' && s.tabActive]}>
             <Text style={[s.tabText, tab === 'info' && s.tabTextActive]}>
               Thông tin & Chính sách
             </Text>
           </Pressable>
-        </View>
+        </ScrollView>
 
         {tab === 'products' ? (
           <>
@@ -469,11 +531,138 @@ export default function ProviderStoreScreen() {
               </View>
             ) : null}
           </>
+        ) : tab === 'packages' ? (
+          <View style={s.infoList}>
+            {storePackages.length > 0 ? (
+              storePackages.map((pkg) => (
+                <View key={pkg._id} style={s.serviceCard}>
+                  <View style={s.serviceHeadRow}>
+                    <View style={s.serviceIcon}>
+                      <Ionicons name="camera-outline" size={20} color={Colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.serviceTitle}>{pkg.name || pkg.title || 'Gói chụp ảnh'}</Text>
+                      <Text style={s.serviceMeta}>
+                        {pkg.durationHours
+                          ? `${pkg.durationHours} giờ`
+                          : `${pkg.durationMinutes ?? 120} phút`}
+                        {pkg.editedPhotosCount ? ` · ${pkg.editedPhotosCount} ảnh chỉnh sửa` : ''}
+                      </Text>
+                    </View>
+                    <Text style={s.servicePrice}>
+                      {money(pkg.price ?? pkg.basePrice ?? 0)}
+                    </Text>
+                  </View>
+                  {pkg.description ? (
+                    <Text style={s.infoLine}>{pkg.description}</Text>
+                  ) : null}
+                  <Pressable
+                    style={s.serviceCta}
+                    onPress={() => router.push(`/photographer/${store._id}` as Href)}
+                  >
+                    <Text style={s.serviceCtaText}>Xem lịch & Đặt gói chụp</Text>
+                    <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+              ))
+            ) : (
+              <EmptyState
+                title="Chưa có gói chụp niêm yết"
+                message="Cửa hàng sẽ sớm cập nhật bảng giá gói chụp ảnh tại đây."
+              />
+            )}
+
+            {storePortfolio.length > 0 ? (
+              <View style={s.infoCard}>
+                <View style={s.infoTitle}>
+                  <Ionicons name="images-outline" size={19} color={Colors.primary} />
+                  <Text style={s.infoHeading}>Album Portfolio ({storePortfolio.length})</Text>
+                </View>
+                <View style={s.portfolioList}>
+                  {storePortfolio.map((alb) => (
+                    <View key={alb._id} style={s.portfolioBlock}>
+                      <Text style={s.serviceTitle}>{alb.title || 'Bộ ảnh mẫu'}</Text>
+                      {alb.description ? (
+                        <Text style={s.serviceMeta}>{alb.description}</Text>
+                      ) : null}
+                      {alb.images && alb.images.length > 0 ? (
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={{ gap: 8, marginTop: 8 }}
+                        >
+                          {alb.images.map((img, i) => (
+                            <Image
+                              key={`${alb._id}-${i}`}
+                              source={{ uri: getMediaUrl(img) }}
+                              style={s.portfolioImg}
+                              contentFit="cover"
+                            />
+                          ))}
+                        </ScrollView>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : tab === 'combos' ? (
+          <View style={s.infoList}>
+            {storeCombos.map((combo) => (
+              <View key={combo._id} style={s.serviceCard}>
+                <View style={s.serviceHeadRow}>
+                  <View style={s.serviceIcon}>
+                    <Ionicons name="sparkles" size={18} color={Colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.serviceTitle}>
+                      {combo.name || combo.title || 'Gói Combo Áo dài + Chụp ảnh'}
+                    </Text>
+                    <Text style={s.serviceMeta}>
+                      {combo.discountPercent
+                        ? `Ưu đãi giảm ${combo.discountPercent}% khi đặt cùng cổ phục`
+                        : combo.discountAmount
+                          ? `Giảm ${money(combo.discountAmount)}`
+                          : 'Ưu đãi đặt trọn gói tại tiệm'}
+                    </Text>
+                  </View>
+                  {combo.comboPrice ? (
+                    <Text style={s.servicePrice}>{money(combo.comboPrice)}</Text>
+                  ) : combo.discountPercent ? (
+                    <View style={s.comboPill}>
+                      <Text style={s.comboPillText}>-{combo.discountPercent}%</Text>
+                    </View>
+                  ) : null}
+                </View>
+                {combo.description ? (
+                  <Text style={s.infoLine}>{combo.description}</Text>
+                ) : null}
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <Pressable
+                    style={[s.serviceCta, { flex: 1 }]}
+                    onPress={() => setTab('products')}
+                  >
+                    <Text style={s.serviceCtaText}>Chọn cổ phục</Text>
+                  </Pressable>
+                  {storePackages.length > 0 ? (
+                    <Pressable
+                      style={[s.serviceCtaOutline, { flex: 1 }]}
+                      onPress={() => router.push(`/photographer/${store._id}` as Href)}
+                    >
+                      <Text style={s.serviceCtaOutlineText}>Chọn gói chụp</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
         ) : (
           <StoreInfo
             store={store}
             address={address}
             pickup={pickup}
+            approvedPolicy={approvedPolicy}
             onOpenDirections={() => setShowDirectionsModal(true)}
           />
         )}
@@ -520,11 +709,13 @@ function StoreInfo({
   store,
   address,
   pickup,
+  approvedPolicy,
   onOpenDirections,
 }: {
   store: NonNullable<ReturnType<typeof useProviderStore>['store']>;
   address: string;
   pickup: string;
+  approvedPolicy?: Partial<ProviderContractPolicyVersion> | null;
   onOpenDirections?: () => void;
 }) {
   const storeCoords = resolveEntityCoords(store);
@@ -614,6 +805,66 @@ function StoreInfo({
           <Text style={s.emptyInfo}>Cửa hàng chưa cập nhật thông tin liên hệ.</Text>
         ) : null}
       </Info>
+      {approvedPolicy ? (() => {
+        const damageRules = approvedPolicy.damageCompensation
+          ? resolveDamageCompensationRules(approvedPolicy.damageCompensation)
+          : null;
+        return (
+          <Info
+            title={`Điều khoản Hợp đồng V2 (Phiên bản ${approvedPolicy.versionNumber ?? 1})`}
+            icon="document-text-outline"
+          >
+            {approvedPolicy.garmentCare ? (
+              <Text style={s.infoLine}>
+                • Bảo quản trang phục:{' '}
+                {approvedPolicy.garmentCare.allowWashing
+                  ? 'Cho phép giặt nhẹ'
+                  : 'Không tự giặt trước khi trả'}
+                {' · '}
+                {approvedPolicy.garmentCare.allowIroning
+                  ? 'Cho phép ủi hơi nước'
+                  : 'Không tự ủi nhiệt'}
+                .
+              </Text>
+            ) : null}
+            {approvedPolicy.garmentCare?.specialNotes ? (
+              <Text style={s.infoLine}>
+                • Lưu ý bảo quản: {approvedPolicy.garmentCare.specialNotes}
+              </Text>
+            ) : null}
+            {approvedPolicy.lateReturn ? (
+              <Text style={s.infoLine}>
+                • Trả đồ muộn: ân hạn {approvedPolicy.lateReturn.gracePeriodHours} giờ
+                {approvedPolicy.lateReturn.hourlyLateFee > 0
+                  ? ` · Phí ${money(approvedPolicy.lateReturn.hourlyLateFee)}/giờ`
+                  : ''}
+                {approvedPolicy.lateReturn.dailyLateFee > 0
+                  ? ` · ${money(approvedPolicy.lateReturn.dailyLateFee)}/ngày`
+                  : ''}
+                .
+              </Text>
+            ) : null}
+            {damageRules ? (
+              <Text style={s.infoLine}>
+                • Bồi thường hư hỏng: nhẹ {formatDamageTierValue(damageRules.minorDamage)}, vừa{' '}
+                {formatDamageTierValue(damageRules.moderateDamage)}, nặng{' '}
+                {formatDamageTierValue(damageRules.severeDamage)}.
+              </Text>
+            ) : null}
+            {approvedPolicy.supportContact?.hotline ? (
+              <Text style={s.infoLine}>
+                • Hotline hợp đồng: {approvedPolicy.supportContact.hotline}
+                {approvedPolicy.supportContact.supportWorkingHours
+                  ? ` (${approvedPolicy.supportContact.supportWorkingHours})`
+                  : ''}
+              </Text>
+            ) : null}
+            {approvedPolicy.customTermsText ? (
+              <Text style={s.infoLine}>• Lưu ý bổ sung: {approvedPolicy.customTermsText}</Text>
+            ) : null}
+          </Info>
+        );
+      })() : null}
       <Info title="Chính sách thuê trang phục" icon="shirt-outline">
         <Text style={store.policies?.rentalPolicy ? s.infoLine : s.emptyInfo}>
           {store.policies?.rentalPolicy ??
@@ -869,10 +1120,12 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#EFECEB',
     paddingHorizontal: 16,
+    gap: 14,
+    minWidth: '100%',
   },
   tab: {
-    flex: 1,
     paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: 'center',
     borderBottomWidth: 2.5,
     borderBottomColor: 'transparent',
@@ -988,5 +1241,99 @@ const s = StyleSheet.create({
     color: '#8F8E8E',
     fontStyle: 'italic',
     marginTop: 9,
+  },
+  serviceCard: {
+    padding: 15,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    ...Shadow,
+  },
+  serviceHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  serviceIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#FFF0F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serviceTitle: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 14,
+    color: '#1B1C1C',
+  },
+  serviceMeta: {
+    fontFamily: FontFamily.body,
+    fontSize: 11.5,
+    color: '#6B5860',
+    marginTop: 2,
+  },
+  servicePrice: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 14,
+    color: Colors.primary,
+  },
+  comboPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#FFF0F3',
+    borderWidth: 1,
+    borderColor: '#FFD9E2',
+  },
+  comboPillText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 12,
+    color: Colors.primary,
+  },
+  serviceCta: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+  },
+  serviceCtaText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 12,
+    color: '#FFFFFF',
+  },
+  serviceCtaOutline: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#FFF0F3',
+    borderWidth: 1,
+    borderColor: '#FFD9E2',
+  },
+  serviceCtaOutlineText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 12,
+    color: Colors.primary,
+  },
+  portfolioList: {
+    marginTop: 10,
+    gap: 14,
+  },
+  portfolioBlock: {
+    gap: 2,
+  },
+  portfolioImg: {
+    width: 112,
+    height: 144,
+    borderRadius: 12,
+    backgroundColor: '#F6EFF2',
   },
 });

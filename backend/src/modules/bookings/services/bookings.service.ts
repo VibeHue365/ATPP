@@ -123,6 +123,7 @@ import {
   bumpProviderAvailabilityVersion,
   getProviderAvailabilityVersion,
 } from './provider-availability-version';
+import { IdentityService } from '../../identity/services/identity.service';
 
 // ─── DTOs (dùng chung với controller) ────────────────────────────────────────
 
@@ -302,6 +303,8 @@ export class BookingsService implements OnApplicationBootstrap {
     private readonly bookingRescheduleService?: BookingRescheduleService,
     @Optional()
     private readonly contractAmendmentService?: ContractAmendmentService,
+    @Optional()
+    private readonly identityService?: IdentityService,
   ) {}
 
   private async getProviderScheduleConfig(
@@ -6774,6 +6777,17 @@ export class BookingsService implements OnApplicationBootstrap {
       throw new BadRequestException(
         'Shop chưa gửi đầy đủ ảnh bàn giao cho từng trang phục. Bạn chưa thể xác nhận nhận áo.',
       );
+    }
+
+    if (rentalItems.length > 0 && this.identityService) {
+      const hasIdentity = await this.identityService.hasValidBookingIdentity(
+        booking._id.toString(),
+      );
+      if (!hasIdentity) {
+        throw new BadRequestException(
+          'Vui lòng tải ảnh Căn cước công dân (mặt trước) và đồng ý bảo mật trước khi xác nhận nhận áo dài.',
+        );
+      }
     }
 
     let session: ClientSession | null = null;

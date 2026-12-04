@@ -9,6 +9,13 @@ import { RentalPickupDamageReportCard } from './RentalPickupDamageReportCard';
 import { RentalPickupReportModal, type PickupModalMode } from './RentalPickupReportModal';
 import { RentalReturnModal } from './RentalReturnModal';
 import { PrivateEvidenceImage } from '../../../../components/common/PrivateEvidenceImage';
+import { IdentityCardUploader } from '../../../../components/identity/IdentityCardUploader';
+import { IdentityCardSecureViewer } from '../../../../components/identity/IdentityCardSecureViewer';
+import {
+  formatIdentityRemaining,
+  identityService,
+  type IdentityDocumentSummary,
+} from '../../../../services/identityService';
 import Swal from 'sweetalert2';
 import { httpClient } from '../../../../services/httpClient';
 import { useSocket } from '../../../../context/SocketContext';
@@ -37,296 +44,43 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
   const [isSubmittingPickup, setIsSubmittingPickup] = React.useState<boolean>(false);
   const [isReturnModalOpen, setIsReturnModalOpen] = React.useState<boolean>(false);
   const [dominoAlternatives, setDominoAlternatives] = React.useState<any[]>([]);
-  const [identityCardInfo, setIdentityCardInfo] = React.useState<any>(booking?.customerIdentityCard || null);
+  const [identityCardInfo, setIdentityCardInfo] = React.useState<
+    (IdentityDocumentSummary | any) | null
+  >(booking?.customerIdentityCard || null);
+  const [isCccdUploadOpen, setIsCccdUploadOpen] = React.useState(false);
+  const [isCccdViewerOpen, setIsCccdViewerOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!booking?._id) return;
-    let isCurrent = true;
-    httpClient.get<any>(`/api/bookings/${booking._id}/customer-identity`)
-      .then((res) => {
-        if (isCurrent && res) setIdentityCardInfo(res);
-      })
-      .catch(() => { });
-    return () => {
-      isCurrent = false;
-    };
-  }, [booking?._id, booking?.updatedAt]);
-
-  const handleUploadCccd = async () => {
+  const loadIdentitySummary = React.useCallback(async () => {
     if (!booking?._id) return;
     try {
-      const result = await Swal.fire({
-        width: '540px',
-        padding: '20px 24px 24px',
-        html: `
-          <div style="text-align: left; font-family: inherit; color: #231F20;">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-              <div style="width: 38px; height: 38px; border-radius: 10px; background: #FFF1F2; color: #8E1B2E; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              </div>
-              <div>
-                <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #231F20;">Xác thực CCCD nhận trang phục</h3>
-                <p style="margin: 2px 0 0; font-size: 12px; color: #7D736B;">Đối soát bảo mật trước khi cửa hàng bàn giao áo dài</p>
-              </div>
-            </div>
-
-            <p style="margin: 0 0 14px; font-size: 12.5px; color: #5C534A; line-height: 1.5; background: #FCFAF8; padding: 10px 12px; border-radius: 10px; border: 1px solid #EFE9E1;">
-              Chỉ <strong>bạn, Cửa hàng phụ trách đơn và Quản trị viên TàGo</strong> được phép xem ảnh đối soát. Ảnh tự động xóa sau <strong>1 ngày</strong> khi đơn hoàn tất hoặc hủy (nếu không có tranh chấp).
-            </p>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-              <label for="cust-cccd-front" style="position: relative; height: 142px; border: 1.5px dashed #D8CFC4; border-radius: 12px; background: #FCFAF8; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; transition: border-color 0.15s;">
-                <input id="cust-cccd-front" type="file" accept="image/jpeg,image/png,image/webp,image/*" capture="environment" style="display: none;" />
-                <div id="cust-cccd-front-placeholder" style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px;">
-                  <div style="width: 36px; height: 36px; border-radius: 50%; background: #FFF1F2; color: #8E1B2E; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                  </div>
-                  <span style="font-size: 12.5px; font-weight: 750; color: #231F20;">Mặt trước CCCD <span style="color: #E11D48;">*</span></span>
-                  <span style="font-size: 11px; color: #8C827A; margin-top: 3px;">Chạm để chọn / chụp</span>
-                </div>
-                <img id="cust-cccd-front-preview" style="display: none; width: 100%; height: 100%; object-fit: cover;" alt="Mặt trước CCCD" />
-                <div id="cust-cccd-front-badge" style="display: none; position: absolute; bottom: 0; left: 0; right: 0; background: rgba(35,31,32,0.72); color: #FFF; font-size: 11px; font-weight: 600; text-align: center; padding: 4px 6px;">✓ Mặt trước • Bấm để đổi</div>
-              </label>
-
-              <label for="cust-cccd-back" style="position: relative; height: 142px; border: 1.5px dashed #D8CFC4; border-radius: 12px; background: #FCFAF8; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; transition: border-color 0.15s;">
-                <input id="cust-cccd-back" type="file" accept="image/jpeg,image/png,image/webp,image/*" capture="environment" style="display: none;" />
-                <div id="cust-cccd-back-placeholder" style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px;">
-                  <div style="width: 36px; height: 36px; border-radius: 50%; background: #F3EFEA; color: #6B625A; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                  </div>
-                  <span style="font-size: 12.5px; font-weight: 750; color: #231F20;">Mặt sau CCCD</span>
-                  <span style="font-size: 11px; color: #8C827A; margin-top: 3px;">Chạm để chọn / chụp</span>
-                </div>
-                <img id="cust-cccd-back-preview" style="display: none; width: 100%; height: 100%; object-fit: cover;" alt="Mặt sau CCCD" />
-                <div id="cust-cccd-back-badge" style="display: none; position: absolute; bottom: 0; left: 0; right: 0; background: rgba(35,31,32,0.72); color: #FFF; font-size: 11px; font-weight: 600; text-align: center; padding: 4px 6px;">✓ Mặt sau • Bấm để đổi</div>
-              </label>
-            </div>
-
-            <div style="font-size: 11.5px; color: #059669; margin-top: 8px; display: flex; align-items: center; gap: 6px; font-weight: 500;">
-              <span>🔒 Dữ liệu được mã hóa &amp; lưu tại kho riêng tư theo Nghị định 13/2023/NĐ-CP.</span>
-            </div>
-          </div>
-        `,
-        showCancelButton: true,
-        confirmButtonText: 'Lưu CCCD',
-        cancelButtonText: 'Hủy',
-        confirmButtonColor: '#8E1B2E',
-        cancelButtonColor: '#6B7280',
-        didOpen: (popup) => {
-          popup.style.paddingTop = '22px';
-          const iconEl = popup.querySelector('.swal2-icon') as HTMLElement | null;
-          if (iconEl) {
-            iconEl.style.setProperty('display', 'none', 'important');
-          }
-          const titleEl = popup.querySelector('.swal2-title') as HTMLElement | null;
-          if (titleEl && !titleEl.textContent?.trim()) {
-            titleEl.style.setProperty('display', 'none', 'important');
-          }
-          const htmlEl = popup.querySelector('.swal2-html-container') as HTMLElement | null;
-          if (htmlEl) {
-            htmlEl.style.setProperty('margin-top', '0', 'important');
-            htmlEl.style.setProperty('padding-top', '0', 'important');
-          }
-          const bindPreview = (side: 'front' | 'back') => {
-            const input = document.getElementById(`cust-cccd-${side}`) as HTMLInputElement | null;
-            const placeholder = document.getElementById(`cust-cccd-${side}-placeholder`);
-            const preview = document.getElementById(`cust-cccd-${side}-preview`) as HTMLImageElement | null;
-            const badge = document.getElementById(`cust-cccd-${side}-badge`);
-            input?.addEventListener('change', () => {
-              const file = input.files?.[0];
-              if (!file || !preview || !placeholder || !badge) return;
-              preview.src = URL.createObjectURL(file);
-              preview.style.display = 'block';
-              badge.style.display = 'block';
-              placeholder.style.display = 'none';
-            });
-          };
-          bindPreview('front');
-          bindPreview('back');
-        },
-        preConfirm: () => {
-          const frontInput = document.getElementById('cust-cccd-front') as HTMLInputElement | null;
-          const backInput = document.getElementById('cust-cccd-back') as HTMLInputElement | null;
-
-          if (!frontInput?.files?.[0]) {
-            Swal.showValidationMessage('Vui lòng chụp hoặc tải ảnh mặt trước CCCD!');
-            return false;
-          }
-          return {
-            frontFile: frontInput.files[0],
-            backFile: backInput?.files?.[0] || null,
-          };
-        },
-      });
-
-      if (!result.isConfirmed || !result.value) return;
-
-      const { frontFile, backFile } = result.value;
-      const formData = new FormData();
-      formData.append('front', frontFile);
-      if (backFile) formData.append('back', backFile);
-
-      Swal.fire({
-        title: 'Đang tải ảnh CCCD an toàn...',
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading(),
-      });
-
-      await httpClient.post(`/api/bookings/${booking._id}/customer-identity`, formData);
-
-      const freshCccd: any = await httpClient.get(`/api/bookings/${booking._id}/customer-identity`).catch(() => null);
-      if (freshCccd) setIdentityCardInfo(freshCccd);
-
-      await Swal.fire({
-        icon: 'success',
-        title: 'Đã lưu CCCD thành công!',
-        text: 'Cửa hàng có thể đối soát hồ sơ khi bạn đến nhận áo.',
-        confirmButtonColor: '#8E1B2E',
-      });
-      onRefreshBooking?.();
-    } catch (err: any) {
-      const rawMsg = String(err?.response?.data?.message || err?.message || '');
-      const isTechnical =
-        !rawMsg ||
-        /mongo|cannot create field|internal server|500|exception|typeerror/i.test(rawMsg);
-      const friendlyMsg = isTechnical
-        ? 'Không thể lưu ảnh CCCD lúc này. Vui lòng kiểm tra ảnh tải lên (JPG, PNG, WEBP) và thử lại.'
-        : rawMsg;
-      Swal.fire({
-        icon: 'warning',
-        title: 'Chưa thể lưu CCCD',
-        text: friendlyMsg,
-        confirmButtonText: 'Đã hiểu',
-        confirmButtonColor: '#8E1B2E',
-      });
-    }
-  };
-
-  const handleViewMyCccd = async () => {
-    if (!booking?._id) return;
-    try {
-      Swal.fire({
-        title: 'Đang tải ảnh CCCD...',
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading(),
-      });
-      const res: any = await httpClient.get(`/api/bookings/${booking._id}/customer-identity`);
-      if (!res?.hasIdentityCard) {
-        Swal.fire({
-          icon: 'info',
-          title: 'Chưa có ảnh CCCD',
-          text: 'Bạn chưa tải ảnh CCCD lên đơn thuê này.',
-          confirmButtonColor: '#8E1B2E',
-        });
+      const unified = await identityService
+        .getByContext('BOOKING_HANDOVER', booking._id)
+        .catch(() => null);
+      if (unified) {
+        setIdentityCardInfo(unified);
         return;
       }
-      let frontUrl = '';
-      let backUrl = '';
-      if (res.hasFrontImage) {
-        const frontBlob = await httpClient.getBlob(`/api/bookings/${booking._id}/customer-identity/image/front`);
-        frontUrl = URL.createObjectURL(frontBlob);
-      }
-      if (res.hasBackImage) {
-        const backBlob = await httpClient.getBlob(`/api/bookings/${booking._id}/customer-identity/image/back`);
-        backUrl = URL.createObjectURL(backBlob);
-      }
-
-      Swal.fire({
-        width: '540px',
-        padding: '22px 24px 24px',
-        html: `
-          <div style="text-align: left; font-family: inherit; color: #231F20;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 38px; height: 38px; border-radius: 10px; background: #DCFCE7; color: #16A34A; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                </div>
-                <div>
-                  <h3 style="margin: 0; font-size: 16.5px; font-weight: 800; color: #231F20;">CCCD đã xác thực của bạn</h3>
-                  <p style="margin: 2px 0 0; font-size: 12px; color: #7D736B;">Hồ sơ đã được mã hóa AES-256 &amp; che bảo mật</p>
-                </div>
-              </div>
-              <button type="button" id="toggle-my-cccd-blur" style="background: #FFF1F2; border: 1px solid #FECDD3; color: #8E1B2E; border-radius: 8px; padding: 6px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                👁 Hiện rõ ảnh
-              </button>
-            </div>
-
-            <div style="background: #FCFAF8; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; border: 1px solid #EFE9E1; font-size: 12.5px;">
-              <div><strong>Họ và tên:</strong> ${res.fullName || 'Khách thuê'}</div>
-              <div style="font-size: 11.5px; color: #059669; margin-top: 4px;">🔒 Chỉ bạn, Cửa hàng phụ trách đơn và Quản trị viên TàGo mới có quyền xem. Tự động xóa sau 1 ngày khi hoàn tất.</div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              ${frontUrl ? `
-                <div class="cccd-mask-box" style="position: relative; height: 146px; border-radius: 10px; overflow: hidden; border: 1.5px solid #DED7CB; background: #18181B; cursor: pointer;">
-                  <img class="cccd-mask-img" src="${frontUrl}" style="width: 100%; height: 100%; object-fit: cover; filter: blur(11px); transform: scale(1.06); transition: filter 0.2s ease, transform 0.2s ease;" />
-                  <div class="cccd-mask-overlay" style="position: absolute; inset: 0; background: rgba(24,24,27,0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #FFF; font-size: 11.5px; font-weight: 700; text-align: center; padding: 8px;">
-                    <span>🔒 Đã che bảo mật</span>
-                    <span style="font-size: 10.5px; font-weight: 500; opacity: 0.9; margin-top: 2px;">Bấm để xem rõ</span>
-                  </div>
-                  <div style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.68); color: #fff; font-size: 11px; font-weight: 600; text-align: center; padding: 3px;">Mặt trước</div>
-                </div>
-              ` : '<div style="color: #9CA3AF; font-size: 12px; padding: 20px; text-align: center; border: 1px dashed #DED7CB; border-radius: 10px;">Chưa có mặt trước</div>'}
-              ${backUrl ? `
-                <div class="cccd-mask-box" style="position: relative; height: 146px; border-radius: 10px; overflow: hidden; border: 1.5px solid #DED7CB; background: #18181B; cursor: pointer;">
-                  <img class="cccd-mask-img" src="${backUrl}" style="width: 100%; height: 100%; object-fit: cover; filter: blur(11px); transform: scale(1.06); transition: filter 0.2s ease, transform 0.2s ease;" />
-                  <div class="cccd-mask-overlay" style="position: absolute; inset: 0; background: rgba(24,24,27,0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #FFF; font-size: 11.5px; font-weight: 700; text-align: center; padding: 8px;">
-                    <span>🔒 Đã che bảo mật</span>
-                    <span style="font-size: 10.5px; font-weight: 500; opacity: 0.9; margin-top: 2px;">Bấm để xem rõ</span>
-                  </div>
-                  <div style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.68); color: #fff; font-size: 11px; font-weight: 600; text-align: center; padding: 3px;">Mặt sau</div>
-                </div>
-              ` : '<div style="color: #9CA3AF; font-size: 12px; padding: 20px; text-align: center; border: 1px dashed #DED7CB; border-radius: 10px;">Chưa có mặt sau</div>'}
-            </div>
-          </div>
-        `,
-        confirmButtonText: 'Đóng',
-        confirmButtonColor: '#8E1B2E',
-        didOpen: (popup) => {
-          let revealed = false;
-          const toggleBtn = popup.querySelector('#toggle-my-cccd-blur') as HTMLButtonElement | null;
-          const applyState = () => {
-            popup.querySelectorAll('.cccd-mask-img').forEach((el) => {
-              const img = el as HTMLElement;
-              img.style.filter = revealed ? 'none' : 'blur(11px)';
-              img.style.transform = revealed ? 'scale(1)' : 'scale(1.06)';
-            });
-            popup.querySelectorAll('.cccd-mask-overlay').forEach((el) => {
-              (el as HTMLElement).style.display = revealed ? 'none' : 'flex';
-            });
-            if (toggleBtn) {
-              toggleBtn.textContent = revealed ? '🙈 Che lại' : '👁 Hiện rõ ảnh';
-            }
-          };
-          toggleBtn?.addEventListener('click', () => {
-            revealed = !revealed;
-            applyState();
-          });
-          popup.querySelectorAll('.cccd-mask-box').forEach((box) => {
-            box.addEventListener('click', () => {
-              revealed = !revealed;
-              applyState();
-            });
-          });
-        },
-        didClose: () => {
-          if (frontUrl) URL.revokeObjectURL(frontUrl);
-          if (backUrl) URL.revokeObjectURL(backUrl);
-        },
-      });
-    } catch (err: any) {
-      const rawMsg = String(err?.response?.data?.message || err?.message || '');
-      const isTechnical =
-        !rawMsg ||
-        /mongo|internal server|500|exception|typeerror/i.test(rawMsg);
-      Swal.fire({
-        icon: 'warning',
-        title: 'Không thể hiển thị CCCD',
-        text: isTechnical ? 'Chưa thể tải ảnh CCCD lúc này. Vui lòng thử lại sau.' : rawMsg,
-        confirmButtonText: 'Đóng',
-        confirmButtonColor: '#8E1B2E',
-      });
+      const legacy = await httpClient
+        .get<any>(`/api/bookings/${booking._id}/customer-identity`)
+        .catch(() => null);
+      if (legacy) setIdentityCardInfo(legacy);
+    } catch {
+      // keep existing state
     }
+  }, [booking?._id]);
+
+  React.useEffect(() => {
+    void loadIdentitySummary();
+  }, [loadIdentitySummary, booking?.updatedAt]);
+
+  const handleUploadCccd = () => {
+    if (!booking?._id) return;
+    setIsCccdUploadOpen(true);
+  };
+
+  const handleViewMyCccd = () => {
+    if (!booking?._id) return;
+    setIsCccdViewerOpen(true);
   };
 
   React.useEffect(() => {
@@ -1574,14 +1328,20 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
                     </div>
                     <div style={{ fontSize: '12.5px', color: hasCccd ? '#15803D' : '#4A3F35', marginTop: '3px', lineHeight: 1.5 }}>
                       {hasCccd
-                        ? `Hồ sơ CCCD của bạn đã được lưu an toàn${maskedId ? ` (${maskedId})` : ''}. Chỉ bạn, Cửa hàng phụ trách đơn và Quản trị viên TàGo có quyền xem đối soát.`
-                        : 'Vui lòng chụp hoặc tải lên ảnh 2 mặt CCCD để cửa hàng đối soát trước khi bàn giao áo dài. Dữ liệu được bảo mật tuyệt đối.'}
+                        ? `Hồ sơ CCCD mã hóa AES-256-GCM${maskedId ? ` (${maskedId})` : ''}. ${
+                            identityCardInfo?.retention?.status === 'PURGED'
+                              ? 'Ảnh gốc đã tự động xóa theo chính sách ngắn hạn.'
+                              : identityCardInfo?.retention?.status === 'LEGAL_HOLD'
+                                ? 'Đang bảo lưu do tranh chấp (Legal Hold).'
+                                : formatIdentityRemaining(identityCardInfo?.retention?.remainingSeconds)
+                          }`
+                        : 'Vui lòng chụp hoặc tải lên ảnh 2 mặt CCCD để cửa hàng đối soát trước khi bàn giao áo dài. Ảnh được mã hóa AES-256-GCM và tự xóa sau 24 giờ khi hoàn tất.'}
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  {hasCccd && (
+                  {(hasCccd || identityCardInfo?.documentId) && (
                     <button
                       type="button"
                       onClick={() => void handleViewMyCccd()}
@@ -1600,7 +1360,7 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
                       }}
                     >
                       <Eye size={14} />
-                      <span>Xem CCCD</span>
+                      <span>Xem &amp; Nhật ký CCCD</span>
                     </button>
                   )}
                   {canUploadCccd && (
@@ -2032,6 +1792,37 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
         onOpenMap={handleOpenMap}
         onSubmit={handleReturnSubmit}
       />
+
+      {booking?._id && (
+        <IdentityCardUploader
+          asModal
+          isOpen={isCccdUploadOpen}
+          purpose="BOOKING_HANDOVER"
+          contextId={booking._id}
+          retentionLabel="24 giờ sau khi đơn hoàn tất / hủy"
+          existingSummary={identityCardInfo}
+          onUploaded={(summary) => {
+            setIdentityCardInfo(summary);
+            onRefreshBooking?.();
+          }}
+          onClose={() => setIsCccdUploadOpen(false)}
+        />
+      )}
+
+      {booking?._id && (
+        <IdentityCardSecureViewer
+          asModal
+          isOpen={isCccdViewerOpen}
+          purpose="BOOKING_HANDOVER"
+          contextId={booking._id}
+          viewerRole="CUSTOMER"
+          onPurged={() => {
+            void loadIdentitySummary();
+            onRefreshBooking?.();
+          }}
+          onClose={() => setIsCccdViewerOpen(false)}
+        />
+      )}
     </div>
   );
 };

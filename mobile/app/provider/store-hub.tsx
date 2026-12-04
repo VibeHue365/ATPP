@@ -13,6 +13,7 @@ const VALID_TABS = new Set<StoreHubTab>([
   'CONTRACTS',
   'VOUCHERS',
   'PACKAGES',
+  'PAYOUTS',
   'ANALYTICS',
 ]);
 

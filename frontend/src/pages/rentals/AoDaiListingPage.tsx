@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { httpClient } from "../../services/httpClient";
 import { API_BASE_URL } from "../../config/env";
+import { getMediaUrl } from "../../shared/media/mediaUrl";
 import { useAuth } from "../../features/auth/hooks/useAuth";
 import { useToast } from "../../components/feedback/Toast";
 import { ROUTES } from "../../config/routes";
@@ -50,19 +51,12 @@ const getImageUrl = (url?: string) => {
   if (!url) {
     return DEFAULT_AODAI_IMAGE;
   }
-  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:") || url.startsWith("blob:")) {
-    return url;
-  }
   if (url.includes("/public-media/legacy/")) {
     const parts = url.split("/public-media/legacy/");
     const filename = parts[parts.length - 1];
     return `${API_BASE_URL}/uploads/${filename}`;
   }
-  if (url.startsWith("/uploads/") || url.startsWith("uploads/")) {
-    const normalized = url.startsWith("/") ? url : `/${url}`;
-    return `${API_BASE_URL}${normalized}`;
-  }
-  return url.startsWith("/") ? url : `/${url}`;
+  return getMediaUrl(url) || DEFAULT_AODAI_IMAGE;
 };
 
 interface ProductFromDb {
@@ -114,11 +108,11 @@ interface ProductPageResponse {
 
 const COLOR_PALETTES = [
   { name: "Trắng", value: "WHITE", hex: "#FFFFFF" },
-  { name: "Đỏ", value: "RED", hex: "#F87171" },
-  { name: "Hồng", value: "PINK", hex: "#F9A8D4" },
-  { name: "Xanh", value: "BLUE", hex: "#60A5FA" },
-  { name: "Nâu", value: "BROWN", hex: "#5A2E2E" },
-  { name: "Đen", value: "BLACK", hex: "#111827" },
+  { name: "Đỏ", value: "RED", hex: "#C43C4B" },
+  { name: "Hồng", value: "PINK", hex: "#E7A1B3" },
+  { name: "Xanh", value: "BLUE", hex: "#4E7FA8" },
+  { name: "Nâu", value: "BROWN", hex: "#6A4132" },
+  { name: "Đen", value: "BLACK", hex: "#232122" },
 ];
 
 const SIZE_OPTIONS = ["S", "M", "L", "XL", "Free"];
@@ -1169,105 +1163,87 @@ export const AoDaiListingPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Onboarding Profile Strip */}
+            {/* Compact Onboarding Profile Strip */}
             {userHasOnboarding && (
               <div className="lume-profile-strip">
                 <div className="lume-profile-strip-header">
-                  <div className="lume-profile-strip-title">
-                    <Sparkles size={14} className="lume-sparkle-icon" />
-                    <span>Hồ sơ gợi ý</span>
-                  </div>
-                  <Link
-                    to={ROUTES.ONBOARDING}
-                    className="lume-profile-edit-link"
-                    title="Chỉnh sửa số đo & sở thích"
-                  >
-                    Đổi sở thích
-                  </Link>
-                </div>
-
-                <div className="lume-profile-chips">
-                  {userPrefSize && !disabledProfilePrefs.size && (
-                    <span className="lume-profile-chip">
-                      <span>Size {userPrefSize}</span>
-                      <button
-                        type="button"
-                        className="lume-profile-chip-remove"
-                        onClick={() => setDisabledProfilePrefs((p) => ({ ...p, size: true }))}
-                        title="Bỏ lọc size"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  )}
-                  {userPrefRawColor && !disabledProfilePrefs.color && (
-                    <span className="lume-profile-chip">
-                      <span>{formatColorName(userPrefRawColor)}</span>
-                      <button
-                        type="button"
-                        className="lume-profile-chip-remove"
-                        onClick={() => setDisabledProfilePrefs((p) => ({ ...p, color: true }))}
-                        title="Bỏ lọc màu"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  )}
-                  {userPrefRawStyle && !disabledProfilePrefs.style && (
-                    <span className="lume-profile-chip">
-                      <span>{formatStyleName(userPrefRawStyle)}</span>
-                      <button
-                        type="button"
-                        className="lume-profile-chip-remove"
-                        onClick={() => setDisabledProfilePrefs((p) => ({ ...p, style: true }))}
-                        title="Bỏ lọc phong cách"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  )}
-                  {userPrefRawOccasion && !disabledProfilePrefs.occasion && (
-                    <span className="lume-profile-chip">
-                      <span>{formatOccasionName(userPrefRawOccasion)}</span>
-                      <button
-                        type="button"
-                        className="lume-profile-chip-remove"
-                        onClick={() => setDisabledProfilePrefs((p) => ({ ...p, occasion: true }))}
-                        title="Bỏ lọc dịp"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  )}
-                  {Object.values(disabledProfilePrefs).some(Boolean) && (
+                  <span className="lume-profile-strip-title">Gợi ý theo hồ sơ</span>
+                  <div className="lume-profile-strip-actions">
+                    <Link
+                      to={ROUTES.ONBOARDING}
+                      className="lume-profile-edit-link"
+                      title="Chỉnh sửa số đo & sở thích"
+                    >
+                      Sửa
+                    </Link>
                     <button
                       type="button"
-                      className="lume-profile-chip-reset"
-                      onClick={() => setDisabledProfilePrefs({})}
+                      role="switch"
+                      aria-checked={isPersonalizedFilterActive}
+                      onClick={() => {
+                        setIsPersonalizedFilterActive(!isPersonalizedFilterActive);
+                        setCurrentPage(1);
+                      }}
+                      className={`lume-profile-switch ${isPersonalizedFilterActive ? "is-active" : ""}`}
+                      title="Bật/Tắt gợi ý theo hồ sơ"
                     >
-                      Khôi phục
+                      <span className="lume-profile-switch-thumb" />
                     </button>
-                  )}
+                  </div>
                 </div>
 
-                <div className="lume-profile-toggle-row">
-                  <span className="lume-toggle-text">
-                    {isPersonalizedFilterActive ? "Gợi ý cá nhân hóa" : "Toàn bộ kho áo dài"}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isPersonalizedFilterActive}
-                    onClick={() => {
-                      setIsPersonalizedFilterActive(!isPersonalizedFilterActive);
-                      setCurrentPage(1);
-                    }}
-                    className={`lume-profile-switch ${isPersonalizedFilterActive ? "is-active" : ""}`}
-                    title="Bật/Tắt gợi ý cá nhân hóa"
-                  >
-                    <span className="lume-profile-switch-thumb" />
-                  </button>
-                </div>
+                {isPersonalizedFilterActive && (
+                  <div className="lume-profile-chips">
+                    {userPrefRawColor && !disabledProfilePrefs.color && (
+                      <span className="lume-profile-chip">
+                        <span>{formatColorName(userPrefRawColor)}</span>
+                        <button
+                          type="button"
+                          className="lume-profile-chip-remove"
+                          onClick={() => setDisabledProfilePrefs((p) => ({ ...p, color: true }))}
+                          title="Bỏ lọc màu"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    )}
+                    {userPrefRawStyle && !disabledProfilePrefs.style && (
+                      <span className="lume-profile-chip">
+                        <span>{formatStyleName(userPrefRawStyle)}</span>
+                        <button
+                          type="button"
+                          className="lume-profile-chip-remove"
+                          onClick={() => setDisabledProfilePrefs((p) => ({ ...p, style: true }))}
+                          title="Bỏ lọc phong cách"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    )}
+                    {userPrefRawOccasion && !disabledProfilePrefs.occasion && (
+                      <span className="lume-profile-chip">
+                        <span>{formatOccasionName(userPrefRawOccasion)}</span>
+                        <button
+                          type="button"
+                          className="lume-profile-chip-remove"
+                          onClick={() => setDisabledProfilePrefs((p) => ({ ...p, occasion: true }))}
+                          title="Bỏ lọc dịp"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    )}
+                    {Object.values(disabledProfilePrefs).some(Boolean) && (
+                      <button
+                        type="button"
+                        className="lume-profile-chip-reset"
+                        onClick={() => setDisabledProfilePrefs({})}
+                      >
+                        Khôi phục
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1402,11 +1378,17 @@ export const AoDaiListingPage: React.FC = () => {
                         <button
                           key={color.value}
                           type="button"
-                          title={color.name}
-                          className={`lume-color-swatch ${isSelected ? "is-selected" : ""}`}
-                          style={{ backgroundColor: color.hex }}
+                          aria-pressed={isSelected}
+                          className={`lume-color-pill ${isSelected ? "is-selected" : ""}`}
                           onClick={() => handleToggleColor(color.value)}
-                        />
+                        >
+                          <span
+                            className={`lume-color-dot ${color.value === "WHITE" ? "is-light" : ""}`}
+                            style={{ backgroundColor: color.hex }}
+                            aria-hidden="true"
+                          />
+                          <span>{color.name}</span>
+                        </button>
                       );
                     })}
                   </div>

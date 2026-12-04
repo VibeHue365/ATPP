@@ -37,6 +37,11 @@ import { RentalEvidenceImage } from '../../../rentals/components/RentalEvidenceI
 import { OrderStaffAssignmentCard } from './OrderStaffAssignmentCard';
 import { getRentalFulfillmentMeta, normalizeBookingStatusCode } from '../../../../utils/bookingStatus';
 import { BookingContractsSection } from '../../../../components/contracts/BookingContractsSection';
+import { IdentityCardSecureViewer } from '../../../../components/identity/IdentityCardSecureViewer';
+import {
+  formatIdentityRemaining,
+  identityService,
+} from '../../../../services/identityService';
 import Swal from 'sweetalert2';
 import { httpClient } from '../../../../services/httpClient';
 import { useSocket } from '../../../../context/SocketContext';
@@ -121,67 +126,56 @@ function OrderDetailDrawerContent({
   const [locallyReturnedIds, setLocallyReturnedIds] = useState<Set<string>>(new Set());
   const [locallySettledIds, setLocallySettledIds] = useState<Set<string>>(new Set());
   const [identityCardInfo, setIdentityCardInfo] = useState<{
+    documentId?: string | null;
     hasIdentityCard?: boolean;
     hasFrontImage?: boolean;
     hasBackImage?: boolean;
     fullName?: string | null;
     idNumberMasked?: string | null;
+    ocrStatus?: string | null;
+    canViewImages?: boolean;
+    retention?: {
+      status?: string;
+      expiresAt?: string | null;
+      remainingSeconds?: number | null;
+      legalHoldReason?: string | null;
+    } | null;
   } | null>(null);
-  const [cccdPreviewUrls, setCccdPreviewUrls] = useState<{ front?: string; back?: string }>({});
+  const [isCccdViewerOpen, setIsCccdViewerOpen] = useState(false);
 
   useEffect(() => {
     if (!order?._id) {
       setIdentityCardInfo(null);
-      setCccdPreviewUrls({});
+      setIsCccdViewerOpen(false);
       return;
     }
     let isSubscribed = true;
-    const createdUrls: string[] = [];
 
-    httpClient
-      .get<any>(`/api/bookings/${order._id}/customer-identity`)
-      .then(async (res) => {
-        if (!isSubscribed) return;
-        setIdentityCardInfo(res || null);
-        if (res?.hasIdentityCard) {
-          const urls: { front?: string; back?: string } = {};
-          if (res.hasFrontImage) {
-            try {
-              const blob = await httpClient.getBlob(`/api/bookings/${order._id}/customer-identity/image/front`);
-              const u = URL.createObjectURL(blob);
-              createdUrls.push(u);
-              urls.front = u;
-            } catch {
-              // ignore
-            }
-          }
-          if (res.hasBackImage) {
-            try {
-              const blob = await httpClient.getBlob(`/api/bookings/${order._id}/customer-identity/image/back`);
-              const u = URL.createObjectURL(blob);
-              createdUrls.push(u);
-              urls.back = u;
-            } catch {
-              // ignore
-            }
-          }
-          if (isSubscribed) {
-            setCccdPreviewUrls(urls);
-          }
-        } else {
-          setCccdPreviewUrls({});
+    const loadSummary = async () => {
+      try {
+        const unified = await identityService
+          .getByContext('BOOKING_HANDOVER', order._id)
+          .catch(() => null);
+        if (isSubscribed && unified) {
+          setIdentityCardInfo(unified);
+          return;
         }
-      })
-      .catch(() => {
+        const legacy = await httpClient
+          .get<any>(`/api/bookings/${order._id}/customer-identity`)
+          .catch(() => null);
+        if (isSubscribed) {
+          setIdentityCardInfo(legacy || null);
+        }
+      } catch {
         if (isSubscribed) {
           setIdentityCardInfo(null);
-          setCccdPreviewUrls({});
         }
-      });
+      }
+    };
 
+    void loadSummary();
     return () => {
       isSubscribed = false;
-      createdUrls.forEach((u) => URL.revokeObjectURL(u));
     };
   }, [order?._id, (order as any)?.updatedAt]);
 
@@ -679,120 +673,8 @@ function OrderDetailDrawerContent({
     }
   };
 
-  const handleViewCccd = async (bookingId: string) => {
-    try {
-      Swal.fire({
-        title: 'Đang tải ảnh CCCD...',
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading(),
-      });
-      const res: any = await httpClient.get(`/api/bookings/${bookingId}/customer-identity`);
-      if (!res?.hasIdentityCard) {
-        Swal.fire({
-          icon: 'info',
-          title: 'Chưa có ảnh CCCD',
-          text: 'Khách hàng chưa tải ảnh CCCD lên đơn hàng này. Vui lòng nhắc khách tải CCCD tại mục "Lịch của tôi > Thuê áo dài" trước khi bàn giao.',
-          confirmButtonColor: '#881337',
-        });
-        return;
-      }
-      let frontUrl = '';
-      let backUrl = '';
-      if (res.hasFrontImage) {
-        const frontBlob = await httpClient.getBlob(`/api/bookings/${bookingId}/customer-identity/image/front`);
-        frontUrl = URL.createObjectURL(frontBlob);
-      }
-      if (res.hasBackImage) {
-        const backBlob = await httpClient.getBlob(`/api/bookings/${bookingId}/customer-identity/image/back`);
-        backUrl = URL.createObjectURL(backBlob);
-      }
-
-      Swal.fire({
-        width: '560px',
-        padding: '22px 24px 24px',
-        html: `
-          <div style="text-align: left; font-family: inherit; color: #1E293B;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 38px; height: 38px; border-radius: 10px; background: #FFF1F2; color: #881337; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                </div>
-                <div>
-                  <h3 style="margin: 0; font-size: 16.5px; font-weight: 800; color: #0F172A;">Căn cước công dân khách thuê</h3>
-                  <p style="margin: 2px 0 0; font-size: 12px; color: #64748B;">Hồ sơ đối soát mã hóa AES-256 • Che bảo mật mặc định</p>
-                </div>
-              </div>
-              <button type="button" id="toggle-provider-cccd-blur" style="background: #FFF1F2; border: 1px solid #FECDD3; color: #881337; border-radius: 8px; padding: 6px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">
-                👁 Hiện rõ để đối soát
-              </button>
-            </div>
-
-            <div style="background: #F8FAFC; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; border: 1px solid #E2E8F0; font-size: 12.5px;">
-              <div><strong>Họ và tên:</strong> ${res.fullName || order.customerName || 'Khách thuê'}</div>
-              <div style="font-size: 11.5px; color: #059669; margin-top: 4px;">🔒 Bảo mật theo Nghị định 13/2023/NĐ-CP — Chỉ dùng đối soát đơn thuê giữa Shop &amp; Sàn TàGo.</div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              ${frontUrl ? `
-                <div class="provider-cccd-mask-box" style="position: relative; height: 150px; border-radius: 10px; overflow: hidden; border: 1.5px solid #CBD5E1; background: #0F172A; cursor: pointer;">
-                  <img class="provider-cccd-mask-img" src="${frontUrl}" style="width: 100%; height: 100%; object-fit: cover; filter: blur(11px); transform: scale(1.06); transition: filter 0.2s ease, transform 0.2s ease;" />
-                  <div class="provider-cccd-mask-overlay" style="position: absolute; inset: 0; background: rgba(15,23,42,0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #FFF; font-size: 11.5px; font-weight: 700; text-align: center; padding: 8px;">
-                    <span>🔒 Đã che bảo mật</span>
-                    <span style="font-size: 10.5px; font-weight: 500; opacity: 0.9; margin-top: 2px;">Bấm để đối soát</span>
-                  </div>
-                  <div style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.68); color: #fff; font-size: 11px; font-weight: 600; text-align: center; padding: 3px;">Mặt trước</div>
-                </div>
-              ` : '<div style="color: #9CA3AF; font-size: 12px; padding: 20px; text-align: center; border: 1px dashed #CBD5E1; border-radius: 10px;">Chưa có mặt trước</div>'}
-              ${backUrl ? `
-                <div class="provider-cccd-mask-box" style="position: relative; height: 150px; border-radius: 10px; overflow: hidden; border: 1.5px solid #CBD5E1; background: #0F172A; cursor: pointer;">
-                  <img class="provider-cccd-mask-img" src="${backUrl}" style="width: 100%; height: 100%; object-fit: cover; filter: blur(11px); transform: scale(1.06); transition: filter 0.2s ease, transform 0.2s ease;" />
-                  <div class="provider-cccd-mask-overlay" style="position: absolute; inset: 0; background: rgba(15,23,42,0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #FFF; font-size: 11.5px; font-weight: 700; text-align: center; padding: 8px;">
-                    <span>🔒 Đã che bảo mật</span>
-                    <span style="font-size: 10.5px; font-weight: 500; opacity: 0.9; margin-top: 2px;">Bấm để đối soát</span>
-                  </div>
-                  <div style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.68); color: #fff; font-size: 11px; font-weight: 600; text-align: center; padding: 3px;">Mặt sau</div>
-                </div>
-              ` : '<div style="color: #9CA3AF; font-size: 12px; padding: 20px; text-align: center; border: 1px dashed #CBD5E1; border-radius: 10px;">Chưa có mặt sau</div>'}
-            </div>
-          </div>
-        `,
-        confirmButtonText: 'Đóng',
-        confirmButtonColor: '#881337',
-        didOpen: (popup) => {
-          let revealed = false;
-          const toggleBtn = popup.querySelector('#toggle-provider-cccd-blur') as HTMLButtonElement | null;
-          const applyState = () => {
-            popup.querySelectorAll('.provider-cccd-mask-img').forEach((el) => {
-              const img = el as HTMLElement;
-              img.style.filter = revealed ? 'none' : 'blur(11px)';
-              img.style.transform = revealed ? 'scale(1)' : 'scale(1.06)';
-            });
-            popup.querySelectorAll('.provider-cccd-mask-overlay').forEach((el) => {
-              (el as HTMLElement).style.display = revealed ? 'none' : 'flex';
-            });
-            if (toggleBtn) {
-              toggleBtn.textContent = revealed ? '🙈 Che lại' : '👁 Hiện rõ để đối soát';
-            }
-          };
-          toggleBtn?.addEventListener('click', () => {
-            revealed = !revealed;
-            applyState();
-          });
-          popup.querySelectorAll('.provider-cccd-mask-box').forEach((box) => {
-            box.addEventListener('click', () => {
-              revealed = !revealed;
-              applyState();
-            });
-          });
-        },
-        didClose: () => {
-          if (frontUrl) URL.revokeObjectURL(frontUrl);
-          if (backUrl) URL.revokeObjectURL(backUrl);
-        },
-      });
-    } catch (err: any) {
-      Swal.fire({ icon: 'error', title: 'Lỗi', text: err?.message || 'Không thể tải ảnh CCCD.' });
-    }
+  const handleViewCccd = (_bookingId: string) => {
+    setIsCccdViewerOpen(true);
   };
 
   const handleConfirmLostItem = async (bookingId: string) => {
@@ -2646,14 +2528,23 @@ function OrderDetailDrawerContent({
                     </div>
                     <div className="p-info-item" style={{ gridColumn: '1 / -1' }}>
                       <span className="info-label">CCCD / Giấy tờ tùy thân</span>
-                      <div className="info-val" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+                      <div className="info-val" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          {identityCardInfo?.hasIdentityCard || order.customerIdentityCard?.hasIdentityCard || order.customerIdentityCard?.frontImage ? (
+                          {identityCardInfo?.retention?.status === 'PURGED' ? (
+                            <span style={{ color: '#475569', fontWeight: 600, fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#F1F5F9', border: '1px solid #CBD5E1', padding: '3px 8px', borderRadius: '6px' }}>
+                              <Shield size={13} color="#475569" />
+                              <span>
+                                Ảnh CCCD đã tự hủy (Crypto-Shredding)
+                                {identityCardInfo?.idNumberMasked ? ` • ${identityCardInfo.idNumberMasked}` : ''}
+                              </span>
+                            </span>
+                          ) : identityCardInfo?.hasIdentityCard || order.customerIdentityCard?.hasIdentityCard || order.customerIdentityCard?.frontImage ? (
                             <span style={{ color: '#16A34A', fontWeight: 600, fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '3px 8px', borderRadius: '6px' }}>
                               <CheckCircle size={13} color="#16A34A" />
                               <span>
                                 Đã xác thực CCCD
                                 {identityCardInfo?.fullName ? ` • ${identityCardInfo.fullName}` : ''}
+                                {identityCardInfo?.idNumberMasked ? ` (${identityCardInfo.idNumberMasked})` : ''}
                               </span>
                             </span>
                           ) : (
@@ -2661,7 +2552,8 @@ function OrderDetailDrawerContent({
                               Khách chưa tải CCCD
                             </span>
                           )}
-                          {(identityCardInfo?.hasIdentityCard || cccdPreviewUrls.front || cccdPreviewUrls.back) && (
+
+                          {(identityCardInfo?.hasIdentityCard || order.customerIdentityCard?.hasIdentityCard || order.customerIdentityCard?.frontImage) && (
                             <button
                               type="button"
                               onClick={() => void handleViewCccd(order._id)}
@@ -2670,132 +2562,38 @@ function OrderDetailDrawerContent({
                                 border: '1px solid #FECDD3',
                                 color: '#9F1239',
                                 borderRadius: '6px',
-                                padding: '3px 9px',
+                                padding: '4px 10px',
                                 fontSize: '11.5px',
                                 fontWeight: 600,
                                 cursor: 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: '4px',
+                                gap: '5px',
                               }}
-                              title="Xem phóng to thông tin và ảnh CCCD đối soát bảo mật"
+                              title="Mở hộp thoại đối soát CCCD có Watermark (ghi audit log)"
                             >
-                              <Shield size={12} />
-                              <span>Xem phóng to</span>
+                              <ShieldCheck size={13} />
+                              <span>Mở đối soát CCCD (có Watermark)</span>
                             </button>
                           )}
                         </div>
 
-                        {(cccdPreviewUrls.front || cccdPreviewUrls.back) && (
-                          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                            {cccdPreviewUrls.front && (
-                              <div
-                                onClick={() => void handleViewCccd(order._id)}
-                                title="Bấm để xem ảnh lớn"
-                                style={{
-                                  position: 'relative',
-                                  width: '138px',
-                                  height: '88px',
-                                  borderRadius: '8px',
-                                  overflow: 'hidden',
-                                  border: '1.5px solid #E2E8F0',
-                                  backgroundColor: '#0F172A',
-                                  cursor: 'pointer',
-                                  boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-                                }}
-                              >
-                                <img
-                                  src={cccdPreviewUrls.front}
-                                  alt="CCCD mặt trước"
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(7px)', transform: 'scale(1.08)' }}
-                                />
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    inset: 0,
-                                    background: 'rgba(15, 23, 42, 0.3)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: '#FFFFFF',
-                                    fontSize: '10.5px',
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  🔒 Đã che • Bấm xem
-                                </div>
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    bottom: 0,
-                                    left: 0,
-                                    right: 0,
-                                    background: 'rgba(15, 23, 42, 0.72)',
-                                    color: '#FFFFFF',
-                                    fontSize: '10.5px',
-                                    fontWeight: 600,
-                                    textAlign: 'center',
-                                    padding: '2px 4px',
-                                  }}
-                                >
-                                  Mặt trước
-                                </div>
-                              </div>
-                            )}
-                            {cccdPreviewUrls.back && (
-                              <div
-                                onClick={() => void handleViewCccd(order._id)}
-                                title="Bấm để xem ảnh lớn"
-                                style={{
-                                  position: 'relative',
-                                  width: '138px',
-                                  height: '88px',
-                                  borderRadius: '8px',
-                                  overflow: 'hidden',
-                                  border: '1.5px solid #E2E8F0',
-                                  backgroundColor: '#0F172A',
-                                  cursor: 'pointer',
-                                  boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-                                }}
-                              >
-                                <img
-                                  src={cccdPreviewUrls.back}
-                                  alt="CCCD mặt sau"
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(7px)', transform: 'scale(1.08)' }}
-                                />
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    inset: 0,
-                                    background: 'rgba(15, 23, 42, 0.3)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: '#FFFFFF',
-                                    fontSize: '10.5px',
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  🔒 Đã che • Bấm xem
-                                </div>
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    bottom: 0,
-                                    left: 0,
-                                    right: 0,
-                                    background: 'rgba(15, 23, 42, 0.72)',
-                                    color: '#FFFFFF',
-                                    fontSize: '10.5px',
-                                    fontWeight: 600,
-                                    textAlign: 'center',
-                                    padding: '2px 4px',
-                                  }}
-                                >
-                                  Mặt sau
-                                </div>
-                              </div>
-                            )}
+                        {(identityCardInfo?.hasIdentityCard || identityCardInfo?.retention) && (
+                          <div style={{ fontSize: '11.5px', color: '#64748B', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                            <span>Mã hóa AES-256-GCM • Tự che sau 30s</span>
+                            {identityCardInfo?.retention?.status === 'LEGAL_HOLD' ? (
+                              <span style={{ color: '#B45309', fontWeight: 600 }}>
+                                • Legal Hold ({identityCardInfo.retention.legalHoldReason || 'Đang xử lý tranh chấp'})
+                              </span>
+                            ) : identityCardInfo?.retention?.status === 'PURGED' ? (
+                              <span>• Chỉ giữ log đối soát &amp; số đã che</span>
+                            ) : typeof identityCardInfo?.retention?.remainingSeconds === 'number' ? (
+                              <span>
+                                • Tự hủy sau {formatIdentityRemaining(identityCardInfo.retention.remainingSeconds)}
+                              </span>
+                            ) : identityCardInfo?.retention?.status === 'ACTIVE' ? (
+                              <span>• Lưu tạm cho đến 24h sau khi hoàn tất / hủy đơn</span>
+                            ) : null}
                           </div>
                         )}
                       </div>
@@ -4864,6 +4662,17 @@ function OrderDetailDrawerContent({
               </div>
             </div>
           </div>
+        )}
+
+        {order?._id && (
+          <IdentityCardSecureViewer
+            asModal
+            isOpen={isCccdViewerOpen}
+            purpose="BOOKING_HANDOVER"
+            contextId={order._id}
+            viewerRole="PROVIDER"
+            onClose={() => setIsCccdViewerOpen(false)}
+          />
         )}
       </div>
     </div>

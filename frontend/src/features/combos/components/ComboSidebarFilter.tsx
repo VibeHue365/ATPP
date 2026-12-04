@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Check, ChevronDown, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, ChevronDown } from 'lucide-react';
+import { ROUTES } from '../../../config/routes';
 
 export interface SidebarFilterValues {
   regions: string[];
@@ -24,20 +26,13 @@ interface ComboSidebarFilterProps {
   userHasOnboarding?: boolean;
   userPrefOccasion?: string;
   userPrefStyle?: string;
-  userPrefSize?: string;
 }
 
 export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
   values,
   onChange,
   onResetAll,
-  regionOptions = [
-    { label: 'Huế', count: 0 },
-    { label: 'Đà Nẵng', count: 0 },
-    { label: 'Hội An', count: 0 },
-    { label: 'Đà Lạt', count: 0 },
-    { label: 'Hà Nội', count: 0 },
-  ],
+  regionOptions = [{ label: 'Huế', count: 0 }],
   typeOptions = [
     { label: 'Ngoại cảnh', count: 0 },
     { label: 'Studio', count: 0 },
@@ -48,7 +43,6 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
   userHasOnboarding = false,
   userPrefOccasion,
   userPrefStyle,
-  userPrefSize,
 }) => {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     region: true,
@@ -59,13 +53,6 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
   const toggleSection = (section: string) => {
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
-
-  const [isPersonalizedFilterActive, setIsPersonalizedFilterActive] = useState(true);
-  const [disabledProfilePrefs, setDisabledProfilePrefs] = useState<{
-    size?: boolean;
-    style?: boolean;
-    occasion?: boolean;
-  }>({});
 
   const handleToggleRegion = (reg: string) => {
     if (reg === 'all') {
@@ -132,6 +119,10 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
   };
 
   const isAllRegions = values.regions.length === 0;
+  const preferenceTags = [
+    userPrefStyle ? `Gu ${formatStyleName(userPrefStyle)}` : '',
+    userPrefOccasion ? `Dịp ${formatOccasionName(userPrefOccasion)}` : '',
+  ].filter(Boolean);
 
   return (
     <aside className="figma-combo-sidebar">
@@ -147,89 +138,20 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
         </button>
       </div>
 
-      {/* Onboarding Profile Strip */}
-      {userHasOnboarding && (
+      {/* Compact User Preference Summary (no irrelevant dress size or dead toggle) */}
+      {userHasOnboarding && preferenceTags.length > 0 && (
         <div className="combo-profile-strip">
           <div className="combo-profile-strip__header">
-            <div className="combo-profile-strip__title">
-              <Sparkles size={14} className="combo-sparkle-icon" />
-              <span>Hồ sơ gợi ý</span>
-            </div>
-            <a
-              href="/onboarding"
+            <span className="combo-profile-strip__title">Sở thích của bạn</span>
+            <Link
+              to={ROUTES.ONBOARDING}
               className="combo-profile-strip__edit"
-              title="Chỉnh sửa số đo & sở thích"
+              title="Chỉnh sửa sở thích cá nhân"
             >
-              Đổi sở thích
-            </a>
+              Chỉnh sửa
+            </Link>
           </div>
-
-          <div className="combo-profile-strip__chips">
-            {userPrefSize && !disabledProfilePrefs.size && (
-              <span className="combo-profile-chip">
-                <span>Size {userPrefSize}</span>
-                <button
-                  type="button"
-                  className="combo-profile-chip-remove"
-                  onClick={() => setDisabledProfilePrefs((p) => ({ ...p, size: true }))}
-                  title="Bỏ lọc size"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-            {userPrefStyle && !disabledProfilePrefs.style && (
-              <span className="combo-profile-chip">
-                <span>Gu {formatStyleName(userPrefStyle)}</span>
-                <button
-                  type="button"
-                  className="combo-profile-chip-remove"
-                  onClick={() => setDisabledProfilePrefs((p) => ({ ...p, style: true }))}
-                  title="Bỏ lọc phong cách"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-            {userPrefOccasion && !disabledProfilePrefs.occasion && (
-              <span className="combo-profile-chip">
-                <span>Dịp {formatOccasionName(userPrefOccasion)}</span>
-                <button
-                  type="button"
-                  className="combo-profile-chip-remove"
-                  onClick={() => setDisabledProfilePrefs((p) => ({ ...p, occasion: true }))}
-                  title="Bỏ lọc dịp"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-            {Object.values(disabledProfilePrefs).some(Boolean) && (
-              <button
-                type="button"
-                className="combo-profile-chip-reset"
-                onClick={() => setDisabledProfilePrefs({})}
-              >
-                Khôi phục
-              </button>
-            )}
-          </div>
-
-          <div className="combo-profile-strip__toggle-row">
-            <span className="combo-toggle-text">
-              {isPersonalizedFilterActive ? "Gợi ý cá nhân hóa" : "Toàn bộ combo"}
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isPersonalizedFilterActive}
-              onClick={() => setIsPersonalizedFilterActive(!isPersonalizedFilterActive)}
-              className={`combo-switch ${isPersonalizedFilterActive ? "is-active" : ""}`}
-              title="Bật/Tắt gợi ý cá nhân hóa"
-            >
-              <span className="combo-switch-thumb" />
-            </button>
-          </div>
+          <p className="combo-profile-strip__summary">{preferenceTags.join(' · ')}</p>
         </div>
       )}
 
@@ -243,7 +165,7 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
           <span className="combo-accordion-title">Khu vực</span>
           <ChevronDown
             size={15}
-            className={`combo-accordion-chevron ${openSections.region ? "is-open" : ""}`}
+            className={`combo-accordion-chevron ${openSections.region ? 'is-open' : ''}`}
           />
         </button>
         {openSections.region && (
@@ -264,11 +186,11 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
               {regionOptions.map((opt) => (
                 <label
                   key={opt.label}
-                  className={`checkbox-item ${opt.count === 0 ? 'is-disabled' : ''}`}
+                  className={`checkbox-item ${opt.count === 0 && !values.regions.includes(opt.label) ? 'is-disabled' : ''}`}
                 >
                   <input
                     type="checkbox"
-                    disabled={opt.count === 0}
+                    disabled={opt.count === 0 && !values.regions.includes(opt.label)}
                     checked={values.regions.includes(opt.label)}
                     onChange={() => handleToggleRegion(opt.label)}
                   />
@@ -296,7 +218,7 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
           <span className="combo-accordion-title">Loại hình combo</span>
           <ChevronDown
             size={15}
-            className={`combo-accordion-chevron ${openSections.type ? "is-open" : ""}`}
+            className={`combo-accordion-chevron ${openSections.type ? 'is-open' : ''}`}
           />
         </button>
         {openSections.type && (
@@ -305,11 +227,11 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
               {typeOptions.map((opt) => (
                 <label
                   key={opt.label}
-                  className={`checkbox-item ${opt.count === 0 ? 'is-disabled' : ''}`}
+                  className={`checkbox-item ${opt.count === 0 && !values.types.includes(opt.label) ? 'is-disabled' : ''}`}
                 >
                   <input
                     type="checkbox"
-                    disabled={opt.count === 0}
+                    disabled={opt.count === 0 && !values.types.includes(opt.label)}
                     checked={values.types.includes(opt.label)}
                     onChange={() => handleToggleType(opt.label)}
                   />
@@ -337,7 +259,7 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
           <span className="combo-accordion-title">Khoảng giá combo</span>
           <ChevronDown
             size={15}
-            className={`combo-accordion-chevron ${openSections.price ? "is-open" : ""}`}
+            className={`combo-accordion-chevron ${openSections.price ? 'is-open' : ''}`}
           />
         </button>
         {openSections.price && (

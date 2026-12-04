@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { reviewApi } from '@/apis/reviewApi';
+import { reviewApi, type CustomerWrittenReview } from '@/apis/reviewApi';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
@@ -29,6 +29,7 @@ import { getMediaUrl } from '@/utils/media';
 
 type Reviewable = { booking: Booking; item: BookingItem };
 type Filter = 'ALL' | 'PHOTO' | 'PRODUCT';
+type ReviewTab = 'PENDING' | 'SUBMITTED';
 
 export default function Screen() {
   return (
@@ -41,6 +42,9 @@ export default function Screen() {
 function Reviews() {
   const { items: bookings, loading, refreshing, error, reload } = useBookings();
   const { show } = useToast();
+  const [tab, setTab] = useState<ReviewTab>('PENDING');
+  const [submittedReviews, setSubmittedReviews] = useState<CustomerWrittenReview[]>([]);
+  const [loadingSubmitted, setLoadingSubmitted] = useState(false);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
@@ -49,23 +53,54 @@ function Reviews() {
   const [comment, setComment] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const loadSubmitted = useCallback(async () => {
+    setLoadingSubmitted(true);
+    try {
+      const list = await reviewApi.mine();
+      setSubmittedReviews(Array.isArray(list) ? list : []);
+    } catch {
+      // Keep current list on transient error
+    } finally {
+      setLoadingSubmitted(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSubmitted();
+  }, [loadSubmitted]);
+
+  const handleRefresh = useCallback(async () => {
+    await Promise.all([reload(), loadSubmitted()]);
+  }, [reload, loadSubmitted]);
+
   const all = useMemo(
     () =>
       bookings
-        .filter((b) => b.status === 'COMPLETED')
+        .filter((b) => b.status === 'COMPLETED' || b.status === 'RETURNED')
         .flatMap((booking) => booking.items.map((item) => ({ booking, item }))),
     [bookings]
   );
-  // Only services still waiting for a review: the website has no history of sent reviews either.
   const pending = all.filter((v) => !v.item.isReviewed);
-  const filtered = pending.filter((v) => {
+  const filteredPending = pending.filter((v) => {
     if (filter === 'PHOTO' && v.item.itemType !== 'PHOTOGRAPHY_PACKAGE') return false;
     if (filter === 'PRODUCT' && v.item.itemType !== 'PRODUCT') return false;
     return !q || reviewTitle(v.item).toLowerCase().includes(q.toLowerCase());
   });
-  const totalPages = Math.max(1, Math.ceil(filtered.length / 8));
+  const filteredSubmitted = submittedReviews.filter((rev) => {
+    if (filter === 'PHOTO' && rev.itemType !== 'PHOTOGRAPHY_PACKAGE') return false;
+    if (filter === 'PRODUCT' && rev.itemType !== 'PRODUCT') return false;
+    return (
+      !q ||
+      `${rev.itemName} ${rev.providerName} ${rev.comment}`
+        .toLowerCase()
+        .includes(q.toLowerCase())
+    );
+  });
+  const activeCount = tab === 'PENDING' ? filteredPending.length : filteredSubmitted.length;
+  const totalPages = Math.max(1, Math.ceil(activeCount / 8));
   const safePage = Math.min(page, totalPages);
-  const visible = filtered.slice((safePage - 1) * 8, safePage * 8);
+  const visiblePending = filteredPending.slice((safePage - 1) * 8, safePage * 8);
+  const visibleSubmitted = filteredSubmitted.slice((safePage - 1) * 8, safePage * 8);
 
   const submit = async () => {
     if (!selected || !comment.trim()) {
@@ -87,7 +122,7 @@ function Reviews() {
       setSelected(null);
       setComment('');
       setRating(5);
-      await reload();
+      await handleRefresh();
       show('Cảm ơn bạn đã gửi đánh giá dịch vụ!', 'success');
     } catch (e) {
       show(getApiErrorMessage(e, 'Gửi đánh giá thất bại'), 'error');
@@ -112,11 +147,36 @@ function Reviews() {
 
       <ScrollView
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={Colors.primary} />
+          <RefreshControl
+            refreshing={refreshing || loadingSubmitted}
+            onRefresh={() => void handleRefresh()}
+            tintColor={Colors.primary}
+          />
         }
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}>
-        <Text style={s.subtitle}>Dịch vụ đã hoàn tất đang chờ bạn đánh giá ({pending.length})</Text>
+        <View style={s.tabBar}>
+          <Pressable
+            onPress={() => {
+              setTab('PENDING');
+              setPage(1);
+            }}
+            style={[s.tabBtn, tab === 'PENDING' && s.tabBtnOn]}>
+            <Text style={[s.tabBtnText, tab === 'PENDING' && s.tabBtnTextOn]}>
+              Chờ đánh giá ({pending.length})
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              setTab('SUBMITTED');
+              setPage(1);
+            }}
+            style={[s.tabBtn, tab === 'SUBMITTED' && s.tabBtnOn]}>
+            <Text style={[s.tabBtnText, tab === 'SUBMITTED' && s.tabBtnTextOn]}>
+              Đã đánh giá ({submittedReviews.length})
+            </Text>
+          </Pressable>
+        </View>
 
         <View style={s.search}>
           <Ionicons name="search-outline" size={18} color="#8F8E8E" />
@@ -153,20 +213,33 @@ function Reviews() {
         </View>
 
         {error ? (
-          <ErrorState message={error} onRetry={reload} />
-        ) : visible.length === 0 ? (
+          <ErrorState message={error} onRetry={() => void handleRefresh()} />
+        ) : tab === 'PENDING' ? (
+          visiblePending.length === 0 ? (
+            <EmptyState
+              title="Không có dịch vụ chờ đánh giá"
+              message="Sau khi hoàn tất hoặc trả đồ cho đơn thuê cổ phục / buổi chụp ảnh, bạn có thể để lại đánh giá tại đây."
+            />
+          ) : (
+            <View style={s.list}>
+              {visiblePending.map((value) => (
+                <ReviewCard
+                  key={value.item._id}
+                  value={value}
+                  onReview={() => setSelected(value)}
+                />
+              ))}
+            </View>
+          )
+        ) : visibleSubmitted.length === 0 ? (
           <EmptyState
-            title="Không có dịch vụ chờ đánh giá"
-            message="Sau khi hoàn tất đơn thuê cổ phục hoặc buổi chụp ảnh, bạn có thể để lại đánh giá tại đây."
+            title="Chưa có đánh giá nào đã gửi"
+            message="Các nhận xét bạn đã viết cho tiệm áo dài và nhiếp ảnh gia sẽ được lưu tại đây."
           />
         ) : (
           <View style={s.list}>
-            {visible.map((value) => (
-              <ReviewCard
-                key={value.item._id}
-                value={value}
-                onReview={() => setSelected(value)}
-              />
+            {visibleSubmitted.map((rev) => (
+              <SubmittedReviewCard key={rev._id} review={rev} />
             ))}
           </View>
         )}
@@ -235,6 +308,40 @@ function ReviewCard({ value, onReview }: { value: Reviewable; onReview: () => vo
   );
 }
 
+function SubmittedReviewCard({ review }: { review: CustomerWrittenReview }) {
+  return (
+    <View style={s.card}>
+      <View style={s.cardBody}>
+        <Image source={getMediaUrl(review.itemImage)} style={s.image} contentFit="cover" />
+        <View style={{ flex: 1 }}>
+          <Text style={s.type}>
+            {review.itemType === 'PRODUCT' ? 'THUÊ CỔ PHỤC' : 'NHIẾP ẢNH DI SẢN'} · {review.providerName}
+          </Text>
+          <Text style={s.name}>{review.itemName}</Text>
+          <Text style={s.meta}>
+            #{review.bookingCode}
+            {review.createdAt ? ` · ${formatDate(review.createdAt)}` : ''}
+          </Text>
+          <Text style={s.submittedStars}>
+            {'★'.repeat(Math.max(0, Math.min(5, Math.round(review.rating))))}
+            {'☆'.repeat(Math.max(0, 5 - Math.round(review.rating)))}
+          </Text>
+        </View>
+      </View>
+      {review.isHidden ? (
+        <Text style={s.hiddenBadge}>Đánh giá này đang bị ẩn bởi kiểm duyệt viên</Text>
+      ) : null}
+      {review.comment ? <Text style={s.submittedComment}>{review.comment}</Text> : null}
+      {review.reply ? (
+        <View style={s.replyBox}>
+          <Text style={s.replyTitle}>Phản hồi từ đối tác</Text>
+          <Text style={s.replyText}>{review.reply}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const entityId = (value: BookingItem['productId'] | BookingItem['photographyPackageId']) =>
   typeof value === 'string' ? value : value ? value._id : undefined;
 
@@ -277,6 +384,50 @@ const s = StyleSheet.create({
   },
   title: { fontFamily: FontFamily.display, fontSize: 21, color: '#1B1C1C' },
   content: { padding: 16, paddingBottom: 38, gap: 14 },
+  tabBar: {
+    flexDirection: 'row',
+    gap: 8,
+    backgroundColor: '#F3ECEF',
+    padding: 4,
+    borderRadius: 14,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 11,
+    alignItems: 'center',
+  },
+  tabBtnOn: {
+    backgroundColor: '#FFFFFF',
+    ...Shadow,
+  },
+  tabBtnText: { fontFamily: FontFamily.bodySemiBold, fontSize: 12, color: '#6E6568' },
+  tabBtnTextOn: { color: Colors.primary, fontFamily: FontFamily.bodyBold },
+  submittedStars: { fontSize: 13, color: '#F59E0B', marginTop: 4 },
+  submittedComment: {
+    fontFamily: FontFamily.body,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: '#2E2A2B',
+    marginTop: 10,
+  },
+  hiddenBadge: {
+    marginTop: 8,
+    fontFamily: FontFamily.bodySemiBold,
+    fontSize: 10.5,
+    color: Colors.warning,
+  },
+  replyBox: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#FAF5F7',
+    borderWidth: 1,
+    borderColor: '#F1E2E8',
+    gap: 3,
+  },
+  replyTitle: { fontFamily: FontFamily.bodyBold, fontSize: 10.5, color: Colors.primary },
+  replyText: { fontFamily: FontFamily.body, fontSize: 11.5, lineHeight: 17, color: '#5F5E5E' },
   subtitle: { fontFamily: FontFamily.bodySemiBold, fontSize: 12, color: '#5F5E5E' },
   search: {
     height: 46,

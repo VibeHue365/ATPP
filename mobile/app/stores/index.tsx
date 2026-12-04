@@ -71,7 +71,7 @@ export default function StoresDirectoryScreen() {
   const params = useLocalSearchParams<{ mode?: string; city?: string }>();
   const { destination, selectionVersion, selectDestination } = useDestination();
   const [viewMode, setViewMode] = useState<ViewMode>(
-    params.mode === 'map' ? 'MAP' : 'MAP',
+    params.mode === 'list' ? 'LIST' : 'MAP',
   );
   const [stores, setStores] = useState<ProviderStore[]>([]);
   const [loading, setLoading] = useState(true);

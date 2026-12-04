@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  GoneException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -62,6 +63,15 @@ import {
 } from '../schemas/provider-verification.schema';
 import { ProviderOcrOutboxService } from './provider-ocr-outbox.service';
 import { ProviderDocumentOcrService } from './provider-document-ocr.service';
+import { IdentityAuditAction } from '../../identity/schemas/identity-audit-log.schema';
+import { IdentityPurpose } from '../../identity/schemas/identity-document.schema';
+import { IdentityAuditService } from '../../identity/services/identity-audit.service';
+import { IdentityCryptoService } from '../../identity/services/identity-crypto.service';
+import { IdentityWatermarkService } from '../../identity/services/identity-watermark.service';
+import {
+  IDENTITY_VAULT_BUCKET,
+  IdentityService,
+} from '../../identity/services/identity.service';
 import {
   AcceptProviderVerificationConsentDto,
   AdminReviewDecisionDto,
@@ -150,7 +160,22 @@ export class ProviderVerificationService {
     private readonly ocrOutboxService: ProviderOcrOutboxService,
     @Optional()
     private readonly documentOcrService?: ProviderDocumentOcrService,
+    @Optional()
+    private readonly identityCrypto?: IdentityCryptoService,
+    @Optional()
+    private readonly identityService?: IdentityService,
+    @Optional()
+    private readonly identityWatermark?: IdentityWatermarkService,
+    @Optional()
+    private readonly identityAudit?: IdentityAuditService,
   ) {}
+
+  private isIdentityCardType(documentType: ProviderDocumentType): boolean {
+    return (
+      documentType === ProviderDocumentType.IdentityCardFront ||
+      documentType === ProviderDocumentType.IdentityCardBack
+    );
+  }
 
   async createVerification(
     actor: AuthUser,
@@ -528,17 +553,42 @@ export class ProviderVerificationService {
       }
 
       const validation = this.validateFile(file);
-      const checksum = createHash('sha256').update(file.buffer).digest('hex');
+      let bufferForChecksum = file.buffer;
+      let cleanMimeType = validation.mimeType;
+      let cleanExtension = validation.extension;
+      let cleanWidth = validation.imageWidth;
+      let cleanHeight = validation.imageHeight;
+
+      const useEncryptedIdentityVault =
+        this.isIdentityCardType(documentType) &&
+        Boolean(this.identityCrypto) &&
+        Boolean(this.identityService);
+
+      if (useEncryptedIdentityVault && validation.mimeType !== 'application/pdf') {
+        const cleaned = await this.identityCrypto!.stripExifAndNormalize(
+          file.buffer,
+          validation.mimeType,
+        );
+        bufferForChecksum = cleaned.buffer;
+        cleanMimeType = cleaned.mimeType;
+        cleanExtension = cleaned.extension;
+        cleanWidth = cleaned.width ?? validation.imageWidth;
+        cleanHeight = cleaned.height ?? validation.imageHeight;
+      }
+
+      const checksum = createHash('sha256').update(bufferForChecksum).digest('hex');
       const document = this.getOrCreateDocumentItem(verification, documentType);
       const now = new Date();
       const previousCurrentVersion = document.currentVersion ?? 0;
       const nextVersionNo = previousCurrentVersion + 1;
-      const bucket = this.providerDocumentBucket();
+      const bucket = useEncryptedIdentityVault
+        ? IDENTITY_VAULT_BUCKET
+        : this.providerDocumentBucket();
       const storageKey = this.buildStorageKey(
         verification._id.toString(),
         documentType,
         nextVersionNo,
-        validation.extension,
+        cleanExtension,
       );
 
       for (const version of document.versions) {
@@ -548,13 +598,63 @@ export class ProviderVerificationService {
         }
       }
 
-      // 1. Upload file to private storage (MinIO) first
-      await this.storageService.uploadPrivateFile(
-        bucket,
-        storageKey,
-        file.buffer,
-        validation.mimeType,
-      );
+      let encryptionMeta: {
+        algorithm: string;
+        keyId: string;
+        encryptedDek: string | null;
+      } | null = null;
+      let identityDocumentId: string | null = null;
+
+      if (useEncryptedIdentityVault) {
+        encryptionMeta =
+          await this.identityService!.getOrInitEncryptionForKycVerification(
+            verification._id.toString(),
+          );
+        const dek = this.identityCrypto!.unwrapDek(
+          encryptionMeta.encryptedDek,
+          encryptionMeta.keyId,
+        );
+        const encryptedPayload = this.identityCrypto!.encryptBufferWithDek(
+          bufferForChecksum,
+          dek,
+        );
+        await this.storageService.uploadPrivateFile(
+          bucket,
+          storageKey,
+          encryptedPayload,
+          'application/octet-stream',
+        );
+        const synced = await this.identityService!.syncProviderKycDocument({
+          verificationId: verification._id.toString(),
+          ownerUserId: verification.userId,
+          side:
+            documentType === ProviderDocumentType.IdentityCardBack
+              ? 'back'
+              : 'front',
+          storedSide: {
+            bucket,
+            storageKey,
+            mimeType: cleanMimeType,
+            size: bufferForChecksum.length,
+            sha256: checksum,
+            uploadedAt: now,
+          },
+          encryption: encryptionMeta,
+          ownerName: verification.businessProfile?.ownerName ?? null,
+          consent: verification.consent,
+          actor,
+          meta,
+        });
+        identityDocumentId = synced._id.toString();
+      } else {
+        // 1. Upload file to private storage first
+        await this.storageService.uploadPrivateFile(
+          bucket,
+          storageKey,
+          bufferForChecksum,
+          cleanMimeType,
+        );
+      }
 
       // 2. Create version with Uploaded status and save to DB
       const newVersion: ProviderVerificationDocumentVersion = {
@@ -565,13 +665,15 @@ export class ProviderVerificationService {
         bucket,
         storageKey,
         originalFileName: file.originalname,
-        mimeType: validation.mimeType,
-        size: file.size,
+        mimeType: cleanMimeType,
+        size: bufferForChecksum.length,
         checksum,
+        identityDocumentId,
+        encryption: encryptionMeta,
         fileValidation: {
-          mimeType: validation.mimeType,
-          imageWidth: validation.imageWidth,
-          imageHeight: validation.imageHeight,
+          mimeType: cleanMimeType,
+          imageWidth: cleanWidth,
+          imageHeight: cleanHeight,
         },
         ocrStatus: OcrStatus.NotStarted,
         ocrConfidence: null,
@@ -743,6 +845,7 @@ export class ProviderVerificationService {
     documentType: ProviderDocumentType,
     meta: RequestMeta,
     versionNo?: number,
+    reason?: string,
   ): Promise<DocumentStreamResult> {
     const verification = await this.loadVerification(id);
     if (!this.canAccessVerification(actor, verification)) {
@@ -754,35 +857,111 @@ export class ProviderVerificationService {
         { documentType, versionNo },
         meta,
       );
+      if (this.isIdentityCardType(documentType) && this.identityAudit) {
+        await this.identityAudit.record({
+          ownerUserId: verification.userId,
+          actorUserId: actor.sub,
+          actorRole: this.isAdmin(actor) ? 'ADMIN' : 'UNAUTHORIZED',
+          actorLabel: actor.email,
+          action: IdentityAuditAction.ViewDenied,
+          purpose: IdentityPurpose.ProviderKyc,
+          contextId: verification._id.toString(),
+          side:
+            documentType === ProviderDocumentType.IdentityCardBack
+              ? 'back'
+              : 'front',
+          denialReason: 'NOT_OWNER_OR_ADMIN',
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        });
+      }
       throw new ForbiddenException('Not owner or admin');
     }
 
-    const version = this.getDocumentVersion(
-      verification,
-      documentType,
-      versionNo,
-    );
+    const document = this.findDocumentItem(verification, documentType);
+    if (!document) {
+      throw new NotFoundException('Document not found');
+    }
+    const version =
+      versionNo === undefined
+        ? document.versions.find((item) => item.isCurrent)
+        : document.versions.find((item) => item.versionNo === versionNo);
+    if (!version) {
+      throw new NotFoundException('Document version not found');
+    }
+    if (version.uploadStatus === DocumentUploadStatus.Deleted) {
+      throw new GoneException(
+        'Ảnh CCCD gốc đã được tự động xóa theo chính sách lưu trữ ngắn hạn 72 giờ.',
+      );
+    }
     if (version.uploadStatus !== DocumentUploadStatus.Uploaded) {
       throw new ConflictException('Document upload is not completed');
     }
 
-    const stream = await this.storageService.readPrivateFile(
+    const rawStream = await this.storageService.readPrivateFile(
       version.bucket,
       version.storageKey,
     );
+    let outputBuffer = await this.streamToBuffer(rawStream);
+    let outputMimeType = version.mimeType;
+
+    if (this.identityCrypto) {
+      outputBuffer = this.identityCrypto.decryptBuffer(
+        outputBuffer,
+        version.encryption,
+      );
+    }
+
+    let watermarkApplied = false;
+    if (
+      this.isIdentityCardType(documentType) &&
+      this.isAdmin(actor) &&
+      this.identityWatermark &&
+      outputMimeType !== 'application/pdf'
+    ) {
+      outputBuffer = await this.identityWatermark.applyWatermark(outputBuffer, {
+        viewerLabel: `ADMIN ${actor.email || actor.sub.slice(-6)}`,
+        contextLabel: `KYC-${verification._id.toString().slice(-6).toUpperCase()}`,
+      });
+      outputMimeType = 'image/jpeg';
+      watermarkApplied = true;
+    }
 
     await this.writeAudit(
       actor,
       'VIEW_PROVIDER_VERIFICATION_DOCUMENT',
       verification._id,
       {},
-      { documentType, versionNo: version.versionNo },
+      { documentType, versionNo: version.versionNo, watermarkApplied },
       meta,
     );
 
+    if (this.isIdentityCardType(documentType) && this.identityAudit) {
+      await this.identityAudit.record({
+        documentId: version.identityDocumentId ?? null,
+        ownerUserId: verification.userId,
+        actorUserId: actor.sub,
+        actorRole: this.isAdmin(actor) ? 'ADMIN' : 'CUSTOMER',
+        actorLabel: actor.email,
+        action: IdentityAuditAction.ViewGranted,
+        purpose: IdentityPurpose.ProviderKyc,
+        contextId: verification._id.toString(),
+        side:
+          documentType === ProviderDocumentType.IdentityCardBack
+            ? 'back'
+            : 'front',
+        reason:
+          reason?.trim() ||
+          (this.isAdmin(actor) ? 'KYC_REVIEW' : 'OWNER_SELF_VIEW'),
+        watermarkApplied,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+    }
+
     return {
-      file: new StreamableFile(stream),
-      mimeType: version.mimeType,
+      file: new StreamableFile(outputBuffer),
+      mimeType: outputMimeType,
       fileName: version.originalFileName,
     };
   }
@@ -1386,6 +1565,11 @@ export class ProviderVerificationService {
       { status: VerificationStatus.Approved },
       meta,
     );
+    if (this.identityService) {
+      await this.identityService
+        .scheduleKycRetention(verification._id.toString(), 'APPROVED')
+        .catch(() => undefined);
+    }
     await this.writeAudit(
       actor,
       isUpgrade
@@ -1539,6 +1723,19 @@ export class ProviderVerificationService {
       dto.reason ?? null,
     );
     await verification.save();
+
+    if (
+      this.identityService &&
+      (nextStatus === VerificationStatus.Rejected ||
+        nextStatus === VerificationStatus.Cancelled)
+    ) {
+      await this.identityService
+        .scheduleKycRetention(
+          verification._id.toString(),
+          nextStatus === VerificationStatus.Cancelled ? 'CANCELLED' : 'REJECTED',
+        )
+        .catch(() => undefined);
+    }
 
     await this.writeAudit(
       actor,
@@ -2094,7 +2291,10 @@ export class ProviderVerificationService {
         version.bucket,
         version.storageKey,
       );
-      const buffer = await this.streamToBuffer(stream);
+      const rawBuffer = await this.streamToBuffer(stream);
+      const buffer = this.identityCrypto
+        ? this.identityCrypto.decryptBuffer(rawBuffer, version.encryption)
+        : rawBuffer;
 
       const httpOcrResult = await this.runRemoteOcrIfConfigured(
         buffer,
@@ -2448,6 +2648,7 @@ export class ProviderVerificationService {
       originalFileName: version.originalFileName,
       mimeType: version.mimeType,
       size: version.size,
+      identityDocumentId: version.identityDocumentId ?? null,
       checksum: includeHistoryFields ? version.checksum : undefined,
       fileValidation: version.fileValidation,
       ocrStatus: version.ocrStatus,

@@ -290,6 +290,33 @@ const TIER_LABELS: Array<{
   { key: 'totalLoss', label: 'Mất trang phục' },
 ];
 
+const DEPOSIT_POLICY_CONTROLLED_REGEX =
+  /(tiền\s*(đặt\s*)?cọc|đặt\s*cọc|hoàn\s*(tiền|cọc)|refund|deposit)/iu;
+
+/** Mirrors backend `assertProviderTermsDoNotControlDeposit` (`PLATFORM_DEPOSIT_POLICY_ONLY`). */
+export function validateProviderTermsNoDepositControl(
+  payload: SavePolicyPayload,
+): string | null {
+  const controlledText = [
+    payload.customTermsText,
+    payload.garmentCare?.specialNotes,
+    ...(payload.garmentCare?.prohibitedActions ?? []),
+    payload.damageCompensation?.disputeResolutionTerms,
+    payload.supportContact?.contactNote,
+    payload.damageCompensation?.minorDamage?.conditionsAndEvidence,
+    payload.damageCompensation?.moderateDamage?.conditionsAndEvidence,
+    payload.damageCompensation?.severeDamage?.conditionsAndEvidence,
+    payload.damageCompensation?.totalLoss?.conditionsAndEvidence,
+  ]
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .join('\n');
+
+  if (DEPOSIT_POLICY_CONTROLLED_REGEX.test(controlledText)) {
+    return 'Shop không được tự đặt điều khoản về tiền cọc hoặc hoàn cọc; nội dung này do Sàn TàGo quản lý.';
+  }
+  return null;
+}
+
 export function validatePolicyPayload(
   payload: SavePolicyPayload,
   mode: 'DRAFT' | 'SUBMIT',
@@ -300,15 +327,17 @@ export function validatePolicyPayload(
   if (!payload.supportContact.supportWorkingHours.trim()) {
     return 'Vui lòng nhập khung giờ hỗ trợ của Shop.';
   }
-  if (!payload.cancellationPolicy.refundRules.length) {
-    return 'Cần ít nhất 1 mốc hoàn tiền khi hủy đơn.';
-  }
 
   const disputeCheck = validateDisputeResolutionClause(
     payload.damageCompensation.disputeResolutionTerms,
   );
   if (!disputeCheck.isValid) {
     return disputeCheck.errorMessage ?? 'Điều khoản giải quyết tranh chấp không hợp lệ.';
+  }
+
+  const depositControlError = validateProviderTermsNoDepositControl(payload);
+  if (depositControlError) {
+    return depositControlError;
   }
 
   if (payload.customTermsText && payload.customTermsText.length > 1000) {

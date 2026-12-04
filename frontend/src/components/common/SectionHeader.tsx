@@ -26,9 +26,12 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             {eyebrow}
           </span>
         )}
-        <h2 
-          className="text-2xl md:text-3xl font-extrabold font-header"
-          style={{ color: 'var(--landing-text-primary, #292324)' }}
+        <h2
+          className="text-2xl md:text-[32px] font-bold leading-tight tracking-[-0.015em]"
+          style={{
+            color: 'var(--landing-text-primary, #231F20)',
+            fontFamily: 'var(--font-display)',
+          }}
         >
           {title}
         </h2>
