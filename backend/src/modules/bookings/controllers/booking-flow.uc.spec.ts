@@ -270,6 +270,7 @@ describe('Booking flow direct use-case contracts', () => {
       'customer-1',
       ['CUSTOMER'],
       'Thay đổi kế hoạch',
+      undefined,
     );
   });
 

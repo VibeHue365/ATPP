@@ -202,7 +202,10 @@ describe('Provider Self-Acceptance UI Suite (P1A)', () => {
     const submitBtn = screen.getByTestId('modal-submit-accept-btn');
     fireEvent.click(submitBtn);
 
-    expect(contractService.acceptProviderMechanism).toHaveBeenCalledWith(approvedMechanism.hash);
+    expect(contractService.acceptProviderMechanism).toHaveBeenCalledWith(
+      approvedMechanism.hash,
+      'AO_DAI_RENTAL',
+    );
 
     await waitFor(() => {
       expect(screen.queryByTestId('mechanism-view-modal')).toBeNull();

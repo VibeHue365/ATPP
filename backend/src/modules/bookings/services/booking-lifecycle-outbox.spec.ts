@@ -56,6 +56,8 @@ describe('Unified Booking Lifecycle, Contract Termination & PaymentOutbox', () =
       uId,
       ['CUSTOMER'],
       'Đổi kế hoạch',
+      undefined,
+      undefined,
     );
   });
 

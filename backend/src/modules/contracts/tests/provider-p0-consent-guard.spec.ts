@@ -1087,7 +1087,7 @@ describe('P0 — Provider Consent Authenticity & Fail-Closed Safety Gate', () =>
       expect(legacyDecision).toEqual({ binding: null, context: null });
     });
 
-    it('returns null binding for PHOTOGRAPHY bookings without blocking', async () => {
+    it('requires a contract for v2 PHOTOGRAPHY bookings (no package items -> blocked)', async () => {
       const photoBooking = mockBooking({
         bookingType: 'PHOTOGRAPHY',
       });
@@ -1109,12 +1109,13 @@ describe('P0 — Provider Consent Authenticity & Fail-Closed Safety Gate', () =>
         {} as any,
       );
 
-      const photoDecision = await guard.evaluate(
-        bookingId.toString(),
-        500000,
-        PaymentPurpose.PhotographyInitial,
-      );
-      expect(photoDecision).toEqual({ binding: null, context: null });
+      await expect(
+        guard.evaluate(
+          bookingId.toString(),
+          500000,
+          PaymentPurpose.PhotographyInitial,
+        ),
+      ).rejects.toThrow('RENTAL_ITEMS_MISSING');
     });
   });
 });
