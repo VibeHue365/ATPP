@@ -761,14 +761,52 @@ export class PaymentsService {
         (sum, r) => sum + (r.amount || 0),
         0,
       );
-      const availableFromThisPayment = Math.max(0, p.amount - alreadyRefunded);
+      const availableFromThisPayment = Math.max(
+        0,
+        p.amount -
+          (p.refundedAmount || 0) -
+          (p.refundReservedAmount || 0) -
+          alreadyRefunded,
+      );
       if (availableFromThisPayment <= 0) continue;
 
       const chunk = Math.min(availableFromThisPayment, remainingToRefund);
       if (chunk <= 0) break;
 
       const refundPaymentCode = `REF-${new Types.ObjectId().toString()}`;
+      let reservedForIntent = false;
       try {
+        // Reserve the source payment atomically before making an intent.  The
+        // older child-refund lookup above is retained for backward compatible
+        // records, but is not sufficient against concurrent refund requests.
+        const reserved = await this.paymentsRepository.model.findOneAndUpdate(
+          {
+            _id: p._id,
+            status: PaymentStatus.Success,
+            purpose: { $ne: PaymentPurpose.DepositRefund },
+            $expr: {
+              $gte: [
+                {
+                  $subtract: [
+                    '$amount',
+                    {
+                      $add: [
+                        { $ifNull: ['$refundedAmount', 0] },
+                        { $ifNull: ['$refundReservedAmount', 0] },
+                      ],
+                    },
+                  ],
+                },
+                chunk,
+              ],
+            },
+          },
+          { $inc: { refundReservedAmount: chunk } },
+          { new: true, session: session || null },
+        );
+        if (!reserved) continue;
+        reservedForIntent = true;
+
         const [created] = await this.paymentsRepository.model.create(
           [
             {
@@ -790,6 +828,13 @@ export class PaymentsService {
         intents.push(created);
         remainingToRefund -= chunk;
       } catch (err: any) {
+        if (reservedForIntent) {
+          await this.paymentsRepository.model.updateOne(
+            { _id: p._id, refundReservedAmount: { $gte: chunk } },
+            { $inc: { refundReservedAmount: -chunk } },
+            session ? { session } : undefined,
+          );
+        }
         if (err.code === 11000) {
           this.logger.warn(
             `Refund intent cho originalPaymentId ${p._id} với lý do ${reason} đã tồn tại. Bỏ qua duplicate.`,
@@ -853,7 +898,7 @@ export class PaymentsService {
       await this.refundService.refundPayment(orderCode, intent.amount);
 
       const updated = await this.paymentsRepository.model.findOneAndUpdate(
-        { paymentCode },
+        { paymentCode, status: PaymentStatus.Processing },
         {
           $set: {
             status: PaymentStatus.Success,
@@ -863,6 +908,36 @@ export class PaymentsService {
         },
         { new: true },
       );
+
+      if (updated?.originalPaymentId) {
+        const movedReservation = await this.paymentsRepository.model.updateOne(
+          {
+            _id: updated.originalPaymentId,
+            refundReservedAmount: { $gte: updated.amount },
+          },
+          {
+            $inc: {
+              refundReservedAmount: -updated.amount,
+              refundedAmount: updated.amount,
+            },
+          },
+        );
+        // Refund intents created before reservation support did not reserve the
+        // source payment.  Record their completed amount once as well.
+        if (movedReservation.modifiedCount !== 1) {
+          await this.paymentsRepository.model.updateOne(
+            { _id: updated.originalPaymentId },
+            { $inc: { refundedAmount: updated.amount } },
+          );
+        }
+      }
+
+      if (updated?.bookingId) {
+        await this.bookingModel.updateOne(
+          { _id: updated.bookingId },
+          { $inc: { 'paymentSummary.totalRefunded': updated.amount } },
+        );
+      }
 
       if (updated?.bookingId) {
         const remainingRefundable = await this.getRefundableAmount(
@@ -1264,7 +1339,13 @@ export class PaymentsService {
   async finalizeAfterPayment(payment: PaymentDocument): Promise<void> {
     const successfulPayments = (await this.bookingModel.db
       .model('Payment')
-      .find({ bookingId: payment.bookingId, status: PaymentStatus.Success })
+      .find({
+        bookingId: payment.bookingId,
+        status: PaymentStatus.Success,
+        // Refund records are money leaving the platform.  They must never make a
+        // booking look more paid than it really is.
+        purpose: { $ne: PaymentPurpose.DepositRefund },
+      })
       .select('amount')
       .lean()
       .exec()) as Array<{ amount?: number }>;
@@ -1959,7 +2040,9 @@ export class PaymentsService {
       .find({
         bookingId,
         status: {
-          $in: [SettlementStatus.ReadyToSettle, SettlementStatus.OnHold],
+          // Funds on hold must not be withdrawable.  They are credited only
+          // after the settlement is explicitly releasable.
+          $in: [SettlementStatus.ReadyToSettle],
         },
         walletCreditedAt: null,
       })
@@ -1982,29 +2065,40 @@ export class PaymentsService {
     for (const s of settlements) {
       const payableAmt = s.payableAmount || 0;
       const netAmt = (s.netAmount || 0) + (s.compensationAmount || 0);
-
-      const updated = await settlementModel.findOneAndUpdate(
-        { _id: s._id, walletCreditedAt: null },
-        {
-          $set: {
-            walletCreditedAt: now,
-            walletCreditedAmount: payableAmt,
-          },
-        },
-        { new: true },
-      );
-
-      if (updated) {
-        await providerModel.updateOne(
-          { _id: s.providerId },
-          {
-            $inc: {
-              'wallet.availableBalance': payableAmt,
-              'wallet.totalEarned': netAmt,
+      const session = await this.bookingModel.db.startSession();
+      let credited = false;
+      try {
+        await session.withTransaction(async () => {
+          const updated = await settlementModel.findOneAndUpdate(
+            { _id: s._id, walletCreditedAt: null },
+            {
+              $set: {
+                walletCreditedAt: now,
+                walletCreditedAmount: payableAmt,
+              },
             },
-            $set: { 'wallet.lastUpdatedAt': now },
-          },
-        );
+            { new: true, session },
+          );
+          if (!updated) return;
+
+          await providerModel.updateOne(
+            { _id: s.providerId },
+            {
+              $inc: {
+                'wallet.availableBalance': payableAmt,
+                'wallet.totalEarned': netAmt,
+              },
+              $set: { 'wallet.lastUpdatedAt': now },
+            },
+            { session },
+          );
+          credited = true;
+        });
+      } finally {
+        await session.endSession();
+      }
+
+      if (credited) {
         this.logger.log(
           `Cộng ví Provider ${s.providerId}: +${payableAmt} availableBalance, +${netAmt} totalEarned từ Settlement ${s.settlementCode || s._id}`,
         );

@@ -9,7 +9,6 @@ import { Model, Types } from 'mongoose';
 import {
   Booking,
   BookingStatus,
-  PaymentStatus as BookingPaymentStatus,
 } from '../../bookings/schemas/booking.schema';
 import {
   Payment,
@@ -100,15 +99,29 @@ export class RefundWorkflowService {
           'Đơn hàng đã được hoàn thành, trả đồ, hủy hoặc đang tranh chấp. Tiền cọc/hoàn tiền được hệ thống xử lý tự động.',
       };
     }
-    const payments = await this.paymentModel
-      .find({ bookingId: booking._id, status: PaymentStatus.Success })
-      .lean();
+    const [payments, completedRefunds] = await Promise.all([
+      this.paymentModel
+        .find({
+          bookingId: booking._id,
+          status: PaymentStatus.Success,
+          // A refund is not captured customer money and cannot fund another refund.
+          purpose: { $ne: PaymentPurpose.DepositRefund },
+        })
+        .lean(),
+      this.paymentModel
+        .find({
+          bookingId: booking._id,
+          status: PaymentStatus.Success,
+          purpose: PaymentPurpose.DepositRefund,
+        })
+        .lean(),
+    ]);
     const capturedAmount = payments.reduce(
       (sum, payment) => sum + payment.amount,
       0,
     );
-    const completedRefundAmount = payments.reduce(
-      (sum, payment) => sum + (payment.refundedAmount || 0),
+    const completedRefundAmount = completedRefunds.reduce(
+      (sum, payment) => sum + (payment.amount || 0),
       0,
     );
     const reservedRefundAmount = payments.reduce(
@@ -460,7 +473,6 @@ export class RefundWorkflowService {
       { _id: refund.bookingId },
       {
         $inc: { 'paymentSummary.totalRefunded': amount },
-        $set: { 'paymentSummary.paymentStatus': BookingPaymentStatus.Refunded },
       },
     );
     await this.applySettlementImpact(refund, amount);
@@ -543,7 +555,11 @@ export class RefundWorkflowService {
   private async buildAllocations(bookingId: string, amount: number) {
     let remaining = amount;
     const payments = await this.paymentModel
-      .find({ bookingId: this.id(bookingId), status: PaymentStatus.Success })
+      .find({
+        bookingId: this.id(bookingId),
+        status: PaymentStatus.Success,
+        purpose: { $ne: PaymentPurpose.DepositRefund },
+      })
       .sort({ paidAt: 1, createdAt: 1 })
       .lean();
     const allocations: Array<{ paymentId: Types.ObjectId; amount: number }> =

@@ -224,8 +224,43 @@ export class AdminStatsService {
       }),
     ]);
 
-    const totalRevenue = revenueTotals[0]?.total ?? 0;
-    const platformCommission = totalRevenue * 0.1;
+    const grossRevenue = revenueTotals[0]?.total ?? 0;
+    const [refundTotals, commissionTotals] = await Promise.all([
+      this.paymentModel.aggregate<{ total: number }>([
+        {
+          $match: {
+            status: { $in: [PaymentStatus.Success, 'SUCCESS', 'PAID'] },
+            purpose: PaymentPurpose.DepositRefund,
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      // Settlement snapshots are the source of truth for the applicable
+      // commission rate and fixed platform fee; a hard-coded 10% is not.
+      // AdminStats can be used in isolated maintenance/test contexts where the
+      // settlements model is not registered yet; in that case avoid inventing
+      // a percentage and return no realised commission instead.
+      this.paymentModel.db.models['Settlement']
+        ? this.paymentModel.db.models['Settlement'].aggregate([
+        { $match: { status: { $ne: 'CANCELLED' } } },
+        {
+          $group: {
+            _id: null,
+            total: {
+              $sum: {
+                $add: [
+                  { $ifNull: ['$commissionAmount', 0] },
+                  { $ifNull: ['$allocatedPlatformFee', 0] },
+                ],
+              },
+            },
+          },
+        },
+        ])
+        : Promise.resolve([]),
+    ]);
+    const totalRevenue = Math.max(0, grossRevenue - (refundTotals[0]?.total ?? 0));
+    const platformCommission = commissionTotals[0]?.total ?? 0;
 
     const popularProducts =
       topProductsByBookings.length > 0
@@ -550,6 +585,7 @@ export class AdminStatsService {
                 PaymentPurpose.DepositPayment,
                 PaymentPurpose.RemainingPayment,
                 PaymentPurpose.FullPayment,
+                PaymentPurpose.DepositRefund,
               ],
             },
             createdAt: { $gte: rangeStart, $lte: rangeEnd },
@@ -564,7 +600,15 @@ export class AdminStatsService {
                 timezone: 'Asia/Ho_Chi_Minh',
               },
             },
-            totalAmount: { $sum: '$amount' },
+            totalAmount: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                  { $multiply: ['$amount', -1] },
+                  '$amount',
+                ],
+              },
+            },
           },
         },
       ]),
@@ -654,6 +698,7 @@ export class AdminStatsService {
                 PaymentPurpose.DepositPayment,
                 PaymentPurpose.RemainingPayment,
                 PaymentPurpose.FullPayment,
+                PaymentPurpose.DepositRefund,
               ],
             },
             createdAt: { $gte: range.start, $lt: range.end },
@@ -668,7 +713,15 @@ export class AdminStatsService {
                 timezone: 'Asia/Ho_Chi_Minh',
               },
             },
-            totalAmount: { $sum: '$amount' },
+            totalAmount: {
+              $sum: {
+                $cond: [
+                  { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                  { $multiply: ['$amount', -1] },
+                  '$amount',
+                ],
+              },
+            },
           },
         },
       ]),
@@ -2512,11 +2565,14 @@ export class AdminStatsService {
               PaymentPurpose.DepositPayment,
               PaymentPurpose.RemainingPayment,
               PaymentPurpose.FullPayment,
+              PaymentPurpose.DepositRefund,
             ],
           },
-          createdAt: {
-            $gte: buckets[0].start,
-            $lte: buckets[buckets.length - 1].end,
+          $expr: {
+            $and: [
+              { $gte: [{ $ifNull: ['$paidAt', '$createdAt'] }, buckets[0].start] },
+              { $lte: [{ $ifNull: ['$paidAt', '$createdAt'] }, buckets[buckets.length - 1].end] },
+            ],
           },
         },
       },
@@ -2525,11 +2581,19 @@ export class AdminStatsService {
           _id: {
             $dateToString: {
               format,
-              date: '$createdAt',
+              date: { $ifNull: ['$paidAt', '$createdAt'] },
               timezone: 'Asia/Bangkok',
             },
           },
-          value: { $sum: '$amount' },
+          value: {
+            $sum: {
+              $cond: [
+                { $eq: ['$purpose', PaymentPurpose.DepositRefund] },
+                { $multiply: ['$amount', -1] },
+                '$amount',
+              ],
+            },
+          },
         },
       },
     ]);

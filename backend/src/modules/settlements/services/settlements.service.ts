@@ -354,13 +354,13 @@ export class SettlementsService {
   ): Promise<Settlement> {
     const id = this.toObjectId(settlementId);
     const before = await this.findByIdOrThrow(id);
-    const adjustmentAmount = await this.applyPendingAdjustments(before);
-
     const session = await this.settlementModel.db.startSession();
     let settlement: Settlement | null = null;
+    let adjustmentAmount = 0;
 
     try {
       await session.withTransaction(async () => {
+        adjustmentAmount = await this.applyPendingAdjustments(before, session);
         settlement = await this.settlementModel.findOneAndUpdate(
           {
             _id: id,
@@ -465,12 +465,16 @@ export class SettlementsService {
 
   private async applyPendingAdjustments(
     settlement: Settlement,
+    session?: ClientSession,
   ): Promise<number> {
     let remainingPayable = settlement.payableAmount;
     let appliedTotal = 0;
-    const adjustments = await this.adjustmentModel
+    const adjustmentsQuery = this.adjustmentModel
       .find({ providerId: settlement.providerId, status: 'PENDING' })
       .sort({ createdAt: 1 });
+    const adjustments = await (session && typeof (adjustmentsQuery as any).session === 'function'
+      ? (adjustmentsQuery as any).session(session)
+      : adjustmentsQuery);
     for (const adjustment of adjustments) {
       if (remainingPayable <= 0) break;
       const outstanding = adjustment.amount - (adjustment.appliedAmount || 0);
@@ -489,6 +493,7 @@ export class SettlementsService {
             status: nextApplied >= adjustment.amount ? 'APPLIED' : 'PENDING',
           },
         },
+        session ? { session } : undefined,
       );
       remainingPayable -= applied;
       appliedTotal += applied;
@@ -501,6 +506,7 @@ export class SettlementsService {
           payableAmount: { $gte: appliedTotal },
         },
         { $inc: { payableAmount: -appliedTotal, refundAmount: appliedTotal } },
+        session ? { session } : undefined,
       );
     }
     return appliedTotal;

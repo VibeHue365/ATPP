@@ -187,6 +187,7 @@ export const ProfilePage: React.FC = () => {
 
   // Bookings list state
   const [bookings, setBookings] = useState<any[]>([]);
+  const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
   const [isLoadingBookings, setIsLoadingBookings] = useState(true);
 
   // Modals state
@@ -212,8 +213,19 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
+  const fetchPaymentHistory = async () => {
+    try {
+      const data = await httpClient.get<any[]>('/payments/history');
+      setPaymentHistory(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Lỗi khi tải lịch sử thanh toán:', err);
+      setPaymentHistory([]);
+    }
+  };
+
   useEffect(() => {
     fetchBookings();
+    void fetchPaymentHistory();
   }, []);
 
   // Real-time socket event listener for booking updates
@@ -323,9 +335,12 @@ export const ProfilePage: React.FC = () => {
           if (item.itemType === 'PHOTOGRAPHY_PACKAGE') photoCount++;
         });
       }
-      if (['COMPLETED', 'CONFIRMED', 'DEPOSIT_PAID', 'PICKED_UP', 'RETURNED'].includes(b.status)) {
-        totalSpent += b.pricingSummary?.grandTotal || b.totalAmount || 0;
-      }
+    });
+
+    paymentHistory.forEach((payment) => {
+      if (!['SUCCESS', 'PAID'].includes(payment.status)) return;
+      const amount = Number(payment.amount) || 0;
+      totalSpent += payment.purpose === 'DEPOSIT_REFUND' ? -amount : amount;
     });
 
     const favCount = (user as any)?.favorites?.length || 0;
@@ -346,7 +361,7 @@ export const ProfilePage: React.FC = () => {
       membershipTier: tier,
       membershipExpiry: `31/12/${currentYear}`
     };
-  }, [bookings, user]);
+  }, [bookings, user, paymentHistory]);
 
   // 2. Compute Upcoming Schedule Items for Column 1 (100% Dynamic, Grouped by Date Range)
   const upcomingSchedule: UpcomingScheduleItem[] = useMemo(() => {
@@ -586,33 +601,34 @@ export const ProfilePage: React.FC = () => {
   }, [bookings]);
 
   // 4. Compute 12-Month Dynamic Spending & Savings
-  const monthlySpending: MonthlySpending[] = useMemo(() => {
-    const currentYear = new Date().getFullYear();
-    const monthsMap: MonthlySpending[] = Array.from({ length: 12 }, (_, i) => ({
+  const monthlySpendingByYear = useMemo(() => {
+    const years = ['2025', '2026'];
+    const maps = Object.fromEntries(years.map((year) => [year, Array.from({ length: 12 }, (_, i) => ({
       month: `T${i + 1}`,
       monthNumber: i + 1,
       amount: 0,
       heightPercent: 12
-    }));
+    }))])) as Record<string, MonthlySpending[]>;
 
-    bookings.forEach((b) => {
-      if (['COMPLETED', 'CONFIRMED', 'DEPOSIT_PAID', 'PICKED_UP', 'RETURNED'].includes(b.status)) {
-        const d = new Date(b.createdAt || b.startDate || Date.now());
-        if (d.getFullYear() === currentYear) {
-          const mIndex = d.getMonth();
-          if (mIndex >= 0 && mIndex < 12) {
-            monthsMap[mIndex].amount += b.pricingSummary?.grandTotal || b.totalAmount || 0;
-          }
-        }
-      }
+    paymentHistory.forEach((payment) => {
+      if (!['SUCCESS', 'PAID'].includes(payment.status)) return;
+      const date = new Date(payment.paidAt || payment.createdAt);
+      const months = maps[String(date.getFullYear())];
+      if (!months || Number.isNaN(date.getTime())) return;
+      const sign = payment.purpose === 'DEPOSIT_REFUND' ? -1 : 1;
+      months[date.getMonth()].amount += sign * (Number(payment.amount) || 0);
     });
 
-    const maxAmount = Math.max(1, ...monthsMap.map((m) => m.amount));
-    return monthsMap.map((m) => ({
-      ...m,
-      heightPercent: m.amount > 0 ? Math.max(15, Math.round((m.amount / maxAmount) * 100)) : 12
-    }));
-  }, [bookings]);
+    Object.values(maps).forEach((months) => {
+      const maxAmount = Math.max(1, ...months.map((month) => Math.max(0, month.amount)));
+      months.forEach((month) => {
+        month.heightPercent = month.amount > 0 ? Math.max(15, Math.round((month.amount / maxAmount) * 100)) : 12;
+      });
+    });
+    return maps;
+  }, [paymentHistory]);
+
+  const monthlySpending = monthlySpendingByYear[String(new Date().getFullYear())];
 
   const totalSavings = useMemo(() => {
     let savings = 0;
@@ -756,6 +772,7 @@ export const ProfilePage: React.FC = () => {
                 upcomingSchedule={upcomingSchedule}
                 recentOrders={recentOrders}
                 monthlySpending={monthlySpending}
+                monthlySpendingByYear={monthlySpendingByYear}
                 savingsAmount={totalSavings}
                 specialOffers={specialOffers}
                 onViewAllSchedule={() => handleSelectTab('schedule')}

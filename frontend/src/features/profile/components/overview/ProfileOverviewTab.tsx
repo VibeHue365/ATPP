@@ -21,6 +21,7 @@ interface ProfileOverviewTabProps {
   upcomingSchedule: UpcomingScheduleItem[];
   recentOrders: RecentOrderItem[];
   monthlySpending?: MonthlySpending[];
+  monthlySpendingByYear?: Record<string, MonthlySpending[]>;
   savingsAmount?: number;
   specialOffers?: SpecialOfferItem[];
   onViewAllSchedule: () => void;
@@ -43,6 +44,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
   upcomingSchedule,
   recentOrders,
   monthlySpending,
+  monthlySpendingByYear,
   savingsAmount,
   specialOffers,
   onViewAllSchedule,
@@ -156,6 +158,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
           totalSpent={stats.totalSpent}
           savingsAmount={savingsAmount}
           monthlyData={monthlySpending}
+          monthlyDataByYear={monthlySpendingByYear}
         />
       </div>
 

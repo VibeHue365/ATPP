@@ -26,9 +26,9 @@ export function RevenuePanel() {
       {stats.isLoading && !stats.data ? <p className='admin-dashboard-panel__loading'>Đang tải báo cáo doanh thu…</p> : <>
 
       <div className="admin-analytics-metrics admin-analytics-metrics--three">
-        <MetricCard label="Tổng doanh số giao dịch" value={formatCurrency(total)} detail="Cập nhật tự động từ PayOS" tone="burgundy" />
-        <MetricCard label="Doanh thu hệ thống (10%)" value={formatCurrency(commission)} detail="Khấu trừ trực tiếp trên mỗi đơn thành công" tone="gold" />
-        <MetricCard label="Đối tác thực nhận (90%)" value={formatCurrency(Math.max(0, total - commission))} detail="Doanh thu chi trả đối tác" tone="olive" />
+        <MetricCard label="Doanh số ròng" value={formatCurrency(total)} detail="Thanh toán thành công trừ hoàn tiền" tone="burgundy" />
+        <MetricCard label="Doanh thu hệ thống" value={formatCurrency(commission)} detail="Theo commission và phí trong settlement" tone="gold" />
+        <MetricCard label="Còn lại sau phí" value={formatCurrency(Math.max(0, total - commission))} detail="Tham chiếu; đối soát payout theo settlement" tone="olive" />
       </div>
 
       <RevenueLineChart

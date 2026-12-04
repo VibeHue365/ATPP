@@ -38,14 +38,14 @@ export const ProfileQuickStats: React.FC<ProfileQuickStatsProps> = ({ stats }) =
         </div>
       </div>
 
-      {/* 3. Tổng chi tiêu tại LUMÉ */}
+      {/* 3. Tổng chi tiêu ròng tại TàGo */}
       <div className="lume-stat-card">
         <div className="lume-stat-icon-wrapper amber">
           <Tag size={22} />
         </div>
         <div className="lume-stat-info">
           <span className="lume-stat-value">{formattedSpent}</span>
-          <span className="lume-stat-label">Tổng chi tiêu tại TàGo</span>
+          <span className="lume-stat-label">Tổng chi tiêu ròng tại TàGo</span>
         </div>
       </div>
 

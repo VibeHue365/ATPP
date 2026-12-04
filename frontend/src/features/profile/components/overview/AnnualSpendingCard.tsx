@@ -6,30 +6,34 @@ interface AnnualSpendingCardProps {
   totalSpent: number;
   savingsAmount?: number;
   monthlyData?: MonthlySpending[];
+  monthlyDataByYear?: Record<string, MonthlySpending[]>;
 }
 
 export const AnnualSpendingCard: React.FC<AnnualSpendingCardProps> = ({
   totalSpent = 0,
   savingsAmount = 0,
-  monthlyData
+  monthlyData,
+  monthlyDataByYear
 }) => {
   const currentYear = new Date().getFullYear().toString();
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [hoveredMonth, setHoveredMonth] = useState<MonthlySpending | null>(null);
 
   // Dynamic 12 months array (all 0 by default)
-  const months: MonthlySpending[] = monthlyData || Array.from({ length: 12 }, (_, i) => ({
+  const fallbackMonths: MonthlySpending[] = Array.from({ length: 12 }, (_, i) => ({
     month: `T${i + 1}`,
     monthNumber: i + 1,
     amount: 0,
     heightPercent: 12
   }));
+  const months = monthlyDataByYear?.[selectedYear] || monthlyData || fallbackMonths;
+  const yearTotal = months.reduce((sum, month) => sum + month.amount, 0);
 
   const formattedTotal = new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND'
   })
-    .format(totalSpent)
+    .format(yearTotal)
     .replace('₫', 'đ');
 
   const formattedSavings = new Intl.NumberFormat('vi-VN', {
@@ -42,7 +46,7 @@ export const AnnualSpendingCard: React.FC<AnnualSpendingCardProps> = ({
   return (
     <div className="lume-dashboard-card">
       <div className="lume-dashboard-card-header">
-        <h3 className="lume-dashboard-card-title">Chi tiêu trong năm</h3>
+        <h3 className="lume-dashboard-card-title">Chi tiêu ròng trong năm</h3>
         <div style={{ position: 'relative' }}>
           <select
             value={selectedYear}
@@ -80,7 +84,7 @@ export const AnnualSpendingCard: React.FC<AnnualSpendingCardProps> = ({
       <div className="lume-spending-amount-row">
         <span className="lume-spending-total">{formattedTotal}</span>
         <span className="lume-spending-trend">
-          {totalSpent > 0 ? (
+          {yearTotal !== 0 ? (
             <>
               <ArrowUpRight size={13} /> Năm {selectedYear}
             </>
