@@ -17,10 +17,10 @@ RUN npm run build
 
 FROM node:22-slim AS runner
 
-# Cai tzdata & ca-certificates de cron job chay dung mui gio Viet Nam (UTC+7)
-# va goi HTTPS toi Cloudinary, Google OAuth, PayOS, SMTP on dinh
+# Cai tzdata, ca-certificates & fontconfig + fonts-dejavu-core
+# de cron chay dung gio VN (UTC+7), goi HTTPS on dinh va sharp/librsvg ve duoc chu Watermark CCCD
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends tzdata ca-certificates \
+  && apt-get install -y --no-install-recommends tzdata ca-certificates fontconfig fonts-dejavu-core \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -34,6 +34,10 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/assets ./assets
+
+RUN mkdir -p /usr/local/share/fonts/tago \
+  && cp -f /app/assets/fonts/*.ttf /usr/local/share/fonts/tago/ 2>/dev/null || true \
+  && fc-cache -f
 
 RUN mkdir -p /app/uploads \
   && chown -R node:node /app

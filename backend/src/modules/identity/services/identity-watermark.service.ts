@@ -91,36 +91,42 @@ export class IdentityWatermarkService {
                 x="0"
                 y="0"
                 text-anchor="middle"
-                font-family="Arial, Helvetica, sans-serif"
+                font-family="DejaVu Sans, Noto Sans, Arial, Helvetica, sans-serif"
                 font-size="${fontSizePrimary}"
                 font-weight="700"
                 fill="#8E1B2E"
-                fill-opacity="0.34"
+                fill-opacity="0.42"
                 stroke="#FFFFFF"
-                stroke-opacity="0.55"
-                stroke-width="0.7"
+                stroke-opacity="0.65"
+                stroke-width="0.8"
                 letter-spacing="1.1"
               >${line1}</text>
               <text
                 x="0"
                 y="${Math.round(fontSizePrimary * 1.28)}"
                 text-anchor="middle"
-                font-family="Arial, Helvetica, sans-serif"
+                font-family="DejaVu Sans, Noto Sans, Arial, Helvetica, sans-serif"
                 font-size="${fontSizeSub}"
                 font-weight="700"
                 fill="#0F172A"
-                fill-opacity="0.38"
+                fill-opacity="0.45"
                 stroke="#FFFFFF"
-                stroke-opacity="0.5"
-                stroke-width="0.6"
+                stroke-opacity="0.6"
+                stroke-width="0.7"
               >${line2}</text>
             </g>
           `;
         })
         .join('\n');
 
+      const securityLines = `
+        <line x1="0" y1="${Math.round(height * 0.35)}" x2="${width}" y2="${Math.round(height * 0.05)}" stroke="#8E1B2E" stroke-opacity="0.16" stroke-width="1.2" stroke-dasharray="8 8" />
+        <line x1="0" y1="${Math.round(height * 0.95)}" x2="${width}" y2="${Math.round(height * 0.65)}" stroke="#8E1B2E" stroke-opacity="0.16" stroke-width="1.2" stroke-dasharray="8 8" />
+      `;
+
       const svg = `
         <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+          ${securityLines}
           ${textGroups}
         </svg>
       `;
