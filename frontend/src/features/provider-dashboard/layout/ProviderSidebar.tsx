@@ -34,6 +34,7 @@ type ProviderSidebarProps = Pick<ReturnType<typeof useProviderNavigationState>,
   isSidebarCollapsed?: boolean;
   toggleSidebar?: () => void;
   chatUnreadCount?: number;
+  onOpenSupportChat?: () => void | Promise<void>;
 };
 
 export function ProviderSidebar({
@@ -48,6 +49,7 @@ export function ProviderSidebar({
   isSidebarCollapsed = false,
   toggleSidebar,
   chatUnreadCount = 0,
+  onOpenSupportChat,
 }: ProviderSidebarProps) {
   const isPurePhoto = Boolean(hasPhotographyCapability && !hasAodaiCapability);
   const isPureAodai = Boolean(hasAodaiCapability && !hasPhotographyCapability);
@@ -56,6 +58,13 @@ export function ProviderSidebar({
     : isPureAodai
     ? 'Giờ mở cửa & Lịch hẹn'
     : 'Lịch làm việc & Đặt hẹn';
+  const handleSupportClick = () => {
+    if (onOpenSupportChat) {
+      void onOpenSupportChat();
+      return;
+    }
+    setCurrentView('chat');
+  };
 
   return (
     <aside className={`p-sidebar-aside ${isSidebarCollapsed ? 'collapsed' : ''}`} aria-label="Menu chính">
@@ -362,7 +371,7 @@ export function ProviderSidebar({
           {isSidebarCollapsed ? (
             <button
               className="p-support-btn-collapsed"
-              onClick={() => setCurrentView('chat')}
+              onClick={handleSupportClick}
               type="button"
               title="Cần hỗ trợ? Nhấn để liên hệ đội ngũ TàGo"
               aria-label="Liên hệ hỗ trợ"
@@ -382,7 +391,7 @@ export function ProviderSidebar({
               </div>
               <button
                 className="p-support-btn"
-                onClick={() => setCurrentView('chat')}
+                onClick={handleSupportClick}
                 type="button"
               >
                 Liên hệ ngay

@@ -22,6 +22,17 @@ export class Review {
   @Prop({ type: Types.ObjectId, ref: 'Provider', required: true, index: true })
   providerId: Types.ObjectId;
 
+  @Prop({
+    type: Types.ObjectId,
+    ref: 'ComboPromotion',
+    default: null,
+    index: true,
+  })
+  comboPromotionId?: Types.ObjectId | null;
+
+  @Prop({ type: String, default: null })
+  reviewTargetType?: 'PRODUCT' | 'PHOTOGRAPHY_PACKAGE' | 'COMBO' | null;
+
   @Prop({ required: true, min: 1, max: 5 })
   rating: number;
 
@@ -105,6 +116,17 @@ export class CustomerReview {
 
   @Prop({ type: Types.ObjectId, ref: 'Provider', required: true, index: true })
   providerId: Types.ObjectId;
+
+  @Prop({
+    type: Types.ObjectId,
+    ref: 'ComboPromotion',
+    default: null,
+    index: true,
+  })
+  comboPromotionId?: Types.ObjectId | null;
+
+  @Prop({ type: String, default: null })
+  reviewTargetType?: 'PRODUCT' | 'PHOTOGRAPHY_PACKAGE' | 'COMBO' | null;
 
   @Prop({ required: true, min: 1, max: 5 })
   rating: number;

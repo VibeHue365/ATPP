@@ -712,6 +712,11 @@
   padding: 0;
 }
 
+.admin-refactor-content--messages {
+  height: calc(100vh - 70px);
+  min-height: 520px;
+}
+
 /* Their root container paints its own page colour (several used slate #F8FAFC or #FCFBF9),
    which showed as a differently coloured box. Use the shared admin page background instead.
    Each tab is wrapped in <div data-admin-tab> with display: contents. */

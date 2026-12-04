@@ -193,7 +193,7 @@ export const navGroups: NavGroupDef[] = [
       },
       {
         id: "product-moderation",
-        label: "Sản phẩm chờ duyệt",
+        label: "Quản lý & kiểm duyệt",
         title: "Kiểm duyệt nội dung sản phẩm",
         icon: Package,
       },

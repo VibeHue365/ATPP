@@ -198,6 +198,7 @@ export class PhotographersService {
           {
             $match: {
               status: PackageStatus.Active,
+              moderationStatus: ProductModerationStatus.Approved,
               categoryId: { $ne: null },
             },
           },
@@ -298,6 +299,7 @@ export class PhotographersService {
       .find({
         providerId: photographer._id,
         status: PackageStatus.Active,
+        moderationStatus: ProductModerationStatus.Approved,
       })
       .sort({ price: 1, updatedAt: -1 })
       .exec();
@@ -328,6 +330,7 @@ export class PhotographersService {
       .find({
         providerId: new Types.ObjectId(providerId),
         status: PackageStatus.Active,
+        moderationStatus: ProductModerationStatus.Approved,
       })
       .sort({ updatedAt: -1 })
       .exec();
@@ -417,7 +420,10 @@ export class PhotographersService {
   private async loadPublicPhotographers(): Promise<Record<string, unknown>[]> {
     const [activePackages, approvedPortfolioItems] = await Promise.all([
       this.packageModel
-        .find({ status: PackageStatus.Active })
+        .find({
+          status: PackageStatus.Active,
+          moderationStatus: ProductModerationStatus.Approved,
+        })
         .select(
           'providerId categoryId conceptCategoryIds styleCategoryIds eventCategoryIds name slug description price durationHours pricingUnit includedDurationMinutes includedSessionCount includedDayCount additionalSessionFee editedPhotosCount rawPhotosCount deliveryDays travelFeeNotes overtimeFeePerHour overtimeIncrementMinutes maxOvertimeMinutes bufferBeforeMinutes bufferAfterMinutes images status maxPeople rating createdAt updatedAt',
         )

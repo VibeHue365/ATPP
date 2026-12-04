@@ -42,6 +42,10 @@ export class ComboAoDaiHoldItemDto {
 
 /** Creates a photo and Ao Dai reservation as one all-or-nothing hold. */
 export class CreatePhotographyComboHoldDto extends CreatePhotographyHoldDto {
+  @IsOptional()
+  @IsMongoId()
+  comboPromotionId?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(5)

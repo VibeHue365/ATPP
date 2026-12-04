@@ -10,6 +10,7 @@ import {
 interface ChatPageProps {
   embedded?: boolean;
   mode?: RoleChatMode;
+  initialRoomId?: string | null;
   onUnreadCountChange?: (count: number) => void;
   excludeProviderId?: string;
 }
@@ -17,6 +18,7 @@ interface ChatPageProps {
 export const ChatPage: React.FC<ChatPageProps> = ({
   embedded = false,
   mode,
+  initialRoomId,
   onUnreadCountChange,
   excludeProviderId,
 }) => {
@@ -42,6 +44,7 @@ export const ChatPage: React.FC<ChatPageProps> = ({
 
   const stateActiveRoomId =
     (location.state as { activeRoomId?: string } | null)?.activeRoomId ?? null;
+  const activeRoomId = initialRoomId ?? stateActiveRoomId;
 
   useEffect(() => {
     // Isolated STAFF accounts should never view chat inside Customer MainLayout chrome
@@ -58,11 +61,14 @@ export const ChatPage: React.FC<ChatPageProps> = ({
   }
 
   return (
-    <div style={embedded ? undefined : { padding: '20px 24px 32px' }}>
+    <div
+      className={embedded ? 'chat-page-embedded' : undefined}
+      style={embedded ? undefined : { padding: '20px 24px 32px' }}
+    >
       <RoleChatWorkspace
         mode={resolvedMode}
         embedded={embedded}
-        initialRoomId={stateActiveRoomId}
+        initialRoomId={activeRoomId}
         excludeProviderId={excludeProviderId}
         onUnreadCountChange={onUnreadCountChange}
       />

@@ -16,7 +16,11 @@ import {
   Image as ImageIcon,
   RotateCcw,
   Package,
-  Clock
+  Clock,
+  Shield,
+  Upload,
+  Eye,
+  CheckCircle,
 } from 'lucide-react';
 import { ImageWithFallback } from '../../../../shared/media/ImageWithFallback';
 import { downloadPhotosAsZip } from '../../../../utils/downloadUtils';
@@ -24,6 +28,13 @@ import { httpClient } from '../../../../services/httpClient';
 import { useToast } from '../../../../components/feedback/Toast';
 import { RentalReturnModal } from '../rental-detail/RentalReturnModal';
 import { AssignedStaffContactCard } from '../photoshoot-detail/AssignedStaffContactCard';
+import { IdentityCardUploader } from '../../../../components/identity/IdentityCardUploader';
+import { IdentityCardSecureViewer } from '../../../../components/identity/IdentityCardSecureViewer';
+import {
+  formatIdentityRemaining,
+  identityService,
+  type IdentityDocumentSummary,
+} from '../../../../services/identityService';
 import { formatLocationAddress } from '../../../../utils/addressFormat';
 import { getBookingStatusLabel } from '../../../../utils/bookingStatus';
 import {
@@ -55,10 +66,38 @@ export const ProfileComboDetailPage: React.FC<ProfileComboDetailPageProps> = ({
   const [isConfirming, setIsConfirming] = useState(false);
   const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
   const [activeTabSection, setActiveTabSection] = useState<'ALL' | 'AODAI' | 'PHOTOSHOOT'>('ALL');
+  const [identityCardInfo, setIdentityCardInfo] = useState<(IdentityDocumentSummary | any) | null>(
+    booking?.customerIdentityCard || null,
+  );
+  const [isCccdUploadOpen, setIsCccdUploadOpen] = useState(false);
+  const [isCccdViewerOpen, setIsCccdViewerOpen] = useState(false);
+
+  const loadIdentitySummary = React.useCallback(async () => {
+    if (!booking?._id) return;
+    try {
+      const unified = await identityService
+        .getByContext('BOOKING_HANDOVER', booking._id)
+        .catch(() => null);
+      if (unified) {
+        setIdentityCardInfo(unified);
+        return;
+      }
+      const legacy = await httpClient
+        .get<any>(`/api/bookings/${booking._id}/customer-identity`)
+        .catch(() => null);
+      if (legacy) setIdentityCardInfo(legacy);
+    } catch {
+      // keep existing state
+    }
+  }, [booking?._id]);
 
   React.useEffect(() => {
     onRefreshBooking?.();
   }, []);
+
+  React.useEffect(() => {
+    void loadIdentitySummary();
+  }, [loadIdentitySummary, booking?.updatedAt]);
 
   const items = booking?.items || [];
   const rentalItem = items.find((i: any) => i.itemType !== 'PHOTOGRAPHY_PACKAGE') || items[0] || {};
@@ -731,27 +770,55 @@ export const ProfileComboDetailPage: React.FC<ProfileComboDetailPageProps> = ({
           </div>
 
           {onOpenReview && (
-            <button
-              type="button"
-              onClick={() => onOpenReview({ ...photoItem, bookingId: booking?._id, booking })}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 20px',
-                borderRadius: '10px',
-                backgroundColor: '#F59E0B',
-                color: '#FFFFFF',
-                border: 'none',
-                fontSize: '13.5px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(245, 158, 11, 0.28)'
-              }}
-            >
-              <Star size={16} />
-              <span>Đánh giá Combo</span>
-            </button>
+            Boolean(photoItem?.isReviewed || rentalItem?.isReviewed) ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  backgroundColor: '#ECFDF5',
+                  color: '#047857',
+                  border: '1px solid #A7F3D0',
+                  fontSize: '13px',
+                  fontWeight: 750,
+                }}
+              >
+                <CheckCircle2 size={15} />
+                <span>Đã đánh giá Combo</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenReview({
+                    ...(photoItem || rentalItem),
+                    bookingId: booking?._id,
+                    booking,
+                    isCombo: true,
+                    comboPromotionId: booking?.comboPromotionId || photoItem?.comboPromotionId || rentalItem?.comboPromotionId,
+                  })
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 20px',
+                  borderRadius: '10px',
+                  backgroundColor: '#F59E0B',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontSize: '13.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 14px rgba(245, 158, 11, 0.28)'
+                }}
+              >
+                <Star size={16} />
+                <span>Đánh giá Combo</span>
+              </button>
+            )
           )}
         </div>
       )}
@@ -1115,6 +1182,126 @@ export const ProfileComboDetailPage: React.FC<ProfileComboDetailPageProps> = ({
                 ✓ Shop đã nhận lại áo dài. Tiền cọc đang được xử lý hoàn trả.
               </div>
             )}
+
+            {(() => {
+              const canUploadCccd = ['CONFIRMED', 'DEPOSIT_PAID', 'READY_FOR_PICKUP', 'PICKUP_PENDING'].includes(rawStatus);
+              const showCccdCard = [
+                'CONFIRMED',
+                'DEPOSIT_PAID',
+                'READY_FOR_PICKUP',
+                'PICKUP_PENDING',
+                'PICKED_UP',
+                'COMBO_PHOTOS_SUBMITTED',
+                'COMBO_PHOTOS_APPROVED',
+                'RETURN_PENDING',
+                'OVERDUE',
+              ].includes(rawStatus);
+              if (!showCccdCard) return null;
+              const hasCccd = Boolean(
+                identityCardInfo?.hasIdentityCard ||
+                  booking?.customerIdentityCard?.hasIdentityCard ||
+                  booking?.customerIdentityCard?.frontImage,
+              );
+              const maskedId = identityCardInfo?.idNumberMasked || booking?.customerIdentityCard?.idNumberMasked;
+
+              return (
+                <div
+                  style={{
+                    backgroundColor: hasCccd ? '#F0FDF4' : '#FFF8F6',
+                    border: `1.5px solid ${hasCccd ? '#86EFAC' : '#FECDD3'}`,
+                    borderRadius: '14px',
+                    padding: '14px 16px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    marginTop: '4px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: '1 1 260px' }}>
+                    <div
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '10px',
+                        backgroundColor: hasCccd ? '#DCFCE7' : '#FFE4E6',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: hasCccd ? '#16A34A' : '#9F1239',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {hasCccd ? <CheckCircle size={18} /> : <Shield size={18} />}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '13.5px', fontWeight: 750, color: hasCccd ? '#166534' : '#881337' }}>
+                        {hasCccd ? 'Đã xác thực CCCD nhận trang phục' : 'Xác thực CCCD (Trước khi bàn giao áo)'}
+                      </div>
+                      <div style={{ fontSize: '12px', color: hasCccd ? '#15803D' : '#4A3F35', marginTop: '2px', lineHeight: 1.45 }}>
+                        {hasCccd
+                          ? `Hồ sơ CCCD mã hóa AES-256-GCM${maskedId ? ` (${maskedId})` : ''}. ${
+                              identityCardInfo?.retention?.status === 'PURGED'
+                                ? 'Ảnh gốc đã tự động xóa theo chính sách ngắn hạn.'
+                                : identityCardInfo?.retention?.status === 'LEGAL_HOLD'
+                                  ? 'Đang bảo lưu do tranh chấp (Legal Hold).'
+                                  : formatIdentityRemaining(identityCardInfo?.retention?.remainingSeconds)
+                            }`
+                          : 'Vui lòng chụp hoặc tải lên ảnh 2 mặt CCCD để cửa hàng đối soát trước khi bàn giao áo dài.'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {(hasCccd || identityCardInfo?.documentId) && (
+                      <button
+                        type="button"
+                        onClick={() => setIsCccdViewerOpen(true)}
+                        style={{
+                          backgroundColor: '#FFFFFF',
+                          border: '1px solid #BBF7D0',
+                          color: '#166534',
+                          padding: '7px 12px',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <Eye size={14} />
+                        <span>Xem &amp; Nhật ký CCCD</span>
+                      </button>
+                    )}
+                    {canUploadCccd && (
+                      <button
+                        type="button"
+                        onClick={() => setIsCccdUploadOpen(true)}
+                        style={{
+                          backgroundColor: hasCccd ? '#FFFFFF' : '#8E1B2E',
+                          border: hasCccd ? '1px solid #D1D5DB' : 'none',
+                          color: hasCccd ? '#374151' : '#FFFFFF',
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          fontSize: '12.5px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                        }}
+                      >
+                        <Upload size={14} />
+                        <span>{hasCccd ? 'Cập nhật CCCD' : 'Chụp / Tải CCCD (2 mặt)'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1481,10 +1668,18 @@ export const ProfileComboDetailPage: React.FC<ProfileComboDetailPageProps> = ({
             </span>
           )}
 
-          {rawStatus === 'COMPLETED' && onOpenReview && (
+          {rawStatus === 'COMPLETED' && onOpenReview && !Boolean(photoItem?.isReviewed || rentalItem?.isReviewed) && (
             <button
               type="button"
-              onClick={() => onOpenReview({ ...photoItem, bookingId: booking?._id, booking })}
+              onClick={() =>
+                onOpenReview({
+                  ...(photoItem || rentalItem),
+                  bookingId: booking?._id,
+                  booking,
+                  isCombo: true,
+                  comboPromotionId: booking?.comboPromotionId || photoItem?.comboPromotionId || rentalItem?.comboPromotionId,
+                })
+              }
               style={{
                 padding: '9px 18px',
                 borderRadius: '10px',
@@ -1577,6 +1772,37 @@ export const ProfileComboDetailPage: React.FC<ProfileComboDetailPageProps> = ({
         onClose={() => setIsReturnModalOpen(false)}
         onSubmit={handleReturnSubmit}
       />
+
+      {booking?._id && (
+        <IdentityCardUploader
+          asModal
+          isOpen={isCccdUploadOpen}
+          purpose="BOOKING_HANDOVER"
+          contextId={booking._id}
+          retentionLabel="24 giờ sau khi đơn hoàn tất / hủy"
+          existingSummary={identityCardInfo}
+          onUploaded={(summary) => {
+            setIdentityCardInfo(summary);
+            void onRefreshBooking?.();
+          }}
+          onClose={() => setIsCccdUploadOpen(false)}
+        />
+      )}
+
+      {booking?._id && (
+        <IdentityCardSecureViewer
+          asModal
+          isOpen={isCccdViewerOpen}
+          purpose="BOOKING_HANDOVER"
+          contextId={booking._id}
+          viewerRole="CUSTOMER"
+          onPurged={() => {
+            void loadIdentitySummary();
+            void onRefreshBooking?.();
+          }}
+          onClose={() => setIsCccdViewerOpen(false)}
+        />
+      )}
     </div>
   );
 };
