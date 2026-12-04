@@ -73,16 +73,23 @@ export class ContractSnapshotService {
     const isMultiProvider =
       booking.providerIds.length > 1 || context.rentalProviderIds.length > 1;
     const mixed = booking.bookingType === 'COMBO' || isMultiProvider;
-    const unallocatedFieldsToCheck =
-      booking.bookingType === 'COMBO' && !isMultiProvider
-        ? UNALLOCATED_BOOKING_FIELDS.filter((f) => f !== 'comboDiscountTotal')
-        : UNALLOCATED_BOOKING_FIELDS;
-    if (
-      mixed &&
-      unallocatedFieldsToCheck.some(
-        (field) => Number(booking.pricingSummary[field] ?? 0) !== 0,
-      )
-    )
+    const isSingleProviderCombo =
+      booking.bookingType === 'COMBO' && !isMultiProvider;
+    const hasUnallocatedPricing = UNALLOCATED_BOOKING_FIELDS.some((field) => {
+      const value = Number(booking.pricingSummary[field] ?? 0);
+      if (value === 0) return false;
+      if (isSingleProviderCombo) {
+        if (field === 'comboDiscountTotal') return false;
+        if (
+          field === 'discountAmount' &&
+          value === Number(booking.pricingSummary.comboDiscountTotal ?? 0)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+    if (mixed && hasUnallocatedPricing)
       throw new UnprocessableEntityException(
         'CONTRACT_PRICING_ALLOCATION_UNDEFINED',
       );
@@ -414,9 +421,15 @@ export class ContractSnapshotService {
         quantity: item.quantity,
         rentalFrom: item.rentalFrom,
         rentalTo: item.rentalTo,
-        shootDate: photoMeta.shootDate ?? (item as any).shootDate ?? null,
-        shootTimeSlot: photoMeta.shootTimeSlot ?? (item as any).shootTimeSlot ?? null,
-        shootLocation: photoMeta.shootLocation ?? (item as any).shootLocation ?? null,
+        shootDate: isPhotoItem
+          ? (photoMeta.shootDate ?? (item as any).shootDate ?? null)
+          : null,
+        shootTimeSlot: isPhotoItem
+          ? (photoMeta.shootTimeSlot ?? (item as any).shootTimeSlot ?? null)
+          : null,
+        shootLocation: isPhotoItem
+          ? (photoMeta.shootLocation ?? (item as any).shootLocation ?? null)
+          : null,
         pickupReturnLocation: item.pickupReturnLocationSnapshot,
         unitPrice: item.unitPrice,
         depositAmount: item.depositAmount,

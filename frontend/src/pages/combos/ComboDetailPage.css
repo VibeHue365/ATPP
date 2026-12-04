@@ -822,3 +822,230 @@
   text-decoration: none;
   font-weight: 700;
 }
+
+/* ===== COMBO REVIEWS SECTION ===== */
+.vh-combo-reviews-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 20px;
+  background: #FAF8F5;
+  border: 1px dashed #E2DCD2;
+  border-radius: 14px;
+  text-align: center;
+  color: #64748B;
+}
+
+.vh-combo-reviews-empty p {
+  margin: 4px 0 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.vh-combo-reviews-empty span {
+  font-size: 13px;
+  color: #64748B;
+}
+
+.vh-spin {
+  animation: spin 1s linear infinite;
+  color: #8E1B2E;
+}
+
+.vh-combo-reviews-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.vh-combo-reviews-summary {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 20px 24px;
+  background: #FAF8F5;
+  border: 1px solid #EFE9E1;
+  border-radius: 14px;
+}
+
+.vh-combo-reviews-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 140px;
+}
+
+.vh-combo-reviews-score strong {
+  font-size: 44px;
+  line-height: 1;
+  font-weight: 850;
+  color: #8E1B2E;
+}
+
+.vh-combo-reviews-score span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.vh-combo-stars-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.vh-combo-reviews-bars {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vh-combo-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.vh-combo-bar-label {
+  width: 42px;
+  text-align: right;
+}
+
+.vh-combo-bar-track {
+  flex: 1;
+  height: 8px;
+  background: #EAE4DC;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.vh-combo-bar-fill {
+  height: 100%;
+  background: #D4AF37;
+  border-radius: 9999px;
+}
+
+.vh-combo-bar-count {
+  width: 28px;
+  color: #64748B;
+  text-align: right;
+}
+
+.vh-combo-reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.vh-combo-review-item {
+  display: flex;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #F1ECE4;
+}
+
+.vh-combo-review-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.vh-combo-review-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #FDF4F5;
+  color: #8E1B2E;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 16px;
+  flex-shrink: 0;
+  border: 1px solid #F3DCE0;
+}
+
+.vh-combo-review-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vh-combo-review-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vh-combo-review-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.vh-combo-review-top strong {
+  font-size: 14px;
+  font-weight: 750;
+  color: #1E293B;
+}
+
+.vh-combo-review-top span {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.vh-combo-review-text {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #334155;
+}
+
+.vh-combo-review-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.vh-combo-review-images img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+}
+
+.vh-combo-review-reply {
+  margin-top: 8px;
+  padding: 10px 14px;
+  background: #FAF8F5;
+  border-left: 3px solid #8E1B2E;
+  border-radius: 8px;
+}
+
+.vh-combo-review-reply strong {
+  display: block;
+  font-size: 12px;
+  color: #8E1B2E;
+  margin-bottom: 3px;
+}
+
+.vh-combo-review-reply p {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.5;
+}

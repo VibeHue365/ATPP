@@ -8,14 +8,16 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Review, CustomerReview } from '../schemas/review.schema';
-import { Booking, BookingStatus } from '../../bookings/schemas/booking.schema';
+import { Booking, BookingStatus, BookingType } from '../../bookings/schemas/booking.schema';
 import { BookingItem } from '../../bookings/schemas/booking-item.schema';
 import { Product } from '../../products/schemas/product.schema';
 import { PhotographyPackage } from '../../products/schemas/photography-package.schema';
+import { ComboPromotion } from '../../products/schemas/combo-promotion.schema';
 import { Provider } from '../../providers/schemas/provider.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/schemas/notification.schema';
@@ -28,6 +30,8 @@ export interface CreateReviewInput {
   images?: string[];
   productId?: string;
   photographyPackageId?: string;
+  comboPromotionId?: string;
+  isCombo?: boolean;
 }
 
 export interface RateCustomerInput {
@@ -84,6 +88,9 @@ export class ReviewsService {
     private readonly photoPackageModel: Model<PhotographyPackage>,
     @InjectModel(Provider.name) private readonly providerModel: Model<Provider>,
     private readonly notificationsService: NotificationsService,
+    @Optional()
+    @InjectModel(ComboPromotion.name)
+    private readonly comboPromotionModel?: Model<ComboPromotion>,
   ) {}
 
   async createReview(
@@ -137,38 +144,122 @@ export class ReviewsService {
       throw new BadRequestException('Booking has no provider associated');
     }
 
+    const bItem = await this.bookingItemModel.findById(bookingItemId);
+    const isComboBooking =
+      booking.bookingType === BookingType.Combo ||
+      Boolean(dto.isCombo) ||
+      Boolean(dto.comboPromotionId) ||
+      Boolean(bItem?.comboPromotionId) ||
+      Boolean((booking as any)?.comboPromotionId);
+
+    let targetComboId: Types.ObjectId | null = null;
+    if (isComboBooking) {
+      const rawComboId =
+        dto.comboPromotionId ||
+        bItem?.comboPromotionId?.toString() ||
+        (booking as any)?.comboPromotionId?.toString();
+      if (rawComboId && Types.ObjectId.isValid(rawComboId)) {
+        targetComboId = new Types.ObjectId(rawComboId);
+      } else {
+        const bookingItems = await this.bookingItemModel
+          .find({ bookingId })
+          .select('productId photographyPackageId')
+          .lean();
+        const productIds = bookingItems
+          .map((item) => item.productId)
+          .filter(Boolean);
+        const packageIds = bookingItems
+          .map((item) => item.photographyPackageId)
+          .filter(Boolean);
+        if (productIds.length > 0 && packageIds.length > 0 && this.comboPromotionModel) {
+          const matchedCombo = await this.comboPromotionModel
+            .findOne({
+              providerId: new Types.ObjectId(String(providerId)),
+              productId: { $in: productIds },
+              photographyPackageId: { $in: packageIds },
+            } as any)
+            .sort({ status: 1, createdAt: -1 })
+            .select('_id')
+            .lean();
+          if (matchedCombo?._id) {
+            targetComboId = new Types.ObjectId(String(matchedCombo._id));
+          }
+        }
+      }
+    }
+
+    let targetProductId =
+      !isComboBooking && dto.productId && Types.ObjectId.isValid(dto.productId)
+        ? new Types.ObjectId(dto.productId)
+        : null;
+    let targetPkgId =
+      !isComboBooking &&
+      dto.photographyPackageId &&
+      Types.ObjectId.isValid(dto.photographyPackageId)
+        ? new Types.ObjectId(dto.photographyPackageId)
+        : null;
+    if (!isComboBooking && !targetProductId && !targetPkgId) {
+      if (bItem?.productId) targetProductId = bItem.productId;
+      if (bItem?.photographyPackageId) targetPkgId = bItem.photographyPackageId;
+    }
+
+    const reviewTargetType: 'PRODUCT' | 'PHOTOGRAPHY_PACKAGE' | 'COMBO' | null =
+      isComboBooking
+        ? 'COMBO'
+        : targetProductId
+          ? 'PRODUCT'
+          : targetPkgId
+            ? 'PHOTOGRAPHY_PACKAGE'
+            : null;
+
     const review = await this.reviewModel.create({
       bookingId,
       bookingItemId,
       customerId,
       providerId,
+      comboPromotionId: targetComboId,
+      reviewTargetType,
       rating: dto.rating,
       comment: dto.comment || '',
       images: dto.images || [],
     });
 
-    await this.bookingItemModel.findByIdAndUpdate(bookingItemId, {
-      isReviewed: true,
-    });
-    await this.bookingModel.updateOne(
-      { _id: bookingId, 'items._id': bookingItemId },
-      { $set: { 'items.$.isReviewed': true } },
-    );
+    if (isComboBooking) {
+      await this.bookingItemModel.updateMany(
+        { bookingId },
+        {
+          $set: {
+            isReviewed: true,
+            ...(targetComboId ? { comboPromotionId: targetComboId } : {}),
+          },
+        },
+      );
+      await this.bookingModel.updateOne(
+        { _id: bookingId },
+        {
+          $set: {
+            'items.$[].isReviewed': true,
+            ...(targetComboId ? { comboPromotionId: targetComboId } : {}),
+          },
+        },
+      );
+    } else {
+      await this.bookingItemModel.findByIdAndUpdate(bookingItemId, {
+        isReviewed: true,
+      });
+      await this.bookingModel.updateOne(
+        { _id: bookingId, 'items._id': bookingItemId },
+        { $set: { 'items.$.isReviewed': true } },
+      );
+    }
 
     // Recalculate ratings
     await this.updateProviderRating(providerId);
-    let targetProductId = dto.productId
-      ? new Types.ObjectId(dto.productId)
-      : null;
-    let targetPkgId = dto.photographyPackageId
-      ? new Types.ObjectId(dto.photographyPackageId)
-      : null;
-    if (!targetProductId && !targetPkgId) {
-      const bItem = await this.bookingItemModel.findById(bookingItemId);
-      if (bItem?.productId) targetProductId = bItem.productId;
-      if (bItem?.photographyPackageId) targetPkgId = bItem.photographyPackageId;
-    }
-    if (targetProductId) {
+    if (isComboBooking) {
+      if (targetComboId) {
+        await this.updateComboRating(targetComboId);
+      }
+    } else if (targetProductId) {
       await this.updateProductRating(targetProductId);
     } else if (targetPkgId) {
       await this.updatePhotoPackageRating(targetPkgId);
@@ -259,15 +350,17 @@ export class ReviewsService {
     const customerId = new Types.ObjectId(userIdStr);
     const reviews = await this.reviewModel
       .find({ customerId })
-      .populate('bookingId', 'bookingCode bookingType status createdAt')
+      .populate('bookingId', 'bookingCode bookingType status createdAt comboPromotionId')
       .populate('providerId', 'businessName brandName media')
+      .populate('comboPromotionId', 'name image images')
       .populate({
         path: 'bookingItemId',
         select:
-          'itemType productId photographyPackageId packageSnapshot shootDate rentalFrom rentalTo',
+          'itemType productId photographyPackageId packageSnapshot shootDate rentalFrom rentalTo comboPromotionId',
         populate: [
           { path: 'productId', select: 'name images' },
           { path: 'photographyPackageId', select: 'name images coverImage' },
+          { path: 'comboPromotionId', select: 'name image images' },
         ],
       })
       .sort({ createdAt: -1 })
@@ -295,32 +388,57 @@ export class ReviewsService {
         typeof item.photographyPackageId === 'object'
           ? item.photographyPackageId
           : null;
+      const combo =
+        (review.comboPromotionId && typeof review.comboPromotionId === 'object'
+          ? review.comboPromotionId
+          : null) ||
+        (item?.comboPromotionId && typeof item.comboPromotionId === 'object'
+          ? item.comboPromotionId
+          : null);
+      const isComboReview =
+        review.reviewTargetType === 'COMBO' ||
+        Boolean(combo) ||
+        booking?.bookingType === BookingType.Combo;
 
       const bookingIdStr = String(booking?._id || review.bookingId || '');
       const bookingItemIdStr = String(item?._id || review.bookingItemId || '');
       const providerIdStr = String(provider?._id || review.providerId || '');
-      const itemType =
-        item?.itemType ||
-        (pkg ? 'PHOTOGRAPHY_PACKAGE' : product ? 'PRODUCT' : 'SERVICE');
-      const itemName =
-        product?.name ||
-        pkg?.name ||
-        item?.packageSnapshot?.name ||
-        (itemType === 'PHOTOGRAPHY_PACKAGE'
-          ? 'Gói chụp ảnh nghệ thuật'
-          : 'Trang phục áo dài');
-      const itemImage =
-        product?.images?.[0] ||
-        pkg?.coverImage ||
-        pkg?.images?.[0] ||
-        provider?.media?.coverUrl ||
-        provider?.media?.logoUrl ||
-        null;
-      const targetId = product?._id
-        ? String(product._id)
-        : pkg?._id
-          ? String(pkg._id)
-          : null;
+      const itemType = isComboReview
+        ? 'COMBO'
+        : item?.itemType ||
+          (pkg ? 'PHOTOGRAPHY_PACKAGE' : product ? 'PRODUCT' : 'SERVICE');
+      const itemName = isComboReview
+        ? combo?.name || 'Combo trọn gói'
+        : product?.name ||
+          pkg?.name ||
+          item?.packageSnapshot?.name ||
+          (itemType === 'PHOTOGRAPHY_PACKAGE'
+            ? 'Gói chụp ảnh nghệ thuật'
+            : 'Trang phục áo dài');
+      const itemImage = isComboReview
+        ? combo?.image ||
+          combo?.images?.[0] ||
+          product?.images?.[0] ||
+          pkg?.coverImage ||
+          pkg?.images?.[0] ||
+          provider?.media?.coverUrl ||
+          provider?.media?.logoUrl ||
+          null
+        : product?.images?.[0] ||
+          pkg?.coverImage ||
+          pkg?.images?.[0] ||
+          provider?.media?.coverUrl ||
+          provider?.media?.logoUrl ||
+          null;
+      const targetId = isComboReview
+        ? combo?._id
+          ? String(combo._id)
+          : null
+        : product?._id
+          ? String(product._id)
+          : pkg?._id
+            ? String(pkg._id)
+            : null;
 
       return {
         _id: String(review._id),
@@ -355,25 +473,129 @@ export class ReviewsService {
   }
 
   async getReviewsForItem(itemIdStr: string): Promise<Review[]> {
+    if (!Types.ObjectId.isValid(itemIdStr)) {
+      return [];
+    }
     const itemId = new Types.ObjectId(itemIdStr);
 
-    // Find all BookingItem IDs referencing this productId or photographyPackageId
+    // If itemId is actually a ComboPromotion, return its combo reviews
+    const isCombo = this.comboPromotionModel
+      ? await this.comboPromotionModel.exists({ _id: itemId })
+      : null;
+    if (isCombo) {
+      return this.getReviewsForCombo(itemIdStr);
+    }
+
+    // Find all non-combo BookingItem IDs referencing this productId or photographyPackageId
     const bookingItems = await this.bookingItemModel
       .find({
         $or: [{ productId: itemId }, { photographyPackageId: itemId }],
+        comboPromotionId: null,
       })
-      .select('_id');
+      .populate('bookingId', 'bookingType')
+      .select('_id bookingId');
 
-    const bookingItemIds = bookingItems.map((item) => item._id);
+    const bookingItemIds = bookingItems
+      .filter((item: any) => item?.bookingId?.bookingType !== BookingType.Combo)
+      .map((item) => item._id);
 
     if (bookingItemIds.length === 0) {
       return [];
     }
 
     return this.reviewModel
-      .find({ bookingItemId: { $in: bookingItemIds } })
+      .find({
+        bookingItemId: { $in: bookingItemIds },
+        comboPromotionId: null,
+        reviewTargetType: { $ne: 'COMBO' },
+        isHidden: { $ne: true },
+      })
       .populate('customerId', 'profile.fullName profile.avatarUrl')
       .sort({ createdAt: -1 });
+  }
+
+  async getReviewsForCombo(comboIdStr: string): Promise<Review[]> {
+    if (!Types.ObjectId.isValid(comboIdStr)) {
+      return [];
+    }
+    const comboId = new Types.ObjectId(comboIdStr);
+    const directReviews = await this.reviewModel
+      .find({
+        comboPromotionId: comboId,
+        isHidden: { $ne: true },
+      })
+      .populate('customerId', 'profile.fullName profile.avatarUrl')
+      .sort({ createdAt: -1 });
+
+    // Fallback for historical combo bookings where comboPromotionId wasn't saved on Review
+    const combo = this.comboPromotionModel
+      ? await this.comboPromotionModel
+          .findById(comboId)
+          .select('providerId productId photographyPackageId')
+          .lean()
+      : null;
+    if (!combo) {
+      return directReviews;
+    }
+
+    const comboBookings = await this.bookingModel
+      .find({
+        bookingType: BookingType.Combo,
+        providerIds: combo.providerId,
+        $or: [{ comboPromotionId: comboId }, { comboPromotionId: null }],
+      })
+      .select('_id')
+      .lean();
+    if (comboBookings.length === 0) {
+      return directReviews;
+    }
+
+    const bookingIds = comboBookings.map((b) => b._id);
+    const matchingItems = await this.bookingItemModel
+      .find({
+        bookingId: { $in: bookingIds },
+        $or: [
+          { productId: combo.productId },
+          { photographyPackageId: combo.photographyPackageId },
+        ],
+      })
+      .select('bookingId')
+      .lean();
+
+    const matchedBookingIds = Array.from(
+      new Set(matchingItems.map((i) => String(i.bookingId))),
+    ).map((id) => new Types.ObjectId(id));
+
+    if (matchedBookingIds.length === 0) {
+      return directReviews;
+    }
+
+    const fallbackReviews = await this.reviewModel
+      .find({
+        bookingId: { $in: matchedBookingIds },
+        comboPromotionId: null,
+        isHidden: { $ne: true },
+      })
+      .populate('customerId', 'profile.fullName profile.avatarUrl')
+      .sort({ createdAt: -1 });
+
+    if (fallbackReviews.length === 0) {
+      return directReviews;
+    }
+
+    const seenIds = new Set(directReviews.map((r) => String(r._id)));
+    const merged = [...directReviews];
+    for (const r of fallbackReviews) {
+      if (!seenIds.has(String(r._id))) {
+        merged.push(r);
+        seenIds.add(String(r._id));
+      }
+    }
+    return merged.sort(
+      (a: any, b: any) =>
+        new Date(b.createdAt || 0).getTime() -
+        new Date(a.createdAt || 0).getTime(),
+    );
   }
 
   // TWO WAY REVIEW
@@ -455,9 +677,12 @@ export class ReviewsService {
 
   private async updateProductRating(productId: Types.ObjectId): Promise<void> {
     const bookingItems = await this.bookingItemModel
-      .find({ productId })
-      .select('_id');
-    const bookingItemIds = bookingItems.map((item) => item._id);
+      .find({ productId, comboPromotionId: null })
+      .populate('bookingId', 'bookingType')
+      .select('_id bookingId');
+    const bookingItemIds = bookingItems
+      .filter((item: any) => item?.bookingId?.bookingType !== BookingType.Combo)
+      .map((item) => item._id);
     if (bookingItemIds.length === 0) {
       await this.productModel.updateOne(
         { _id: productId },
@@ -473,6 +698,9 @@ export class ReviewsService {
 
     const reviews = await this.reviewModel.find({
       bookingItemId: { $in: bookingItemIds },
+      comboPromotionId: null,
+      reviewTargetType: { $ne: 'COMBO' },
+      isHidden: { $ne: true },
     });
     const total = reviews.length;
     const average =
@@ -558,9 +786,12 @@ export class ReviewsService {
     packageId: Types.ObjectId,
   ): Promise<void> {
     const bookingItems = await this.bookingItemModel
-      .find({ photographyPackageId: packageId })
-      .select('_id');
-    const bookingItemIds = bookingItems.map((item) => item._id);
+      .find({ photographyPackageId: packageId, comboPromotionId: null })
+      .populate('bookingId', 'bookingType')
+      .select('_id bookingId');
+    const bookingItemIds = bookingItems
+      .filter((item: any) => item?.bookingId?.bookingType !== BookingType.Combo)
+      .map((item) => item._id);
     if (bookingItemIds.length === 0) {
       await this.photoPackageModel.updateOne(
         { _id: packageId },
@@ -576,6 +807,9 @@ export class ReviewsService {
 
     const reviews = await this.reviewModel.find({
       bookingItemId: { $in: bookingItemIds },
+      comboPromotionId: null,
+      reviewTargetType: { $ne: 'COMBO' },
+      isHidden: { $ne: true },
     });
     const total = reviews.length;
     const average =
@@ -583,6 +817,24 @@ export class ReviewsService {
 
     await this.photoPackageModel.updateOne(
       { _id: packageId },
+      {
+        $set: {
+          'rating.averageRating': Math.round(average * 10) / 10,
+          'rating.totalReviews': total,
+        },
+      },
+    );
+  }
+
+  private async updateComboRating(comboId: Types.ObjectId): Promise<void> {
+    if (!this.comboPromotionModel) return;
+    const reviews = await this.getReviewsForCombo(comboId.toString());
+    const total = reviews.length;
+    const average =
+      total > 0 ? reviews.reduce((acc, r) => acc + r.rating, 0) / total : 0;
+
+    await this.comboPromotionModel.updateOne(
+      { _id: comboId },
       {
         $set: {
           'rating.averageRating': Math.round(average * 10) / 10,

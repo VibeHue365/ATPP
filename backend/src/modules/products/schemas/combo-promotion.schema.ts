@@ -106,11 +106,23 @@ export class ComboPromotion {
     ],
     default: [],
   })
-  moderationHistory?: Array<{
+    moderationHistory?: Array<{
     action: string;
     reason?: string | null;
     createdAt?: Date;
   }>;
+
+  @Prop({
+    type: {
+      averageRating: { type: Number, default: 0 },
+      totalReviews: { type: Number, default: 0 },
+    },
+    default: { averageRating: 0, totalReviews: 0 },
+  })
+  rating?: {
+    averageRating: number;
+    totalReviews: number;
+  };
 }
 
 export const ComboPromotionSchema =

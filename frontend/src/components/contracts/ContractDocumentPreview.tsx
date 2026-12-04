@@ -164,7 +164,9 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
       Number(summary.grandTotal) || Math.max(0, rentalTotal + depositTotal - discountAmount);
 
     const rentalSchedules = items.map((it: any) => {
-      const isPhotoItem = it.itemType === 'PHOTOGRAPHY_PACKAGE' || Boolean(it.shootDate);
+      const isPhotoItem =
+        it.itemType === 'PHOTOGRAPHY_PACKAGE' ||
+        (it.itemType !== 'PRODUCT' && Boolean(it.shootDate));
       if (isPhotoItem) {
         return {
           label: `${it.productName || 'Gói chụp ảnh'}`,
@@ -297,7 +299,9 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
                   const uPrice = Number(it.unitPrice) || Number(it.rentalPrice) || 0;
                   const q = Number(it.quantity) || 1;
                   const lTotal = uPrice * q;
-                  const isPhotoItem = it.itemType === 'PHOTOGRAPHY_PACKAGE' || Boolean(it.shootDate);
+                  const isPhotoItem =
+                    it.itemType === 'PHOTOGRAPHY_PACKAGE' ||
+                    (it.itemType !== 'PRODUCT' && Boolean(it.shootDate));
                   const desc = it.color ? `${it.productName} (Màu: ${it.color})` : it.productName;
                   return (
                     <tr key={idx}>
