@@ -126,6 +126,18 @@ describe('UC-41 Booking Photographer - hold request (NgocL)', () => {
     expect(quoteService.quote).not.toHaveBeenCalled();
   });
 
+  it('requires an approved package before creating a public hold', async () => {
+    const { service, packageModel } = createService();
+
+    await service.createHold(customerId, dto, 'key-approved-package');
+
+    expect(packageModel.findOne).toHaveBeenCalledWith({
+      _id: new Types.ObjectId(packageId),
+      status: 'ACTIVE',
+      moderationStatus: 'APPROVED',
+    });
+  });
+
   it('UT-41 UTCID13 rejects sessions that fail the schedule preflight with their errors', async () => {
     const errors = [{ sessionIndex: 0, code: 'OUTSIDE_WORKING_HOURS' }];
     const { service, transaction } = createService({

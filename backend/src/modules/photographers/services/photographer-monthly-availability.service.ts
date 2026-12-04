@@ -7,6 +7,7 @@ import {
   PackageStatus,
   PhotographyPackage,
 } from '../../products/schemas/photography-package.schema';
+import { ProductModerationStatus } from '../../products/schemas/product.schema';
 import {
   ProviderSchedule,
   ScheduleCapability,
@@ -211,6 +212,7 @@ export class PhotographerMonthlyAvailabilityService {
     const query = {
       providerId,
       status: PackageStatus.Active,
+      moderationStatus: ProductModerationStatus.Approved,
       ...(packageId && Types.ObjectId.isValid(packageId)
         ? { _id: new Types.ObjectId(packageId) }
         : {}),

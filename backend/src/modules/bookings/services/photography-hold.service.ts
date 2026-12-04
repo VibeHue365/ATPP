@@ -28,7 +28,11 @@ import {
   PackageStatus,
   PhotographyPackage,
 } from '../../products/schemas/photography-package.schema';
-import { Product, ProductStatus } from '../../products/schemas/product.schema';
+import {
+  Product,
+  ProductModerationStatus,
+  ProductStatus,
+} from '../../products/schemas/product.schema';
 import { Provider } from '../../providers/schemas/provider.schema';
 import {
   ConditionStatus,
@@ -155,6 +159,7 @@ export class PhotographyHoldService {
     const packagePreview = await this.packageModel.findOne({
       _id: new Types.ObjectId(dto.packageId),
       status: PackageStatus.Active,
+      moderationStatus: ProductModerationStatus.Approved,
     });
     if (!packagePreview) {
       throw new NotFoundException('Không tìm thấy gói chụp đang hoạt động.');
@@ -213,6 +218,7 @@ export class PhotographyHoldService {
     const packagePreview = await this.packageModel.findOne({
       _id: new Types.ObjectId(dto.packageId),
       status: PackageStatus.Active,
+      moderationStatus: ProductModerationStatus.Approved,
     });
     if (!packagePreview) {
       throw new NotFoundException('Không tìm thấy gói chụp đang hoạt động.');
@@ -258,6 +264,7 @@ export class PhotographyHoldService {
       .findOne({
         _id: new Types.ObjectId(dto.packageId),
         status: PackageStatus.Active,
+        moderationStatus: ProductModerationStatus.Approved,
       })
       .session(session)
       .exec();
@@ -1245,6 +1252,7 @@ export class PhotographyHoldService {
       .findOne({
         _id: new Types.ObjectId(dto.packageId),
         status: PackageStatus.Active,
+        moderationStatus: ProductModerationStatus.Approved,
       })
       .session(session)
       .exec();

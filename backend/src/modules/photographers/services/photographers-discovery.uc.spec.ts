@@ -211,6 +211,37 @@ describe('UC-23 Search Photographer (DaiBLL)', () => {
   });
 
   // Known defect UT-DEF-23-01: the "đ" replacement in normalizeText is mis-encoded.
+  it('returns only approved active packages from the public package endpoint', async () => {
+    jest
+      .spyOn(PhotographersService.prototype as any, 'loadPublicPhotographers')
+      .mockResolvedValue([]);
+    const providerId = new Types.ObjectId();
+    const exec = jest.fn().mockResolvedValue([]);
+    const sort = jest.fn().mockReturnValue({ exec });
+    const packageModel = {
+      find: jest.fn().mockReturnValue({ sort }),
+    };
+    const providerModel = {
+      exists: jest.fn().mockResolvedValue({ _id: providerId }),
+    };
+    const service = new PhotographersService(
+      providerModel as any,
+      packageModel as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    await service.findPackages(providerId.toString());
+
+    expect(packageModel.find).toHaveBeenCalledWith({
+      providerId,
+      status: 'ACTIVE',
+      moderationStatus: 'APPROVED',
+    });
+  });
+
   it.failing(
     'UT-23 UTCID11 matches a city typed without the Vietnamese letter "đ"',
     async () => {

@@ -19,6 +19,7 @@ import {
   PackageStatus,
   PhotographyPackage,
 } from '../../products/schemas/photography-package.schema';
+import { ProductModerationStatus } from '../../products/schemas/product.schema';
 import {
   ProviderSchedule,
   ScheduleType,
@@ -109,6 +110,7 @@ export class PhotographyQuoteService {
         _id: new Types.ObjectId(dto.packageId),
         providerId,
         status: PackageStatus.Active,
+        moderationStatus: ProductModerationStatus.Approved,
       }),
     ]);
     if (!providerDoc) {

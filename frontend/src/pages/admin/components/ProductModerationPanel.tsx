@@ -1831,25 +1831,29 @@ export const ProductModerationPanel: React.FC = () => {
               </div>
 
               <div className="lume-product-drawer-footer-actions">
-                <button
-                  type="button"
-                  className="lume-product-btn-reject"
-                  onClick={() => setRejectModalProduct(activeProduct)}
-                  disabled={processingAction}
-                >
-                  <XCircle size={16} />
-                  <span>Từ chối</span>
-                </button>
+                {activeProduct.moderationStatus !== 'APPROVED' && (
+                  <>
+                    <button
+                      type="button"
+                      className="lume-product-btn-reject"
+                      onClick={() => setRejectModalProduct(activeProduct)}
+                      disabled={processingAction}
+                    >
+                      <XCircle size={16} />
+                      <span>Từ chối</span>
+                    </button>
 
-                <button
-                  type="button"
-                  className="lume-product-btn-revision"
-                  onClick={() => setRevisionModalProduct(activeProduct)}
-                  disabled={processingAction}
-                >
-                  <AlertCircle size={16} />
-                  <span>Yêu cầu bổ sung</span>
-                </button>
+                    <button
+                      type="button"
+                      className="lume-product-btn-revision"
+                      onClick={() => setRevisionModalProduct(activeProduct)}
+                      disabled={processingAction}
+                    >
+                      <AlertCircle size={16} />
+                      <span>Yêu cầu bổ sung</span>
+                    </button>
+                  </>
+                )}
 
                 <button
                   type="button"
