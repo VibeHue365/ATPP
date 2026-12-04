@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { aiApi } from '@/apis/aiApi';
+import { aiApi, type TryOn2DCategory, type TryOn2DHealthResponse } from '@/apis/aiApi';
 import { productApi } from '@/apis/productApi';
 import { FontFamily, Radius, Shadow } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,10 +20,20 @@ import { useToast } from '@/contexts/ToastContext';
 import type { AiRecommendedProduct } from '@/types/ai';
 import type { Product } from '@/types/product';
 import { getApiErrorMessage } from '@/utils/apiError';
+import {
+  prepareImageUploadPart,
+  prepareRemoteImageUploadPart,
+} from '@/utils/imageUpload';
 import { getMediaUrl } from '@/utils/media';
 import { buildLoginHref } from '@/utils/navigation';
 
-type ViewMode = 'SPLIT' | 'OVERLAY';
+type ViewMode = 'SPLIT' | 'OVERLAY' | 'RESULT';
+
+const TRYON_CATEGORIES: Array<{ id: TryOn2DCategory; label: string }> = [
+  { id: 'one-pieces', label: 'Áo dài nguyên bộ' },
+  { id: 'tops', label: 'Áo / Thân trên' },
+  { id: 'bottoms', label: 'Quần / Váy' },
+];
 
 const BACKDROP_THEMES = [
   { id: 'IMPERIAL', label: 'Đại Nội Kinh Thành', tone: '#581C34' },
@@ -52,16 +62,39 @@ function VirtualTryOnScreen() {
     uri: string;
     base64: string;
     mimeType: string;
+    asset: ImagePicker.ImagePickerAsset;
   } | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>('SPLIT');
+  const [tryOnCategory, setTryOnCategory] = useState<TryOn2DCategory>('one-pieces');
   const [overlayScale, setOverlayScale] = useState(1);
   const [overlayOffsetY, setOverlayOffsetY] = useState(0);
   const [backdrop, setBackdrop] = useState(BACKDROP_THEMES[0]);
 
+  const [tryOnHealth, setTryOnHealth] = useState<TryOn2DHealthResponse | null>(null);
+  const [generating2D, setGenerating2D] = useState(false);
+  const [tryOnResultUri, setTryOnResultUri] = useState<string | null>(null);
+  const [tryOnTimeSec, setTryOnTimeSec] = useState<number | null>(null);
+
   const [analyzing, setAnalyzing] = useState(false);
   const [aiFeedback, setAiFeedback] = useState<string | null>(null);
   const [aiSuggestedProducts, setAiSuggestedProducts] = useState<AiRecommendedProduct[]>([]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    aiApi
+      .tryon2dHealth()
+      .then((res) => {
+        if (active) setTryOnHealth(res);
+      })
+      .catch(() => {
+        if (active) setTryOnHealth({ ok: false });
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     let mounted = true;
@@ -106,8 +139,10 @@ function VirtualTryOnScreen() {
         uri: res.assets[0].uri,
         base64: res.assets[0].base64,
         mimeType: res.assets[0].mimeType || 'image/jpeg',
+        asset: res.assets[0],
       });
       setAiFeedback(null);
+      setTryOnResultUri(null);
     }
   };
 
@@ -127,8 +162,56 @@ function VirtualTryOnScreen() {
         uri: res.assets[0].uri,
         base64: res.assets[0].base64,
         mimeType: res.assets[0].mimeType || 'image/jpeg',
+        asset: res.assets[0],
       });
       setAiFeedback(null);
+      setTryOnResultUri(null);
+    }
+  };
+
+  const runRealTryOn2D = async () => {
+    if (!isAuthenticated) {
+      show('Vui lòng đăng nhập để ghép ảnh Thử đồ AI 2D', 'info');
+      router.push(
+        buildLoginHref(
+          productId ? `/virtual-tryon?productId=${encodeURIComponent(productId)}` : '/virtual-tryon',
+        ),
+      );
+      return;
+    }
+    if (!userPhoto) {
+      show('Hãy tải lên ảnh toàn thân của bạn trước', 'error');
+      return;
+    }
+    const clothUrl = selectedProduct ? getProductImage(selectedProduct) : '';
+    if (!selectedProduct || !clothUrl) {
+      show('Hãy chọn một mẫu Áo dài có hình ảnh hợp lệ bên dưới', 'error');
+      return;
+    }
+
+    setGenerating2D(true);
+    try {
+      const [personPart, clothPart] = await Promise.all([
+        prepareImageUploadPart(userPhoto.asset, 'person.jpg'),
+        prepareRemoteImageUploadPart(clothUrl, 'cloth.jpg'),
+      ]);
+      const result = await aiApi.generateTryOn2D({
+        personPart,
+        clothPart,
+        category: tryOnCategory,
+        numTimesteps: 10,
+      });
+      setTryOnResultUri(result.imageUri);
+      setTryOnTimeSec(result.timeSeconds);
+      setViewMode('RESULT');
+      show(`Đã ghép thử cổ phục AI 2D xong trong ${result.timeSeconds}s!`, 'success');
+    } catch (cause) {
+      show(
+        getApiErrorMessage(cause, 'Không thể ghép thử đồ AI 2D lúc này, vui lòng thử lại sau'),
+        'error',
+      );
+    } finally {
+      setGenerating2D(false);
     }
   };
 
@@ -215,13 +298,37 @@ function VirtualTryOnScreen() {
                 style={[s.modeBtn, viewMode === 'OVERLAY' && s.modeBtnActive]}
               >
                 <Text style={[s.modeBtnText, viewMode === 'OVERLAY' && s.modeBtnTextActive]}>
-                  Ướm thử 2D
+                  Ướm nhanh
                 </Text>
               </Pressable>
+              {tryOnResultUri ? (
+                <Pressable
+                  onPress={() => setViewMode('RESULT')}
+                  style={[s.modeBtn, viewMode === 'RESULT' && s.modeBtnActive]}
+                >
+                  <Text style={[s.modeBtnText, viewMode === 'RESULT' && s.modeBtnTextActive]}>
+                    Kết quả AI
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
 
-          {viewMode === 'SPLIT' ? (
+          {viewMode === 'RESULT' && tryOnResultUri ? (
+            <View style={s.resultStage}>
+              <Image
+                source={{ uri: tryOnResultUri }}
+                style={s.stageImage}
+                contentFit="contain"
+              />
+              <View style={s.resultBadge}>
+                <Ionicons name="sparkles" size={12} color="#FFFFFF" />
+                <Text style={s.resultBadgeText}>
+                  ẢNH THỬ ĐỒ AI 2D{tryOnTimeSec ? ` · ${tryOnTimeSec}s` : ''}
+                </Text>
+              </View>
+            </View>
+          ) : viewMode === 'SPLIT' ? (
             <View style={s.splitStage}>
               <Pressable style={s.splitPane} onPress={() => void pickFromGallery()}>
                 {userPhoto ? (
@@ -403,6 +510,8 @@ function VirtualTryOnScreen() {
                     onPress={() => {
                       setSelectedProduct(item);
                       setAiFeedback(null);
+                      setTryOnResultUri(null);
+                      if (viewMode === 'RESULT') setViewMode('SPLIT');
                     }}
                     style={[s.garmentCard, active && s.garmentCardActive]}
                   >
@@ -420,21 +529,85 @@ function VirtualTryOnScreen() {
           )}
         </View>
 
-        {/* AI Fit Analysis CTA */}
+        {/* Category Picker & Server Health */}
+        <View style={s.sectionCard}>
+          <View style={s.sectionHeaderRow}>
+            <Text style={s.sectionLabel}>3. LOẠI TRANG PHỤC GHÉP AI 2D</Text>
+            {tryOnHealth ? (
+              <View
+                style={[
+                  s.healthPill,
+                  tryOnHealth.ok ? s.healthPillOk : s.healthPillOff,
+                ]}
+              >
+                <View
+                  style={[
+                    s.healthDot,
+                    { backgroundColor: tryOnHealth.ok ? '#127A48' : '#B45309' },
+                  ]}
+                />
+                <Text
+                  style={[
+                    s.healthText,
+                    { color: tryOnHealth.ok ? '#065F46' : '#92400E' },
+                  ]}
+                >
+                  {tryOnHealth.ok ? 'AI GPU sẵn sàng' : 'AI 2D đang tạm nghỉ'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={s.backdropRow}>
+            {TRYON_CATEGORIES.map((cat) => {
+              const active = tryOnCategory === cat.id;
+              return (
+                <Pressable
+                  key={cat.id}
+                  onPress={() => setTryOnCategory(cat.id)}
+                  style={[s.backdropChip, active && s.backdropChipActive]}
+                >
+                  <Text style={[s.backdropChipText, active && s.backdropChipTextActive]}>
+                    {cat.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Real 2D Virtual Try-On CTA */}
         <Pressable
-          style={[s.analyzeCta, analyzing && { opacity: 0.7 }]}
-          disabled={analyzing}
+          style={[s.analyzeCta, (generating2D || analyzing) && { opacity: 0.7 }]}
+          disabled={generating2D || analyzing}
+          onPress={() => void runRealTryOn2D()}
+        >
+          {generating2D ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Ionicons name="shirt-outline" size={18} color="#FFFFFF" />
+          )}
+          <Text style={s.analyzeCtaText}>
+            {generating2D
+              ? 'AI đang mặc thử cổ phục lên ảnh của bạn...'
+              : 'Thử đồ thật AI 2D (Ghép cổ phục lên người)'}
+          </Text>
+        </Pressable>
+
+        {/* Secondary AI Stylist Fit Analysis CTA */}
+        <Pressable
+          style={[s.stylistSecondaryCta, (analyzing || generating2D) && { opacity: 0.7 }]}
+          disabled={analyzing || generating2D}
           onPress={() => void runAiTryOnAnalysis()}
         >
           {analyzing ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color="#BA0049" />
           ) : (
-            <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+            <Ionicons name="sparkles" size={17} color="#BA0049" />
           )}
-          <Text style={s.analyzeCtaText}>
+          <Text style={s.stylistSecondaryCtaText}>
             {analyzing
               ? 'AI Stylist đang phân tích vóc dáng & tông da...'
-              : 'Phân tích Độ Hợp Dáng & Phối Phụ Kiện bằng AI'}
+              : 'Phân tích Độ Hợp Dáng & Phối Phụ Kiện (AI Stylist)'}
           </Text>
         </Pressable>
 
@@ -866,6 +1039,57 @@ const s = StyleSheet.create({
     fontSize: 14,
     color: '#FFFFFF',
   },
+  stylistSecondaryCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 46,
+    borderRadius: Radius.pill,
+    backgroundColor: '#FFF0F5',
+    borderWidth: 1,
+    borderColor: '#F3C4D5',
+  },
+  stylistSecondaryCtaText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 13,
+    color: '#BA0049',
+  },
+  resultStage: {
+    height: 360,
+    backgroundColor: '#1E1418',
+    position: 'relative',
+  },
+  resultBadge: {
+    position: 'absolute',
+    bottom: 12,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(186,0,73,0.92)',
+  },
+  resultBadgeText: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    color: '#FFFFFF',
+  },
+  healthPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+  },
+  healthPillOk: { backgroundColor: '#ECFDF3' },
+  healthPillOff: { backgroundColor: '#FEF3C7' },
+  healthDot: { width: 7, height: 7, borderRadius: 4 },
+  healthText: { fontFamily: FontFamily.bodyBold, fontSize: 10 },
   aiResultCard: {
     padding: 16,
     borderRadius: Radius.lg,

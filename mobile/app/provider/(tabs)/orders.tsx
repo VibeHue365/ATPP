@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import {
+  AppState,
   View,
   Text,
   StyleSheet,
@@ -144,6 +145,7 @@ export default function ProviderOrdersScreen() {
     useCallback(() => {
       void loadOrders(true);
       const timer = setInterval(() => {
+        if (AppState.currentState !== 'active') return;
         void loadOrders(true);
       }, 6000);
       return () => clearInterval(timer);

@@ -1,21 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Camera,
-  CheckCircle2,
+  BadgeCheck,
   ChevronLeft,
   ChevronRight,
   Heart,
   MapPin,
-  Shirt,
-  ShoppingBag,
-  Sparkles,
   Star,
 } from 'lucide-react';
 import { ROUTES } from '../../../config/routes';
 import { httpClient } from '../../../services/httpClient';
 import { getMediaUrl, getMediaUrls } from '../../../shared/media/mediaUrl';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { useToast } from '../../../components/feedback/Toast';
+import { ConfirmModal } from '../../../utils/confirmModal';
 
 interface FeaturedStore {
   _id: string;
@@ -37,38 +36,29 @@ interface FeaturedStore {
     totalReviews?: number;
   };
   productCount?: number;
+  packageCount?: number;
+  hasPublicPhotography?: boolean;
 }
 
 const formatAddress = (address?: FeaturedStore['address']): string => {
-  if (!address) return 'Chưa cập nhật địa chỉ';
+  if (!address) return 'Huế';
   const street = address.addressLine
     ?.split(',')
     .map((item) => item.trim())
     .filter(Boolean)[0];
-  const city = address.city?.replace(/^(Thành phố|Tỉnh)\s+/i, '').trim();
-  return [street, city].filter(Boolean).join(', ') || 'Chưa cập nhật địa chỉ';
+  const city = address.city
+    ?.replace(/^(Thành phố|Tỉnh)\s+/i, '')
+    .replace(/^Thừa Thiên\s+/i, '')
+    .trim();
+  return [street, city].filter(Boolean).join(', ') || 'Huế';
 };
 
 const getInitials = (name: string): string => {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return 'VH';
+  if (!words.length) return 'TG';
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
 };
-
-/** Silhouette dress icon matching Figma */
-const AoDaiIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg
-    width="13"
-    height="13"
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M12 2a2 2 0 0 0-2 2v.4L7 6.3a1 1 0 0 0-.4.8v2.4a1 1 0 0 0 1.5.87L9 10.1V21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V10.1l.9.27a1 1 0 0 0 1.5-.87V7.1a1 1 0 0 0-.4-.8L14 4.4V4a2 2 0 0 0-2-2zm-1 3.2V4a1 1 0 0 1 2 0v1.2l2 1.2v1.5l-2.5-1.3A1 1 0 0 0 12 7a1 1 0 0 0-.5-.38L9 7.9V6.4l2-1.2z" />
-  </svg>
-);
 
 const StoreAvatar: React.FC<{ store: FeaturedStore }> = ({ store }) => {
   const [hasError, setHasError] = useState(false);
@@ -86,24 +76,40 @@ const StoreAvatar: React.FC<{ store: FeaturedStore }> = ({ store }) => {
   }
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-[#fbf5ed] leading-none">
-      <span className="text-[12px] font-extrabold tracking-wide text-[#9d5b2f]">
+    <div className="flex h-full w-full items-center justify-center bg-[#F6EFE8]">
+      <span
+        className="text-[14px] font-semibold tracking-wide text-[#7A1E2E]"
+        style={{ fontFamily: 'var(--font-display)' }}
+      >
         {getInitials(store.businessName)}
       </span>
-      <span className="mt-0.5 text-[7px] font-medium uppercase text-[#b8764a]">Studio</span>
     </div>
   );
 };
 
-
-
 export const FeaturedStoresSection: React.FC = () => {
   const navigate = useNavigate();
+  const { isAuthenticated, user, toggleFavorite: apiToggleFavorite } = useAuth();
+  const toast = useToast();
+
   const [stores, setStores] = useState<FeaturedStore[]>([]);
+  const [totalStores, setTotalStores] = useState<number>(0);
   const [loading, setLoading] = useState(true);
-  const [favorites, setFavorites] = useState<Record<string, boolean>>({});
+  const [pendingFavoriteId, setPendingFavoriteId] = useState<string | null>(null);
   const [imageIndices, setImageIndices] = useState<Record<string, number>>({});
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
+
+  const favoriteProviderIds = useMemo(() => {
+    const ids = new Set<string>();
+    const favorites = user?.favorites;
+    if (!Array.isArray(favorites)) return ids;
+    for (const fav of favorites) {
+      if (fav?.targetType === 'PROVIDER' || fav?.targetType === 'Provider') {
+        if (fav?.targetId) ids.add(String(fav.targetId));
+      }
+    }
+    return ids;
+  }, [user]);
 
   useEffect(() => {
     let isMounted = true;
@@ -113,10 +119,13 @@ export const FeaturedStoresSection: React.FC = () => {
         const data = await httpClient.get<FeaturedStore[]>('/products/stores');
         if (!isMounted || !Array.isArray(data)) return;
 
+        setTotalStores(data.length);
+
         const sorted = [...data]
           .sort((a, b) => {
             const score = (s: FeaturedStore) =>
               (s.productCount ?? 0) * 10 +
+              (s.packageCount ?? 0) * 8 +
               (s.rating?.totalReviews ?? 0) * 2 +
               (s.rating?.averageRating ?? 0) * 5;
             return score(b) - score(a);
@@ -151,79 +160,89 @@ export const FeaturedStoresSection: React.FC = () => {
     }));
   };
 
-  const toggleFavorite = (event: React.MouseEvent<HTMLButtonElement>, storeId: string) => {
+  const handleToggleFavorite = async (
+    event: React.MouseEvent<HTMLButtonElement>,
+    storeId: string,
+  ) => {
     event.stopPropagation();
-    setFavorites((prev) => ({ ...prev, [storeId]: !prev[storeId] }));
+    if (pendingFavoriteId === storeId) return;
+
+    if (!isAuthenticated) {
+      const result = await ConfirmModal.requireAuth(
+        'Yêu cầu đăng nhập',
+        'Vui lòng đăng nhập để lưu cửa hàng yêu thích vào hồ sơ của bạn.',
+        { confirmButtonText: 'Đăng nhập ngay' },
+      );
+      if (result.isConfirmed) {
+        navigate('/auth/login');
+      }
+      return;
+    }
+
+    try {
+      setPendingFavoriteId(storeId);
+      const wasFavorite = favoriteProviderIds.has(storeId);
+      await apiToggleFavorite('PROVIDER', storeId);
+      toast.success(
+        wasFavorite ? 'Đã bỏ khỏi danh sách yêu thích.' : 'Đã lưu vào danh sách yêu thích.',
+      );
+    } catch {
+      toast.error('Không thể cập nhật danh sách yêu thích. Vui lòng thử lại.');
+    } finally {
+      setPendingFavoriteId(null);
+    }
   };
 
   if (!loading && stores.length === 0) return null;
 
   return (
-    <section id="featured-stores" className="relative w-full py-6 md:py-10">
-      {/* Ambient background glows */}
-      <div className="pointer-events-none absolute -left-20 top-20 -z-10 h-80 w-80 rounded-full bg-[#fdeef1]/75 blur-3xl" />
-      <div className="pointer-events-none absolute right-10 -top-20 -z-10 h-72 w-[38rem] rounded-full bg-[#fff2ee]/75 blur-3xl" />
-
-      {/* Section Header matching Figma LUMÉ */}
-      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+    <section id="featured-stores" className="w-full py-6 md:py-10">
+      {/* Editorial Section Header */}
+      <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#fde8ed] px-3.5 py-1 text-xs font-bold text-[#d73762]">
-            <Sparkles size={13} strokeWidth={2.3} aria-hidden="true" />
-            ĐỐI TÁC TIÊU BIỂU
-          </div>
-          <h2 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#141b2a] sm:text-[38px] xl:text-[42px]">
-            Showroom &amp; Studio{' '}
-            <span className="relative inline-block text-[#d73762]">
-              Nổi Bật Tại Huế
-              <svg
-                className="pointer-events-none absolute -right-7 -top-3 h-7 w-10 text-[#d73762]"
-                viewBox="0 0 40 28"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M3 23C11 7 28 7 37 18"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeDasharray="3 3"
-                />
-                <path
-                  d="M25 4l2 5M31 7l3 4M35 13h4"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8E1B2E]">
+            Đối tác tiêu biểu
+          </p>
+          <h2
+            className="text-[28px] font-semibold leading-[1.18] tracking-[-0.015em] text-[#292324] sm:text-[34px]"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Showroom &amp; Studio tuyển chọn tại Huế
           </h2>
-          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#79808e] md:text-base">
-            Không gian hiện đại, thiết kế tinh tế, phù hợp cho chụp ảnh, quay video và nhiều nhu cầu sáng tạo khác.
+          <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-[#6E6264]">
+            Các nhà may áo dài, tiệm cổ phục và studio nhiếp ảnh được TàGo trực tiếp xác minh chất lượng.
           </p>
         </div>
 
         <Link
           to={ROUTES.STORES}
-          className="inline-flex shrink-0 items-center gap-2.5 self-start rounded-full border border-[#fec8d3] bg-white px-5 py-2.5 text-sm font-bold text-[#cf315b] shadow-xs transition hover:border-[#f59ab0] hover:bg-[#fff7f8] md:self-auto"
+          className="group inline-flex shrink-0 items-center gap-1.5 self-start text-[13.5px] font-semibold text-[#8E1B2E] transition-colors hover:text-[#6B1322] md:self-auto"
         >
-          Khám phá 15+ đối tác
-          <ArrowRight size={16} strokeWidth={2.2} aria-hidden="true" />
+          <span>
+            {totalStores > 3 ? `Xem tất cả ${totalStores} đối tác` : 'Xem tất cả đối tác'}
+          </span>
+          <ArrowRight
+            size={15}
+            strokeWidth={2}
+            className="transition-transform duration-200 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </Link>
       </div>
 
-      {/* 3-Column Responsive Cards Grid - Elongated downwards matching Figma */}
-      <div className="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3">
+      {/* 3-Column Editorial Cards Grid */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
         {loading
           ? Array.from({ length: 3 }, (_, index) => (
               <div
                 key={index}
-                className="animate-pulse overflow-hidden rounded-[32px] border border-[#f0e7e8] bg-white shadow-sm"
+                className="animate-pulse overflow-hidden rounded-2xl border border-[#EAE2D8] bg-white p-4"
               >
-                <div className="aspect-[1.72/1] bg-stone-200" />
-                <div className="p-7 space-y-5">
-                  <div className="h-16 w-3/4 rounded bg-stone-200" />
-                  <div className="h-7 w-1/2 rounded bg-stone-200" />
-                  <div className="h-12 w-full rounded-full bg-stone-200" />
+                <div className="aspect-[16/10] rounded-xl bg-[#EFEAE2]" />
+                <div className="mt-4 space-y-3">
+                  <div className="h-5 w-2/3 rounded bg-[#EFEAE2]" />
+                  <div className="h-4 w-1/2 rounded bg-[#EFEAE2]" />
+                  <div className="h-10 w-full rounded-xl bg-[#EFEAE2]" />
                 </div>
               </div>
             ))
@@ -234,181 +253,204 @@ export const FeaturedStoresSection: React.FC = () => {
               );
               const hasPhoto = capabilities.includes('PHOTOGRAPHY');
               const isBundle = hasRental && hasPhoto;
-              const targetUrl = hasRental ? `/stores/${store._id}` : `/photographers/${store._id}`;
-              const buttonLabel = hasRental ? 'Xem gian hàng áo dài' : 'Xem dịch vụ chụp ảnh';
+              const photoPageReady = store.hasPublicPhotography !== false;
 
-              const imageUrls = getMediaUrls([store.media?.coverUrl, ...(store.media?.images ?? [])]);
+              const targetUrl = hasRental
+                ? `/stores/${store._id}`
+                : photoPageReady
+                  ? `/photographers/${store._id}`
+                  : `/stores/${store._id}`;
 
-              const activeIndex = imageUrls.length ? (imageIndices[store._id] ?? 0) % imageUrls.length : 0;
-              const activeImage = imageUrls[activeIndex] || '';
-              const imageKey = `${store._id}:${activeIndex}`;
-              const showImage = Boolean(activeImage) && !failedImages[imageKey];
-              const isFavorite = Boolean(favorites[store._id]);
+              const buttonLabel = isBundle
+                ? 'Xem cửa hàng & dịch vụ'
+                : hasRental
+                  ? 'Xem gian hàng áo dài'
+                  : 'Xem hồ sơ nhiếp ảnh';
+
+              const allImages = getMediaUrls([store.media?.coverUrl, ...(store.media?.images ?? [])]);
+              const workingImages = allImages.filter((url) => !failedUrls[url]);
+
+              const activeIndex = workingImages.length
+                ? (imageIndices[store._id] ?? 0) % workingImages.length
+                : 0;
+              const activeImage = workingImages[activeIndex] || '';
+              const isFavorite = favoriteProviderIds.has(store._id);
+
+              const hasRealRating =
+                Boolean(store.rating?.totalReviews && store.rating.totalReviews > 0) &&
+                Boolean(store.rating?.averageRating && store.rating.averageRating > 0);
+
+              const roleLabel = isBundle
+                ? 'Áo dài & Chụp ảnh'
+                : hasRental
+                  ? 'Showroom áo dài'
+                  : 'Studio nhiếp ảnh';
+
+              const metaParts: string[] = [roleLabel];
+              if ((store.productCount ?? 0) > 0) {
+                metaParts.push(`${store.productCount} mẫu áo`);
+              }
+              if ((store.packageCount ?? 0) > 0) {
+                metaParts.push(`${store.packageCount} gói chụp`);
+              }
 
               return (
                 <article
                   key={store._id}
                   onClick={() => navigate(targetUrl)}
-                  className="group flex flex-col justify-between cursor-pointer rounded-[32px] border border-[#efeff2] bg-white p-5 sm:p-6 pb-8 sm:pb-9 shadow-[0px_4px_24px_-4px_rgba(0,0,0,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-[#f0dadd] hover:shadow-[0px_16px_36px_-4px_rgba(0,0,0,0.12)]"
+                  className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-[#EAE2D8] bg-white p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#D6C8B8] hover:shadow-[0_14px_32px_-12px_rgba(41,35,36,0.12)]"
                 >
-                  <div className="flex flex-col">
-                    {/* Inner Image Container - Rounded 22px matching Figma */}
-                    <div className="relative aspect-[1.62/1] w-full overflow-hidden rounded-[22px] bg-[#f3f4f6]">
-                      {showImage ? (
+                  <div>
+                    {/* Clean Photography Frame — No Cluttered Multi-Color Overlays */}
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F2ECE4]">
+                      {activeImage ? (
                         <img
                           src={activeImage}
                           alt={store.businessName}
                           loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                          onError={() => setFailedImages((prev) => ({ ...prev, [imageKey]: true }))}
+                          className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                          onError={() =>
+                            setFailedUrls((prev) => ({ ...prev, [activeImage]: true }))
+                          }
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[#9ca3af]">
-                          <Camera size={30} strokeWidth={1.5} />
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#F7F2EB] to-[#ECE2D6] px-4 text-center">
+                          <span
+                            className="text-[28px] font-semibold text-[#8E1B2E]/50"
+                            style={{ fontFamily: 'var(--font-display)' }}
+                          >
+                            {getInitials(store.businessName)}
+                          </span>
+                          <span className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-[#8E7D70]">
+                            {roleLabel}
+                          </span>
                         </div>
                       )}
 
-                      {/* Gradient Overlay matching Figma */}
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20" />
+                      {/* Subtle bottom vignette only when carousel counter is present */}
+                      {workingImages.length > 1 && (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/35 to-transparent" />
+                      )}
 
-                      {/* Top Left: Verified Badge - Generous padding so text is never cramped */}
-                      <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-[12.5px] font-bold text-[#059669] shadow-sm backdrop-blur-xs border border-white/80">
-                        <CheckCircle2 size={15} strokeWidth={2.4} aria-hidden="true" />
-                        <span>Đã xác minh</span>
-                      </span>
-
-                      {/* Top Right: Category Badge - Generous padding matching Figma exact colors */}
-                      <span
-                        className={`absolute right-4 top-4 inline-flex items-center gap-2 rounded-full px-4.5 py-2 text-[12.5px] font-black tracking-wide text-white shadow-sm ${
-                          isBundle ? 'bg-[#be185d]' : hasRental ? 'bg-[#ea580c]' : 'bg-[#1d4ed8]'
+                      {/* Single Minimal Favorite Action on Top Right */}
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleFavorite(e, store._id)}
+                        disabled={pendingFavoriteId === store._id}
+                        className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-sm transition-all ${
+                          isFavorite
+                            ? 'border-[#8E1B2E]/25 bg-white text-[#8E1B2E] shadow-xs'
+                            : 'border-white/50 bg-white/85 text-[#5C5153] hover:bg-white hover:text-[#8E1B2E]'
                         }`}
+                        aria-label={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
                       >
-                        {isBundle ? (
-                          <ShoppingBag size={14} aria-hidden="true" />
-                        ) : hasRental ? (
-                          <Star size={14} aria-hidden="true" />
-                        ) : (
-                          <Camera size={14} aria-hidden="true" />
-                        )}
-                        <span>{isBundle ? 'TRỌN GÓI' : hasRental ? 'SHOWROOM' : 'STUDIO ẢNH'}</span>
-                      </span>
+                        <Heart
+                          size={16}
+                          strokeWidth={2}
+                          className={isFavorite ? 'fill-current' : ''}
+                          aria-hidden="true"
+                        />
+                      </button>
 
-                      {/* Image Carousel Pagination (< 1/3 >) */}
-                      {imageUrls.length > 1 && (
-                        <div className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/55 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+                      {/* Quiet Carousel Controls */}
+                      {workingImages.length > 1 && (
+                        <>
                           <button
                             type="button"
-                            onClick={(e) => handleImageChange(e, store._id, imageUrls.length, -1)}
-                            className="rounded-full p-0.5 transition hover:bg-white/20"
+                            onClick={(e) => handleImageChange(e, store._id, workingImages.length, -1)}
+                            className="absolute left-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-xs transition-opacity duration-200 hover:bg-black/65 group-hover:opacity-100"
                             aria-label="Ảnh trước"
                           >
-                            <ChevronLeft size={14} strokeWidth={2.5} />
+                            <ChevronLeft size={15} strokeWidth={2.2} />
                           </button>
-                          <span className="min-w-9 text-center text-[11.5px] font-bold">
-                            {activeIndex + 1} / {imageUrls.length}
-                          </span>
                           <button
                             type="button"
-                            onClick={(e) => handleImageChange(e, store._id, imageUrls.length, 1)}
-                            className="rounded-full p-0.5 transition hover:bg-white/20"
+                            onClick={(e) => handleImageChange(e, store._id, workingImages.length, 1)}
+                            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-xs transition-opacity duration-200 hover:bg-black/65 group-hover:opacity-100"
                             aria-label="Ảnh tiếp theo"
                           >
-                            <ChevronRight size={14} strokeWidth={2.5} />
+                            <ChevronRight size={15} strokeWidth={2.2} />
                           </button>
-                        </div>
-                      )}
-
-                      {/* Right Edge Arrow matching Figma */}
-                      {imageUrls.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleImageChange(e, store._id, imageUrls.length, 1)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-all hover:bg-black/65 hover:scale-105"
-                          aria-label="Ảnh tiếp theo"
-                        >
-                          <ChevronRight size={15} strokeWidth={2.5} />
-                        </button>
+                          <span className="pointer-events-none absolute bottom-2.5 right-3 rounded-full bg-black/50 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-white/95 backdrop-blur-xs">
+                            {activeIndex + 1} / {workingImages.length}
+                          </span>
+                        </>
                       )}
                     </div>
 
-                    {/* Store Identity & Rating Header matching Figma */}
-                    <div className="mt-5.5 flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#f0e8de] bg-[#fbf5ed] shadow-xs flex items-center justify-center">
+                    {/* Store Identity & Honest Rating */}
+                    <div className="mt-4 flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#EAE2D8] bg-[#F6EFE8]">
                           <StoreAvatar store={store} />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="truncate text-[19px] font-bold leading-snug text-[#1e2530] transition-colors group-hover:text-[#c02c55]">
-                            {store.businessName}
-                          </h3>
-                          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-[#6b7280]">
-                            <MapPin size={14} className="shrink-0 text-[#f43f5e]" aria-hidden="true" />
-                            <span className="truncate max-w-[170px] sm:max-w-[200px]">
-                              {formatAddress(store.address)}
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="truncate text-[16.5px] font-semibold leading-snug text-[#292324] transition-colors group-hover:text-[#8E1B2E]">
+                              {store.businessName}
+                            </h3>
+                            <span
+                              title="Đối tác đã xác minh"
+                              className="inline-flex shrink-0 text-[#4A7C59]"
+                            >
+                              <BadgeCheck size={15} strokeWidth={2.1} aria-hidden="true" />
                             </span>
+                          </div>
+                          <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-[#7A6F71]">
+                            <MapPin size={12.5} className="shrink-0 text-[#9B8D8F]" aria-hidden="true" />
+                            <span className="truncate">{formatAddress(store.address)}</span>
                           </p>
                         </div>
                       </div>
 
-                      {/* Rating Badge matching Figma - Soft capsule pill with generous breathing room */}
-                      <div className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#fef9ee] border border-[#fef08a] px-4 py-2 shadow-xs">
-                        <Star size={14} className="fill-[#f59e0b] text-[#f59e0b]" aria-hidden="true" />
-                        <span className="text-[13.5px] font-bold text-[#d97706]">
-                          {store.rating?.averageRating ? store.rating.averageRating.toFixed(1) : '4.9'}
+                      {hasRealRating ? (
+                        <div className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-[13px] font-semibold text-[#292324]">
+                          <Star
+                            size={13.5}
+                            className="fill-[#C88A2E] text-[#C88A2E]"
+                            aria-hidden="true"
+                          />
+                          <span>{store.rating!.averageRating!.toFixed(1)}</span>
+                          <span className="text-[12px] font-normal text-[#877B7D]">
+                            ({store.rating!.totalReviews})
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="shrink-0 pt-0.5 text-[11.5px] font-medium text-[#8E8183]">
+                          Mới tham gia
                         </span>
-                        <span className="text-[12.5px] font-medium text-[#b45309]/80">
-                          ({store.rating?.totalReviews ?? 27})
-                        </span>
-                      </div>
+                      )}
                     </div>
 
-                    {/* Feature Service Pills matching Figma */}
-                    <div className="mt-5 flex flex-wrap items-center gap-2.5 text-xs font-medium">
-                      {hasRental && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fdf2f4] border border-[#fce7eb] px-4 py-1.5 text-[12.5px] font-semibold text-[#be185d]">
-                          <AoDaiIcon />
-                          <span>Thuê áo dài</span>
-                        </span>
-                      )}
-                      {hasPhoto && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eff6ff] border border-[#dbeafe] px-4 py-1.5 text-[12.5px] font-semibold text-[#1d4ed8]">
-                          <Camera size={13} aria-hidden="true" />
-                          <span>Gói chụp ảnh</span>
-                        </span>
-                      )}
-                      {(store.productCount ?? 0) > 0 && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f4f5] border border-[#e4e4e7] px-4 py-1.5 text-[12.5px] font-semibold text-[#52525b]">
-                          <Shirt size={13} aria-hidden="true" />
-                          <span>{store.productCount}+ mẫu áo</span>
-                        </span>
-                      )}
+                    {/* Restrained Editorial Metadata Row */}
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#F2ECE4] pt-3 text-[12.5px] text-[#5F5456]">
+                      {metaParts.map((part, idx) => (
+                        <React.Fragment key={part}>
+                          {idx > 0 && (
+                            <span className="text-[#CFC4B8]" aria-hidden="true">
+                              ·
+                            </span>
+                          )}
+                          <span className={idx === 0 ? 'font-medium text-[#3D3436]' : ''}>
+                            {part}
+                          </span>
+                        </React.Fragment>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Bottom Action Area matching Figma: Clean margin, generous bottom breathing room */}
-                  <div className="mt-7 flex items-center gap-3">
+                  {/* Refined Heritage CTA */}
+                  <div className="mt-4">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         navigate(targetUrl);
                       }}
-                      className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#c02c55] px-5 text-sm font-bold text-white shadow-xs transition-all hover:bg-[#a81f47] active:scale-[0.99]"
+                      className="flex h-10.5 w-full items-center justify-center gap-2 rounded-xl border border-[#8E1B2E]/20 bg-[#FAF5F0] px-4 text-[13.5px] font-semibold text-[#8E1B2E] transition-colors duration-200 hover:border-[#8E1B2E] hover:bg-[#8E1B2E] hover:text-white"
                     >
                       <span>{buttonLabel}</span>
-                      <ArrowRight size={15} strokeWidth={2.4} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => toggleFavorite(e, store._id)}
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-all ${
-                        isFavorite
-                          ? 'border-[#f26b8d] bg-[#fdebf1] text-[#c02c55]'
-                          : 'border-[#ffe4e6] bg-[#fff1f2] text-[#c02c55] hover:bg-[#ffe4e6]'
-                      }`}
-                      aria-label={isFavorite ? 'Bỏ yêu thích' : 'Lưu yêu thích'}
-                    >
-                      <Heart size={18} className={isFavorite ? 'fill-current' : ''} aria-hidden="true" />
+                      <ArrowRight size={14} strokeWidth={2.2} aria-hidden="true" />
                     </button>
                   </div>
                 </article>

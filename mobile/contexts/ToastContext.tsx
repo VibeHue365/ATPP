@@ -2,7 +2,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
@@ -20,9 +22,21 @@ const Context = createContext<Value | null>(null);
 
 export function ToastProvider({ children }: PropsWithChildren) {
   const [toast, setToast] = useState<{ message: string; tone: Tone } | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
   const show = useCallback((message: string, tone: Tone = 'info') => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setToast({ message, tone });
-    setTimeout(() => setToast(null), 3000);
+    timerRef.current = setTimeout(() => {
+      setToast(null);
+      timerRef.current = null;
+    }, 3000);
   }, []);
   const value = useMemo(() => ({ show }), [show]);
 
@@ -31,7 +45,7 @@ export function ToastProvider({ children }: PropsWithChildren) {
       {children}
       <TagoAlertHost />
       {toast && (
-        <View style={[s.toast, s[toast.tone]]}>
+        <View pointerEvents="none" style={[s.toast, s[toast.tone]]}>
           <Text style={s.text}>{toast.message}</Text>
         </View>
       )}

@@ -34,6 +34,7 @@ import { LandingCmsModule } from './modules/landing-cms/landing-cms.module';
 import { BannersModule } from './modules/banners/banners.module';
 import { RedisModule } from './common/redis/redis.module';
 import { HeritageWeatherModule } from './modules/heritage-weather/heritage-weather.module';
+import { IdentityModule } from './modules/identity/identity.module';
 
 @Module({
   imports: [
@@ -90,6 +91,7 @@ import { HeritageWeatherModule } from './modules/heritage-weather/heritage-weath
     LandingCmsModule,
     BannersModule,
     HeritageWeatherModule,
+    IdentityModule,
   ],
   controllers: [AppController, ApiDocsController],
   providers: [

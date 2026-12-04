@@ -12,25 +12,43 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { photographerApi } from '@/apis/photographerApi';
-import { productApi } from '@/apis/productApi';
+import {
+  userApi,
+  type FavoriteProductSummary,
+  type FavoriteProviderSummary,
+} from '@/apis/userApi';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ListPagination } from '@/components/ui/ListPagination';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenState';
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import type { UserFavorite } from '@/types/auth';
-import type { Photographer } from '@/types/photographer';
-import type { Product } from '@/types/product';
 import { getMediaUrl } from '@/utils/media';
 
-type FavoriteKind = 'PRODUCT' | 'PROVIDER';
-// A favorite whose product/studio is no longer public stays listed so the customer can remove it.
+type FavoriteKind = 'PRODUCT' | 'PHOTOGRAPHER' | 'SHOP';
 type Saved =
-  | { status: 'AVAILABLE'; kind: 'PRODUCT'; targetId: string; data: Product }
-  | { status: 'AVAILABLE'; kind: 'PROVIDER'; targetId: string; data: Photographer }
-  | { status: 'UNAVAILABLE'; kind: FavoriteKind; targetId: string };
-type Filter = 'ALL' | 'PRODUCT' | 'PROVIDER';
+  | {
+      status: 'AVAILABLE';
+      kind: 'PRODUCT';
+      rawTargetType: 'PRODUCT' | 'PROVIDER' | 'PHOTOGRAPHER';
+      targetId: string;
+      isPublic: boolean;
+      data: FavoriteProductSummary;
+    }
+  | {
+      status: 'AVAILABLE';
+      kind: 'PHOTOGRAPHER' | 'SHOP';
+      rawTargetType: 'PRODUCT' | 'PROVIDER' | 'PHOTOGRAPHER';
+      targetId: string;
+      isPublic: boolean;
+      data: FavoriteProviderSummary;
+    }
+  | {
+      status: 'UNAVAILABLE';
+      kind: FavoriteKind;
+      rawTargetType: 'PRODUCT' | 'PROVIDER' | 'PHOTOGRAPHER';
+      targetId: string;
+    };
+type Filter = 'ALL' | 'PRODUCT' | 'PHOTOGRAPHER' | 'SHOP';
 
 export default function Screen() {
   return (
@@ -40,8 +58,19 @@ export default function Screen() {
   );
 }
 
+function classifyProviderFavorite(item: FavoriteProviderSummary): 'PHOTOGRAPHER' | 'SHOP' {
+  const target = String(item.targetType || '').toUpperCase();
+  const caps = (item.capabilities ?? []).map((c) => String(c).toUpperCase());
+  const hasPhoto = caps.includes('PHOTOGRAPHY');
+  const hasRental = caps.includes('AODAI_RENTAL') || caps.includes('COSTUME_RENTAL');
+  if (target === 'PHOTOGRAPHER' || (hasPhoto && !hasRental)) {
+    return 'PHOTOGRAPHER';
+  }
+  return 'SHOP';
+}
+
 function Favorites() {
-  const { user, toggleFavorite } = useAuth();
+  const { toggleFavorite } = useAuth();
   const [items, setItems] = useState<Saved[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -51,35 +80,60 @@ function Favorites() {
   const [page, setPage] = useState(1);
   const [nameSort, setNameSort] = useState(false);
 
-  const load = useCallback(
-    async (silent = false) => {
-      silent ? setRefreshing(true) : setLoading(true);
-      try {
-        setError(null);
-        const favorites = (user?.favorites ?? []) as UserFavorite[];
-        const resolved = await Promise.all(
-          favorites.map(async (fav): Promise<Saved> => {
-            const kind: FavoriteKind = fav.targetType.toUpperCase() === 'PRODUCT' ? 'PRODUCT' : 'PROVIDER';
-            const targetId = String(fav.targetId);
-            try {
-              return kind === 'PRODUCT'
-                ? { status: 'AVAILABLE', kind, targetId, data: await productApi.detail(targetId) }
-                : { status: 'AVAILABLE', kind, targetId, data: await photographerApi.detail(targetId) };
-            } catch {
-              return { status: 'UNAVAILABLE', kind, targetId };
-            }
-          })
-        );
-        setItems(resolved);
-      } catch {
-        setError('Không thể tải bộ sưu tập yêu thích');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [user?.favorites]
-  );
+  const load = useCallback(async (silent = false) => {
+    silent ? setRefreshing(true) : setLoading(true);
+    try {
+      setError(null);
+      const details = await userApi.favorites();
+      const productSaved: Saved[] = (details?.products ?? []).map((prod) => {
+        if (prod.missing) {
+          return {
+            status: 'UNAVAILABLE',
+            kind: 'PRODUCT',
+            rawTargetType: 'PRODUCT',
+            targetId: String(prod._id),
+          };
+        }
+        return {
+          status: 'AVAILABLE',
+          kind: 'PRODUCT',
+          rawTargetType: 'PRODUCT',
+          targetId: String(prod._id),
+          isPublic: prod.isPublic !== false,
+          data: prod,
+        };
+      });
+      const providerSaved: Saved[] = (details?.providers ?? []).map((prov) => {
+        const rawType =
+          String(prov.targetType || '').toUpperCase() === 'PHOTOGRAPHER'
+            ? 'PHOTOGRAPHER'
+            : 'PROVIDER';
+        const kind = classifyProviderFavorite(prov);
+        if (prov.missing) {
+          return {
+            status: 'UNAVAILABLE',
+            kind,
+            rawTargetType: rawType,
+            targetId: String(prov._id),
+          };
+        }
+        return {
+          status: 'AVAILABLE',
+          kind,
+          rawTargetType: rawType,
+          targetId: String(prov._id),
+          isPublic: prov.isPublic !== false,
+          data: prov,
+        };
+      });
+      setItems([...productSaved, ...providerSaved]);
+    } catch {
+      setError('Không thể tải bộ sưu tập yêu thích');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -105,7 +159,7 @@ function Favorites() {
   const visible = filtered.slice((safePage - 1) * 8, safePage * 8);
 
   const remove = async (item: Saved) => {
-    await toggleFavorite(item.kind, item.targetId);
+    await toggleFavorite(item.rawTargetType as any, item.targetId);
     setItems((v) =>
       v.filter((saved) => !(saved.kind === item.kind && saved.targetId === item.targetId))
     );
@@ -162,12 +216,13 @@ function Favorites() {
           </Pressable>
         </View>
 
-        <View style={s.filters}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
           {(
             [
               ['ALL', `Tất cả (${items.length})`],
               ['PRODUCT', `Cổ phục (${items.filter((v) => v.kind === 'PRODUCT').length})`],
-              ['PROVIDER', `Nhiếp ảnh (${items.filter((v) => v.kind === 'PROVIDER').length})`],
+              ['PHOTOGRAPHER', `Nhiếp ảnh (${items.filter((v) => v.kind === 'PHOTOGRAPHER').length})`],
+              ['SHOP', `Cửa hàng (${items.filter((v) => v.kind === 'SHOP').length})`],
             ] as [Filter, string][]
           ).map(([key, label]) => (
             <Pressable
@@ -180,14 +235,14 @@ function Favorites() {
               <Text style={[s.chipText, filter === key && s.chipTextOn]}>{label}</Text>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
 
         {error ? (
           <ErrorState message={error} onRetry={() => void load()} />
         ) : visible.length === 0 ? (
           <EmptyState
             title="Bộ sưu tập chưa có mục nào"
-            message="Hãy nhấn biểu tượng trái tim ở các mẫu cổ phục hoặc gói chụp ảnh bạn ưng ý để lưu lại so sánh và đặt lịch."
+            message="Hãy nhấn biểu tượng trái tim ở các mẫu cổ phục, tiệm áo dài hoặc nhiếp ảnh gia bạn ưng ý để lưu lại so sánh và đặt lịch."
           />
         ) : (
           <View style={s.grid}>
@@ -215,26 +270,37 @@ function Favorites() {
 function SavedCard({ item, onRemove }: { item: Saved; onRemove: () => void }) {
   if (item.status === 'UNAVAILABLE') return <UnavailableCard item={item} onRemove={onRemove} />;
   const isProduct = item.kind === 'PRODUCT';
-  const data = item.data;
+  const isShop = item.kind === 'SHOP';
   const name = isProduct
-    ? (data as Product).name
-    : ((data as Photographer).businessName ?? 'Gói chụp TàGo');
+    ? (item.data.name ?? 'Áo dài TàGo')
+    : (item.data.businessName ?? (isShop ? 'Tiệm Áo dài TàGo' : 'Studio TàGo'));
   const image = isProduct
-    ? (data as Product).images?.[0]
-    : ((data as Photographer).coverImage ?? (data as Photographer).media?.coverUrl);
-  const price = isProduct
-    ? (data as Product).basePrice
-    : ((data as Photographer).defaultPackage?.price ??
-      (data as Photographer).packages?.[0]?.price ??
-      0);
-  const href = isProduct ? `/product/${data._id}` : `/photographer/${data._id}`;
+    ? item.data.images?.[0]
+    : (item.data.media?.coverUrl ?? item.data.media?.logoUrl ?? undefined);
+  const price = isProduct ? (item.data.basePrice ?? 0) : 0;
+  const href = isProduct
+    ? `/product/${item.targetId}`
+    : isShop
+      ? `/store/${item.targetId}`
+      : `/photographer/${item.targetId}`;
 
   return (
-    <Pressable onPress={() => router.push(href as Href)} style={s.card}>
+    <Pressable
+      disabled={!item.isPublic}
+      onPress={() => router.push(href as Href)}
+      style={[s.card, !item.isPublic && { opacity: 0.72 }]}>
       <View>
         <Image source={getMediaUrl(image)} style={s.image} contentFit="cover" />
         <View style={s.badge}>
-          <Text style={s.badgeText}>{isProduct ? 'CỔ PHỤC' : 'NHIẾP ẢNH'}</Text>
+          <Text style={s.badgeText}>
+            {!item.isPublic
+              ? 'TẠM ẨN'
+              : isProduct
+                ? 'CỔ PHỤC'
+                : isShop
+                  ? 'CỬA HÀNG'
+                  : 'NHIẾP ẢNH'}
+          </Text>
         </View>
         <Pressable
           onPress={(e) => {
@@ -246,18 +312,22 @@ function SavedCard({ item, onRemove }: { item: Saved; onRemove: () => void }) {
         </Pressable>
       </View>
       <View style={s.cardBody}>
-        <Text style={s.place}>{isProduct ? 'TÀGO ATELIER' : 'STUDIO CHÍNH HÃNG'}</Text>
+        <Text style={s.place}>
+          {isProduct ? 'TÀGO ATELIER' : isShop ? 'TIỆM CHÍNH HÃNG' : 'STUDIO CHÍNH HÃNG'}
+        </Text>
         <Text numberOfLines={2} style={s.name}>
           {name}
         </Text>
         <Text style={s.meta}>
-          {isProduct
-            ? `Size ${(data as Product).sizes?.join('/') || 'Đủ size'}`
-            : `★ ${(data as Photographer).rating?.averageRating?.toFixed(1) ?? '5.0'} · ${(data as Photographer).address?.city ?? 'Huế'}`}
+          {!item.isPublic
+            ? 'Hiện tạm ẩn khỏi gian hàng'
+            : isProduct
+              ? item.data.materials?.slice(0, 2).join(', ') || 'Áo dài cao cấp'
+              : `★ ${item.data.rating?.averageRating?.toFixed(1) ?? '5.0'} · ${item.data.city ?? 'Huế'}`}
         </Text>
         <View style={s.priceRow}>
-          <Text style={s.price}>{money(price)}</Text>
-          <Text style={s.link}>Đặt ngay ›</Text>
+          <Text style={s.price}>{isProduct ? money(price) : isShop ? 'Xem gian hàng' : 'Xem gói chụp'}</Text>
+          {item.isPublic && <Text style={s.link}>Xem ngay ›</Text>}
         </View>
       </View>
     </Pressable>
@@ -272,18 +342,25 @@ function UnavailableCard({
   onRemove: () => void;
 }) {
   const isProduct = item.kind === 'PRODUCT';
+  const isShop = item.kind === 'SHOP';
   return (
     <View style={s.card}>
       <View style={s.unavailableImage}>
         <Ionicons name="alert-circle-outline" size={34} color="#8F8E8E" />
         <View style={s.badge}>
-          <Text style={s.badgeText}>{isProduct ? 'CỔ PHỤC' : 'NHIẾP ẢNH'}</Text>
+          <Text style={s.badgeText}>
+            {isProduct ? 'CỔ PHỤC' : isShop ? 'CỬA HÀNG' : 'NHIẾP ẢNH'}
+          </Text>
         </View>
       </View>
       <View style={s.cardBody}>
         <Text style={s.place}>KHÔNG CÒN KHẢ DỤNG</Text>
         <Text numberOfLines={2} style={s.name}>
-          {isProduct ? 'Sản phẩm đã ngừng hiển thị' : 'Studio đã ngừng hiển thị'}
+          {isProduct
+            ? 'Sản phẩm đã ngừng hiển thị'
+            : isShop
+              ? 'Cửa hàng đã ngừng hiển thị'
+              : 'Studio đã ngừng hiển thị'}
         </Text>
         <Text style={s.meta}>Mục này không còn được công khai trên hệ thống.</Text>
         <Pressable onPress={onRemove} style={s.removeUnavailable}>
@@ -300,9 +377,9 @@ const savedName = (item: Saved) =>
   item.status === 'UNAVAILABLE'
     ? item.kind === 'PRODUCT'
       ? 'Sản phẩm không còn khả dụng'
-      : 'Studio không còn khả dụng'
+      : 'Đối tác không còn khả dụng'
     : item.kind === 'PRODUCT'
-      ? item.data.name
+      ? (item.data.name ?? '')
       : (item.data.businessName ?? '');
 
 const s = StyleSheet.create({

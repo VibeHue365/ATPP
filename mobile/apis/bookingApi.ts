@@ -21,6 +21,6 @@ export const bookingApi={
   getRentalEvidenceSummary:(bookingId:string,itemId:string)=>httpClient.get<never,{pickup:Array<{fileId:string;type:string;uploadedAt:string}>;return:Array<{fileId:string;type:string;uploadedAt:string}>}>(`/bookings/${bookingId}/items/${itemId}/rental/evidence`),
   incident:(bookingId:string)=>httpClient.get<never,BookingIncident>(`/api/disputes/incidents/booking/${bookingId}`),
   agreeIncident:(incidentId:string)=>httpClient.post(`/api/disputes/incidents/${incidentId}/agree`,{}),
-  disagreeIncident:(incidentId:string)=>httpClient.post(`/api/disputes/incidents/${incidentId}/disagree`,{}),
+  disagreeIncident:(incidentId:string,reason?:string)=>httpClient.post(`/api/disputes/incidents/${incidentId}/disagree`,reason?.trim()?{reason:reason.trim()}:{}),
   resolveDominoChoice:(bookingId:string,payload:{action:'SELECT_ALTERNATIVE'|'REFUND_100%';alternativeProductId?:string})=>httpClient.post<never,{success:boolean;message:string;productName?:string}>(`/api/bookings/${bookingId}/domino/choice`,payload),
 };

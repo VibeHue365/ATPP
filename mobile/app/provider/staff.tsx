@@ -24,6 +24,7 @@ import { TagoAlert } from '@/components/ui/TagoAlertModal';
 import { Colors, FontFamily, Radius } from '@/constants/theme';
 import { useToast } from '@/contexts/ToastContext';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { toVnDayKey } from '@/utils/campaignPricing';
 
 function formatBlockDate(dateStr?: string): string {
   if (!dateStr) return '';
@@ -215,15 +216,24 @@ export default function ProviderStaffManagementScreen() {
       return;
     }
 
+    const trimmedExp = formExperience.trim();
+    const parsedExp = trimmedExp ? Number(trimmedExp) : undefined;
+    if (
+      parsedExp !== undefined &&
+      (!Number.isInteger(parsedExp) || parsedExp < 0 || parsedExp > 60)
+    ) {
+      show('Số năm kinh nghiệm phải là số nguyên từ 0 đến 60', 'error');
+      return;
+    }
+
     setSavingStaff(true);
     try {
-      const exp = formExperience.trim() ? Number(formExperience.trim()) : null;
       if (editingStaff) {
         await staffApi.update(editingStaff._id, {
           name: formName.trim(),
           phone: formPhone.trim(),
           specialty: formSpecialty.trim() || null,
-          experienceYears: Number.isFinite(exp) ? exp : null,
+          ...(parsedExp !== undefined ? { experienceYears: parsedExp } : {}),
           bio: formBio.trim() || null,
           internalNote: formNote.trim() || null,
         });
@@ -233,7 +243,7 @@ export default function ProviderStaffManagementScreen() {
           name: formName.trim(),
           phone: formPhone.trim(),
           specialty: formSpecialty.trim() || null,
-          experienceYears: Number.isFinite(exp) ? exp : null,
+          ...(parsedExp !== undefined ? { experienceYears: parsedExp } : {}),
           bio: formBio.trim() || null,
           internalNote: formNote.trim() || null,
           ...(formCreateAccount
@@ -834,7 +844,7 @@ export default function ProviderStaffManagementScreen() {
                       style={styles.smallBtn}
                       onPress={() => {
                         setBlockModalStaff(item);
-                        setBlockDate(new Date().toISOString().slice(0, 10));
+                        setBlockDate(toVnDayKey(new Date()));
                         setBlockStart('');
                         setBlockEnd('');
                         setBlockReason('');

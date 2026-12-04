@@ -22,6 +22,16 @@ import { getApiErrorMessage } from '@/utils/apiError';
 const PAGE_SIZE = 8;
 type Filter = 'ALL' | 'PAYMENT' | 'REFUND';
 
+const isRefundPurpose = (value?: string) => {
+  const normalized = String(value || '').toUpperCase();
+  return normalized.includes('REFUND');
+};
+
+const isSuccessfulPayment = (status?: string) => {
+  const normalized = String(status || '').toUpperCase();
+  return normalized === 'SUCCESS' || normalized === 'PAID';
+};
+
 export default function Screen() {
   return (
     <RequireAuth>
@@ -58,12 +68,34 @@ function Payments() {
     void load();
   }, []);
 
+  const totals = useMemo(() => {
+    let totalPaid = 0;
+    let totalRefunded = 0;
+    for (const item of items) {
+      if (!isSuccessfulPayment(item.status)) continue;
+      if (isRefundPurpose(item.purpose)) {
+        totalRefunded += Number(item.amount || 0);
+      } else {
+        totalPaid += Number(item.amount || 0);
+        if (item.refundedAmount) {
+          totalRefunded += Number(item.refundedAmount || 0);
+        }
+      }
+    }
+    return {
+      totalPaid,
+      totalRefunded,
+      netSpent: Math.max(0, totalPaid - totalRefunded),
+    };
+  }, [items]);
+
   const filtered = useMemo(
     () =>
       items
         .filter((item) => {
-          if (filter === 'REFUND' && item.purpose !== 'DEPOSIT_REFUND') return false;
-          if (filter === 'PAYMENT' && item.purpose === 'DEPOSIT_REFUND') return false;
+          const isRef = isRefundPurpose(item.purpose);
+          if (filter === 'REFUND' && !isRef) return false;
+          if (filter === 'PAYMENT' && isRef) return false;
           return (
             !q ||
             `${item.paymentCode} ${purpose(item.purpose)}`.toLowerCase().includes(q.toLowerCase())
@@ -109,6 +141,23 @@ function Payments() {
         }
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}>
+        <View style={s.summaryRow}>
+          <View style={s.summaryCard}>
+            <Text style={s.summaryLabel}>Chi tiêu ròng</Text>
+            <Text style={s.summaryValue}>{money(totals.netSpent)}</Text>
+          </View>
+          <View style={s.summaryCard}>
+            <Text style={s.summaryLabel}>Đã thanh toán</Text>
+            <Text style={s.summaryValue}>{money(totals.totalPaid)}</Text>
+          </View>
+          <View style={s.summaryCard}>
+            <Text style={s.summaryLabel}>Đã hoàn tiền</Text>
+            <Text style={[s.summaryValue, { color: Colors.success }]}>
+              {money(totals.totalRefunded)}
+            </Text>
+          </View>
+        </View>
+
         <View style={s.search}>
           <Ionicons name="search-outline" size={18} color="#8F8E8E" />
           <TextInput
@@ -173,8 +222,8 @@ function Payments() {
 }
 
 function PaymentCard({ item }: { item: PaymentHistoryItem }) {
-  const refund = item.purpose === 'DEPOSIT_REFUND';
-  const ok = item.status === 'SUCCESS';
+  const refund = isRefundPurpose(item.purpose);
+  const ok = isSuccessfulPayment(item.status);
   const bookingId = typeof item.bookingId === 'string' ? item.bookingId : item.bookingId?._id;
   return (
     <Pressable
@@ -232,8 +281,17 @@ const purpose = (value: string) => {
       return 'Đặt cọc giữ chỗ dịch vụ';
     case 'DEPOSIT_REFUND':
     case 'DepositRefund':
+      return 'Hoàn trả tiền cọc';
+    case 'CANCELLATION_REFUND':
+    case 'REFUND':
     case 'Refund':
-      return 'Hoàn trả tiền cọc giữ đồ';
+      return 'Hoàn tiền giao dịch';
+    case 'CANCELLATION_FEE':
+      return 'Phí hủy đơn';
+    case 'DAMAGE_FEE':
+      return 'Phí bồi thường sự cố';
+    case 'LATE_RETURN_FEE':
+      return 'Phí trễ hạn trả đồ';
     case 'FULL_PAYMENT':
     case 'FullPayment':
       return 'Thanh toán trọn gói';
@@ -285,6 +343,19 @@ const s = StyleSheet.create({
   },
   title: { fontFamily: FontFamily.display, fontSize: 21, color: '#1B1C1C' },
   content: { padding: 16, paddingBottom: 38, gap: 14 },
+  summaryRow: { flexDirection: 'row', gap: 8 },
+  summaryCard: {
+    flex: 1,
+    padding: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EFECEB',
+    backgroundColor: '#FFFFFF',
+    gap: 4,
+    ...Shadow,
+  },
+  summaryLabel: { fontFamily: FontFamily.bodyMedium, fontSize: 10, color: '#8F8E8E' },
+  summaryValue: { fontFamily: FontFamily.bodyBold, fontSize: 12.5, color: '#1B1C1C' },
   search: {
     height: 46,
     borderWidth: 1,

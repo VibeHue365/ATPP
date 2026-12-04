@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
 import type * as ImagePicker from 'expo-image-picker';
 
@@ -62,4 +63,56 @@ export async function prepareImageUploadPart(
     name: replaceExtension(asset.fileName ?? fallbackName, 'jpg'),
     type: 'image/jpeg',
   } as unknown as Blob;
+}
+
+export async function prepareRemoteImageUploadPart(
+  imageUrl: string,
+  fallbackName = 'cloth.jpg',
+): Promise<Blob> {
+  if (Platform.OS === 'web') {
+    const res = await fetch(imageUrl);
+    if (!res.ok) {
+      throw new Error('Không thể tải ảnh trang phục để thử đồ AI.');
+    }
+    const blob = await res.blob();
+    const normalizedMime =
+      normalizeImageMimeType(blob.type, imageUrl) ?? 'image/jpeg';
+    const ext =
+      normalizedMime === 'image/png'
+        ? 'png'
+        : normalizedMime === 'image/webp'
+          ? 'webp'
+          : 'jpg';
+    if (typeof File !== 'undefined') {
+      return new File([blob], replaceExtension(fallbackName, ext), {
+        type: normalizedMime,
+      });
+    }
+    return blob;
+  }
+
+  try {
+    const manipulated = await ImageManipulator.manipulateAsync(imageUrl, [], {
+      compress: 0.9,
+      format: ImageManipulator.SaveFormat.JPEG,
+    });
+    return {
+      uri: manipulated.uri,
+      name: replaceExtension(fallbackName, 'jpg'),
+      type: 'image/jpeg',
+    } as unknown as Blob;
+  } catch {
+    const normalizedMime = normalizeImageMimeType(null, imageUrl) ?? 'image/jpeg';
+    const ext =
+      normalizedMime === 'image/png'
+        ? 'png'
+        : normalizedMime === 'image/webp'
+          ? 'webp'
+          : 'jpg';
+    return {
+      uri: imageUrl,
+      name: replaceExtension(fallbackName, ext),
+      type: normalizedMime,
+    } as unknown as Blob;
+  }
 }

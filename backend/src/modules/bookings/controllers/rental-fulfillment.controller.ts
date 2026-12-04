@@ -3,8 +3,11 @@ import {
   Body,
   Controller,
   Get,
+  Optional,
   Param,
   Post,
+  Query,
+  Req,
   Res,
   StreamableFile,
   UnsupportedMediaTypeException,
@@ -14,19 +17,17 @@ import {
 } from '@nestjs/common';
 import { FilesInterceptor, FileFieldsInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  randomBytes,
-  randomUUID,
-} from 'crypto';
+import { randomUUID } from 'crypto';
 import type { Response } from 'express';
 import type { Readable } from 'stream';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
+import { IdentityPurpose } from '../../identity/schemas/identity-document.schema';
+import { IdentityCryptoService } from '../../identity/services/identity-crypto.service';
+import { IdentityWatermarkService } from '../../identity/services/identity-watermark.service';
+import { IdentityService } from '../../identity/services/identity.service';
 import {
   CompleteRentalFulfillmentDto,
   ProposeRentalChargeDto,
@@ -39,6 +40,11 @@ import {
 import { RentalFulfillmentWorkflowService } from '../services/rental-fulfillment-workflow.service';
 import { RentalOverdueDominoService } from '../services/rental-overdue-domino.service';
 
+interface RequestMeta {
+  ip?: string;
+  headers: Record<string, string | string[] | undefined>;
+}
+
 @Controller(['bookings', 'api/bookings'])
 @UseGuards(JwtAuthGuard)
 export class RentalFulfillmentController {
@@ -46,48 +52,17 @@ export class RentalFulfillmentController {
     private readonly workflow: RentalFulfillmentWorkflowService,
     private readonly privateStorage: PrivateStorageService,
     private readonly overdueDomino: RentalOverdueDominoService,
+    @Optional() private readonly identityService?: IdentityService,
+    @Optional() private readonly identityCrypto?: IdentityCryptoService,
+    @Optional() private readonly identityWatermark?: IdentityWatermarkService,
   ) {}
 
-  private readonly cccdEncHeader = Buffer.from('TAGO_ENC_V1:');
-
-  private getIdentityEncryptionKey(): Buffer {
-    const rawSecret =
-      process.env.IDENTITY_FINGERPRINT_SECRET ||
-      process.env.JWT_SECRET ||
-      'tago-cccd-default-secret-key';
-    return createHash('sha256').update(rawSecret).digest();
-  }
-
-  private encryptIdentityBuffer(plain: Buffer): Buffer {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv(
-      'aes-256-gcm',
-      this.getIdentityEncryptionKey(),
-      iv,
-    );
-    const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
-    const authTag = cipher.getAuthTag();
-    return Buffer.concat([this.cccdEncHeader, iv, authTag, encrypted]);
-  }
-
-  private decryptIdentityBuffer(payload: Buffer): Buffer {
-    const headerLen = this.cccdEncHeader.length;
-    if (
-      payload.length <= headerLen + 28 ||
-      !payload.subarray(0, headerLen).equals(this.cccdEncHeader)
-    ) {
-      return payload;
-    }
-    const iv = payload.subarray(headerLen, headerLen + 12);
-    const authTag = payload.subarray(headerLen + 12, headerLen + 28);
-    const ciphertext = payload.subarray(headerLen + 28);
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      this.getIdentityEncryptionKey(),
-      iv,
-    );
-    decipher.setAuthTag(authTag);
-    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  private extractMeta(request?: RequestMeta) {
+    const ua = request?.headers?.['user-agent'];
+    return {
+      ipAddress: request?.ip ?? null,
+      userAgent: (Array.isArray(ua) ? ua[0] : ua) ?? null,
+    };
   }
 
   private async streamToBuffer(stream: Readable): Promise<Buffer> {
@@ -327,84 +302,41 @@ export class RentalFulfillmentController {
       idNumber?: string;
       fullName?: string;
       notes?: string;
+      consentAccepted?: boolean | string;
+      consentVersion?: string;
       frontBase64?: string;
       backBase64?: string;
     },
+    @Req() request?: RequestMeta,
   ) {
-    const extensionByMime: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-    };
-    const bucket = 'rental-fulfillment-private';
-    let frontStorageKey: string | undefined;
-    let backStorageKey: string | undefined;
-
     const frontFile = files?.front?.[0];
-    if (frontFile) {
-      if (!this.hasValidImageSignature(frontFile)) {
-        throw new UnsupportedMediaTypeException('Ảnh mặt trước không hợp lệ.');
-      }
-      const fileId = randomUUID();
-      const ext = extensionByMime[frontFile.mimetype] || '.jpg';
-      frontStorageKey = `customer-identity/${bookingId}/front_${fileId}${ext}`;
-      await this.privateStorage.uploadPrivateFile(
-        bucket,
-        frontStorageKey,
-        this.encryptIdentityBuffer(frontFile.buffer),
-        'application/octet-stream',
-      );
-    } else if (body?.frontBase64 && body.frontBase64.includes('base64,')) {
-      const match = body.frontBase64.match(/^data:([^;]+);base64,(.+)$/);
-      if (match) {
-        const mime = match[1];
-        const buffer = Buffer.from(match[2], 'base64');
-        const fileId = randomUUID();
-        const ext = extensionByMime[mime] || '.jpg';
-        frontStorageKey = `customer-identity/${bookingId}/front_${fileId}${ext}`;
-        await this.privateStorage.uploadPrivateFile(
-          bucket,
-          frontStorageKey,
-          this.encryptIdentityBuffer(buffer),
-          'application/octet-stream',
-        );
-      }
-    }
-
     const backFile = files?.back?.[0];
-    if (backFile) {
-      if (!this.hasValidImageSignature(backFile)) {
-        throw new UnsupportedMediaTypeException('Ảnh mặt sau không hợp lệ.');
-      }
-      const fileId = randomUUID();
-      const ext = extensionByMime[backFile.mimetype] || '.jpg';
-      backStorageKey = `customer-identity/${bookingId}/back_${fileId}${ext}`;
-      await this.privateStorage.uploadPrivateFile(
-        bucket,
-        backStorageKey,
-        this.encryptIdentityBuffer(backFile.buffer),
-        'application/octet-stream',
+
+    if (this.identityService) {
+      return this.identityService.upsertBookingHandoverDocument(
+        bookingId,
+        user,
+        {
+          frontBuffer: frontFile?.buffer,
+          frontMimeType: frontFile?.mimetype,
+          backBuffer: backFile?.buffer,
+          backMimeType: backFile?.mimetype,
+        },
+        {
+          consentAccepted: body?.consentAccepted,
+          consentVersion: body?.consentVersion,
+          idNumber: body?.idNumber,
+          fullName: body?.fullName,
+          notes: body?.notes,
+          frontBase64: body?.frontBase64,
+          backBase64: body?.backBase64,
+          allowImplicitLegacyConsent: true,
+        },
+        this.extractMeta(request),
       );
-    } else if (body?.backBase64 && body.backBase64.includes('base64,')) {
-      const match = body.backBase64.match(/^data:([^;]+);base64,(.+)$/);
-      if (match) {
-        const mime = match[1];
-        const buffer = Buffer.from(match[2], 'base64');
-        const fileId = randomUUID();
-        const ext = extensionByMime[mime] || '.jpg';
-        backStorageKey = `customer-identity/${bookingId}/back_${fileId}${ext}`;
-        await this.privateStorage.uploadPrivateFile(
-          bucket,
-          backStorageKey,
-          this.encryptIdentityBuffer(buffer),
-          'application/octet-stream',
-        );
-      }
     }
 
     return this.workflow.saveCustomerIdentityCard(bookingId, user, {
-      frontStorageKey,
-      backStorageKey,
       idNumber: body?.idNumber,
       fullName: body?.fullName,
       notes: body?.notes,
@@ -416,6 +348,16 @@ export class RentalFulfillmentController {
     @CurrentUser() user: AuthUser,
     @Param('bookingId') bookingId: string,
   ) {
+    if (this.identityService) {
+      const unified = await this.identityService.getContextSummary(
+        IdentityPurpose.BookingHandover,
+        bookingId,
+        user,
+      );
+      if (unified) {
+        return unified;
+      }
+    }
     return this.workflow.getCustomerIdentityCard(bookingId, user);
   }
 
@@ -424,11 +366,45 @@ export class RentalFulfillmentController {
     @CurrentUser() user: AuthUser,
     @Param('bookingId') bookingId: string,
     @Param('side') side: string,
+    @Query('reason') reason: string | undefined,
+    @Req() request: RequestMeta,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     if (side !== 'front' && side !== 'back') {
       throw new BadRequestException('Mặt ảnh CCCD phải là front hoặc back.');
     }
+    const meta = this.extractMeta(request);
+
+    if (this.identityService) {
+      try {
+        const result = await this.identityService.streamSecureImageByContext(
+          IdentityPurpose.BookingHandover,
+          bookingId,
+          side,
+          user,
+          { reason, requireAdminReason: false },
+          meta,
+        );
+        response.setHeader('Content-Type', result.mimeType);
+        response.setHeader(
+          'Content-Disposition',
+          `inline; filename="${result.fileName}"`,
+        );
+        response.setHeader(
+          'Cache-Control',
+          'private, no-store, no-cache, must-revalidate',
+        );
+        response.setHeader('Pragma', 'no-cache');
+        response.setHeader('X-Content-Type-Options', 'nosniff');
+        return new StreamableFile(result.buffer);
+      } catch (err: any) {
+        // Only fall through to legacy pre-migration storage if no IdentityDocument exists
+        if (err?.status !== 404) {
+          throw err;
+        }
+      }
+    }
+
     const evidence = await this.workflow.getCustomerIdentityImage(
       bookingId,
       side,
@@ -439,15 +415,32 @@ export class RentalFulfillmentController {
       evidence.storageKey,
     );
     const rawBuffer = await this.streamToBuffer(stream);
-    const file = this.decryptIdentityBuffer(rawBuffer);
+    const plain = this.identityCrypto
+      ? this.identityCrypto.decryptBuffer(rawBuffer)
+      : rawBuffer;
+    const isCustomer = !user.roles?.some((r) =>
+      ['ADMIN', 'PROVIDER'].includes(String(r).toUpperCase()),
+    );
+    const output =
+      !isCustomer && this.identityWatermark
+        ? await this.identityWatermark.applyWatermark(plain, {
+            viewerLabel: user.email || user.sub.slice(-6),
+            contextLabel: `LEGACY-${bookingId.slice(-6)}`,
+          })
+        : plain;
+
     response.setHeader('Content-Type', 'image/jpeg');
     response.setHeader(
       'Content-Disposition',
       `inline; filename="cccd-${side}.jpg"`,
     );
-    response.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    response.setHeader(
+      'Cache-Control',
+      'private, no-store, no-cache, must-revalidate',
+    );
+    response.setHeader('Pragma', 'no-cache');
     response.setHeader('X-Content-Type-Options', 'nosniff');
-    return new StreamableFile(file);
+    return new StreamableFile(output);
   }
 
   @Post(':bookingId/overdue/confirm-lost')

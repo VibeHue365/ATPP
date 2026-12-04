@@ -13,7 +13,7 @@ import { pendingCheckoutStorage } from '@/services/pendingCheckout';
 import type { PaymentStatusResponse } from '@/types/checkout';
 import { getApiErrorMessage } from '@/utils/apiError';
 
-type ViewState = 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED' | 'ERROR';
+type ViewState = 'PENDING' | 'SUCCESS' | 'REVIEW_REQUIRED' | 'TIMEOUT' | 'FAILED' | 'EXPIRED' | 'ERROR';
 
 export default function PaymentResultScreen() {
   const { code = '' } = useLocalSearchParams<{ code?: string }>();
@@ -36,7 +36,9 @@ export default function PaymentResultScreen() {
     try {
       const data = await checkoutApi.status(code);
       setResult(data);
-      if (data.paymentStatus === 'SUCCESS' && data.confirmed) {
+      const isPaid = data.paymentStatus === 'SUCCESS' || (data.paymentStatus as string) === 'PAID';
+      const needsReview = Boolean((data as any).needsManualReview);
+      if (isPaid && data.confirmed && !needsReview) {
         const pending = await pendingCheckoutStorage.get(code);
         pending?.cartItemIds.forEach(removeItem);
         await pendingCheckoutStorage.remove(code);
@@ -55,6 +57,16 @@ export default function PaymentResultScreen() {
             metadata: data.bookingId ? { bookingId: data.bookingId } : { paymentCode: code },
           });
         }
+        return true;
+      }
+      if (isPaid && (needsReview || !data.confirmed || data.bookingStatus === 'CANCELLED')) {
+        const pending = await pendingCheckoutStorage.get(code);
+        pending?.cartItemIds.forEach(removeItem);
+        await pendingCheckoutStorage.remove(code);
+        setState('REVIEW_REQUIRED');
+        setMessage(
+          'Thanh toán đã được ghi nhận thành công, nhưng một phần đơn hàng cần bộ phận CSKH TàGo đối soát thủ công hoặc hoàn tiền tự động. Bạn sẽ không bị mất tiền.'
+        );
         return true;
       }
       if (data.bookingStatus === 'CANCELLED' && data.paymentStatus === 'PENDING') {
@@ -85,7 +97,7 @@ export default function PaymentResultScreen() {
     } finally {
       setChecking(false);
     }
-  }, [code, removeItem]);
+  }, [code, removeItem, bumpBookingSync, reloadNotifications, pushLocalBanner]);
 
   useEffect(() => {
     let stopped = false,
@@ -93,7 +105,15 @@ export default function PaymentResultScreen() {
       timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       const done = await verify();
-      if (!stopped && !done && ++count < 30) timer = setTimeout(poll, 2000);
+      if (stopped || done) return;
+      if (++count < 30) {
+        timer = setTimeout(poll, 2000);
+      } else {
+        setState('TIMEOUT');
+        setMessage(
+          'Cổng thanh toán phản hồi chậm hơn dự kiến. Nếu bạn đã chuyển khoản, vui lòng bấm "Kiểm tra lại" hoặc xem trong Đơn hàng của tôi.'
+        );
+      }
     };
     void poll();
     return () => {
@@ -120,16 +140,23 @@ export default function PaymentResultScreen() {
   };
 
   const success = state === 'SUCCESS';
-  const pending = state === 'PENDING';
+  const pending = state === 'PENDING' || state === 'TIMEOUT';
+  const reviewRequired = state === 'REVIEW_REQUIRED';
   const expired = state === 'EXPIRED';
   const icon = success
     ? 'checkmark-circle'
-    : pending
-      ? 'time-outline'
-      : expired
-        ? 'hourglass-outline'
-        : 'alert-circle-outline';
-  const color = success ? Colors.success : pending ? Colors.warning : Colors.error;
+    : reviewRequired
+      ? 'shield-checkmark-outline'
+      : pending
+        ? 'time-outline'
+        : expired
+          ? 'hourglass-outline'
+          : 'alert-circle-outline';
+  const color = success
+    ? Colors.success
+    : pending || reviewRequired
+      ? Colors.warning
+      : Colors.error;
   const qrData = result?.bookingId || code || 'TAGO-TICKET';
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=${encodeURIComponent(qrData)}`;
 
@@ -154,7 +181,7 @@ export default function PaymentResultScreen() {
               borderColor: color,
               backgroundColor: success
                 ? '#EDF9F2'
-                : pending
+                : pending || reviewRequired
                   ? '#FFFBEB'
                   : '#FDECEE',
             },
@@ -165,11 +192,15 @@ export default function PaymentResultScreen() {
         <Text style={styles.title}>
           {success
             ? 'Đặt lịch & Thanh toán thành công!'
-            : pending
-              ? 'Đang xác nhận thanh toán'
-              : expired
-                ? 'Thời gian giữ chỗ đã hết'
-                : 'Thanh toán chưa hoàn tất'}
+            : reviewRequired
+              ? 'Đã nhận thanh toán · Đang đối soát'
+              : state === 'TIMEOUT'
+                ? 'Đang chờ xác nhận từ ngân hàng'
+                : pending
+                  ? 'Đang xác nhận thanh toán'
+                  : expired
+                    ? 'Thời gian giữ chỗ đã hết'
+                    : 'Thanh toán chưa hoàn tất'}
         </Text>
         <Text style={styles.message}>{message}</Text>
 

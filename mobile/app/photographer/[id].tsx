@@ -433,9 +433,9 @@ export default function PhotographerDetailScreen() {
     };
   }, [photographer?._id, selectedDate]);
 
-  // Generate slots or provide standard heritage photography slots
+  // Generate bookable slots strictly from backend-reported working timeRanges
   const slots = useMemo(() => {
-    const rawSlots = timeRanges.flatMap((range) => {
+    return timeRanges.flatMap((range) => {
       const values: Array<{ start: string; end: string }> = [];
       const step = durationMinutes >= 180 ? 60 : 30;
       for (
@@ -447,17 +447,6 @@ export default function PhotographerDetailScreen() {
       }
       return values;
     });
-
-    if (rawSlots.length > 0) return rawSlots;
-
-    // Fallback standard slots if photographer hasn't set custom schedule
-    const fallbackRanges = [
-      { start: '08:00', end: toTime(8 * 60 + durationMinutes) },
-      { start: '09:30', end: toTime(9 * 60 + 30 + durationMinutes) },
-      { start: '14:30', end: toTime(14 * 60 + 30 + durationMinutes) },
-      { start: '16:00', end: toTime(16 * 60 + durationMinutes) },
-    ];
-    return fallbackRanges;
   }, [timeRanges, durationMinutes]);
 
   useEffect(() => {
@@ -495,40 +484,13 @@ export default function PhotographerDetailScreen() {
         })
         .catch((cause) => {
           if (active) {
-            // Friendly fallback calculation if backend quote server has mock delay
-            const overtimeFee = estimatedOvertimeFee;
-            const fallbackTotal = (selectedPackage.price ?? 0) + overtimeFee;
-            setQuote({
-              valid: true,
-              quotedAt: new Date().toISOString(),
-              currency: 'VND',
-              package: { id: selectedPackage._id, name: selectedPackage.name },
-              sessions: [],
-              errors: [],
-              totals: {
-                baseAmount: selectedPackage.price ?? 0,
-                overtimeAmount: overtimeFee,
-                surchargeAmount: 0,
-                totalAmount: fallbackTotal,
-              },
-              breakdown: [
-                {
-                  label: `Gói chụp tiêu chuẩn (${includedDuration} phút)`,
-                  amount: selectedPackage.price ?? 0,
-                  type: 'BASE_PACKAGE',
-                },
-                ...(overtimeFee > 0
-                  ? [
-                      {
-                        label: `Phụ phí thêm giờ (+${durationMinutes - includedDuration} phút)`,
-                        amount: overtimeFee,
-                        type: 'OVERTIME' as const,
-                      },
-                    ]
-                  : []),
-              ],
-            });
-            setQuoteError(null);
+            setQuote(null);
+            setQuoteError(
+              getApiErrorMessage(
+                cause,
+                'Không thể kiểm tra báo giá và khả dụng cho khung giờ hoặc địa điểm này.',
+              ),
+            );
           }
         })
         .finally(() => {
@@ -800,7 +762,9 @@ export default function PhotographerDetailScreen() {
               </View>
               <View style={styles.providerLocTag}>
                 <Ionicons name="location-sharp" size={10} color="#059669" />
-                <Text style={styles.providerLocText}>Huế & Cố Đô</Text>
+                <Text style={styles.providerLocText}>
+                  {photographer.address?.city || cityPreset.name}
+                </Text>
               </View>
             </View>
           </View>
@@ -1152,7 +1116,11 @@ export default function PhotographerDetailScreen() {
             }}
             providerCoords={resolveEntityCoords(photographer)}
             providerLabel={photographer.businessName ?? 'Studio'}
-            serviceRadiusKm={photographer.photographySettings?.serviceRadiusKm ?? 25}
+            serviceRadiusKm={
+              (photographer as any).serviceRadiusKm ??
+              photographer.photographySettings?.serviceRadiusKm ??
+              25
+            }
           />
 
           <Text style={styles.inputLabel}>
@@ -1296,10 +1264,14 @@ export default function PhotographerDetailScreen() {
           <View style={styles.weatherPolicyBox}>
             <View style={styles.weatherPolicyHeader}>
               <Ionicons name="partly-sunny-outline" size={18} color="#D97706" />
-              <Text style={styles.weatherPolicyTitle}>Bảo hiểm thời tiết mưa bão tại Huế</Text>
+              <Text style={styles.weatherPolicyTitle}>
+                Bảo hiểm thời tiết mưa bão tại {photographer.address?.city || cityPreset.name}
+              </Text>
             </View>
             <Text style={styles.weatherPolicyDesc}>
-              Hỗ trợ đổi lịch chụp hoàn toàn MIỄN PHÍ nếu thời tiết tại Huế mưa lớn không thể chụp ngoại cảnh, hoặc chuyển sang bối cảnh có mái che (Cung An Định, Cung Diên Thọ).
+              Hỗ trợ đổi lịch chụp hoàn toàn MIỄN PHÍ nếu thời tiết tại{' '}
+              {photographer.address?.city || cityPreset.name} mưa lớn không thể chụp ngoại cảnh,
+              hoặc chuyển sang bối cảnh có mái che / Studio.
             </Text>
           </View>
 

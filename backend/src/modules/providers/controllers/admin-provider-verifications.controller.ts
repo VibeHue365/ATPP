@@ -93,6 +93,7 @@ export class AdminProviderVerificationsController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Param('documentType') documentType: ProviderDocumentType,
+    @Query('reason') reason: string | undefined,
     @Req() request: RequestMeta,
     @Res({ passthrough: true }) response: Response,
   ) {
@@ -101,6 +102,8 @@ export class AdminProviderVerificationsController {
       id,
       documentType,
       this.meta(request),
+      undefined,
+      reason,
     );
     this.setDocumentHeaders(response, result.mimeType, result.fileName);
     return result.file;
@@ -112,6 +115,7 @@ export class AdminProviderVerificationsController {
     @Param('id') id: string,
     @Param('documentType') documentType: ProviderDocumentType,
     @Param('versionNo') versionNo: string,
+    @Query('reason') reason: string | undefined,
     @Req() request: RequestMeta,
     @Res({ passthrough: true }) response: Response,
   ) {
@@ -121,6 +125,7 @@ export class AdminProviderVerificationsController {
       documentType,
       this.meta(request),
       Number(versionNo),
+      reason,
     );
     this.setDocumentHeaders(response, result.mimeType, result.fileName);
     return result.file;

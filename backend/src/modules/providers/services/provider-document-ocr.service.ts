@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHmac } from 'crypto';
 import sharp from 'sharp';
 import { Model, Types } from 'mongoose';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
+import { IdentityCryptoService } from '../../identity/services/identity-crypto.service';
+import { IdentityService } from '../../identity/services/identity.service';
 import {
   OcrAssessment,
   OcrExecutionStatus,
@@ -26,6 +28,8 @@ export class ProviderDocumentOcrService {
     private readonly attempts: Model<ProviderVerificationOcrAttempt>,
     private readonly storage: PrivateStorageService,
     private readonly config: ConfigService,
+    @Optional() private readonly identityCrypto?: IdentityCryptoService,
+    @Optional() private readonly identityService?: IdentityService,
   ) {}
   async process(
     job: ProviderOcrJobData,
@@ -115,7 +119,13 @@ export class ProviderDocumentOcrService {
       const chunks: Buffer[] = [];
       for await (const chunk of stream)
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      const rawBuffer = Buffer.concat(chunks);
+      const rawEncryptedBuffer = Buffer.concat(chunks);
+      const rawBuffer = this.identityCrypto
+        ? this.identityCrypto.decryptBuffer(
+            rawEncryptedBuffer,
+            version.encryption,
+          )
+        : rawEncryptedBuffer;
 
       const ownerName =
         job.documentType === 'IDENTITY_CARD_FRONT' ||
@@ -235,7 +245,13 @@ export class ProviderDocumentOcrService {
       for await (const chunk of stream) {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       }
-      const rawBuffer = Buffer.concat(chunks);
+      const rawEncryptedBuffer = Buffer.concat(chunks);
+      const rawBuffer = this.identityCrypto
+        ? this.identityCrypto.decryptBuffer(
+            rawEncryptedBuffer,
+            version.encryption,
+          )
+        : rawEncryptedBuffer;
 
       const ownerName =
         documentType === 'IDENTITY_CARD_FRONT' || documentType === 'PASSPORT'
@@ -294,6 +310,22 @@ export class ProviderDocumentOcrService {
           ],
         },
       );
+
+      if (this.identityService && documentType === 'IDENTITY_CARD_FRONT') {
+        const extractedFullName =
+          (analyzed.extractedFields?.fullName as { value?: string } | undefined)
+            ?.value ?? null;
+        await this.identityService
+          .syncKycOcrResult({
+            verificationId: verificationIdStr,
+            ocrStatus: analyzed.ocrStatus,
+            confidence: analyzed.confidence,
+            detectedIdNumber: analyzed.detectedIdNumber,
+            detectedFullName: extractedFullName,
+            warnings: analyzed.warnings,
+          })
+          .catch(() => undefined);
+      }
 
       return {
         ocrStatus: analyzed.ocrStatus,
@@ -836,6 +868,23 @@ export class ProviderDocumentOcrService {
         ],
       },
     );
+    if (
+      this.identityService &&
+      job.documentType === 'IDENTITY_CARD_FRONT'
+    ) {
+      const extractedFullName =
+        (fields?.fullName as { value?: string } | undefined)?.value ?? null;
+      await this.identityService
+        .syncKycOcrResult({
+          verificationId: job.verificationId,
+          ocrStatus: legacy,
+          confidence,
+          detectedIdNumber: idNumber ?? null,
+          detectedFullName: extractedFullName,
+          warnings,
+        })
+        .catch(() => undefined);
+    }
     await this.record(
       job,
       result.matchedCount

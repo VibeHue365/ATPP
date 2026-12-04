@@ -163,6 +163,12 @@ export interface ProviderVerificationDocumentVersion {
   processedAt?: Date | null;
   replacedAt?: Date | null;
   deletedAt?: Date | null;
+  identityDocumentId?: string | null;
+  encryption?: {
+    algorithm?: string;
+    keyId?: string;
+    encryptedDek?: string | null;
+  } | null;
 }
 
 export interface ProviderVerificationDocumentItem {

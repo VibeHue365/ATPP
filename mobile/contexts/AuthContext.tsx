@@ -32,8 +32,8 @@ interface AuthValue {
   loginWithOAuthCode: (code: string) => Promise<SessionUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  toggleFavorite: (type: "PRODUCT" | "PROVIDER", id: string) => Promise<void>;
-  isFavorite: (type: "PRODUCT" | "PROVIDER", id: string) => boolean;
+  toggleFavorite: (type: "PRODUCT" | "PROVIDER" | "PHOTOGRAPHER", id: string) => Promise<void>;
+  isFavorite: (type: "PRODUCT" | "PROVIDER" | "PHOTOGRAPHER", id: string) => boolean;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -196,6 +196,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const logout = useCallback(async () => {
     try {
       await unregisterCurrentDeviceFromPush();
+    } catch {
+      // ignore push token cleanup errors so backend logout still runs
+    }
+    try {
       await authApi.logout();
     } catch {
       // ignore logout network errors
@@ -206,7 +210,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [saveUser]);
 
   const toggleFavorite = useCallback(
-    async (type: "PRODUCT" | "PROVIDER", id: string) => {
+    async (type: "PRODUCT" | "PROVIDER" | "PHOTOGRAPHER", id: string) => {
       const updated = await userApi.toggleFavorite(type, id);
       await saveUser(mapSessionUser(updated, updated.roles));
     },
@@ -214,7 +218,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const isFavorite = useCallback(
-    (type: "PRODUCT" | "PROVIDER", id: string) =>
+    (type: "PRODUCT" | "PROVIDER" | "PHOTOGRAPHER", id: string) =>
       (user?.favorites as UserFavorite[] | undefined)?.some(
         (item) =>
           item.targetType.toUpperCase() === type &&

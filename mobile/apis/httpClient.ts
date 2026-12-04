@@ -19,11 +19,34 @@ httpClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) =
 
 let refreshPromise: Promise<string> | null = null;
 
+const AUTH_SKIP_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh-token',
+  '/auth/change-password',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+  '/auth/google/mobile',
+  '/auth/oauth/exchange',
+];
+
+function shouldSkipRefresh(url?: string): boolean {
+  if (!url) return false;
+  return AUTH_SKIP_REFRESH_PATHS.some((path) => url.includes(path));
+}
+
 httpClient.interceptors.response.use(
   (response) => response.data,
   async (error: AxiosError) => {
     const request = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-    if (error.response?.status !== 401 || !request || request._retry) {
+    if (
+      error.response?.status !== 401 ||
+      !request ||
+      request._retry ||
+      shouldSkipRefresh(request.url)
+    ) {
       return Promise.reject(error);
     }
     request._retry = true;

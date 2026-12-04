@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { bookingApi } from '@/apis/bookingApi';
 import { checkoutApi } from '@/apis/checkoutApi';
 import { contractApi } from '@/apis/contractApi';
 import { productApi } from '@/apis/productApi';
@@ -33,6 +34,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { pendingCheckoutStorage } from '@/services/pendingCheckout';
 import type { CartItem } from '@/types/cart';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { planMobileCheckoutUnits } from '@/utils/cartBookingUnits';
 import { getMediaUrl } from '@/utils/media';
 
 const money = (value = 0) => new Intl.NumberFormat('vi-VN').format(value) + 'đ';
@@ -85,15 +87,21 @@ function CheckoutScreen() {
   const [loading, setLoading] = useState(false);
   const [eligibility, setEligibility] = useState<ContractEligibilityResponse | null>(null);
   const [pendingContractOrder, setPendingContractOrder] = useState<{
-    bookingId: string;
-    purpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT';
-    holdExpiresAt: string | null;
+    bookings: Array<{
+      bookingId: string;
+      purpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT';
+      holdExpiresAt: string | null;
+      hasRentalItems: boolean;
+    }>;
+    activeContractBookingId: string | null;
+    activeHoldExpiresAt: string | null;
     signature: string;
   } | null>(null);
   const [contractModalOpen, setContractModalOpen] = useState(false);
 
   const rentals = selected.filter((item) => item.itemType === 'PRODUCT');
   const photos = selected.filter((item) => item.itemType === 'PHOTOGRAPHY_PACKAGE');
+  const plannedUnits = useMemo(() => planMobileCheckoutUnits(selected), [selected]);
 
   const cartSignature = useMemo(
     () =>
@@ -173,11 +181,24 @@ function CheckoutScreen() {
   const rentalFee = rentals.reduce((sum, item) => sum + (item.basePrice ?? 0) * item.quantity, 0);
   const deposit = rentals.reduce((sum, item) => sum + (item.depositAmount ?? 0) * item.quantity, 0);
   const photoFee = photos.reduce((sum, item) => sum + (item.basePrice ?? 0) * item.quantity, 0);
-  const comboDiscount =
-    photos.length > 0 && rentals.length > 0 ? Math.round((rentalFee + photoFee) * 0.1) : 0;
+  const serviceSubtotal = rentalFee + photoFee;
+  const hasComboUnit = plannedUnits.some((u) => u.type === 'COMBO');
+  const comboDiscount = hasComboUnit
+    ? Math.round(
+        plannedUnits
+          .filter((u) => u.type === 'COMBO')
+          .reduce(
+            (sum, u) =>
+              sum +
+              (u.photoItem.basePrice ?? 0) * u.photoItem.quantity +
+              u.rentalItems.reduce((s, r) => s + (r.basePrice ?? 0) * r.quantity, 0),
+            0,
+          ) * 0.1,
+      )
+    : 0;
   const beforeDiscount = rentalFee + deposit + photoFee;
   // Discount calculated by the backend for this cart (same check as the web cart).
-  const promotionDiscount = Math.min(appliedPromo?.discountAmount ?? 0, beforeDiscount);
+  const promotionDiscount = Math.min(appliedPromo?.discountAmount ?? 0, serviceSubtotal);
   const discount = comboDiscount + promotionDiscount;
   const total = Math.max(0, beforeDiscount - discount);
 
@@ -269,7 +290,10 @@ function CheckoutScreen() {
     }
     setLoading(true);
     try {
-      if (await resume()) return;
+      if (await resume()) {
+        setLoading(false);
+        return;
+      }
       await Promise.all(
         rentals.map(async (item) => {
           const result = await productApi.availability(item.productId!, {
@@ -286,94 +310,138 @@ function CheckoutScreen() {
             throw new Error(result.message ?? `${item.name} không còn đủ số lượng.`);
         })
       );
-      let bookingId: string;
-      let purpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT' = 'FULL_PAYMENT';
-      let holdExpiresAt: string | null = null;
+
+      let createdBookings: Array<{
+        bookingId: string;
+        purpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT';
+        holdExpiresAt: string | null;
+        hasRentalItems: boolean;
+      }> = [];
 
       if (
         pendingContractOrder &&
-        pendingContractOrder.signature === cartSignature
+        pendingContractOrder.signature === cartSignature &&
+        pendingContractOrder.bookings.length > 0
       ) {
-        bookingId = pendingContractOrder.bookingId;
-        purpose = pendingContractOrder.purpose;
-        holdExpiresAt = pendingContractOrder.holdExpiresAt;
+        createdBookings = pendingContractOrder.bookings;
       } else {
-        if (rentals.length > 0) {
-          const checkItems = rentals
-            .filter((item): item is CartItem & { productId: string } =>
-              Boolean(item.productId),
-            )
+        // Fail-closed contract eligibility check per planned unit (allows multi-shop carts cleanly)
+        for (const unit of plannedUnits) {
+          const checkItems = unit.rentalItems
+            .filter((item) => Boolean(item.productId))
             .map((item) => ({
-              productId: item.productId,
+              productId: String(item.productId),
               providerId:
                 typeof item.metadata?.providerId === 'string'
                   ? item.metadata.providerId
                   : undefined,
             }));
           if (checkItems.length > 0) {
-            const elig = await contractApi
-              .checkEligibility(checkItems)
-              .catch(() => null);
-            if (elig && !elig.eligible && elig.ineligibleItems?.length) {
+            const elig = await contractApi.checkEligibility(checkItems);
+            if (!elig.eligible && elig.ineligibleItems?.length) {
               throw new Error(elig.ineligibleItems[0].message);
             }
           }
         }
 
-        if (photos.length) {
-          const rawPhoto = photos[0];
-          const photo: CartItem = {
-            ...rawPhoto,
-            shootLocationLatitude: Number.isFinite(rawPhoto.shootLocationLatitude)
-              ? rawPhoto.shootLocationLatitude
-              : 16.4698,
-            shootLocationLongitude: Number.isFinite(rawPhoto.shootLocationLongitude)
-              ? rawPhoto.shootLocationLongitude
-              : 107.5786,
-            customRequests: note.trim() || rawPhoto.customRequests,
-          };
-          const hold = await checkoutApi.createPhotographyHold(photo, rentals, appliedPromo?.code);
-          bookingId = hold.bookingId;
-          purpose = 'DEPOSIT_PAYMENT';
-          const holdMeta = hold as unknown as { holdExpiresAt?: unknown };
-          holdExpiresAt =
-            typeof holdMeta.holdExpiresAt === 'string'
-              ? holdMeta.holdExpiresAt
-              : null;
-        } else {
-          const booking = await checkoutApi.createRentalBooking(rentals, appliedPromo?.code);
-          bookingId = booking._id;
-          const bookingMeta = booking as unknown as { holdExpiresAt?: unknown };
-          holdExpiresAt =
-            typeof bookingMeta.holdExpiresAt === 'string'
-              ? bookingMeta.holdExpiresAt
-              : null;
+        for (let idx = 0; idx < plannedUnits.length; idx += 1) {
+          const unit = plannedUnits[idx];
+          const unitPromo = idx === 0 ? appliedPromo?.code : undefined;
+
+          if (unit.type === 'COMBO' || unit.type === 'STANDALONE_PHOTO') {
+            const rawPhoto = unit.photoItem;
+            if (
+              !Number.isFinite(rawPhoto.shootLocationLatitude) ||
+              !Number.isFinite(rawPhoto.shootLocationLongitude)
+            ) {
+              throw new Error(
+                'Gói chụp thiếu tọa độ bản đồ hợp lệ. Vui lòng quay lại trang gói chụp và chọn lại địa điểm.',
+              );
+            }
+            const photo: CartItem = {
+              ...rawPhoto,
+              customRequests: note.trim() || rawPhoto.customRequests,
+            };
+            const hold = await checkoutApi.createPhotographyHold(
+              photo,
+              unit.rentalItems,
+              unitPromo,
+            );
+            const holdMeta = hold as unknown as { holdExpiresAt?: unknown };
+            createdBookings.push({
+              bookingId: hold.bookingId,
+              purpose: 'DEPOSIT_PAYMENT',
+              holdExpiresAt:
+                typeof holdMeta.holdExpiresAt === 'string'
+                  ? holdMeta.holdExpiresAt
+                  : null,
+              hasRentalItems: unit.rentalItems.length > 0,
+            });
+          } else {
+            const booking = await checkoutApi.createRentalBooking(
+              unit.rentalItems,
+              unitPromo,
+              note.trim() || undefined,
+            );
+            const bookingMeta = booking as unknown as { holdExpiresAt?: unknown };
+            createdBookings.push({
+              bookingId: booking._id,
+              purpose: 'FULL_PAYMENT',
+              holdExpiresAt:
+                typeof bookingMeta.holdExpiresAt === 'string'
+                  ? bookingMeta.holdExpiresAt
+                  : null,
+              hasRentalItems: true,
+            });
+          }
         }
 
         setPendingContractOrder({
-          bookingId,
-          purpose,
-          holdExpiresAt,
+          bookings: createdBookings,
+          activeContractBookingId: null,
+          activeHoldExpiresAt: null,
           signature: cartSignature,
         });
       }
 
-      if (rentals.length > 0) {
-        const readiness = await contractApi
-          .getBookingReadiness(bookingId)
-          .catch(() => null);
-        if (readiness && readiness.requirement === 'REQUIRED' && !readiness.ready) {
+      // Fail-closed contract readiness check across all created rental/combo bookings
+      for (const created of createdBookings) {
+        if (!created.hasRentalItems) continue;
+        const readiness = await contractApi.getBookingReadiness(created.bookingId);
+        if (readiness.requirement === 'REQUIRED' && !readiness.ready) {
+          setPendingContractOrder({
+            bookings: createdBookings,
+            activeContractBookingId: created.bookingId,
+            activeHoldExpiresAt: created.holdExpiresAt,
+            signature: cartSignature,
+          });
           setContractModalOpen(true);
+          setLoading(false);
           return;
         }
       }
 
-      const payment = await checkoutApi.createPaymentLink(bookingId, purpose);
+      const primary = createdBookings[0];
+      const targetPurpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT' = createdBookings.some(
+        (b) => b.purpose === 'DEPOSIT_PAYMENT',
+      )
+        ? 'DEPOSIT_PAYMENT'
+        : 'FULL_PAYMENT';
+      const allocations = createdBookings.map((b) => ({
+        bookingId: b.bookingId,
+        purpose: b.purpose,
+      }));
+
+      const payment = await checkoutApi.createPaymentLink(
+        primary.bookingId,
+        targetPurpose,
+        allocations,
+      );
       if (!payment.paymentCode) throw new Error('Hệ thống chưa tạo được mã thanh toán.');
       const checkoutUrl = payment.payos?.checkoutUrl ?? null;
       await pendingCheckoutStorage.save({
         paymentCode: payment.paymentCode,
-        bookingId,
+        bookingId: primary.bookingId,
         cartItemIds: selectedIds,
         checkoutUrl,
         createdAt: new Date().toISOString(),
@@ -392,12 +460,14 @@ function CheckoutScreen() {
             params: { code: payment.paymentCode, url: checkoutUrl },
           } as unknown as Href);
         }
+        setLoading(false);
         return;
       }
       router.replace({
         pathname: '/payment/result',
         params: { code: payment.paymentCode },
       } as unknown as Href);
+      setLoading(false);
     } catch (error) {
       show(getApiErrorMessage(error, 'Không thể tạo giao dịch thanh toán'), 'error');
       setLoading(false);
@@ -698,7 +768,7 @@ function CheckoutScreen() {
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
               {availableVouchers.map((v) => {
-                const eligible = !v.minOrderValue || beforeDiscount >= v.minOrderValue;
+                const eligible = !v.minOrderValue || serviceSubtotal >= v.minOrderValue;
                 return (
                   <View
                     key={v._id}
@@ -734,16 +804,36 @@ function CheckoutScreen() {
 
       <ContractReviewModal
         visible={contractModalOpen}
-        bookingId={pendingContractOrder?.bookingId ?? null}
-        holdExpiresAt={pendingContractOrder?.holdExpiresAt ?? null}
-        onClose={() => setContractModalOpen(false)}
+        bookingId={
+          pendingContractOrder?.activeContractBookingId ??
+          pendingContractOrder?.bookings[0]?.bookingId ??
+          null
+        }
+        holdExpiresAt={
+          pendingContractOrder?.activeHoldExpiresAt ??
+          pendingContractOrder?.bookings[0]?.holdExpiresAt ??
+          null
+        }
+        onClose={() => {
+          setContractModalOpen(false);
+          setLoading(false);
+        }}
         onReadyToPay={() => {
           setContractModalOpen(false);
           void submit();
         }}
         onDeclinedOrCancelled={() => {
+          const holdsToCancel = pendingContractOrder?.bookings ?? [];
           setContractModalOpen(false);
           setPendingContractOrder(null);
+          setLoading(false);
+          if (holdsToCancel.length > 0) {
+            void Promise.allSettled(
+              holdsToCancel.map((b) =>
+                bookingApi.cancel(b.bookingId, 'Khách hàng hủy trước khi ký hợp đồng'),
+              ),
+            );
+          }
         }}
       />
     </SafeAreaView>

@@ -1,3 +1,4 @@
+import axios from 'axios';
 import httpClient, { API_BASE_URL } from '@/apis/httpClient';
 import type {
   BookingReadinessResponse,
@@ -111,10 +112,31 @@ export const contractApi = {
       : `/${encodeURIComponent(contractId)}/pdf`;
     const url = `${base}${prefix}${suffix}`;
 
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
+    const doFetch = (accessToken: string | null) =>
+      fetch(url, {
+        method: 'GET',
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      });
+
+    let response = await doFetch(token);
+    if (response.status === 401) {
+      const refreshToken = await tokenStorage.getRefreshToken();
+      if (refreshToken) {
+        try {
+          const refreshed = await axios.post<{
+            accessToken: string;
+            refreshToken: string;
+          }>(`${base}/auth/refresh-token`, { refreshToken });
+          await tokenStorage.replaceTokens(
+            refreshed.data.accessToken,
+            refreshed.data.refreshToken,
+          );
+          response = await doFetch(refreshed.data.accessToken);
+        } catch {
+          // Keep original 401 response for error handling below
+        }
+      }
+    }
 
     if (!response.ok) {
       let msg = `Tải PDF thất bại (${response.status})`;

@@ -9,7 +9,11 @@ export function usePhotographerDetail(id?: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    if (!id) return;
+    if (!id) {
+      setError('Thiếu mã gói chụp ảnh');
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError(null);

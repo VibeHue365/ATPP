@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -65,23 +65,58 @@ function Preferences() {
   const [size, setSize] = useState<string | null>(null);
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
+  const [appPush, setAppPush] = useState(true);
+  const [marketingEmail, setMarketingEmail] = useState(true);
+  const [savingNotif, setSavingNotif] = useState(false);
 
   useEffect(() => {
-    userApi
-      .me()
-      .then((user) => {
-        const value = user.preferences ?? {};
-        setSelectedStyles(value.preferredAoDaiStyles ?? []);
-        setColor(value.favoriteColors?.[0] ?? null);
-        setSelectedOccasions(value.preferredOccasions ?? []);
-        setSelectedMaterials(value.preferredMaterials ?? []);
-        setSize(value.sizeInfo?.preferredSize ?? null);
-        setHeight(value.sizeInfo?.height != null ? String(value.sizeInfo.height) : '');
-        setWeight(value.sizeInfo?.weight != null ? String(value.sizeInfo.weight) : '');
+    Promise.allSettled([
+      userApi.me(),
+      !isOnboarding ? userApi.getNotificationSettings() : Promise.resolve(null),
+    ])
+      .then(([meRes, notifRes]) => {
+        if (meRes.status === 'fulfilled') {
+          const user = meRes.value;
+          const value = user.preferences ?? {};
+          setSelectedStyles(value.preferredAoDaiStyles ?? []);
+          setColor(value.favoriteColors?.[0] ?? null);
+          setSelectedOccasions(value.preferredOccasions ?? []);
+          setSelectedMaterials(value.preferredMaterials ?? []);
+          setSize(value.sizeInfo?.preferredSize ?? null);
+          setHeight(value.sizeInfo?.height != null ? String(value.sizeInfo.height) : '');
+          setWeight(value.sizeInfo?.weight != null ? String(value.sizeInfo.weight) : '');
+        } else {
+          show(getApiErrorMessage(meRes.reason, 'Không thể tải sở thích'), 'error');
+        }
+        if (notifRes.status === 'fulfilled' && notifRes.value) {
+          if (typeof notifRes.value.appPush === 'boolean') {
+            setAppPush(notifRes.value.appPush);
+          }
+          if (typeof notifRes.value.marketingEmail === 'boolean') {
+            setMarketingEmail(notifRes.value.marketingEmail);
+          }
+        }
       })
-      .catch((cause) => show(getApiErrorMessage(cause, 'Không thể tải sở thích'), 'error'))
       .finally(() => setLoading(false));
-  }, [show]);
+  }, [show, isOnboarding]);
+
+  const toggleNotifSetting = async (field: 'appPush' | 'marketingEmail', value: boolean) => {
+    const prevAppPush = appPush;
+    const prevMarketing = marketingEmail;
+    if (field === 'appPush') setAppPush(value);
+    else setMarketingEmail(value);
+    setSavingNotif(true);
+    try {
+      await userApi.updateNotificationSettings({ [field]: value });
+      show('Đã cập nhật tùy chọn thông báo', 'success');
+    } catch (cause) {
+      setAppPush(prevAppPush);
+      setMarketingEmail(prevMarketing);
+      show(getApiErrorMessage(cause, 'Không thể cập nhật cài đặt thông báo'), 'error');
+    } finally {
+      setSavingNotif(false);
+    }
+  };
 
   const save = async () => {
     if (isOnboarding && (!selectedStyles.length || !size || !selectedOccasions.length)) {
@@ -224,6 +259,45 @@ function Preferences() {
             />
           </View>
         </Group>
+
+        {!isOnboarding ? (
+          <Group
+            title="Cài đặt thông báo"
+            hint="Chọn kênh nhận cập nhật đơn thuê, lịch chụp và ưu đãi từ TàGo."
+          >
+            <View style={s.notifRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.notifTitle}>Thông báo đẩy trên ứng dụng</Text>
+                <Text style={s.notifSub}>
+                  Cập nhật tức thì khi có xác nhận đơn, bàn giao áo và tin nhắn mới.
+                </Text>
+              </View>
+              <Switch
+                value={appPush}
+                disabled={savingNotif}
+                onValueChange={(val) => void toggleNotifSetting('appPush', val)}
+                trackColor={{ false: '#D6CFD2', true: '#BA0049' }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            <View style={s.notifDivider} />
+            <View style={s.notifRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.notifTitle}>Email ưu đãi & sự kiện Cố đô</Text>
+                <Text style={s.notifSub}>
+                  Nhận mã giảm giá từ các tiệm cổ phục và chương trình theo mùa.
+                </Text>
+              </View>
+              <Switch
+                value={marketingEmail}
+                disabled={savingNotif}
+                onValueChange={(val) => void toggleNotifSetting('marketingEmail', val)}
+                trackColor={{ false: '#D6CFD2', true: '#BA0049' }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+          </Group>
+        ) : null}
 
         <AppButton
           title={isOnboarding ? 'Hoàn tất thiết lập' : 'Lưu hồ sơ thẩm mỹ'}
@@ -443,6 +517,28 @@ const s = StyleSheet.create({
   },
   chipTextOn: { color: Colors.white },
   measure: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  notifRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  notifTitle: {
+    fontFamily: FontFamily.bodyBold,
+    fontSize: 13,
+    color: '#1E1418',
+  },
+  notifSub: {
+    fontFamily: FontFamily.body,
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: '#6B5860',
+    marginTop: 2,
+  },
+  notifDivider: {
+    height: 1,
+    backgroundColor: '#F3ECEF',
+  },
   skip: { alignItems: 'center', paddingVertical: 10 },
   skipText: {
     fontFamily: FontFamily.bodySemiBold,

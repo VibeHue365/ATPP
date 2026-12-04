@@ -36,6 +36,7 @@ import { BookingFlowStepper } from '@/components/booking/BookingFlowStepper';
 import { BookingContractsSection } from '@/components/contracts/BookingContractsSection';
 import { ContractDetailModal } from '@/components/contracts/ContractDetailModal';
 import { ContractPdfModal } from '@/components/contracts/ContractPdfModal';
+import { IdentityCardSecureViewer } from '@/components/identity/IdentityCardSecureViewer';
 import { OrderStaffAssignmentSection } from '@/components/provider/orders/OrderStaffAssignmentSection';
 import { ProviderOverdueSection } from '@/components/provider/orders/ProviderOverdueSection';
 import { isBookingOverdue } from '@/utils/rentalState';
@@ -303,6 +304,18 @@ export function OrderDetailModal({
                 </View>
               </View>
             </View>
+
+            {/* Secure Customer Identity Vault (AES-256-GCM + Watermark + PBAC) */}
+            {!isPhotoshootOnly && Boolean(order?._id) && (
+              <View style={{ marginBottom: 12 }}>
+                <IdentityCardSecureViewer
+                  purpose="BOOKING_HANDOVER"
+                  contextId={order._id}
+                  viewerRole="PROVIDER"
+                  bookingCode={orderCode}
+                />
+              </View>
+            )}
 
             {/* Studio Owner Staff Dispatch & Chat Supervision */}
             <OrderStaffAssignmentSection

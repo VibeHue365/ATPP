@@ -265,7 +265,7 @@ export function RfidChipDetailModal({
         size: newVariantSize,
         color: cleanColor,
         material: rawMaterial,
-        quantity: qty,
+        targetQuantity: qty,
       });
 
       show(
@@ -354,7 +354,7 @@ export function RfidChipDetailModal({
         size,
         color: rawColor,
         material: rawMaterial,
-        quantity: nextQty,
+        targetQuantity: nextQty,
       });
       show(`Đã cập nhật tồn kho Size ${size}: ${nextQty} chiếc`, 'success');
       await loadChips();

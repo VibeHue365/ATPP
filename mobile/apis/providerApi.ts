@@ -39,6 +39,28 @@ export const providerApi = {
   /** Số dư ví, cọc escrow, tiền chờ đối soát, lịch sử settlements */
   getWallet: () => httpClient.get<never, ProviderWalletResponse>('/providers/me/wallet'),
 
+  /** Lấy tài khoản ngân hàng nhận tiền đối soát của Đối tác */
+  getBankAccounts: () => httpClient.get<never, any>('/providers/me/bank-accounts'),
+
+  /** Lưu / cập nhật tài khoản ngân hàng nhận tiền đối soát */
+  saveBankAccount: (payload: {
+    bankName: string;
+    bankCode?: string;
+    accountNumber: string;
+    accountHolder: string;
+  }) => httpClient.patch<never, any>('/providers/me/bank-accounts', payload),
+
+  /** Danh sách yêu cầu rút tiền đối soát */
+  getPayoutRequests: () =>
+    httpClient.get<never, { items?: any[] } | any[]>('/provider/settlements/payout-requests'),
+
+  /** Gửi yêu cầu rút toàn bộ số dư khả dụng */
+  requestAllPayout: (note?: string) =>
+    httpClient.post<never, any>(
+      '/provider/settlements/request-all-payout',
+      note?.trim() ? { note: note.trim() } : {},
+    ),
+
   /** Thống kê phân tích doanh thu theo kỳ */
   getAnalytics: (period = 'month') =>
     httpClient.get<never, any>(`/providers/me/analytics?period=${period}`),
@@ -72,8 +94,19 @@ export const providerApi = {
     size: string;
     color: string;
     material?: string | null;
-    quantity: number;
-  }) => httpClient.patch<never, any>('/inventory/variants/quantity', data),
+    targetQuantity: number;
+  }) => {
+    const payload: Record<string, any> = {
+      productId: data.productId,
+      size: data.size,
+      color: data.color,
+      targetQuantity: data.targetQuantity,
+    };
+    if (data.material && data.material.trim()) {
+      payload.material = data.material.trim();
+    }
+    return httpClient.patch<never, any>('/inventory/variants/quantity', payload);
+  },
 
   /** Danh sách sản phẩm áo dài của đối tác */
   getMyProducts: (params?: {
@@ -140,10 +173,10 @@ export const providerApi = {
     });
   },
 
-  /** Hủy / Từ chối đơn hàng kèm lý do (hoặc báo No-Show kèm reportPhotos) */
+  /** Hủy / Từ chối đơn hàng kèm lý do */
   cancelBooking: (
     bookingId: string,
-    payload: { reason: string; reportPhotos?: string[] },
+    payload: { reason: string },
   ) => httpClient.post<never, any>(`/bookings/${bookingId}/cancel`, payload),
 
   /** Tải ảnh bằng chứng bàn giao áo hoặc ảnh kết quả buổi chụp */

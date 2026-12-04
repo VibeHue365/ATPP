@@ -129,6 +129,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
   const snapshotStageRef = useRef<Map<string, RentalStageKey>>(new Map());
   const snapshotSeededPortalRef = useRef<string | null>(null);
   const suppressBookingIdUntilRef = useRef<Map<string, number>>(new Map());
+  const recentLocalNotifRef = useRef<Map<string, number>>(new Map());
   const deltaSyncRunningRef = useRef(false);
 
   const resolvePortalRole = useCallback((): PortalMode => {
@@ -270,21 +271,21 @@ export function NotificationProvider({ children }: PropsWithChildren) {
         createdAt: new Date().toISOString(),
       };
 
-      setLocalNotifications((prev) => {
-        // Avoid duplicating identical stage notification within 20s
-        const recentlyAdded = prev.find(
-          (n) =>
-            n.metadata?.bookingId === bookingId &&
-            n.metadata?.stage === display.stage &&
-            Date.now() - new Date(n.createdAt).getTime() < 20_000,
-        );
-        if (recentlyAdded) return prev;
-        const next = [item, ...prev].slice(0, MAX_LOCAL_HISTORY);
-        void persistLocalHistory(next, portalRole);
-        showBannerForItem(item);
-        presentOsTrayForItem(item);
-        return portalRole === activePortalRole ? next : prev;
-      });
+      const dedupeKey = `${portalRole}:${bookingId}:${display.stage}`;
+      const nowMs = Date.now();
+      const lastEmitted = recentLocalNotifRef.current.get(dedupeKey) ?? 0;
+      if (nowMs - lastEmitted < 20_000) return;
+      recentLocalNotifRef.current.set(dedupeKey, nowMs);
+
+      if (portalRole === activePortalRole) {
+        setLocalNotifications((prev) => {
+          const next = [item, ...prev].slice(0, MAX_LOCAL_HISTORY);
+          void persistLocalHistory(next, portalRole);
+          return next;
+        });
+      }
+      showBannerForItem(item);
+      presentOsTrayForItem(item);
     },
     [activePortalRole, persistLocalHistory, presentOsTrayForItem, showBannerForItem],
   );
@@ -465,6 +466,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     void syncBookingsDelta();
 
     const intervalId = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
       void reload(true);
       void syncBookingsDelta();
     }, 8000);

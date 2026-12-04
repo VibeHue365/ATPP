@@ -18,6 +18,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenStat
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
+import { useToast } from '@/contexts/ToastContext';
 import type { ChatRoom } from '@/types/chat';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { getMediaUrl } from '@/utils/media';
@@ -93,12 +94,34 @@ export default function Screen() {
 function Rooms() {
   const { user } = useAuth();
   const { socket, isConnected } = useSocket();
+  const { show } = useToast();
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [openingSupport, setOpeningSupport] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [activeFilter, setActiveFilter] = useState<string>('ALL');
+
+  const handleOpenSupport = async () => {
+    if (openingSupport) return;
+    setOpeningSupport(true);
+    try {
+      const room = await chatApi.supportRoom();
+      router.push({
+        pathname: '/chat/[id]',
+        params: {
+          id: room.id,
+          name: room.otherParticipant?.fullName || 'Hỗ trợ TàGo Care',
+          roleBadge: room.otherParticipant?.roleBadge || 'Chăm sóc khách hàng',
+        },
+      } as unknown as Href);
+    } catch (e) {
+      show(getApiErrorMessage(e, 'Không thể kết nối kênh hỗ trợ TàGo'), 'error');
+    } finally {
+      setOpeningSupport(false);
+    }
+  };
 
   const chatMode: MobileChatMode = isStaffPortalUser(user)
     ? 'staff'
@@ -167,7 +190,10 @@ function Rooms() {
           }
           if (
             activeFilter === 'CUSTOMERS' &&
-            (room.roomCategory === 'OWNER_TO_STAFF' || role === 'STAFF')
+            (room.roomCategory === 'OWNER_TO_STAFF' ||
+              room.roomCategory === 'SUPPORT' ||
+              role === 'STAFF' ||
+              role === 'ADMIN')
           ) {
             return false;
           }
@@ -211,6 +237,17 @@ function Rooms() {
           <Text style={s.eyebrow}>{copy.eyebrow}</Text>
           <Text style={s.title}>{copy.title}</Text>
         </View>
+        {chatMode !== 'staff' ? (
+          <Pressable
+            onPress={() => void handleOpenSupport()}
+            disabled={openingSupport}
+            style={[s.supportPill, openingSupport && { opacity: 0.6 }]}>
+            <Ionicons name="headset-outline" size={14} color={Colors.primary} />
+            <Text style={s.supportPillText}>
+              {openingSupport ? 'Đang mở...' : 'Hỗ trợ'}
+            </Text>
+          </Pressable>
+        ) : null}
         <View style={s.statusPill}>
           <View style={[s.dot, isConnected ? s.online : s.offline]} />
           <Text style={s.statusText}>{isConnected ? 'Trực tuyến' : 'Đồng bộ'}</Text>
@@ -405,6 +442,18 @@ const s = StyleSheet.create({
     color: Colors.primary,
   },
   title: { fontFamily: FontFamily.display, fontSize: 20, color: '#1B1C1C', marginTop: 1 },
+  supportPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFF0F3',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#FFD9E2',
+  },
+  supportPillText: { fontFamily: FontFamily.bodyBold, fontSize: 10.5, color: Colors.primary },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',

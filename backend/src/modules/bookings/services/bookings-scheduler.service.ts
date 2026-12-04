@@ -38,6 +38,7 @@ import { PhotographyHoldService } from './photography-hold.service';
 import { BookingStatusService } from './booking-status.service';
 import { RentalOverdueDominoService } from './rental-overdue-domino.service';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
+import { IdentityRetentionScheduler } from '../../identity/services/identity-retention.scheduler';
 
 const RENTAL_PICKUP_GRACE_MS = 60 * 60 * 1000;
 const RENTAL_PICKUP_AUTOMATION_WINDOW_MS = 48 * 60 * 60 * 1000;
@@ -66,6 +67,8 @@ export class BookingsSchedulerService {
     private readonly overdueDominoService?: RentalOverdueDominoService,
     @Optional()
     private readonly privateStorage?: PrivateStorageService,
+    @Optional()
+    private readonly identityRetention?: IdentityRetentionScheduler,
   ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -94,6 +97,9 @@ export class BookingsSchedulerService {
   @Cron(CronExpression.EVERY_HOUR)
   async cleanupExpiredCustomerIdentityCards() {
     try {
+      if (this.identityRetention) {
+        await this.identityRetention.runRetentionSweep();
+      }
       const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const candidates = await this.bookingModel
         .find({

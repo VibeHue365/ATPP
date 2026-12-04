@@ -280,27 +280,35 @@ export class Booking {
   @Prop({ type: [String], default: [] })
   handoverPhotos?: string[];
 
-  /** CCCD khách thuê chụp/lưu khi bàn giao đồ tại quầy (bảo mật private storage) */
+  /** CCCD khách thuê chụp/lưu khi bàn giao đồ tại quầy (bảo mật qua IdentityModule) */
   @Prop({
     type: {
+      identityDocumentId: { type: String, default: null },
       frontImage: { type: String, default: null },
       backImage: { type: String, default: null },
       idNumber: { type: String, default: null },
+      idNumberMasked: { type: String, default: null },
       fullName: { type: String, default: null },
       capturedAt: { type: Date, default: null },
       capturedBy: { type: String, default: 'PROVIDER' },
       notes: { type: String, default: null },
+      purgedAt: { type: Date, default: null },
+      purgeReason: { type: String, default: null },
     },
     default: null,
   })
   customerIdentityCard?: {
+    identityDocumentId?: string | null;
     frontImage?: string | null;
     backImage?: string | null;
     idNumber?: string | null;
+    idNumberMasked?: string | null;
     fullName?: string | null;
     capturedAt?: Date | null;
     capturedBy?: string | null;
     notes?: string | null;
+    purgedAt?: Date | null;
+    purgeReason?: string | null;
   } | null;
 
   /** Rental only: customer return evidence photos and note when customer requests return (moving to RETURN_PENDING) */

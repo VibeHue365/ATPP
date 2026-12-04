@@ -23,7 +23,7 @@ export function buildEvidenceImageUri(
   const clean = fileOrUrl.trim();
   if (!clean) return '';
   if (clean.startsWith('private://')) {
-    return `${API_BASE_URL.replace(/\/$/, '')}/api/disputes/evidence?ref=${encodeURIComponent(clean)}`;
+    return `${API_BASE_URL.replace(/\/$/, '')}/api/disputes/incidents/evidence?ref=${encodeURIComponent(clean)}`;
   }
   if (DIRECT_URL_OR_PATH.test(clean)) {
     return getMediaUrl(clean) || clean;
@@ -46,6 +46,7 @@ export function AuthorizedEvidenceImage({
   const needsAuth =
     cleanRef.startsWith('private://') ||
     cleanRef.includes('/rental/evidence/') ||
+    cleanRef.includes('/api/disputes/incidents/evidence') ||
     cleanRef.includes('/api/disputes/evidence') ||
     (!DIRECT_URL_OR_PATH.test(cleanRef) && Boolean(itemId));
 

@@ -384,7 +384,7 @@ function AiAssistant() {
             onChangeText={setText}
             editable={!sending}
             multiline
-            maxLength={1000}
+            maxLength={500}
             placeholder="Hỏi về kiểu dáng cổ phục, size, địa điểm chụp..."
             placeholderTextColor="#8F8E8E"
             style={styles.input}

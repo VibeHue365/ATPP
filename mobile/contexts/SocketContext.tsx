@@ -34,10 +34,15 @@ export function SocketProvider({ children }: PropsWithChildren) {
 
     let active = true;
     let instance: Socket | null = null;
-    void tokenStorage.getAccessToken().then((token) => {
-      if (!active || !token) return;
+    void tokenStorage.getAccessToken().then((initialToken) => {
+      if (!active || !initialToken) return;
       instance = io(socketUrl, {
-        auth: { token },
+        auth: (cb) => {
+          void tokenStorage
+            .getAccessToken()
+            .then((freshToken) => cb({ token: freshToken || initialToken }))
+            .catch(() => cb({ token: initialToken }));
+        },
         transports: ['websocket'],
         reconnection: true,
         reconnectionAttempts: Infinity,

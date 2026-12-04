@@ -99,7 +99,7 @@ export function buildCleanProviderUpdatePayload(
       addressLine: addressLine.trim(),
       ...(profile?.address?.ward ? { ward: profile.address.ward } : {}),
       ...(profile?.address?.district ? { district: profile.address.district } : {}),
-      city: profile?.address?.city?.trim() || city.trim() || 'Thừa Thiên Huế',
+      city: city.trim() || profile?.address?.city?.trim() || 'Thừa Thiên Huế',
       geo: {
         type: 'Point' as const,
         coordinates: [storeLng, storeLat] as [number, number],

@@ -20,8 +20,11 @@ import { bookingApi, type BookingIncident } from '@/apis/bookingApi';
 import { chatApi } from '@/apis/chatApi';
 import { checkoutApi } from '@/apis/checkoutApi';
 import { contractApi } from '@/apis/contractApi';
+import { type IdentityDocumentSummary } from '@/apis/identityApi';
 import { BookingContractsSection } from '@/components/contracts/BookingContractsSection';
 import { ContractReviewModal } from '@/components/contracts/ContractReviewModal';
+import { IdentityCardSecureViewer } from '@/components/identity/IdentityCardSecureViewer';
+import { IdentityCardUploader } from '@/components/identity/IdentityCardUploader';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import {
   AuthorizedEvidenceImage,
@@ -47,6 +50,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { useBookingDetail } from '@/hooks/useBookings';
 import type { Booking, BookingItem, BookingSchedule } from '@/types/booking';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { toVnDayKey } from '@/utils/campaignPricing';
+import { prepareImageUploadPart } from '@/utils/imageUpload';
 import {
   bookingStatus,
   bookingTitle,
@@ -187,6 +192,9 @@ function BookingDetail() {
   const [planBModalOpen, setPlanBModalOpen] = useState(false);
   const [weatherCancelModalOpen, setWeatherCancelModalOpen] = useState(false);
   const [incidentInfo, setIncidentInfo] = useState<BookingIncident | null>(null);
+  const [identitySummary, setIdentitySummary] = useState<IdentityDocumentSummary | null>(null);
+  const [identityUploaderOpen, setIdentityUploaderOpen] = useState(false);
+  const [identityRefreshKey, setIdentityRefreshKey] = useState(0);
   const [returnModalOpen, setReturnModalOpen] = useState(false);
   const [returnItem, setReturnItem] = useState<BookingItem | null>(null);
   const [returnNote, setReturnNote] = useState('');
@@ -276,6 +284,14 @@ function BookingDetail() {
   };
 
   const confirmPickup = async () => {
+    if (rentalItems.length > 0 && !identitySummary?.hasIdentityCard) {
+      show(
+        'Vui lòng tải lên CCCD bảo mật ở mục "CCCD & Bảo mật giao nhận" trước khi xác nhận nhận cổ phục.',
+        'error',
+      );
+      setIdentityUploaderOpen(true);
+      return;
+    }
     setActionLoading(true);
     try {
       await bookingApi.confirmPickup(booking._id);
@@ -358,16 +374,9 @@ function BookingDetail() {
     try {
       const uploadedUrls: string[] = [];
       for (const asset of result.assets) {
+        const part = await prepareImageUploadPart(asset, `return-${Date.now()}.jpg`);
         const body = new FormData();
-        body.append(
-          'file',
-          asset.file ??
-            ({
-              uri: asset.uri,
-              name: asset.fileName ?? `return-${Date.now()}.jpg`,
-              type: asset.mimeType ?? 'image/jpeg',
-            } as unknown as Blob),
-        );
+        body.append('file', part);
         const uploaded = await bookingApi.uploadEvidence(body);
         if (uploaded?.url) uploadedUrls.push(uploaded.url);
       }
@@ -600,14 +609,14 @@ function BookingDetail() {
             bookingId={booking._id}
             shootDate={
               photoItems[0].shootDate
-                ? new Date(photoItems[0].shootDate).toISOString().split('T')[0]
+                ? toVnDayKey(photoItems[0].shootDate)
                 : photoshootSchedule?.scheduledDate
-                  ? new Date(photoshootSchedule.scheduledDate).toISOString().split('T')[0]
+                  ? toVnDayKey(photoshootSchedule.scheduledDate)
                   : ''
             }
-            timeSlot={photoItems[0].shootTimeSlot || photoshootSchedule?.timeSlot || '09:00 - 11:00'}
+            timeSlot={(photoItems[0].shootTimeSlot || photoshootSchedule?.timeSlot || '09:00-11:00').replace(/\s*-\s*/g, '-')}
             spotId={(photoItems[0] as any).spotId}
-            spotName={photoItems[0].shootLocation || photoshootSchedule?.locationAddress || 'Di tích Huế'}
+            spotName={photoItems[0].shootLocation || photoshootSchedule?.locationAddress || 'Điểm chụp'}
             weatherRescheduleCount={(booking as any).weatherRescheduleCount || 0}
             hasPendingWeatherAction={(booking as any).hasPendingWeatherAction || false}
             onOpenPlanB={() => setPlanBModalOpen(true)}
@@ -898,6 +907,44 @@ function BookingDetail() {
           );
         })()}
 
+        {rentalItems.length > 0 && (
+          <Section title="CCCD & Bảo mật giao nhận (NĐ 13/2023)">
+            <IdentityCardSecureViewer
+              purpose="BOOKING_HANDOVER"
+              contextId={booking._id}
+              viewerRole="CUSTOMER"
+              bookingCode={booking.bookingCode}
+              refreshTrigger={identityRefreshKey}
+              onSummaryChange={setIdentitySummary}
+              onRequestUpload={() => setIdentityUploaderOpen(true)}
+              onDeleted={() => setIdentityRefreshKey((k) => k + 1)}
+            />
+            {!['CANCELLED', 'COMPLETED'].includes(booking.status) &&
+              (identityUploaderOpen ? (
+                <IdentityCardUploader
+                  purpose="BOOKING_HANDOVER"
+                  contextId={booking._id}
+                  bookingCode={booking.bookingCode}
+                  defaultFullName={identitySummary?.fullName ?? ''}
+                  existingSummary={identitySummary}
+                  onSuccess={(next) => {
+                    setIdentitySummary(next);
+                    setIdentityUploaderOpen(false);
+                    setIdentityRefreshKey((k) => k + 1);
+                  }}
+                  onCancel={() => setIdentityUploaderOpen(false)}
+                />
+              ) : identitySummary?.hasIdentityCard &&
+                identitySummary.retention.status !== 'PURGED' ? (
+                <AppButton
+                  title="Cập nhật ảnh CCCD"
+                  variant="secondary"
+                  onPress={() => setIdentityUploaderOpen(true)}
+                />
+              ) : null)}
+          </Section>
+        )}
+
         {(booking.contractFlowVersion === 2 || rentalItems.length > 0) && (
           <BookingContractsSection
             bookingId={booking._id}
@@ -1048,13 +1095,28 @@ function BookingDetail() {
               onPress={() => setQrModalOpen(true)}
             />
           )}
-        {booking.status === 'AWAITING_REVIEW' && (
+        {(booking.status === 'AWAITING_REVIEW' ||
+          (booking.status === 'RETURNED' &&
+            !displayState.hasIncident &&
+            displayState.stage !== 'INCIDENT_PENDING_CUSTOMER')) && (
           <AppButton
-            title="Xác nhận hài lòng & Hoàn tất"
+            title={
+              booking.status === 'RETURNED'
+                ? 'Xác nhận hoàn tất & Nhận cọc'
+                : 'Xác nhận hài lòng & Hoàn tất'
+            }
             loading={actionLoading}
             onPress={() => void confirmComplete()}
           />
         )}
+        {['COMPLETED', 'RETURNED'].includes(booking.status) &&
+          booking.items.some((item) => !item.isReviewed) && (
+            <AppButton
+              title="Viết đánh giá dịch vụ"
+              variant="secondary"
+              onPress={() => router.push('/reviews' as Href)}
+            />
+          )}
         {pickedUpItems.length > 0 &&
           ['IN_RENTAL', 'OVERDUE', 'COMBO_PHOTOS_APPROVED'].includes(displayState.stage) && (
             <View style={styles.bottomSplit}>
@@ -1078,6 +1140,9 @@ function BookingDetail() {
           booking.status === 'PENDING_PAYMENT' ||
           booking.status === 'PICKUP_PENDING' ||
           booking.status === 'AWAITING_REVIEW' ||
+          (booking.status === 'RETURNED' &&
+            !displayState.hasIncident &&
+            displayState.stage !== 'INCIDENT_PENDING_CUSTOMER') ||
           (pickedUpItems.length > 0 &&
             ['IN_RENTAL', 'OVERDUE', 'COMBO_PHOTOS_APPROVED'].includes(displayState.stage))
         ) && (
@@ -1161,16 +1226,16 @@ function BookingDetail() {
             visible={planBModalOpen}
             onClose={() => setPlanBModalOpen(false)}
             bookingId={booking._id}
-            originalSpotName={photoItems[0].shootLocation || photoshootSchedule?.locationAddress || 'Di tích Huế'}
+            originalSpotName={photoItems[0].shootLocation || photoshootSchedule?.locationAddress || 'Điểm chụp'}
             originalTravelFee={(photoItems[0] as any).travelFee || 0}
             originalDate={
               photoItems[0].shootDate
-                ? new Date(photoItems[0].shootDate).toISOString().split('T')[0]
+                ? toVnDayKey(photoItems[0].shootDate)
                 : photoshootSchedule?.scheduledDate
-                  ? new Date(photoshootSchedule.scheduledDate).toISOString().split('T')[0]
+                  ? toVnDayKey(photoshootSchedule.scheduledDate)
                   : ''
             }
-            originalTimeSlot={photoItems[0].shootTimeSlot || photoshootSchedule?.timeSlot || '09:00 - 11:00'}
+            originalTimeSlot={(photoItems[0].shootTimeSlot || photoshootSchedule?.timeSlot || '09:00-11:00').replace(/\s*-\s*/g, '-')}
             weatherRescheduleCount={(booking as any).weatherRescheduleCount || 0}
             onSuccess={() => {
               bumpBookingSync();

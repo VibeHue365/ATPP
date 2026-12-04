@@ -1251,28 +1251,33 @@ export class RentalFulfillmentWorkflowService {
     }
     const rawId = card.idNumber || '';
     const idNumberMasked =
-      rawId.length >= 8
+      card.idNumberMasked ||
+      (rawId.length >= 8
         ? `${rawId.slice(0, 3)}******${rawId.slice(-3)}`
         : rawId
           ? '******'
-          : null;
+          : null);
 
     return {
-      hasIdentityCard: true,
-      hasFrontImage: Boolean(card.frontImage),
-      hasBackImage: Boolean(card.backImage),
+      identityDocumentId: card.identityDocumentId || null,
+      hasIdentityCard: Boolean(!card.purgedAt && (card.frontImage || card.backImage)),
+      hasFrontImage: Boolean(!card.purgedAt && card.frontImage),
+      hasBackImage: Boolean(!card.purgedAt && card.backImage),
       idNumberMasked,
-      idNumber: rawId || null,
       fullName: card.fullName || null,
       capturedAt: card.capturedAt || null,
       capturedBy: card.capturedBy || null,
       notes: card.notes || null,
-      frontUrl: card.frontImage
-        ? `/api/bookings/${bookingId}/customer-identity/image/front`
-        : null,
-      backUrl: card.backImage
-        ? `/api/bookings/${bookingId}/customer-identity/image/back`
-        : null,
+      purgedAt: card.purgedAt || null,
+      purgeReason: card.purgeReason || null,
+      frontUrl:
+        !card.purgedAt && card.frontImage
+          ? `/api/bookings/${bookingId}/customer-identity/image/front`
+          : null,
+      backUrl:
+        !card.purgedAt && card.backImage
+          ? `/api/bookings/${bookingId}/customer-identity/image/back`
+          : null,
     };
   }
 

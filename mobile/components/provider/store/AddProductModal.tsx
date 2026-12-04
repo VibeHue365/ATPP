@@ -139,15 +139,9 @@ export function AddProductModal({
         const uploaded: string[] = [];
         for (let i = 0; i < assets.length; i++) {
           const asset = assets[i];
+          const part = await prepareImageUploadPart(asset, `garment_${i}.jpg`);
           const fd = new FormData();
-          fd.append(
-            'file',
-            (asset.file ?? {
-              uri: asset.uri,
-              name: asset.fileName ?? `garment_${i}.jpg`,
-              type: asset.mimeType ?? 'image/jpeg',
-            }) as unknown as Blob,
-          );
+          fd.append('file', part);
           const r = await providerApi.uploadReference(fd);
           if (r?.url) uploaded.push(r.url);
         }
@@ -323,21 +317,30 @@ export function AddProductModal({
       const created = await providerApi.createProduct(createPayload);
 
       const qty = Math.max(1, parseInt(initialQty, 10) || 2);
+      let failedVariants = 0;
       if (created?._id) {
-        await Promise.allSettled(
+        const results = await Promise.allSettled(
           sizesToSave.map((sz) =>
             providerApi.adjustVariantQuantity({
               productId: created._id,
               size: sz,
               color: cleanColor,
               material,
-              quantity: qty,
+              targetQuantity: qty,
             }),
           ),
         );
+        failedVariants = results.filter((r) => r.status === 'rejected').length;
       }
 
-      show('Đã thêm mẫu áo mới & khởi tạo chip RFID!', 'success');
+      if (failedVariants > 0) {
+        show(
+          `Đã tạo mẫu áo mới, nhưng ${failedVariants}/${sizesToSave.length} size chưa khởi tạo được chip RFID. Vui lòng cập nhật lại trong Kho.`,
+          'info',
+        );
+      } else {
+        show('Đã thêm mẫu áo mới & khởi tạo chip RFID!', 'success');
+      }
       setName('');
       setImages([]);
       onCreated();

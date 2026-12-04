@@ -55,4 +55,28 @@ describe('Public stores list (stores & studios page)', () => {
     expect(models.PhotographyPackage.distinct).toHaveBeenCalledWith('providerId', { status: 'ACTIVE' });
     expect(models.PortfolioItem.distinct).toHaveBeenCalledWith('providerId', { moderationStatus: 'APPROVED' });
   });
+
+  it('falls back to approved product images when a store has not uploaded cover media', async () => {
+    const { service, models } = createService();
+    models.Product.aggregate.mockResolvedValueOnce([
+      {
+        _id: rentalOnly,
+        productCount: 2,
+        sampleImageArrays: [
+          ['https://cdn.example.com/aodai-1.jpg'],
+          ['https://cdn.example.com/aodai-2.jpg', 'https://cdn.example.com/aodai-1.jpg'],
+        ],
+      },
+    ]);
+
+    const stores = await service.listPublicStores();
+    const store = stores.find((s) => String(s._id) === String(rentalOnly));
+
+    expect(store?.productCount).toBe(2);
+    expect(store?.media?.coverUrl).toBe('https://cdn.example.com/aodai-1.jpg');
+    expect(store?.media?.images).toEqual([
+      'https://cdn.example.com/aodai-1.jpg',
+      'https://cdn.example.com/aodai-2.jpg',
+    ]);
+  });
 });

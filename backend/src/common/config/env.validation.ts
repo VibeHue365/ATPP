@@ -10,6 +10,11 @@ interface EnvConfig {
   FRONTEND_URL?: string;
   BCRYPT_SALT_ROUNDS?: string;
   POLICY_ACTIVATION_MODE?: string;
+  IDENTITY_MASTER_KEY?: string;
+  IDENTITY_MASTER_KEY_ID?: string;
+  IDENTITY_PREVIOUS_MASTER_KEYS?: string;
+  IDENTITY_KYC_RETENTION_HOURS?: string;
+  IDENTITY_BOOKING_RETENTION_HOURS?: string;
 }
 
 export function validateEnv(config: EnvConfig): EnvConfig {
@@ -23,6 +28,7 @@ export function validateEnv(config: EnvConfig): EnvConfig {
     'MAIL_HOST',
     'MAIL_USER',
     'MAIL_PASSWORD',
+    'IDENTITY_MASTER_KEY',
   ];
 
   const missing = [
@@ -36,6 +42,25 @@ export function validateEnv(config: EnvConfig): EnvConfig {
     throw new Error(
       `Missing required environment variables: ${missing.join(', ')}`,
     );
+  }
+
+  if (isStrict && (config.IDENTITY_MASTER_KEY?.trim().length ?? 0) < 32) {
+    throw new Error(
+      'IDENTITY_MASTER_KEY must be at least 32 characters in production/staging',
+    );
+  }
+
+  for (const key of [
+    'IDENTITY_KYC_RETENTION_HOURS',
+    'IDENTITY_BOOKING_RETENTION_HOURS',
+  ] as const) {
+    const raw = config[key];
+    if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n <= 0) {
+        throw new Error(`${key} must be a positive number`);
+      }
+    }
   }
 
   const saltRounds = Number(config.BCRYPT_SALT_ROUNDS ?? '12');

@@ -370,7 +370,10 @@
 
 .figma-combo-sidebar {
   position: sticky;
-  top: 90px;
+  top: 88px;
+  max-height: calc(100vh - 108px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   background: #FFFFFF;
   border: 1px solid var(--figma-border);
   border-radius: 16px;
@@ -414,13 +417,13 @@
   text-decoration: underline;
 }
 
-/* Profile Strip */
+/* Profile Strip — Compact Editorial Warm Stone */
 .combo-profile-strip {
-  background: #FAF6F7;
-  border: 1px solid #EFE4E6;
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
+  background: #FAF7F3;
+  border: 1px solid #EAE2D8;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
 }
 
 .combo-profile-strip__header,
@@ -428,7 +431,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .combo-profile-strip__title,
@@ -436,9 +439,17 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--figma-text-title);
+}
+
+.combo-profile-strip__summary {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6B5D5F;
+  line-height: 1.4;
 }
 
 .combo-sparkle-icon {
@@ -716,9 +727,9 @@
 }
 
 .price-preset-btn {
-  padding: 6px 4px;
+  padding: 7px 6px;
   border: 1px solid var(--figma-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: #FFFFFF;
   font-size: 11.5px;
   font-weight: 600;
@@ -726,6 +737,7 @@
   cursor: pointer;
   transition: all 0.15s;
   text-align: center;
+  white-space: nowrap;
 }
 
 .price-preset-btn:hover {

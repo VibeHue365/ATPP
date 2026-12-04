@@ -65,6 +65,7 @@ import {
   ProviderVerificationOcrOutboxEventSchema,
 } from './schemas/provider-verification-ocr-outbox.schema';
 import { SmartTaggingModule } from '../smart-tagging/smart-tagging.module';
+import { IdentityModule } from '../identity/identity.module';
 import {
   Settlement,
   SettlementSchema,
@@ -109,6 +110,7 @@ const providerSupportModels = MongooseModule.forFeature([
     StorageModule,
     SmartTaggingModule,
     SystemPoliciesModule,
+    IdentityModule,
   ],
   controllers: [
     ProviderStaffController,

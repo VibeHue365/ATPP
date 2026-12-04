@@ -3,7 +3,7 @@ import type { CartItem } from '@/types/cart';
 import type { BookingResponse, PaymentLinkResponse, PaymentPurpose, PaymentStatusResponse, PhotographyHoldResponse } from '@/types/checkout';
 
 export const checkoutApi = {
-  createRentalBooking: (items: CartItem[], promoCode?: string) => httpClient.post<never, BookingResponse>('/bookings', {
+  createRentalBooking: (items: CartItem[], promoCode?: string, note?: string) => httpClient.post<never, BookingResponse>('/bookings', {
     bookingType: 'AODAI_RENTAL',
     items: items.map(item => ({
       productId: item.productId,
@@ -13,6 +13,7 @@ export const checkoutApi = {
       selectedSize: item.size,
       selectedColor: item.color,
       rentalType: item.rentalType ?? 'DAILY',
+      ...(note?.trim() ? { customRequests: note.trim() } : {}),
       ...(item.rentalType === 'HOURLY' ? { shootDate: item.rentalFrom, shootTimeSlot: `${item.startTime}-${item.endTime}` } : {}),
     })),
     travelFee: 0,
@@ -45,7 +46,22 @@ export const checkoutApi = {
     const endpoint = rentals.length ? '/api/bookings/combo/photography-hold' : '/api/bookings/photography/hold';
     return httpClient.post<never, PhotographyHoldResponse>(endpoint, payload, { headers: { 'Idempotency-Key': `mobile-hold-${Date.now()}-${Math.random().toString(36).slice(2)}` } });
   },
-  createPaymentLink: (bookingId: string, purpose: PaymentPurpose) => httpClient.post<never, PaymentLinkResponse>('/payments/create-link', { bookingId, purpose }),
+  createPaymentLink: (
+    bookingId: string,
+    purpose: PaymentPurpose,
+    allocations?: Array<{ bookingId: string; purpose: PaymentPurpose }>,
+  ) => {
+    const normalizedAllocations =
+      allocations && allocations.length > 0
+        ? allocations
+        : [{ bookingId, purpose }];
+    const bookingIds = normalizedAllocations.map((a) => a.bookingId);
+    return httpClient.post<never, PaymentLinkResponse>('/payments/create-link', {
+      bookingId: bookingIds[0] || bookingId,
+      ...(bookingIds.length > 1 ? { bookingIds, allocations: normalizedAllocations } : {}),
+      purpose,
+    });
+  },
   status: (code: string) => httpClient.get<never, PaymentStatusResponse>(`/payments/${encodeURIComponent(code)}/status`),
   pending: () => httpClient.get<never, Array<{ paymentCode:string; bookingId:string; checkoutUrl?:string|null }>>('/payments/pending-checkouts'),
 };
