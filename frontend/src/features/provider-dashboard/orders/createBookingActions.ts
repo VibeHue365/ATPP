@@ -524,6 +524,10 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
                     <input id="quick-cccd-back" type="file" accept="image/*" capture="environment" style="font-size: 11px; width: 100%; margin-top: 2px;" />
                   </div>
                 </div>
+                <label style="display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; font-size: 11px; color: #78350F; cursor: pointer;">
+                  <input id="quick-cccd-consent" type="checkbox" style="margin-top: 2px;" />
+                  <span>Xác nhận khách hàng đã đồng ý chụp/mã hóa CCCD (AES-256-GCM, tự hủy sau 24h hoàn tất) theo NĐ 13/2023/NĐ-CP.</span>
+                </label>
               </div>
               <div style="font-weight: 700; color: #1E293B; font-size: 13px; margin-bottom: 6px; text-align: left; width: 100%;">
                 📌 Bước 2: Tải lên ảnh bàn giao áo dài (tình trạng thực tế)
@@ -635,6 +639,11 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
               Swal.showValidationMessage('Vui lòng chụp hoặc tải ít nhất ảnh mặt trước CCCD của khách tại quầy (Bước 1)!');
               return false;
             }
+            const consentInput = document.getElementById('quick-cccd-consent') as HTMLInputElement | null;
+            if (!consentInput?.checked) {
+              Swal.showValidationMessage('Vui lòng tích xác nhận khách hàng đã đồng ý xử lý/mã hóa CCCD theo NĐ 13/2023/NĐ-CP!');
+              return false;
+            }
           }
           const imgs = document.querySelectorAll('.handover-uploaded-img');
           const urls: string[] = [];
@@ -664,11 +673,15 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
       if (frontCccdFile || backCccdFile) {
         try {
           const cccdForm = new FormData();
+          cccdForm.append('consentAccepted', 'true');
+          cccdForm.append('consentVersion', 'ND13-2023-COUNTER-V1');
           if (frontCccdFile) cccdForm.append('front', frontCccdFile);
           if (backCccdFile) cccdForm.append('back', backCccdFile);
           await httpClient.post(`/api/bookings/${_id}/customer-identity`, cccdForm);
-        } catch (cErr) {
-          console.warn('Lưu CCCD tại quầy cảnh báo:', cErr);
+        } catch (cErr: any) {
+          toast.error(cErr?.response?.data?.message || cErr?.message || 'Không thể lưu CCCD khách tại quầy.');
+          setActionMenuId(null);
+          return;
         }
       }
 

@@ -64,6 +64,79 @@ export interface IdentityChainVerificationResult {
   checkedAt: string;
 }
 
+export interface AdminIdentityOverview {
+  documents: {
+    total: number;
+    active: number;
+    legalHold: number;
+    purged: number;
+    bookingHandover: number;
+    providerKyc: number;
+  };
+  audit: {
+    totalLogs: number;
+    viewGrantedCount: number;
+    viewDeniedCount: number;
+    last24hDeniedCount: number;
+    purgedAutoCount: number;
+    purgedByUserCount: number;
+  };
+  policy: {
+    bookingRetentionHours: number;
+    kycRetentionHours: number;
+    hourlyViewLimit: number;
+    activeKeyId: string;
+    encryptionAlgorithm: string;
+  };
+}
+
+export interface AdminIdentityDocumentRow {
+  documentId: string;
+  purpose: IdentityPurpose;
+  contextId: string;
+  contextCode: string | null;
+  fullName: string | null;
+  idNumberMasked: string | null;
+  ocrStatus: IdentityOcrSummaryStatus;
+  encryptionAlgorithm: string;
+  encryptionKeyId: string | null;
+  hasFrontImage: boolean;
+  hasBackImage: boolean;
+  consentAccepted: boolean;
+  consentVersion: string | null;
+  consentedAt: string | null;
+  retention: {
+    status: IdentityRetentionStatus;
+    expiresAt: string | null;
+    remainingSeconds: number | null;
+    legalHoldReason: string | null;
+    purgedAt: string | null;
+    purgeReason: string | null;
+  };
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface AdminIdentityAuditLogRow {
+  id: string;
+  documentId: string | null;
+  ownerUserId: string | null;
+  actorUserId: string | null;
+  actorRole: string;
+  actorLabel: string | null;
+  action: string;
+  purpose: IdentityPurpose;
+  contextId: string;
+  side: 'front' | 'back' | null;
+  reason: string | null;
+  denialReason: string | null;
+  watermarkApplied: boolean;
+  ipAddress: string | null;
+  prevHash: string;
+  entryHash: string;
+  createdAt: string;
+}
+
 export const IDENTITY_AUDIT_ACTION_LABELS: Record<string, string> = {
   CONSENT_ACCEPTED: 'Đồng ý bảo mật NĐ 13/2023',
   UPLOADED: 'Tải & mã hóa AES-256-GCM',
@@ -193,6 +266,32 @@ export const identityService = {
     );
   },
 
+  adminGetOverview: async (): Promise<AdminIdentityOverview> => {
+    return httpClient.get<AdminIdentityOverview>('/api/admin/identity/overview');
+  },
+
+  adminListDocuments: async (params?: {
+    purpose?: string;
+    retentionStatus?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const search = new URLSearchParams();
+    if (params?.purpose) search.set('purpose', params.purpose);
+    if (params?.retentionStatus) search.set('retentionStatus', params.retentionStatus);
+    if (params?.search?.trim()) search.set('search', params.search.trim());
+    if (params?.page) search.set('page', String(params.page));
+    if (params?.limit) search.set('limit', String(params.limit));
+    const qs = search.toString();
+    return httpClient.get<{
+      items: AdminIdentityDocumentRow[];
+      total: number;
+      page: number;
+      limit: number;
+    }>(`/api/admin/identity/documents${qs ? `?${qs}` : ''}`);
+  },
+
   adminListAuditLogs: async (params?: {
     purpose?: string;
     contextId?: string;
@@ -210,7 +309,7 @@ export const identityService = {
     if (params?.limit) search.set('limit', String(params.limit));
     const qs = search.toString();
     return httpClient.get<{
-      items: IdentityAuditLogEntry[];
+      items: AdminIdentityAuditLogRow[];
       total: number;
       page: number;
       limit: number;

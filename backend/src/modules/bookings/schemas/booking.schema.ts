@@ -299,6 +299,9 @@ export class Booking {
   @Prop({
     type: {
       identityDocumentId: { type: String, default: null },
+      hasIdentityCard: { type: Boolean, default: false },
+      hasFrontImage: { type: Boolean, default: false },
+      hasBackImage: { type: Boolean, default: false },
       frontImage: { type: String, default: null },
       backImage: { type: String, default: null },
       idNumber: { type: String, default: null },
@@ -314,6 +317,9 @@ export class Booking {
   })
   customerIdentityCard?: {
     identityDocumentId?: string | null;
+    hasIdentityCard?: boolean;
+    hasFrontImage?: boolean;
+    hasBackImage?: boolean;
     frontImage?: string | null;
     backImage?: string | null;
     idNumber?: string | null;
@@ -532,3 +538,26 @@ BookingSchema.index(
 BookingSchema.index({ providerIds: 1, status: 1, createdAt: -1 });
 BookingSchema.index({ createdAt: 1 });
 BookingSchema.index({ status: 1, createdAt: -1 });
+
+// Strip internal MinIO storage keys and any historical plaintext CCCD number
+// whenever Booking documents are serialized to JSON/Object responses.
+const sanitizeBookingIdentitySnapshot = (_doc: unknown, ret: Record<string, any>) => {
+  if (ret?.customerIdentityCard && typeof ret.customerIdentityCard === 'object') {
+    const card = ret.customerIdentityCard;
+    const hasFront = Boolean(card.hasFrontImage || card.frontImage) && !card.purgedAt;
+    const hasBack = Boolean(card.hasBackImage || card.backImage) && !card.purgedAt;
+    ret.customerIdentityCard = {
+      ...card,
+      hasIdentityCard: Boolean(card.hasIdentityCard || hasFront || hasBack) && !card.purgedAt,
+      hasFrontImage: hasFront,
+      hasBackImage: hasBack,
+      frontImage: null,
+      backImage: null,
+      idNumber: null,
+    };
+  }
+  return ret;
+};
+
+BookingSchema.set('toJSON', { transform: sanitizeBookingIdentitySnapshot });
+BookingSchema.set('toObject', { transform: sanitizeBookingIdentitySnapshot });

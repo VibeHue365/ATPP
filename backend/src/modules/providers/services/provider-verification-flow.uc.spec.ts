@@ -657,4 +657,43 @@ describe('UC-09 Verify Provider (HuyLDN)', () => {
       expect.objectContaining({ title: 'Hồ sơ đăng ký đối tác cần bổ sung' }),
     );
   });
+
+  it('rejects PASSPORT uploads and rejects PDF files for CCCD identity slots', async () => {
+    const draft = verification({ status: VerificationStatus.Draft });
+    const { service } = createService({ current: draft });
+
+    const fakeJpegFile = {
+      originalname: 'passport.jpg',
+      mimetype: 'image/jpeg',
+      size: 1024,
+      buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+    } as Express.Multer.File;
+
+    await expect(
+      service.uploadDocument(
+        customer,
+        draft._id.toString(),
+        ProviderDocumentType.Passport,
+        fakeJpegFile,
+        meta,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const fakePdfFile = {
+      originalname: 'cccd.pdf',
+      mimetype: 'application/pdf',
+      size: 1024,
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+    } as Express.Multer.File;
+
+    await expect(
+      service.uploadDocument(
+        customer,
+        draft._id.toString(),
+        ProviderDocumentType.IdentityCardFront,
+        fakePdfFile,
+        meta,
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

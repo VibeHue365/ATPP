@@ -329,4 +329,50 @@ export class IdentityAuditService {
       checkedAt: new Date().toISOString(),
     };
   }
+
+  async getAdminStats(): Promise<{
+    totalLogs: number;
+    viewGrantedCount: number;
+    viewDeniedCount: number;
+    last24hDeniedCount: number;
+    purgedAutoCount: number;
+    purgedByUserCount: number;
+  }> {
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [
+      totalLogs,
+      viewGrantedCount,
+      viewDeniedCount,
+      last24hDeniedCount,
+      purgedAutoCount,
+      purgedByUserCount,
+    ] = await Promise.all([
+      this.auditModel.countDocuments({}),
+      this.auditModel.countDocuments({
+        action: IdentityAuditAction.ViewGranted,
+      }),
+      this.auditModel.countDocuments({
+        action: IdentityAuditAction.ViewDenied,
+      }),
+      this.auditModel.countDocuments({
+        action: IdentityAuditAction.ViewDenied,
+        createdAt: { $gte: since24h },
+      }),
+      this.auditModel.countDocuments({
+        action: IdentityAuditAction.PurgedAuto,
+      }),
+      this.auditModel.countDocuments({
+        action: IdentityAuditAction.PurgedByUser,
+      }),
+    ]);
+
+    return {
+      totalLogs,
+      viewGrantedCount,
+      viewDeniedCount,
+      last24hDeniedCount,
+      purgedAutoCount,
+      purgedByUserCount,
+    };
+  }
 }

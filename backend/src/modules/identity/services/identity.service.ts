@@ -15,6 +15,10 @@ import { randomUUID } from 'crypto';
 import { Model, Types } from 'mongoose';
 import type { Readable } from 'stream';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator';
+import {
+  BookingItem,
+  BookingItemType,
+} from '../../bookings/schemas/booking-item.schema';
 import { Booking, BookingStatus } from '../../bookings/schemas/booking.schema';
 import { Provider } from '../../providers/schemas/provider.schema';
 import {
@@ -24,6 +28,7 @@ import {
   VerificationStatus,
 } from '../../providers/schemas/provider-verification.schema';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
+import { User } from '../../users/schemas/user.schema';
 import { IdentityAuditAction } from '../schemas/identity-audit-log.schema';
 import {
   IdentityDocument,
@@ -96,15 +101,27 @@ export interface IdentityDocumentSummary {
   backUrl: string | null;
 }
 
+const MAX_BASE64_DATA_URL_LENGTH = 14 * 1024 * 1024; // ~10.5MB decoded
+
 function parseDataUrl(
   raw?: string | null,
 ): { buffer: Buffer; mimeType: string } | null {
   if (!raw || typeof raw !== 'string') return null;
+  if (raw.length > MAX_BASE64_DATA_URL_LENGTH) {
+    throw new BadRequestException(
+      'Ảnh CCCD vượt quá giới hạn dung lượng 10MB cho phép.',
+    );
+  }
   const match = raw.trim().match(/^data:([^;]+);base64,(.+)$/);
   if (!match) return null;
   const mimeType = match[1].trim().toLowerCase();
   const buffer = Buffer.from(match[2], 'base64');
   if (!buffer.length) return null;
+  if (buffer.length > 10 * 1024 * 1024) {
+    throw new BadRequestException(
+      'Ảnh CCCD vượt quá giới hạn dung lượng 10MB cho phép.',
+    );
+  }
   return { buffer, mimeType };
 }
 
@@ -135,6 +152,12 @@ export class IdentityService {
     private readonly watermarkService: IdentityWatermarkService,
     private readonly ocrService: IdentityOcrService,
     private readonly auditService: IdentityAuditService,
+    @Optional()
+    @InjectModel(BookingItem.name)
+    private readonly bookingItemModel?: Model<BookingItem>,
+    @Optional()
+    @InjectModel(User.name)
+    private readonly userModel?: Model<User>,
   ) {}
 
   getBookingRetentionHours(): number {
@@ -172,7 +195,7 @@ export class IdentityService {
     );
   }
 
-  private async assertAndRecordViewRateLimit(
+  async assertViewRateLimit(
     actor: AuthUser,
     purpose: IdentityPurpose,
     contextId: string,
@@ -183,6 +206,18 @@ export class IdentityService {
     const key = actor.sub;
     const now = Date.now();
     const oneHourAgo = now - 60 * 60 * 1000;
+
+    if (this.viewTimestampsByActor.size > 500) {
+      for (const [actorKey, timestamps] of this.viewTimestampsByActor) {
+        const active = timestamps.filter((ts) => ts >= oneHourAgo);
+        if (active.length === 0) {
+          this.viewTimestampsByActor.delete(actorKey);
+        } else {
+          this.viewTimestampsByActor.set(actorKey, active);
+        }
+      }
+    }
+
     const recent = (this.viewTimestampsByActor.get(key) ?? []).filter(
       (ts) => ts >= oneHourAgo,
     );
@@ -206,6 +241,39 @@ export class IdentityService {
     }
     recent.push(now);
     this.viewTimestampsByActor.set(key, recent);
+  }
+
+  async assertAdminBreakGlassReason(params: {
+    actor: AuthUser;
+    documentId?: Types.ObjectId | string | null;
+    ownerUserId?: Types.ObjectId | string | null;
+    purpose: IdentityPurpose;
+    contextId: string;
+    side: 'front' | 'back';
+    reason?: string | null;
+    meta: IdentityRequestMeta;
+  }): Promise<string> {
+    const clean = params.reason?.trim() || null;
+    if (!clean || !ADMIN_VIEW_REASONS.has(clean)) {
+      await this.auditService.record({
+        documentId: params.documentId ?? null,
+        ownerUserId: params.ownerUserId ?? null,
+        actorUserId: params.actor.sub,
+        actorRole: 'ADMIN',
+        actorLabel: params.actor.email || params.actor.sub,
+        action: IdentityAuditAction.ViewDenied,
+        purpose: params.purpose,
+        contextId: params.contextId,
+        side: params.side,
+        denialReason: 'ADMIN_BREAK_GLASS_REASON_REQUIRED',
+        ipAddress: params.meta.ipAddress,
+        userAgent: params.meta.userAgent,
+      });
+      throw new BadRequestException(
+        'Quản trị viên phải chọn lý do hợp lệ (reason) trước khi mở xem ảnh CCCD.',
+      );
+    }
+    return clean;
   }
 
   private async resolveBookingContext(bookingId: string, actor: AuthUser) {
@@ -245,6 +313,24 @@ export class IdentityService {
       .lean()
       .exec();
     if (provider) {
+      // Multi-provider COMBO isolation: only the provider fulfilling a Product
+      // (Ao Dai rental) item may access the booking's customer CCCD.
+      if (this.bookingItemModel) {
+        const rentalItem = await this.bookingItemModel
+          .findOne({
+            bookingId: booking._id,
+            providerId: provider._id,
+            itemType: BookingItemType.Product,
+          })
+          .select('_id')
+          .lean()
+          .exec();
+        if (!rentalItem) {
+          throw new ForbiddenException(
+            'Chỉ cửa hàng phụ trách bàn giao trang phục thuê trong đơn này mới có quyền truy cập CCCD khách hàng.',
+          );
+        }
+      }
       return {
         booking,
         role: 'PROVIDER' as const,
@@ -332,9 +418,45 @@ export class IdentityService {
     }
 
     const existingStatus = String(booking.status || '').toUpperCase();
+    if (
+      existingStatus === BookingStatus.Cancelled ||
+      existingStatus === BookingStatus.Completed ||
+      existingStatus === BookingStatus.Refunded ||
+      existingStatus === BookingStatus.PartiallyRefunded
+    ) {
+      throw new BadRequestException(
+        'Đơn hàng đã kết thúc hoặc đã hủy, không được phép tải thêm dữ liệu CCCD mới.',
+      );
+    }
+
+    if (
+      role === 'PROVIDER' &&
+      existing &&
+      existing.retention?.status !== IdentityRetentionStatus.Purged &&
+      existing.capturedByRole === 'CUSTOMER' &&
+      Boolean(existing.front || existing.back)
+    ) {
+      throw new ForbiddenException(
+        'Khách hàng đã tự tải CCCD bảo mật cho đơn này, cửa hàng không được phép ghi đè.',
+      );
+    }
+
     const isDisputeOrLost =
       existingStatus === BookingStatus.Disputed ||
       existingStatus === BookingStatus.LostItem;
+
+    const previousFrontToDelete =
+      parsedFront &&
+      existing?.retention?.status !== IdentityRetentionStatus.Purged &&
+      existing?.front?.storageKey
+        ? existing.front
+        : null;
+    const previousBackToDelete =
+      parsedBack &&
+      existing?.retention?.status !== IdentityRetentionStatus.Purged &&
+      existing?.back?.storageKey
+        ? existing.back
+        : null;
 
     // Prepare envelope encryption (reuse DEK only if active and non-purged, else mint fresh DEK)
     let dek: Buffer;
@@ -424,10 +546,27 @@ export class IdentityService {
     }
 
     // OCR + quality analysis on clean front buffer
+    let customerProfileName: string | null = null;
+    if (
+      !body.fullName?.trim() &&
+      !(booking as any).contactInfo?.fullName &&
+      !existing?.extracted?.fullName &&
+      this.userModel &&
+      booking.customerId
+    ) {
+      const ownerDoc = await this.userModel
+        .findById(booking.customerId)
+        .select('profile.fullName')
+        .lean()
+        .exec();
+      customerProfileName = (ownerDoc as any)?.profile?.fullName?.trim() || null;
+    }
+
     const expectedName =
       body.fullName?.trim() ||
       (booking as any).contactInfo?.fullName ||
       existing?.extracted?.fullName ||
+      customerProfileName ||
       null;
     let ocrStatus =
       existing?.extracted?.ocrStatus ?? IdentityOcrSummaryStatus.NotStarted;
@@ -526,15 +665,32 @@ export class IdentityService {
       existing = await this.identityModel.create(payload);
     }
 
-    // Keep sanitized booking snapshot in sync (never store plaintext idNumber on booking!)
+    // Delete superseded encrypted objects immediately so no orphan CCCD files linger in MinIO
+    for (const oldSide of [previousFrontToDelete, previousBackToDelete]) {
+      if (oldSide?.storageKey) {
+        try {
+          await this.privateStorage.deletePrivateFile(
+            oldSide.bucket,
+            oldSide.storageKey,
+          );
+        } catch {
+          // Best-effort cleanup of replaced object
+        }
+      }
+    }
+
+    // Keep sanitized booking snapshot in sync (never store plaintext idNumber or internal storageKey on booking!)
     await this.bookingModel.updateOne(
       { _id: booking._id },
       {
         $set: {
           customerIdentityCard: {
             identityDocumentId: existing._id.toString(),
-            frontImage: frontSide?.storageKey ?? null,
-            backImage: backSide?.storageKey ?? null,
+            hasIdentityCard: Boolean(frontSide || backSide),
+            hasFrontImage: Boolean(frontSide),
+            hasBackImage: Boolean(backSide),
+            frontImage: null,
+            backImage: null,
             idNumber: null,
             idNumberMasked,
             fullName: finalFullName,
@@ -854,11 +1010,16 @@ export class IdentityService {
     if (Types.ObjectId.isValid(bookingId)) {
       const booking = await this.bookingModel
         .findById(bookingId)
-        .select('customerIdentityCard.frontImage customerIdentityCard.purgedAt')
+        .select(
+          'customerIdentityCard.hasIdentityCard customerIdentityCard.hasFrontImage customerIdentityCard.frontImage customerIdentityCard.purgedAt',
+        )
         .lean()
         .exec();
       const card = (booking as any)?.customerIdentityCard;
-      if (card?.frontImage && !card?.purgedAt) {
+      if (
+        (card?.hasIdentityCard || card?.hasFrontImage || card?.frontImage) &&
+        !card?.purgedAt
+      ) {
         return true;
       }
     }
@@ -899,7 +1060,11 @@ export class IdentityService {
     doc: IdentityDocumentRecord,
   ): { allowed: boolean; denialReason?: string } {
     const status = String(booking?.status || '').toUpperCase();
-    if (status === BookingStatus.Cancelled) {
+    if (
+      status === BookingStatus.Cancelled ||
+      status === BookingStatus.Refunded ||
+      status === BookingStatus.PartiallyRefunded
+    ) {
       return { allowed: false, denialReason: 'BOOKING_CANCELLED_NO_ACCESS' };
     }
     if (
@@ -919,8 +1084,26 @@ export class IdentityService {
             )
           : null;
       if (expiresAt && Date.now() > expiresAt.getTime()) {
-        return { allowed: false, denialReason: 'BOOKING_RETENTION_WINDOW_EXPIRED' };
+        return {
+          allowed: false,
+          denialReason: 'BOOKING_RETENTION_WINDOW_EXPIRED',
+        };
       }
+      return { allowed: true };
+    }
+
+    const handoverAllowedStatuses = new Set<string>([
+      BookingStatus.PickupPending,
+      BookingStatus.PickedUp,
+      BookingStatus.ReturnPending,
+      BookingStatus.Returned,
+      BookingStatus.Overdue,
+    ]);
+    if (!handoverAllowedStatuses.has(status)) {
+      return {
+        allowed: false,
+        denialReason: 'BOOKING_NOT_IN_HANDOVER_WINDOW',
+      };
     }
     return { allowed: true };
   }
@@ -1100,7 +1283,7 @@ export class IdentityService {
       throw new BadRequestException('Mặt ảnh CCCD phải là front hoặc back.');
     }
 
-    await this.assertAndRecordViewRateLimit(
+    await this.assertViewRateLimit(
       actor,
       doc.purpose,
       doc.contextId,
@@ -1231,16 +1414,19 @@ export class IdentityService {
       doc.encryption,
     );
 
-    const shouldWatermark = viewerRole !== 'CUSTOMER';
-    const outputBuffer = shouldWatermark
-      ? await this.watermarkService.applyWatermark(plainBuffer, {
-          viewerLabel:
-            viewerRole === 'ADMIN'
-              ? `ADMIN ${actor.email || actor.sub.slice(-6)}`
-              : `SHOP ${viewerLabel}`,
-          contextLabel: doc.contextCode || doc.contextId.slice(-8),
-        })
-      : plainBuffer;
+    const shouldWatermark = true;
+    const outputBuffer = await this.watermarkService.applyWatermark(
+      plainBuffer,
+      {
+        viewerLabel:
+          viewerRole === 'ADMIN'
+            ? `ADMIN ${actor.email || actor.sub.slice(-6)}`
+            : viewerRole === 'PROVIDER'
+              ? `SHOP ${viewerLabel}`
+              : `OWNER ${actor.email || actor.sub.slice(-6)}`,
+        contextLabel: doc.contextCode || doc.contextId.slice(-8),
+      },
+    );
 
     await this.auditService.record({
       documentId: doc._id,
@@ -1323,10 +1509,12 @@ export class IdentityService {
       const status = String(booking?.status || '').toUpperCase();
       if (
         status !== BookingStatus.Completed &&
-        status !== BookingStatus.Cancelled
+        status !== BookingStatus.Cancelled &&
+        status !== BookingStatus.Refunded &&
+        status !== BookingStatus.PartiallyRefunded
       ) {
         throw new ConflictException(
-          'Chỉ có thể xóa sớm ảnh CCCD sau khi đơn thuê đã Hoàn tất hoặc Đã hủy.',
+          'Chỉ có thể xóa sớm ảnh CCCD sau khi đơn thuê đã Hoàn tất, Đã hủy hoặc Đã hoàn tiền.',
         );
       }
     } else if (doc.purpose === IdentityPurpose.ProviderKyc) {
@@ -1419,6 +1607,9 @@ export class IdentityService {
         { _id: new Types.ObjectId(doc.contextId) },
         {
           $set: {
+            'customerIdentityCard.hasIdentityCard': false,
+            'customerIdentityCard.hasFrontImage': false,
+            'customerIdentityCard.hasBackImage': false,
             'customerIdentityCard.frontImage': null,
             'customerIdentityCard.backImage': null,
             'customerIdentityCard.idNumber': null,
@@ -1431,6 +1622,35 @@ export class IdentityService {
       doc.purpose === IdentityPurpose.ProviderKyc &&
       Types.ObjectId.isValid(doc.contextId)
     ) {
+      // Physically wipe ALL historical CCCD versions (v1, v2, ...) in MinIO, not only latest doc.front/doc.back
+      const verificationDoc = await this.verificationModel
+        .findById(new Types.ObjectId(doc.contextId))
+        .select('documents')
+        .lean()
+        .exec();
+      const deletedKeys = new Set(sides.map((s) => `${s.bucket}:${s.storageKey}`));
+      for (const item of (verificationDoc as any)?.documents || []) {
+        if (
+          item?.documentType !== ProviderDocumentType.IdentityCardFront &&
+          item?.documentType !== ProviderDocumentType.IdentityCardBack
+        ) {
+          continue;
+        }
+        for (const ver of item.versions || []) {
+          const vBucket = ver?.bucket;
+          const vKey = ver?.storageKey;
+          if (!vBucket || !vKey) continue;
+          const compound = `${vBucket}:${vKey}`;
+          if (deletedKeys.has(compound)) continue;
+          deletedKeys.add(compound);
+          try {
+            await this.privateStorage.deletePrivateFile(vBucket, vKey);
+          } catch {
+            // Continue wiping remaining objects & keys
+          }
+        }
+      }
+
       await this.verificationModel.updateOne(
         { _id: new Types.ObjectId(doc.contextId) },
         {
@@ -1451,7 +1671,7 @@ export class IdentityService {
                 ],
               },
             },
-            { 'ver.uploadStatus': DocumentUploadStatus.Uploaded },
+            { 'ver.uploadStatus': { $ne: DocumentUploadStatus.Deleted } },
           ],
         },
       );
@@ -1470,5 +1690,244 @@ export class IdentityService {
       userAgent: meta.userAgent,
       metadata: { purgeReason, cryptoShredded: true },
     });
+  }
+
+  /**
+   * Immediately synchronizes BOOKING_HANDOVER retention (24h countdown or LEGAL_HOLD)
+   * when a booking transitions to COMPLETED, CANCELLED, REFUNDED, DISPUTED, or LOST_ITEM.
+   */
+  async syncBookingLifecycleStatus(
+    bookingId: string,
+    newStatus: string,
+  ): Promise<void> {
+    if (!bookingId) return;
+    const doc = await this.identityModel
+      .findOne({
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId,
+        'retention.status': { $ne: IdentityRetentionStatus.Purged },
+      })
+      .exec();
+    if (!doc) return;
+
+    const status = String(newStatus || '').toUpperCase();
+    const now = new Date();
+
+    if (
+      status === BookingStatus.Disputed ||
+      status === BookingStatus.LostItem
+    ) {
+      if (doc.retention?.status !== IdentityRetentionStatus.LegalHold) {
+        doc.retention = {
+          ...doc.retention,
+          status: IdentityRetentionStatus.LegalHold,
+          expiresAt: null,
+          legalHoldReason: `Đơn hàng đang ở trạng thái ${status}`,
+          legalHoldAppliedAt: now,
+        };
+        doc.markModified('retention');
+        await doc.save();
+        await this.auditService.record({
+          documentId: doc._id,
+          ownerUserId: doc.ownerUserId,
+          actorRole: 'SYSTEM',
+          action: IdentityAuditAction.LegalHoldApplied,
+          purpose: doc.purpose,
+          contextId: doc.contextId,
+          reason: status,
+        });
+      }
+      return;
+    }
+
+    const wasLegalHold =
+      doc.retention?.status === IdentityRetentionStatus.LegalHold;
+    const isTerminal =
+      status === BookingStatus.Completed ||
+      status === BookingStatus.Cancelled ||
+      status === BookingStatus.Refunded ||
+      status === BookingStatus.PartiallyRefunded;
+
+    if (isTerminal) {
+      const expiresAt = new Date(now.getTime() + this.getBookingRetentionMs());
+      doc.retention = {
+        ...doc.retention,
+        status: IdentityRetentionStatus.Active,
+        expiresAt,
+        legalHoldReason: null,
+        legalHoldAppliedAt: null,
+      };
+      doc.markModified('retention');
+      await doc.save();
+      if (wasLegalHold) {
+        await this.auditService.record({
+          documentId: doc._id,
+          ownerUserId: doc.ownerUserId,
+          actorRole: 'SYSTEM',
+          action: IdentityAuditAction.LegalHoldReleased,
+          purpose: doc.purpose,
+          contextId: doc.contextId,
+          reason: status,
+        });
+      }
+    } else if (wasLegalHold) {
+      doc.retention = {
+        ...doc.retention,
+        status: IdentityRetentionStatus.Active,
+        legalHoldReason: null,
+        legalHoldAppliedAt: null,
+      };
+      doc.markModified('retention');
+      await doc.save();
+      await this.auditService.record({
+        documentId: doc._id,
+        ownerUserId: doc.ownerUserId,
+        actorRole: 'SYSTEM',
+        action: IdentityAuditAction.LegalHoldReleased,
+        purpose: doc.purpose,
+        contextId: doc.contextId,
+        reason: status,
+      });
+    }
+  }
+
+  async adminGetOverview() {
+    const [
+      totalDocuments,
+      activeCount,
+      legalHoldCount,
+      purgedCount,
+      bookingHandoverCount,
+      providerKycCount,
+      auditStats,
+    ] = await Promise.all([
+      this.identityModel.countDocuments({}),
+      this.identityModel.countDocuments({
+        'retention.status': IdentityRetentionStatus.Active,
+      }),
+      this.identityModel.countDocuments({
+        'retention.status': IdentityRetentionStatus.LegalHold,
+      }),
+      this.identityModel.countDocuments({
+        'retention.status': IdentityRetentionStatus.Purged,
+      }),
+      this.identityModel.countDocuments({
+        purpose: IdentityPurpose.BookingHandover,
+      }),
+      this.identityModel.countDocuments({
+        purpose: IdentityPurpose.ProviderKyc,
+      }),
+      this.auditService.getAdminStats(),
+    ]);
+
+    return {
+      documents: {
+        total: totalDocuments,
+        active: activeCount,
+        legalHold: legalHoldCount,
+        purged: purgedCount,
+        bookingHandover: bookingHandoverCount,
+        providerKyc: providerKycCount,
+      },
+      audit: auditStats,
+      policy: {
+        bookingRetentionHours: this.getBookingRetentionHours(),
+        kycRetentionHours: this.getKycRetentionHours(),
+        hourlyViewLimit: this.getHourlyViewLimit(),
+        activeKeyId: this.cryptoService.getActiveKeyId(),
+        encryptionAlgorithm: 'AES-256-GCM',
+      },
+    };
+  }
+
+  async adminListDocuments(query: {
+    purpose?: string;
+    retentionStatus?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const filter: Record<string, unknown> = {};
+    if (query.purpose && query.purpose !== 'ALL') {
+      filter.purpose = query.purpose;
+    }
+    if (query.retentionStatus && query.retentionStatus !== 'ALL') {
+      filter['retention.status'] = query.retentionStatus;
+    }
+    if (query.search?.trim()) {
+      const escaped = query.search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      filter.$or = [
+        { contextCode: regex },
+        { contextId: regex },
+        { 'extracted.fullName': regex },
+        { 'extracted.idNumberMasked': regex },
+      ];
+    }
+
+    const page = Math.max(1, Number(query.page || 1));
+    const limit = Math.min(100, Math.max(1, Number(query.limit || 20)));
+    const skip = (page - 1) * limit;
+
+    const [docs, total] = await Promise.all([
+      this.identityModel
+        .find(filter)
+        .sort({ updatedAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .select(
+          '-encryption.encryptedDek -extracted.idNumberEncrypted',
+        )
+        .lean()
+        .exec(),
+      this.identityModel.countDocuments(filter),
+    ]);
+
+    const nowMs = Date.now();
+    return {
+      items: docs.map((doc: any) => {
+        const isPurged =
+          doc.retention?.status === IdentityRetentionStatus.Purged;
+        const expiresAt = doc.retention?.expiresAt
+          ? new Date(doc.retention.expiresAt)
+          : null;
+        const remainingSeconds =
+          !isPurged && expiresAt
+            ? Math.max(0, Math.floor((expiresAt.getTime() - nowMs) / 1000))
+            : null;
+        return {
+          documentId: doc._id.toString(),
+          purpose: doc.purpose,
+          contextId: doc.contextId,
+          contextCode: doc.contextCode ?? null,
+          fullName: doc.extracted?.fullName ?? null,
+          idNumberMasked: doc.extracted?.idNumberMasked ?? null,
+          ocrStatus:
+            doc.extracted?.ocrStatus ?? IdentityOcrSummaryStatus.NotStarted,
+          encryptionAlgorithm: doc.encryption?.algorithm ?? 'AES-256-GCM',
+          encryptionKeyId: isPurged ? null : (doc.encryption?.keyId ?? null),
+          hasFrontImage: !isPurged && Boolean(doc.front?.storageKey),
+          hasBackImage: !isPurged && Boolean(doc.back?.storageKey),
+          consentAccepted: Boolean(doc.consent?.accepted),
+          consentVersion: doc.consent?.version ?? null,
+          consentedAt: doc.consent?.acceptedAt ?? null,
+          retention: {
+            status: doc.retention?.status ?? IdentityRetentionStatus.Active,
+            expiresAt,
+            remainingSeconds,
+            legalHoldReason: doc.retention?.legalHoldReason ?? null,
+            purgedAt: doc.retention?.purgedAt ?? null,
+            purgeReason: doc.retention?.purgeReason ?? null,
+          },
+          createdAt: doc.createdAt ?? null,
+          updatedAt: doc.updatedAt ?? null,
+        };
+      }),
+      total,
+      page,
+      limit,
+    };
   }
 }

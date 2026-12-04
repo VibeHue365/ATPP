@@ -33,6 +33,7 @@ import type { AuthUser } from '../../../common/decorators/current-user.decorator
 import { PaymentsService } from '../../payments/services/payments.service';
 import { RentalDepositRefundCoordinatorService } from './rental-deposit-refund-coordinator.service';
 import { SettlementsService } from '../../settlements/services/settlements.service';
+import { IdentityService } from '../../identity/services/identity.service';
 
 @Injectable()
 export class RentalOverdueDominoService {
@@ -52,6 +53,8 @@ export class RentalOverdueDominoService {
     private readonly rentalDepositRefundCoordinator?: RentalDepositRefundCoordinatorService,
     @Optional()
     private readonly settlementsService?: SettlementsService,
+    @Optional()
+    private readonly identityService?: IdentityService,
   ) {}
 
   /**
@@ -555,6 +558,10 @@ export class RentalOverdueDominoService {
       `Đơn hàng #${booking.bookingCode} đã bị chuyển sang trạng thái LOST_ITEM. Toàn bộ tiền cọc đã bị tịch thu. Hồ sơ hợp đồng điện tử và CCCD của bạn đã được chuyển cho cơ quan chức năng theo Điều 175 BLHS.`,
       booking._id,
     );
+
+    await this.identityService
+      ?.syncBookingLifecycleStatus(booking._id.toString(), BookingStatus.LostItem)
+      .catch(() => null);
 
     return {
       success: true,

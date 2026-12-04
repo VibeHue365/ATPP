@@ -92,19 +92,24 @@ export class BookingsSchedulerService {
   }
 
   /**
-   * Tự động xóa file ảnh CCCD sau 1 ngày (24h) kể từ lúc đơn chuyển COMPLETED / CANCELLED
-   * và không có tranh chấp (giữ lại vĩnh viễn cho DISPUTED hoặc LOST_ITEM).
+   * Tự động xóa file ảnh CCCD legacy (lưu trước khi có IdentityDocument) sau 1 ngày (24h)
+   * kể từ lúc đơn chuyển COMPLETED / CANCELLED / REFUNDED / PARTIALLY_REFUNDED
+   * (bản ghi IdentityDocument mới đã có cronjob riêng tại IdentityRetentionScheduler).
    */
   @Cron(CronExpression.EVERY_HOUR)
   async cleanupExpiredCustomerIdentityCards() {
     try {
-      if (this.identityRetention) {
-        await this.identityRetention.runRetentionSweep();
-      }
       const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const candidates = await this.bookingModel
         .find({
-          status: { $in: [BookingStatus.Completed, BookingStatus.Cancelled] },
+          status: {
+            $in: [
+              BookingStatus.Completed,
+              BookingStatus.Cancelled,
+              BookingStatus.Refunded,
+              BookingStatus.PartiallyRefunded,
+            ],
+          },
           updatedAt: { $lte: cutoff },
           $or: [
             { 'customerIdentityCard.frontImage': { $exists: true, $ne: null } },
@@ -146,6 +151,9 @@ export class BookingsSchedulerService {
           { _id: booking._id },
           {
             $set: {
+              'customerIdentityCard.hasIdentityCard': false,
+              'customerIdentityCard.hasFrontImage': false,
+              'customerIdentityCard.hasBackImage': false,
               'customerIdentityCard.frontImage': null,
               'customerIdentityCard.backImage': null,
               'customerIdentityCard.idNumber': null,

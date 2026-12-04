@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -14,6 +14,7 @@ import {
   type IdentityDocumentSummary,
   type IdentityPurpose,
 } from '../../services/identityService';
+import { SecureIdentityCanvas } from './SecureIdentityCanvas';
 
 interface IdentityCardUploaderProps {
   isOpen?: boolean;
@@ -38,8 +39,6 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
 }) => {
   const [frontFile, setFrontFile] = useState<File | null>(null);
   const [backFile, setBackFile] = useState<File | null>(null);
-  const [frontPreview, setFrontPreview] = useState<string | null>(null);
-  const [backPreview, setBackPreview] = useState<string | null>(null);
   const [consentAccepted, setConsentAccepted] = useState<boolean>(
     Boolean(existingSummary?.consentAccepted),
   );
@@ -48,26 +47,6 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
   const [ocrResult, setOcrResult] = useState<IdentityDocumentSummary | null>(
     null,
   );
-
-  useEffect(() => {
-    if (!frontFile) {
-      setFrontPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(frontFile);
-    setFrontPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [frontFile]);
-
-  useEffect(() => {
-    if (!backFile) {
-      setBackPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(backFile);
-    setBackPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [backFile]);
 
   if (asModal && !isOpen) return null;
 
@@ -254,8 +233,8 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
             position: 'relative',
             height: 152,
             borderRadius: 12,
-            border: frontPreview ? '1.5px solid #8E1B2E' : '1.5px dashed #CBD5E1',
-            background: '#FCFAF8',
+            border: frontFile ? '1.5px solid #8E1B2E' : '1.5px dashed #CBD5E1',
+            background: frontFile ? '#0F172A' : '#FCFAF8',
             cursor: 'pointer',
             overflow: 'hidden',
             display: 'flex',
@@ -277,12 +256,12 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
               }
             }}
           />
-          {frontPreview ? (
+          {frontFile ? (
             <>
-              <img
-                src={frontPreview}
+              <SecureIdentityCanvas
+                blob={frontFile}
                 alt="CCCD mặt trước"
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ width: '100%', height: '100%' }}
               />
               <span
                 style={{
@@ -333,8 +312,8 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
             position: 'relative',
             height: 152,
             borderRadius: 12,
-            border: backPreview ? '1.5px solid #8E1B2E' : '1.5px dashed #CBD5E1',
-            background: '#FCFAF8',
+            border: backFile ? '1.5px solid #8E1B2E' : '1.5px dashed #CBD5E1',
+            background: backFile ? '#0F172A' : '#FCFAF8',
             cursor: 'pointer',
             overflow: 'hidden',
             display: 'flex',
@@ -356,12 +335,12 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
               }
             }}
           />
-          {backPreview ? (
+          {backFile ? (
             <>
-              <img
-                src={backPreview}
+              <SecureIdentityCanvas
+                blob={backFile}
                 alt="CCCD mặt sau"
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ width: '100%', height: '100%' }}
               />
               <span
                 style={{

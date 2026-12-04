@@ -3,16 +3,21 @@ import {
   ConflictException,
   ForbiddenException,
   GoneException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createHash, randomBytes } from 'crypto';
 import { Types } from 'mongoose';
 import sharp from 'sharp';
+import { Readable } from 'stream';
 import { BookingStatus } from '../bookings/schemas/booking.schema';
 import { BookingItemType } from '../bookings/schemas/booking-item.schema';
 import { RentalFulfillmentStatus } from '../bookings/schemas/rental-fulfillment.types';
 import { BookingsService } from '../bookings/services/bookings.service';
-import { VerificationStatus } from '../providers/schemas/provider-verification.schema';
+import {
+  ProviderDocumentType,
+  VerificationStatus,
+} from '../providers/schemas/provider-verification.schema';
 import { IdentityAuditAction } from './schemas/identity-audit-log.schema';
 import { IdentityPurpose, IdentityRetentionStatus } from './schemas/identity-document.schema';
 import { IdentityAuditService } from './services/identity-audit.service';
@@ -169,6 +174,24 @@ describe('IdentityModule Security Suite', () => {
       const fp2 = devCrypto.computeIdentityFingerprint(' 046099001234 ');
       expect(fp1.value).toBe(fp2.value);
       expect(fp1.value).toHaveLength(64);
+
+      // Legacy TAGO_ENC_V1 decryption must fail closed in production without secret
+      const prodLegacyCrypto = new IdentityCryptoService(
+        makeConfig({
+          NODE_ENV: 'production',
+          IDENTITY_FINGERPRINT_SECRET: '',
+          JWT_SECRET: '',
+        }),
+      );
+      const fakeV1 = Buffer.concat([
+        Buffer.from('TAGO_ENC_V1:'),
+        randomBytes(12),
+        randomBytes(16),
+        Buffer.from('ciphertext'),
+      ]);
+      expect(() => prodLegacyCrypto.decryptBuffer(fakeV1)).toThrow(
+        'IDENTITY_FINGERPRINT_SECRET or JWT_SECRET is required',
+      );
     });
   });
 
@@ -194,8 +217,39 @@ describe('IdentityModule Security Suite', () => {
 
       const meta = await sharp(stamped).metadata();
       expect(meta.format).toBe('jpeg');
-      expect(meta.width).toBe(640);
+      expect(meta.width).toBeGreaterThanOrEqual(800);
       expect(stamped.equals(baseJpeg)).toBe(false);
+    });
+
+    it('upscales small CCCD images (<320px) before watermarking and fails closed on corrupt input', async () => {
+      const watermark = new IdentityWatermarkService();
+      const tinyJpeg = await sharp({
+        create: {
+          width: 280,
+          height: 180,
+          channels: 3,
+          background: { r: 245, g: 245, b: 245 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+
+      const stamped = await watermark.applyWatermark(tinyJpeg, {
+        viewerLabel: 'OWNER khach@test.vn',
+        contextLabel: 'TH-SMALL',
+      });
+      const meta = await sharp(stamped).metadata();
+      expect(meta.format).toBe('jpeg');
+      expect(meta.width).toBeGreaterThanOrEqual(800);
+      expect(stamped.equals(tinyJpeg)).toBe(false);
+
+      // Fail-closed: corrupt image must throw instead of returning unwatermarked buffer
+      await expect(
+        watermark.applyWatermark(Buffer.from('not-an-image'), {
+          viewerLabel: 'OWNER khach@test.vn',
+          contextLabel: 'TH-CORRUPT',
+        }),
+      ).rejects.toThrow(InternalServerErrorException);
     });
   });
 
@@ -275,6 +329,14 @@ describe('IdentityModule Security Suite', () => {
       const auditService = {
         record: jest.fn().mockResolvedValue(null),
         listForDocument: jest.fn().mockResolvedValue([]),
+        getAdminStats: jest.fn().mockResolvedValue({
+          totalLogs: 12,
+          viewGrantedCount: 5,
+          viewDeniedCount: 2,
+          last24hDeniedCount: 1,
+          purgedAutoCount: 1,
+          purgedByUserCount: 0,
+        }),
       } as unknown as IdentityAuditService;
       const privateStorage = {
         uploadPrivateFile: jest.fn().mockResolvedValue(undefined),
@@ -286,6 +348,7 @@ describe('IdentityModule Security Suite', () => {
       identityModel.findById = jest.fn();
       identityModel.findOne = jest.fn();
       identityModel.find = jest.fn();
+      identityModel.countDocuments = jest.fn().mockResolvedValue(0);
       identityModel.updateOne = jest.fn(() => makeQuery(null));
 
       const bookingModel: any = {
@@ -299,6 +362,14 @@ describe('IdentityModule Security Suite', () => {
         findById: jest.fn(),
         updateOne: jest.fn(() => makeQuery(null)),
       };
+      const bookingItemModel: any = {
+        findOne: jest.fn(() => makeQuery({ _id: new Types.ObjectId() })),
+      };
+      const userModel: any = {
+        findById: jest.fn(() =>
+          makeQuery({ profile: { fullName: 'Nguyễn Văn A' } }),
+        ),
+      };
 
       const service = new IdentityService(
         identityModel,
@@ -311,6 +382,8 @@ describe('IdentityModule Security Suite', () => {
         watermarkService,
         ocrService,
         auditService,
+        bookingItemModel,
+        userModel,
       );
 
       const scheduler = new IdentityRetentionScheduler(
@@ -328,8 +401,11 @@ describe('IdentityModule Security Suite', () => {
         bookingModel,
         providerModel,
         verificationModel,
+        bookingItemModel,
+        userModel,
         privateStorage,
         auditService,
+        ocrService,
       };
     }
 
@@ -570,6 +646,489 @@ describe('IdentityModule Security Suite', () => {
       expect(disputeDoc.retention.status).toBe(IdentityRetentionStatus.LegalHold);
       expect(expiredBookingDoc.retention.status).toBe(IdentityRetentionStatus.Purged);
       expect(expiredKycDoc.retention.status).toBe(IdentityRetentionStatus.Purged);
+    });
+
+    it('applies dynamic watermark even on CUSTOMER owner self-view and logs watermarkApplied=true', async () => {
+      const rig = buildIdentityTestRig();
+      const crypto = new IdentityCryptoService(makeConfig());
+      const { dek, keyId, encryptedDek } = crypto.generateDek();
+      const baseJpeg = await sharp({
+        create: {
+          width: 640,
+          height: 400,
+          channels: 3,
+          background: { r: 235, g: 235, b: 235 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+      const encryptedBuf = crypto.encryptBufferWithDek(baseJpeg, dek);
+
+      const docId = new Types.ObjectId();
+      const ownerId = new Types.ObjectId();
+      const bookingId = new Types.ObjectId();
+
+      rig.identityModel.findById.mockReturnValue(
+        makeQuery({
+          _id: docId,
+          ownerUserId: ownerId,
+          purpose: IdentityPurpose.BookingHandover,
+          contextId: bookingId.toString(),
+          contextCode: 'TH-777',
+          front: {
+            bucket: 'identity-vault-private',
+            storageKey: 'front.enc',
+            mimeType: 'image/jpeg',
+          },
+          encryption: { algorithm: 'AES-256-GCM', keyId, encryptedDek },
+          retention: { status: IdentityRetentionStatus.Active },
+        }),
+      );
+      rig.bookingModel.findById.mockReturnValue(
+        makeQuery({
+          _id: bookingId,
+          customerId: ownerId,
+          providerIds: [],
+          status: BookingStatus.PickupPending,
+        }),
+      );
+      rig.privateStorage.readPrivateFile.mockResolvedValue(
+        Readable.from([encryptedBuf]),
+      );
+
+      const streamed = await rig.service.streamSecureImageByDocumentId(
+        docId.toString(),
+        'front',
+        { sub: ownerId.toString(), email: 'khach@test.vn', roles: ['USER'] } as any,
+        {},
+        {},
+      );
+
+      expect(streamed.mimeType).toBe('image/jpeg');
+      expect(streamed.buffer.equals(baseJpeg)).toBe(false);
+      expect(rig.auditService.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorRole: 'CUSTOMER',
+          action: IdentityAuditAction.ViewGranted,
+          watermarkApplied: true,
+        }),
+      );
+    });
+
+    it('returns sanitized admin overview and document metadata without leaking encrypted keys', async () => {
+      const rig = buildIdentityTestRig();
+      rig.identityModel.countDocuments
+        .mockResolvedValueOnce(5) // total
+        .mockResolvedValueOnce(3) // active
+        .mockResolvedValueOnce(1) // legalHold
+        .mockResolvedValueOnce(1) // purged
+        .mockResolvedValueOnce(4) // booking
+        .mockResolvedValueOnce(1); // kyc
+
+      const overview = await rig.service.adminGetOverview();
+      expect(overview.documents).toEqual({
+        total: 5,
+        active: 3,
+        legalHold: 1,
+        purged: 1,
+        bookingHandover: 4,
+        providerKyc: 1,
+      });
+      expect(overview.audit.viewDeniedCount).toBe(2);
+      expect(overview.policy.bookingRetentionHours).toBe(24);
+      expect(overview.policy.kycRetentionHours).toBe(72);
+
+      const listDocId = new Types.ObjectId();
+      rig.identityModel.find.mockReturnValue(
+        makeQuery([
+          {
+            _id: listDocId,
+            purpose: IdentityPurpose.BookingHandover,
+            contextId: 'booking-123',
+            contextCode: 'TH-123',
+            extracted: { fullName: 'NGUYEN AN', idNumberMasked: '046******890' },
+            encryption: { algorithm: 'AES-256-GCM', keyId: 'v1' },
+            front: { storageKey: 'f.enc' },
+            retention: { status: IdentityRetentionStatus.Active },
+            consent: { accepted: true, version: 'nd13-2023-identity-v1' },
+          },
+        ]),
+      );
+      rig.identityModel.countDocuments.mockResolvedValueOnce(1);
+
+      const list = await rig.service.adminListDocuments({ purpose: 'ALL' });
+      expect(list.total).toBe(1);
+      expect(list.items[0].idNumberMasked).toBe('046******890');
+      expect((list.items[0] as any).encryptedDek).toBeUndefined();
+      expect((list.items[0] as any).idNumberEncrypted).toBeUndefined();
+    });
+
+    it('enforces COMBO rental-only provider isolation and strict handover view window', async () => {
+      const rig = buildIdentityTestRig();
+      const docId = new Types.ObjectId();
+      const ownerId = new Types.ObjectId();
+      const photoProviderUserId = new Types.ObjectId();
+      const photoProviderId = new Types.ObjectId();
+      const rentalProviderUserId = new Types.ObjectId();
+      const rentalProviderId = new Types.ObjectId();
+      const bookingId = new Types.ObjectId();
+
+      rig.identityModel.findById.mockReturnValue(
+        makeQuery({
+          _id: docId,
+          ownerUserId: ownerId,
+          purpose: IdentityPurpose.BookingHandover,
+          contextId: bookingId.toString(),
+          retention: { status: IdentityRetentionStatus.Active },
+          front: { bucket: 'identity-vault-private', storageKey: 'front.enc' },
+        }),
+      );
+
+      // 1) Photography-only provider in a COMBO booking must be denied (no Product item)
+      rig.bookingModel.findById.mockReturnValue(
+        makeQuery({
+          _id: bookingId,
+          customerId: ownerId,
+          providerIds: [photoProviderId, rentalProviderId],
+          status: BookingStatus.PickupPending,
+        }),
+      );
+      rig.providerModel.findOne.mockReturnValue(
+        makeQuery({ _id: photoProviderId, businessName: 'Studio Ảnh Huế' }),
+      );
+      rig.bookingItemModel.findOne.mockReturnValue(makeQuery(null));
+
+      await expect(
+        rig.service.streamSecureImageByDocumentId(
+          docId.toString(),
+          'front',
+          { sub: photoProviderUserId.toString(), email: 'photo@test.vn', roles: ['PROVIDER'] } as any,
+          {},
+          {},
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      // 2) AoDai rental provider before handover window (CONFIRMED / PENDING_PAYMENT) must be denied
+      rig.bookingModel.findById.mockReturnValue(
+        makeQuery({
+          _id: bookingId,
+          customerId: ownerId,
+          providerIds: [rentalProviderId],
+          status: BookingStatus.Confirmed,
+        }),
+      );
+      rig.providerModel.findOne.mockReturnValue(
+        makeQuery({ _id: rentalProviderId, businessName: 'Tiệm Áo Dài Huế' }),
+      );
+      rig.bookingItemModel.findOne.mockReturnValue(
+        makeQuery({ _id: new Types.ObjectId() }),
+      );
+
+      await expect(
+        rig.service.streamSecureImageByDocumentId(
+          docId.toString(),
+          'front',
+          { sub: rentalProviderUserId.toString(), email: 'shop@test.vn', roles: ['PROVIDER'] } as any,
+          {},
+          {},
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(rig.auditService.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          denialReason: 'BOOKING_NOT_IN_HANDOVER_WINDOW',
+        }),
+      );
+    });
+
+    it('blocks upload on terminal bookings, prevents provider overwrite of customer CCCD, and deletes superseded MinIO files', async () => {
+      const rig = buildIdentityTestRig();
+      const ownerId = new Types.ObjectId();
+      const providerUserId = new Types.ObjectId();
+      const providerId = new Types.ObjectId();
+      const bookingId = new Types.ObjectId();
+
+      const validJpeg = await sharp({
+        create: {
+          width: 400,
+          height: 260,
+          channels: 3,
+          background: { r: 230, g: 230, b: 230 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+
+      (rig.ocrService.analyzeCccdImage as jest.Mock).mockResolvedValue({
+        ocrStatus: 'NEEDS_MANUAL_REVIEW',
+        confidence: null,
+        detectedIdNumber: null,
+        detectedFullName: null,
+        warnings: ['OCR_SERVICE_UNAVAILABLE'],
+      });
+
+      // 1) Upload denied on COMPLETED booking
+      rig.bookingModel.findById.mockReturnValue(
+        makeQuery({
+          _id: bookingId,
+          bookingCode: 'TH-DONE',
+          customerId: ownerId,
+          providerIds: [providerId],
+          status: BookingStatus.Completed,
+        }),
+      );
+      rig.identityModel.findOne.mockReturnValue(makeQuery(null));
+
+      await expect(
+        rig.service.upsertBookingHandoverDocument(
+          bookingId.toString(),
+          { sub: ownerId.toString(), email: 'owner@test.vn', roles: ['USER'] } as any,
+          { frontBuffer: validJpeg, frontMimeType: 'image/jpeg' },
+          { consentAccepted: true },
+          {},
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // 2) Provider cannot overwrite active CCCD already uploaded by CUSTOMER
+      const existingDoc: any = {
+        _id: new Types.ObjectId(),
+        ownerUserId: ownerId,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId.toString(),
+        capturedByRole: 'CUSTOMER',
+        front: {
+          bucket: 'identity-vault-private',
+          storageKey: 'identity/booking-handover/old_front.enc',
+          mimeType: 'image/jpeg',
+        },
+        back: null,
+        encryption: { algorithm: 'AES-256-GCM', keyId: 'v1', encryptedDek: null },
+        extracted: {},
+        retention: { status: IdentityRetentionStatus.Active },
+        set: jest.fn(function (this: any, payload: any) {
+          Object.assign(this, payload);
+        }),
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+
+      rig.bookingModel.findById.mockReturnValue(
+        makeQuery({
+          _id: bookingId,
+          bookingCode: 'TH-ACTIVE',
+          customerId: ownerId,
+          providerIds: [providerId],
+          status: BookingStatus.PickupPending,
+        }),
+      );
+      rig.providerModel.findOne.mockReturnValue(
+        makeQuery({ _id: providerId, businessName: 'Shop Huế' }),
+      );
+      rig.identityModel.findOne.mockReturnValue(makeQuery(existingDoc));
+
+      await expect(
+        rig.service.upsertBookingHandoverDocument(
+          bookingId.toString(),
+          { sub: providerUserId.toString(), email: 'shop@test.vn', roles: ['PROVIDER'] } as any,
+          { frontBuffer: validJpeg, frontMimeType: 'image/jpeg' },
+          { consentAccepted: true },
+          {},
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      // 3) Customer re-uploading deletes old MinIO object and never writes storageKey to booking snapshot
+      await rig.service.upsertBookingHandoverDocument(
+        bookingId.toString(),
+        { sub: ownerId.toString(), email: 'owner@test.vn', roles: ['USER'] } as any,
+        { frontBuffer: validJpeg, frontMimeType: 'image/jpeg' },
+        { consentAccepted: true },
+        {},
+      );
+
+      expect(rig.privateStorage.deletePrivateFile).toHaveBeenCalledWith(
+        'identity-vault-private',
+        'identity/booking-handover/old_front.enc',
+      );
+      expect(rig.bookingModel.updateOne).toHaveBeenCalledWith(
+        { _id: bookingId },
+        expect.objectContaining({
+          $set: expect.objectContaining({
+            customerIdentityCard: expect.objectContaining({
+              hasIdentityCard: true,
+              hasFrontImage: true,
+              frontImage: null,
+              backImage: null,
+              idNumber: null,
+            }),
+          }),
+        }),
+      );
+    });
+
+    it('physically deletes ALL historical KYC versions from MinIO on purgeDocument and immediately syncs lifecycle status', async () => {
+      const rig = buildIdentityTestRig();
+      const verificationId = new Types.ObjectId();
+      const kycDoc: any = {
+        _id: new Types.ObjectId(),
+        ownerUserId: new Types.ObjectId(),
+        purpose: IdentityPurpose.ProviderKyc,
+        contextId: verificationId.toString(),
+        front: { bucket: 'kyc-bucket', storageKey: 'kyc/front_v2.enc' },
+        back: { bucket: 'kyc-bucket', storageKey: 'kyc/back_v2.enc' },
+        encryption: { algorithm: 'AES-256-GCM', keyId: 'v1', encryptedDek: 'dek' },
+        extracted: { idNumberEncrypted: 'enc' },
+        retention: { status: IdentityRetentionStatus.Active },
+        markModified: jest.fn(),
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+
+      rig.verificationModel.findById.mockReturnValue(
+        makeQuery({
+          _id: verificationId,
+          documents: [
+            {
+              documentType: ProviderDocumentType.IdentityCardFront,
+              versions: [
+                { bucket: 'kyc-bucket', storageKey: 'kyc/front_v1.enc' },
+                { bucket: 'kyc-bucket', storageKey: 'kyc/front_v2.enc' },
+              ],
+            },
+            {
+              documentType: ProviderDocumentType.IdentityCardBack,
+              versions: [
+                { bucket: 'kyc-bucket', storageKey: 'kyc/back_v1.enc' },
+                { bucket: 'kyc-bucket', storageKey: 'kyc/back_v2.enc' },
+              ],
+            },
+          ],
+        }),
+      );
+
+      await rig.service.purgeDocument(
+        kycDoc,
+        { actorRole: 'SYSTEM' },
+        'AUTO_72H_KYC',
+      );
+
+      expect(rig.privateStorage.deletePrivateFile).toHaveBeenCalledTimes(4);
+      expect(rig.privateStorage.deletePrivateFile).toHaveBeenCalledWith(
+        'kyc-bucket',
+        'kyc/front_v1.enc',
+      );
+      expect(rig.privateStorage.deletePrivateFile).toHaveBeenCalledWith(
+        'kyc-bucket',
+        'kyc/back_v1.enc',
+      );
+
+      // Immediate lifecycle sync: DISPUTED -> LEGAL_HOLD -> COMPLETED -> 24h expiresAt + LEGAL_HOLD_RELEASED
+      const bookingDoc: any = {
+        _id: new Types.ObjectId(),
+        ownerUserId: new Types.ObjectId(),
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: new Types.ObjectId().toString(),
+        retention: { status: IdentityRetentionStatus.Active, expiresAt: null },
+        markModified: jest.fn(),
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+      rig.identityModel.findOne.mockReturnValue(makeQuery(bookingDoc));
+
+      await rig.service.syncBookingLifecycleStatus(
+        bookingDoc.contextId,
+        BookingStatus.Disputed,
+      );
+      expect(bookingDoc.retention.status).toBe(IdentityRetentionStatus.LegalHold);
+      expect(rig.auditService.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: IdentityAuditAction.LegalHoldApplied,
+        }),
+      );
+
+      await rig.service.syncBookingLifecycleStatus(
+        bookingDoc.contextId,
+        BookingStatus.Completed,
+      );
+      expect(bookingDoc.retention.status).toBe(IdentityRetentionStatus.Active);
+      expect(bookingDoc.retention.expiresAt).toBeInstanceOf(Date);
+      expect(rig.auditService.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: IdentityAuditAction.LegalHoldReleased,
+        }),
+      );
+    });
+
+    it('allows early owner purge and 24h auto-purge for REFUNDED bookings and paginates beyond 200 records', async () => {
+      const rig = buildIdentityTestRig();
+      const ownerId = new Types.ObjectId();
+      const refundedBookingId = new Types.ObjectId();
+
+      const refundedDoc: any = {
+        _id: new Types.ObjectId(),
+        ownerUserId: ownerId,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: refundedBookingId.toString(),
+        front: { bucket: 'identity-vault-private', storageKey: 'refund/f.enc' },
+        back: null,
+        encryption: { algorithm: 'AES-256-GCM', keyId: 'v1', encryptedDek: 'dek' },
+        extracted: { idNumberEncrypted: 'enc', idNumberMasked: '046******777' },
+        retention: { status: IdentityRetentionStatus.Active },
+        markModified: jest.fn(),
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+      rig.identityModel.findById.mockReturnValue(makeQuery(refundedDoc));
+      rig.bookingModel.findById.mockReturnValue(
+        makeQuery({ status: BookingStatus.Refunded }),
+      );
+
+      const earlyPurge = await rig.service.purgeByOwner(
+        refundedDoc._id.toString(),
+        { sub: ownerId.toString(), email: 'owner@test.vn', roles: ['USER'] } as any,
+        {},
+      );
+      expect(earlyPurge.success).toBe(true);
+      expect(refundedDoc.retention.status).toBe(IdentityRetentionStatus.Purged);
+
+      // Pagination across > 200 docs: batch 1 has 200 active in-progress bookings, batch 2 has 1 expired REFUNDED booking
+      const old26h = new Date(Date.now() - 26 * 60 * 60 * 1000);
+      const activeBookingId = new Types.ObjectId();
+      const expiredRefundBookingId = new Types.ObjectId();
+
+      const batch1 = Array.from({ length: 200 }, () => ({
+        _id: new Types.ObjectId(),
+        ownerUserId: ownerId,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: activeBookingId.toString(),
+        retention: { status: IdentityRetentionStatus.Active, expiresAt: null },
+        markModified: jest.fn(),
+        save: jest.fn().mockResolvedValue(undefined),
+      }));
+      const batch2Expired: any = {
+        _id: new Types.ObjectId(),
+        ownerUserId: ownerId,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: expiredRefundBookingId.toString(),
+        front: { bucket: 'identity-vault-private', storageKey: 'refund201/f.enc' },
+        encryption: { algorithm: 'AES-256-GCM', keyId: 'v1', encryptedDek: 'dek' },
+        extracted: { idNumberEncrypted: 'enc' },
+        retention: { status: IdentityRetentionStatus.Active, expiresAt: old26h },
+        markModified: jest.fn(),
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+
+      rig.identityModel.find
+        .mockReturnValueOnce(makeQuery(batch1))
+        .mockReturnValueOnce(makeQuery([batch2Expired]));
+
+      rig.bookingModel.findById.mockImplementation((id: string) => {
+        if (id === expiredRefundBookingId.toString()) {
+          return makeQuery({
+            status: BookingStatus.PartiallyRefunded,
+            updatedAt: old26h,
+          });
+        }
+        return makeQuery({ status: BookingStatus.PickedUp, updatedAt: new Date() });
+      });
+
+      const sweep = await rig.scheduler.runRetentionSweep();
+      expect(sweep).toEqual({ checked: 201, purgedCount: 1, legalHoldCount: 0 });
+      expect(batch2Expired.retention.status).toBe(IdentityRetentionStatus.Purged);
     });
   });
 

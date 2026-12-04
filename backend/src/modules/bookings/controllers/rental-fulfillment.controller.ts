@@ -24,7 +24,9 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator';
 import { PrivateStorageService } from '../../storage/services/private-storage.service';
+import { IdentityAuditAction } from '../../identity/schemas/identity-audit-log.schema';
 import { IdentityPurpose } from '../../identity/schemas/identity-document.schema';
+import { IdentityAuditService } from '../../identity/services/identity-audit.service';
 import { IdentityCryptoService } from '../../identity/services/identity-crypto.service';
 import { IdentityWatermarkService } from '../../identity/services/identity-watermark.service';
 import { IdentityService } from '../../identity/services/identity.service';
@@ -55,6 +57,7 @@ export class RentalFulfillmentController {
     @Optional() private readonly identityService?: IdentityService,
     @Optional() private readonly identityCrypto?: IdentityCryptoService,
     @Optional() private readonly identityWatermark?: IdentityWatermarkService,
+    @Optional() private readonly identityAudit?: IdentityAuditService,
   ) {}
 
   private extractMeta(request?: RequestMeta) {
@@ -330,7 +333,7 @@ export class RentalFulfillmentController {
           notes: body?.notes,
           frontBase64: body?.frontBase64,
           backBase64: body?.backBase64,
-          allowImplicitLegacyConsent: true,
+          allowImplicitLegacyConsent: false,
         },
         this.extractMeta(request),
       );
@@ -382,7 +385,7 @@ export class RentalFulfillmentController {
           bookingId,
           side,
           user,
-          { reason, requireAdminReason: false },
+          { reason, requireAdminReason: true },
           meta,
         );
         response.setHeader('Content-Type', result.mimeType);
@@ -410,6 +413,34 @@ export class RentalFulfillmentController {
       side,
       user,
     );
+    const isAdmin = Boolean(
+      user.roles?.some((r) => String(r).toUpperCase() === 'ADMIN'),
+    );
+    const isProvider = Boolean(
+      user.roles?.some((r) => String(r).toUpperCase() === 'PROVIDER'),
+    );
+    let validatedAdminReason: string | null = null;
+    if (this.identityService) {
+      await this.identityService.assertViewRateLimit(
+        user,
+        IdentityPurpose.BookingHandover,
+        bookingId,
+        side,
+        meta,
+      );
+      if (isAdmin) {
+        validatedAdminReason =
+          await this.identityService.assertAdminBreakGlassReason({
+            actor: user,
+            purpose: IdentityPurpose.BookingHandover,
+            contextId: bookingId,
+            side,
+            reason,
+            meta,
+          });
+      }
+    }
+
     const stream = await this.privateStorage.readPrivateFile(
       evidence.bucket,
       evidence.storageKey,
@@ -418,16 +449,32 @@ export class RentalFulfillmentController {
     const plain = this.identityCrypto
       ? this.identityCrypto.decryptBuffer(rawBuffer)
       : rawBuffer;
-    const isCustomer = !user.roles?.some((r) =>
-      ['ADMIN', 'PROVIDER'].includes(String(r).toUpperCase()),
-    );
-    const output =
-      !isCustomer && this.identityWatermark
-        ? await this.identityWatermark.applyWatermark(plain, {
-            viewerLabel: user.email || user.sub.slice(-6),
-            contextLabel: `LEGACY-${bookingId.slice(-6)}`,
-          })
-        : plain;
+    const viewerPrefix = isAdmin ? 'ADMIN' : isProvider ? 'SHOP' : 'OWNER';
+    const output = this.identityWatermark
+      ? await this.identityWatermark.applyWatermark(plain, {
+          viewerLabel: `${viewerPrefix} ${user.email || user.sub.slice(-6)}`,
+          contextLabel: `LEGACY-${bookingId.slice(-6)}`,
+        })
+      : plain;
+
+    if (this.identityAudit) {
+      await this.identityAudit.record({
+        actorUserId: user.sub,
+        actorRole: isAdmin ? 'ADMIN' : isProvider ? 'PROVIDER' : 'CUSTOMER',
+        actorLabel: user.email || user.sub,
+        action: IdentityAuditAction.ViewGranted,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId,
+        side,
+        reason:
+          validatedAdminReason ??
+          (isProvider ? 'HANDOVER_VERIFICATION' : 'OWNER_SELF_VIEW'),
+        watermarkApplied: Boolean(this.identityWatermark),
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        metadata: { legacyFallback: true },
+      });
+    }
 
     response.setHeader('Content-Type', 'image/jpeg');
     response.setHeader(

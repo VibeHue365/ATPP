@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../../config/env';
 import { tokenStorage } from '../../../services/tokenStorage';
+import { SecureIdentityCanvas } from '../../../components/identity/SecureIdentityCanvas';
 import type { ProviderDocumentType } from '../../provider-verifications/types';
 
 interface Props {
@@ -12,8 +13,13 @@ interface Props {
 
 export function VerificationDocumentPreview({ verificationId, documentType, versionNo, mimeType }: Props) {
   const [source, setSource] = useState<string | null>(null);
+  const [cccdBlob, setCccdBlob] = useState<Blob | null>(null);
   const [failed, setFailed] = useState(false);
   const [purged, setPurged] = useState(false);
+
+  const isCccd =
+    documentType === 'IDENTITY_CARD_FRONT' ||
+    documentType === 'IDENTITY_CARD_BACK';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -23,10 +29,9 @@ export function VerificationDocumentPreview({ verificationId, documentType, vers
       try {
         setFailed(false);
         setPurged(false);
+        setSource(null);
+        setCccdBlob(null);
         const token = tokenStorage.getAccessToken();
-        const isCccd =
-          documentType === 'IDENTITY_CARD_FRONT' ||
-          documentType === 'IDENTITY_CARD_BACK';
         const reasonQs = isCccd ? '?reason=KYC_REVIEW' : '';
         const response = await fetch(
           `${API_BASE_URL}/admin/provider-verifications/${verificationId}/documents/${documentType}/versions/${versionNo}/view${reasonQs}`,
@@ -37,7 +42,15 @@ export function VerificationDocumentPreview({ verificationId, documentType, vers
           return;
         }
         if (!response.ok) throw new Error('Không thể tải tài liệu.');
-        objectUrl = URL.createObjectURL(await response.blob());
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+
+        if (isCccd && mimeType !== 'application/pdf') {
+          setCccdBlob(blob);
+          return;
+        }
+
+        objectUrl = URL.createObjectURL(blob);
         setSource(objectUrl);
       } catch {
         if (!controller.signal.aborted) setFailed(true);
@@ -47,9 +60,10 @@ export function VerificationDocumentPreview({ verificationId, documentType, vers
     void load();
     return () => {
       controller.abort();
+      setCccdBlob(null);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [documentType, verificationId, versionNo]);
+  }, [documentType, isCccd, mimeType, verificationId, versionNo]);
 
   if (purged) {
     return (
@@ -68,6 +82,28 @@ export function VerificationDocumentPreview({ verificationId, documentType, vers
     );
   }
   if (failed) return <p className="admin-verification-preview__message">Không thể tải tài liệu.</p>;
+  if (isCccd && mimeType !== 'application/pdf') {
+    if (!cccdBlob) return <p className="admin-verification-preview__message">Đang giải mã &amp; đóng watermark CCCD…</p>;
+    return (
+      <div
+        className="admin-verification-preview__image"
+        style={{
+          background: '#0F172A',
+          borderRadius: 10,
+          overflow: 'hidden',
+          minHeight: 240,
+          maxHeight: 420,
+          width: '100%',
+        }}
+      >
+        <SecureIdentityCanvas
+          blob={cccdBlob}
+          alt="CCCD đối chiếu bảo mật"
+          style={{ minHeight: 240, maxHeight: 420 }}
+        />
+      </div>
+    );
+  }
   if (!source) return <p className="admin-verification-preview__message">Đang tải tài liệu…</p>;
   if (mimeType === 'application/pdf') {
     return <iframe className="admin-verification-preview__frame" src={source} title="Tài liệu đối chiếu" />;

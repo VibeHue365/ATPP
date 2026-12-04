@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/env';
 import { tokenStorage } from '../../../services/tokenStorage';
+import { IdentityCardSecureViewer } from '../../../components/identity/IdentityCardSecureViewer';
 import { providerVerificationService } from '../../provider-verifications/services/providerVerificationService';
 import type {
   AodaiInfo,
@@ -246,6 +247,7 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
   const [verification, setVerification] = useState<ProviderVerificationDetail | null>(
     initialVerification,
   );
+  const [identityVaultOpen, setIdentityVaultOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
@@ -352,6 +354,12 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
       const next: Record<string, string> = {};
       const token = tokenStorage.getAccessToken();
       for (const doc of docs) {
+        if (
+          doc.documentType === 'IDENTITY_CARD_FRONT' ||
+          doc.documentType === 'IDENTITY_CARD_BACK'
+        ) {
+          continue;
+        }
         const cur = doc.current;
         if (!cur || cur.uploadStatus !== 'UPLOADED') continue;
         const isImg =
@@ -556,6 +564,13 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
 
   const handleViewDocument = async (documentType: ProviderDocumentType) => {
     if (!verification?.verificationId) return;
+    if (
+      documentType === 'IDENTITY_CARD_FRONT' ||
+      documentType === 'IDENTITY_CARD_BACK'
+    ) {
+      setIdentityVaultOpen(true);
+      return;
+    }
     setBusyAction(`view-${documentType}`);
     try {
       const token = tokenStorage.getAccessToken();
@@ -650,7 +665,11 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
           <label className={`cu-file-label ${isUploading ? 'disabled' : ''}`}>
             <input
               type="file"
-              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+              accept={
+                docType === 'IDENTITY_CARD_FRONT' || docType === 'IDENTITY_CARD_BACK'
+                  ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
+                  : '.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf'
+              }
               disabled={isUploading}
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -1167,7 +1186,7 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
                               }
                             >
                               <option value="CASH">Tiền mặt / Chuyển khoản</option>
-                              <option value="COLLATERAL">Giữ giấy tờ tùy thân (CCCD/Hộ chiếu)</option>
+                              <option value="COLLATERAL">Giữ giấy tờ tùy thân (CCCD)</option>
                               <option value="BOTH">Tiền mặt hoặc Giấy tờ tùy thân</option>
                               <option value="NONE">Không yêu cầu đặt cọc</option>
                             </select>
@@ -1343,6 +1362,17 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
           )}
         </div>
       </div>
+
+      {identityVaultOpen && verification?.verificationId && (
+        <IdentityCardSecureViewer
+          asModal
+          isOpen
+          purpose="PROVIDER_KYC"
+          contextId={verification.verificationId}
+          viewerRole="CUSTOMER"
+          onClose={() => setIdentityVaultOpen(false)}
+        />
+      )}
     </div>
   );
 };

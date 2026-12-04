@@ -4053,6 +4053,13 @@ export class BookingsService implements OnApplicationBootstrap {
 
     await booking.save();
 
+    await this.identityService
+      ?.syncBookingLifecycleStatus(
+        booking._id.toString(),
+        BookingStatus.Completed,
+      )
+      .catch(() => null);
+
     try {
       await this.notificationsService.createNotification(
         this.getCustomerIdStr(booking),
@@ -7279,6 +7286,13 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
+
+      await this.identityService
+        ?.syncBookingLifecycleStatus(
+          booking._id.toString(),
+          BookingStatus.Disputed,
+        )
+        .catch(() => null);
 
       // 5. Gửi thông báo cho Shop đối tác
       for (const pId of booking.providerIds) {

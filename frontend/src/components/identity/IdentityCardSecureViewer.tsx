@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Clock,
@@ -6,6 +6,8 @@ import {
   EyeOff,
   History,
   Lock,
+  Maximize2,
+  Minimize2,
   ShieldCheck,
   Trash2,
   X,
@@ -21,6 +23,7 @@ import {
   type IdentityPurpose,
 } from '../../services/identityService';
 import { httpClient } from '../../services/httpClient';
+import { SecureIdentityCanvas } from './SecureIdentityCanvas';
 
 interface IdentityCardSecureViewerProps {
   isOpen?: boolean;
@@ -40,6 +43,21 @@ const ADMIN_REASONS = [
   { value: 'AUDIT_CHECK', label: 'Kiểm tra nhật ký an toàn' },
 ];
 
+const OCR_WARNING_LABELS: Record<string, string> = {
+  OCR_SERVICE_UNAVAILABLE: 'Dịch vụ OCR tự động tạm ngoại tuyến — đối chiếu trực tiếp bằng mắt',
+  OCR_SERVICE_UNCONFIGURED: 'Chưa bật máy chủ OCR — đối chiếu trực tiếp bằng mắt',
+  OCR_ID_NUMBER_NOT_FOUND: 'Chưa nhận diện rõ 12 số CCCD từ ảnh',
+  OCR_TEXT_EMPTY: 'Không đọc được chữ từ ảnh',
+  OWNER_NAME_MISMATCH: 'Họ tên trên CCCD chưa khớp tên tài khoản/đơn hàng',
+  OWNER_NAME_UNCERTAIN: 'Cần xác nhận lại họ tên trên thẻ CCCD',
+  OCR_LOW_CONFIDENCE: 'Độ tin cậy OCR thấp — cần kiểm tra kỹ',
+  IMAGE_BLURRY: 'Ảnh hơi mờ hoặc rung tay',
+  IMAGE_TOO_DARK: 'Ảnh thiếu sáng',
+  IMAGE_TOO_BRIGHT: 'Ảnh bị chói/lóa sáng',
+  IMAGE_LOW_CONTRAST: 'Độ tương phản ảnh thấp',
+  ID_NUMBER_INCONSISTENT: 'Cấu trúc số CCCD chưa chuẩn',
+};
+
 export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> = ({
   isOpen = true,
   asModal = false,
@@ -56,8 +74,9 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
 
   const [revealed, setRevealed] = useState(false);
   const [loadingImages, setLoadingImages] = useState(false);
-  const [frontUrl, setFrontUrl] = useState<string | null>(null);
-  const [backUrl, setBackUrl] = useState<string | null>(null);
+  const [frontBlob, setFrontBlob] = useState<Blob | null>(null);
+  const [backBlob, setBackBlob] = useState<Blob | null>(null);
+  const [zoomedSide, setZoomedSide] = useState<'front' | 'back' | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [selectedReason, setSelectedReason] = useState(defaultAdminReason);
 
@@ -66,25 +85,36 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [purging, setPurging] = useState(false);
 
-  const urlsRef = useRef<{ front?: string; back?: string }>({});
-
-  const revokeUrls = () => {
-    if (urlsRef.current.front) URL.revokeObjectURL(urlsRef.current.front);
-    if (urlsRef.current.back) URL.revokeObjectURL(urlsRef.current.back);
-    urlsRef.current = {};
-    setFrontUrl(null);
-    setBackUrl(null);
+  const clearBlobs = () => {
+    setFrontBlob(null);
+    setBackBlob(null);
+    setZoomedSide(null);
   };
 
   useEffect(() => {
     return () => {
-      revokeUrls();
+      clearBlobs();
     };
   }, []);
 
   useEffect(() => {
+    if (!revealed) return;
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        setRevealed(false);
+        setSecondsLeft(0);
+        clearBlobs();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [revealed]);
+
+  useEffect(() => {
     if (asModal && !isOpen) {
-      revokeUrls();
+      clearBlobs();
       setRevealed(false);
       setSecondsLeft(0);
       return;
@@ -172,7 +202,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           setRevealed(false);
-          revokeUrls();
+          clearBlobs();
           return 0;
         }
         return prev - 1;
@@ -188,7 +218,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
     if (revealed) {
       setRevealed(false);
       setSecondsLeft(0);
-      revokeUrls();
+      clearBlobs();
       return;
     }
 
@@ -196,11 +226,11 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
     setError(null);
     try {
       const reasonParam = viewerRole === 'ADMIN' ? selectedReason : undefined;
-      let nextFront: string | null = null;
-      let nextBack: string | null = null;
+      let nextFront: Blob | null = null;
+      let nextBack: Blob | null = null;
 
       if (summary.hasFrontImage) {
-        const blob = summary.documentId
+        nextFront = summary.documentId
           ? await identityService.fetchSecureImageBlob(
               summary.documentId,
               'front',
@@ -209,10 +239,9 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
           : await httpClient.getBlob(
               `/api/bookings/${encodeURIComponent(contextId)}/customer-identity/image/front`,
             );
-        nextFront = URL.createObjectURL(blob);
       }
       if (summary.hasBackImage) {
-        const blob = summary.documentId
+        nextBack = summary.documentId
           ? await identityService.fetchSecureImageBlob(
               summary.documentId,
               'back',
@@ -221,16 +250,11 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
           : await httpClient.getBlob(
               `/api/bookings/${encodeURIComponent(contextId)}/customer-identity/image/back`,
             );
-        nextBack = URL.createObjectURL(blob);
       }
 
-      revokeUrls();
-      urlsRef.current = {
-        front: nextFront ?? undefined,
-        back: nextBack ?? undefined,
-      };
-      setFrontUrl(nextFront);
-      setBackUrl(nextBack);
+      clearBlobs();
+      setFrontBlob(nextFront);
+      setBackBlob(nextBack);
       setRevealed(true);
       setSecondsLeft(30);
     } catch (err: any) {
@@ -283,7 +307,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
     setPurging(true);
     try {
       await identityService.purgeEarly(summary.documentId);
-      revokeUrls();
+      clearBlobs();
       setRevealed(false);
       const refreshed = await identityService.getByContext(purpose, contextId);
       setSummary(refreshed);
@@ -314,7 +338,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
         border: '1px solid #E2E8F0',
         padding: 22,
         width: '100%',
-        maxWidth: 580,
+        maxWidth: 700,
         boxShadow: asModal ? '0 24px 60px rgba(15, 23, 42, 0.25)' : 'none',
         color: '#0F172A',
         maxHeight: asModal ? '90vh' : undefined,
@@ -351,9 +375,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
               Hồ sơ đối soát CCCD (Mã hóa AES-256-GCM)
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748B' }}>
-              {viewerRole === 'PROVIDER'
-                ? 'Ảnh tự động đóng watermark định danh người xem khi mở đối soát'
-                : 'Kho bảo mật ngắn hạn theo Nghị định 13/2023/NĐ-CP'}
+              Ảnh đóng watermark định danh người xem &amp; vẽ qua Canvas bảo mật (không tạo link tải)
             </p>
           </div>
         </div>
@@ -361,7 +383,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
           <button
             type="button"
             onClick={() => {
-              revokeUrls();
+              clearBlobs();
               onClose();
             }}
             aria-label="Đóng"
@@ -455,6 +477,25 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
                     : formatIdentityRemaining(summary.retention.remainingSeconds)}
               </span>
             </div>
+
+            {summary.ocrWarnings && summary.ocrWarnings.length > 0 && !isPurged && (
+              <div
+                style={{
+                  marginTop: 2,
+                  padding: '6px 9px',
+                  borderRadius: 8,
+                  background: '#FFFBEB',
+                  border: '1px solid #FDE68A',
+                  color: '#92400E',
+                  fontSize: 11.5,
+                  lineHeight: 1.45,
+                }}
+              >
+                {summary.ocrWarnings
+                  .map((code) => OCR_WARNING_LABELS[code] || code)
+                  .join(' • ')}
+              </div>
+            )}
           </div>
 
           {viewerRole === 'ADMIN' && !isPurged && summary.canViewImages && (
@@ -580,78 +621,119 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
+                  gridTemplateColumns: zoomedSide ? '1fr' : 'repeat(auto-fit, minmax(260px, 1fr))',
                   gap: 12,
                 }}
               >
                 {[
-                  { label: 'Mặt trước CCCD', has: summary.hasFrontImage, url: frontUrl },
-                  { label: 'Mặt sau CCCD', has: summary.hasBackImage, url: backUrl },
-                ].map((side) => (
-                  <div
-                    key={side.label}
-                    style={{
-                      position: 'relative',
-                      height: 155,
-                      borderRadius: 12,
-                      overflow: 'hidden',
-                      border: '1.5px solid #CBD5E1',
-                      background: '#0F172A',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {!side.has ? (
-                      <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                        Không có {side.label.toLowerCase()}
-                      </span>
-                    ) : revealed && side.url ? (
-                      <img
-                        src={side.url}
-                        alt={side.label}
+                  { key: 'front' as const, label: 'Mặt trước CCCD', has: summary.hasFrontImage, blob: frontBlob },
+                  { key: 'back' as const, label: 'Mặt sau CCCD', has: summary.hasBackImage, blob: backBlob },
+                ]
+                  .filter((side) => !zoomedSide || zoomedSide === side.key)
+                  .map((side) => {
+                    const isZoomed = zoomedSide === side.key;
+                    return (
+                      <div
+                        key={side.label}
+                        onContextMenu={(e) => e.preventDefault()}
+                        onDragStart={(e) => e.preventDefault()}
                         style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'contain',
+                          borderRadius: 12,
+                          overflow: 'hidden',
+                          border: '1.5px solid #CBD5E1',
+                          background: '#0F172A',
+                          display: 'flex',
+                          flexDirection: 'column',
                           userSelect: 'none',
                         }}
-                        onContextMenu={(e) => e.preventDefault()}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          textAlign: 'center',
-                          color: '#E2E8F0',
-                          fontSize: 12,
-                          padding: 12,
-                        }}
                       >
-                        <Lock size={22} style={{ margin: '0 auto 6px', color: '#F43F5E' }} />
-                        <div style={{ fontWeight: 700 }}>Đã khóa bảo mật</div>
-                        <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>
-                          Bấm "Xác nhận mở xem đối soát" để giải mã
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '6px 10px',
+                            background: '#1E293B',
+                            color: '#F8FAFC',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                          }}
+                        >
+                          <span>{side.label}</span>
+                          {revealed && side.blob && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setZoomedSide(isZoomed ? null : side.key)
+                              }
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '2px 7px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(255,255,255,0.22)',
+                                background: 'rgba(255,255,255,0.1)',
+                                color: '#FFFFFF',
+                                fontSize: 11,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {isZoomed ? (
+                                <>
+                                  <Minimize2 size={12} />
+                                  <span>Thu gọn</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Maximize2 size={12} />
+                                  <span>Phóng to</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            position: 'relative',
+                            height: isZoomed ? 360 : 215,
+                            background: '#0F172A',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: 6,
+                          }}
+                        >
+                          {!side.has ? (
+                            <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                              Không có {side.label.toLowerCase()}
+                            </span>
+                          ) : revealed && side.blob ? (
+                            <SecureIdentityCanvas
+                              blob={side.blob}
+                              alt={side.label}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                textAlign: 'center',
+                                color: '#E2E8F0',
+                                fontSize: 12,
+                                padding: 12,
+                              }}
+                            >
+                              <Lock size={22} style={{ margin: '0 auto 6px', color: '#F43F5E' }} />
+                              <div style={{ fontWeight: 700 }}>Đã khóa bảo mật</div>
+                              <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>
+                                Bấm &quot;Xác nhận mở xem đối soát&quot; để giải mã
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    )}
-                    <span
-                      style={{
-                        position: 'absolute',
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        background: 'rgba(15,23,42,0.78)',
-                        color: '#FFFFFF',
-                        fontSize: 11,
-                        fontWeight: 600,
-                        textAlign: 'center',
-                        padding: '3px 6px',
-                      }}
-                    >
-                      {side.label}
-                    </span>
-                  </div>
-                ))}
+                    );
+                  })}
               </div>
             </div>
           )}
@@ -809,7 +891,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget && onClose) {
-          revokeUrls();
+          clearBlobs();
           onClose();
         }
       }}

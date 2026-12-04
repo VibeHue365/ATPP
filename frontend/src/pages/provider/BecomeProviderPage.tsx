@@ -244,6 +244,7 @@ export const BecomeProviderPage: React.FC = () => {
   
   // Dashboard toggle state
   const [showStatusDashboard, setShowStatusDashboard] = useState(true);
+  const [cccdAuditOpen, setCccdAuditOpen] = useState(false);
 
   // Address selectors states
   const [provinces, setProvinces] = useState<Array<{ code: number; name: string }>>([]);
@@ -877,6 +878,13 @@ export const BecomeProviderPage: React.FC = () => {
 
   const viewDocument = async (documentType: ProviderDocumentType) => {
     if (!verificationId) return;
+    if (
+      documentType === 'IDENTITY_CARD_FRONT' ||
+      documentType === 'IDENTITY_CARD_BACK'
+    ) {
+      setCccdAuditOpen(true);
+      return;
+    }
     setActionLoading(`view-${documentType}`);
     setError(null);
     try {
@@ -1135,6 +1143,16 @@ export const BecomeProviderPage: React.FC = () => {
           )}
         </section>
       </section>
+      {verificationId && (
+        <IdentityCardSecureViewer
+          asModal
+          isOpen={cccdAuditOpen}
+          purpose="PROVIDER_KYC"
+          contextId={verificationId}
+          viewerRole="CUSTOMER"
+          onClose={() => setCccdAuditOpen(false)}
+        />
+      )}
     </main>
   );
 };
@@ -1667,9 +1685,9 @@ function ConsentStep({
         <div className="vh-consent-body">
           <p>Bằng việc đánh dấu đồng ý, tôi cam kết và đồng ý rằng:</p>
           <ul>
-            <li>TàGo có quyền thu thập, đối chiếu và xử lý các thông tin cá nhân và tài liệu xác thực (CCCD/Hộ chiếu, Giấy đăng ký kinh doanh...) do tôi tải lên cho mục đích xét duyệt tư cách Đối tác.</li>
+            <li>TàGo có quyền thu thập, đối chiếu và xử lý các thông tin cá nhân và tài liệu xác thực (CCCD, Giấy đăng ký kinh doanh...) do tôi tải lên cho mục đích xét duyệt tư cách Đối tác.</li>
             <li>Các tài liệu này sẽ được lưu trữ an toàn trong kho dữ liệu riêng tư (Private Storage) của hệ thống và chỉ được truy xuất bảo mật thông qua máy chủ backend của TàGo.</li>
-            <li>Thông tin định danh như Số CCCD/Hộ chiếu sẽ được hệ thống mã hóa và băm (masked & hashed) nhằm bảo mật tối đa, không hiển thị công khai.</li>
+            <li>Thông tin định danh như Số CCCD sẽ được hệ thống mã hóa và băm (masked &amp; hashed) nhằm bảo mật tối đa, không hiển thị công khai.</li>
             <li>Tôi hoàn toàn tự chịu trách nhiệm về tính chính xác và tính pháp lý của toàn bộ tài liệu do mình cung cấp.</li>
           </ul>
         </div>
@@ -1756,7 +1774,7 @@ function DocumentStepV2({
       <PanelTitle
         icon={<FileUp size={20} />}
         title="Tài liệu xác minh danh tính và năng lực"
-        subtitle="Hồ sơ được chia theo các danh mục kiểm duyệt. Định dạng ảnh chụp (JPG, PNG) hoặc PDF sắc nét, dung lượng tối đa 5MB."
+        subtitle="Hồ sơ được chia theo các danh mục kiểm duyệt. Ảnh CCCD chỉ nhận JPG, PNG hoặc WEBP; giấy tờ khác nhận ảnh hoặc PDF sắc nét (tối đa 5MB)."
       />
 
       <div className="vh-provider-upload-groups">
@@ -1766,7 +1784,7 @@ function DocumentStepV2({
               <FileCheck size={18} />
               <div>
                 <h3>1. Giấy tờ định danh cá nhân</h3>
-                <p>Căn cước công dân hoặc Hộ chiếu người đại diện</p>
+                <p>Căn cước công dân (mặt trước &amp; mặt sau) người đại diện</p>
               </div>
             </div>
 
@@ -1828,10 +1846,8 @@ function DocumentStepV2({
                   label={documentLabels[doc.documentType]}
                   hint={
                     doc.documentType === 'IDENTITY_CARD_BACK'
-                      ? 'Ảnh chụp mặt sau rõ nét'
-                      : doc.documentType === 'PASSPORT'
-                        ? 'Ảnh trang thông tin hộ chiếu rõ nét'
-                        : 'Ảnh chụp mặt trước rõ nét'
+                      ? 'Ảnh chụp mặt sau CCCD rõ nét (JPG, PNG, WEBP)'
+                      : 'Ảnh chụp mặt trước CCCD rõ nét (JPG, PNG, WEBP)'
                   }
                   document={doc}
                   disabled={disabled}
@@ -2026,6 +2042,14 @@ function UploadDropZone({
       return;
     }
 
+    const isIdentityCard =
+      documentType === 'IDENTITY_CARD_FRONT' ||
+      documentType === 'IDENTITY_CARD_BACK';
+    if (isIdentityCard) {
+      setPreviewUrl(null);
+      return;
+    }
+
     let active = true;
     let createdUrl: string | null = null;
 
@@ -2073,7 +2097,12 @@ function UploadDropZone({
         <label className={`vh-provider-upload-click ${disabled || isUploading ? 'disabled' : ''}`}>
           <input
             type="file"
-            accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+            accept={
+              documentType === 'IDENTITY_CARD_FRONT' ||
+              documentType === 'IDENTITY_CARD_BACK'
+                ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
+                : '.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf'
+            }
             disabled={disabled || isUploading}
             onChange={(event) => {
               const selectedFile = event.target.files?.[0];
@@ -2996,7 +3025,7 @@ function DepositPolicyField({
               onChange={(e) => updatePolicy({ depositType: e.target.value as any })}
             >
               <option value="CASH">Tiền mặt / Chuyển khoản</option>
-              <option value="COLLATERAL">Giữ giấy tờ tùy thân (CCCD/Hộ chiếu)</option>
+              <option value="COLLATERAL">Giữ giấy tờ tùy thân (CCCD)</option>
               <option value="BOTH">Tiền mặt hoặc Giấy tờ tùy thân</option>
               <option value="NONE">Không yêu cầu đặt cọc</option>
             </select>

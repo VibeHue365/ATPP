@@ -59,6 +59,7 @@ import { PolicyResolverService } from '../../system-policies/services/policy-res
 import { pendingBookingExpiryFilter } from './booking-expiry-filter';
 import { freePaymentClaim, newPaymentClaim } from './payment-expiry-claim';
 import { evaluateUnpreparedRentalSla } from '../utils/rental-handover-sla.util';
+import { IdentityService } from '../../identity/services/identity.service';
 
 export interface CancelBookingFaultOptions {
   forceProviderFaultFreeCancel?: boolean;
@@ -91,6 +92,8 @@ export class BookingStatusService {
     @Optional()
     @Inject(forwardRef(() => PaymentOutboxService))
     private readonly paymentOutboxService?: PaymentOutboxService,
+    @Optional()
+    private readonly identityService?: IdentityService,
   ) {}
 
   async cleanupExpiredPendingBookings(
@@ -364,6 +367,13 @@ export class BookingStatusService {
       if (isInternalSession) {
         await session.commitTransaction();
       }
+
+      await this.identityService
+        ?.syncBookingLifecycleStatus(
+          booking._id.toString(),
+          BookingStatus.Completed,
+        )
+        .catch(() => null);
 
       try {
         await this.notificationsService.createNotification(
@@ -1134,6 +1144,13 @@ export class BookingStatusService {
         await session.commitTransaction();
       }
 
+      await this.identityService
+        ?.syncBookingLifecycleStatus(
+          booking._id.toString(),
+          BookingStatus.Cancelled,
+        )
+        .catch(() => null);
+
       // 10. SAU KHI COMMIT: Kích hoạt Outbox & hoàn tiền Async (ngoài transaction)
       if (this.paymentOutboxService && outboxKeysToDispatch.length > 0) {
         for (const outboxKey of outboxKeysToDispatch) {
@@ -1770,6 +1787,10 @@ export class BookingStatusService {
       if (isInternalSession) {
         await session.commitTransaction();
       }
+
+      await this.identityService
+        ?.syncBookingLifecycleStatus(booking._id.toString(), nextStatus)
+        .catch(() => null);
 
       return booking;
     } catch (error) {

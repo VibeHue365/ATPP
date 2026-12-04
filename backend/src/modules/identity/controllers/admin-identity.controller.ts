@@ -4,15 +4,39 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { IdentityAuditService } from '../services/identity-audit.service';
 import { IdentityRetentionScheduler } from '../services/identity-retention.scheduler';
+import { IdentityService } from '../services/identity.service';
 
 @Controller(['admin/identity', 'api/admin/identity'])
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 export class AdminIdentityController {
   constructor(
+    private readonly identityService: IdentityService,
     private readonly auditService: IdentityAuditService,
     private readonly retentionScheduler: IdentityRetentionScheduler,
   ) {}
+
+  @Get('overview')
+  getOverview() {
+    return this.identityService.adminGetOverview();
+  }
+
+  @Get('documents')
+  listDocuments(
+    @Query('purpose') purpose?: string,
+    @Query('retentionStatus') retentionStatus?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.identityService.adminListDocuments({
+      purpose,
+      retentionStatus,
+      search,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 20,
+    });
+  }
 
   @Get('audit-logs')
   listAuditLogs(

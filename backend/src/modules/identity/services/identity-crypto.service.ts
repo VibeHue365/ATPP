@@ -132,8 +132,22 @@ export class IdentityCryptoService {
   private getLegacyKey(): Buffer {
     const rawSecret =
       this.configService.get<string>('IDENTITY_FINGERPRINT_SECRET')?.trim() ||
-      this.configService.get<string>('JWT_SECRET')?.trim() ||
-      'tago-cccd-default-secret-key';
+      this.configService.get<string>('JWT_SECRET')?.trim();
+    const env = (
+      this.configService.get<string>('NODE_ENV') ?? 'development'
+    ).toLowerCase();
+    const isStrict = env === 'production' || env === 'staging';
+
+    if (!rawSecret) {
+      if (isStrict) {
+        throw new Error(
+          'IDENTITY_FINGERPRINT_SECRET or JWT_SECRET is required to decrypt legacy CCCD records in production/staging',
+        );
+      }
+      return createHash('sha256')
+        .update('tago-cccd-default-secret-key')
+        .digest();
+    }
     return createHash('sha256').update(rawSecret).digest();
   }
 
@@ -323,7 +337,17 @@ export class IdentityCryptoService {
       );
     }
 
-    const rotated = sharp(buffer, { failOn: 'none' }).rotate();
+    const rotated = sharp(buffer, {
+      failOn: 'none',
+      limitInputPixels: 25_000_000,
+    })
+      .rotate()
+      .resize({
+        width: 2400,
+        height: 2400,
+        fit: 'inside',
+        withoutEnlargement: true,
+      });
     const meta = await rotated.metadata().catch(() => undefined);
 
     const lower = (declaredMimeType || '').toLowerCase();

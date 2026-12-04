@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Pressable,
   StyleSheet,
   Text,
@@ -21,6 +22,17 @@ import {
 } from '@/apis/identityApi';
 
 const REVEAL_DURATION_SEC = 30;
+
+const OCR_WARNING_LABELS: Record<string, string> = {
+  OCR_SERVICE_UNAVAILABLE: 'OCR tự động tạm ngoại tuyến — đối chiếu trực tiếp bằng mắt',
+  OCR_SERVICE_UNCONFIGURED: 'Chưa bật máy chủ OCR — đối chiếu trực tiếp bằng mắt',
+  OCR_ID_NUMBER_NOT_FOUND: 'Chưa nhận diện rõ 12 số CCCD từ ảnh',
+  OWNER_NAME_MISMATCH: 'Họ tên trên CCCD chưa khớp tên đơn hàng',
+  IMAGE_BLURRY: 'Ảnh hơi mờ',
+  IMAGE_TOO_DARK: 'Ảnh thiếu sáng',
+  IMAGE_TOO_BRIGHT: 'Ảnh bị lóa sáng',
+  OCR_LOW_CONFIDENCE: 'Độ tin cậy OCR thấp',
+};
 
 export interface IdentityCardSecureViewerProps {
   purpose: IdentityPurpose;
@@ -96,6 +108,18 @@ export function IdentityCardSecureViewer({
       hideAndWipe();
     };
   }, [loadSummary, refreshTrigger, hideAndWipe]);
+
+  useEffect(() => {
+    if (!revealed) return;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') {
+        hideAndWipe();
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [revealed, hideAndWipe]);
 
   useEffect(() => {
     if (!revealed || revealSecondsLeft <= 0) {
@@ -332,6 +356,14 @@ export function IdentityCardSecureViewer({
                 : formatRetentionCountdown(summary.retention.remainingSeconds)}
           </Text>
         </Text>
+        {!isPurged && summary.ocrWarnings && summary.ocrWarnings.length > 0 && (
+          <Text style={[styles.metaRow, { color: '#92400E', marginTop: 2 }]}>
+            Lưu ý OCR:{' '}
+            {summary.ocrWarnings
+              .map((code) => OCR_WARNING_LABELS[code] || code)
+              .join(' • ')}
+          </Text>
+        )}
       </View>
 
       {isPurged ? (

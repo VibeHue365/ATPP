@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import {
+  BookingItem,
+  BookingItemSchema,
+} from '../bookings/schemas/booking-item.schema';
 import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 import {
   ProviderVerification,
@@ -7,6 +11,7 @@ import {
 } from '../providers/schemas/provider-verification.schema';
 import { Provider, ProviderSchema } from '../providers/schemas/provider.schema';
 import { StorageModule } from '../storage/storage.module';
+import { User, UserSchema } from '../users/schemas/user.schema';
 import { AdminIdentityController } from './controllers/admin-identity.controller';
 import { IdentityController } from './controllers/identity.controller';
 import {
@@ -31,8 +36,10 @@ export const identityModels = MongooseModule.forFeature([
 
 const identitySupportModels = MongooseModule.forFeature([
   { name: Booking.name, schema: BookingSchema },
+  { name: BookingItem.name, schema: BookingItemSchema },
   { name: Provider.name, schema: ProviderSchema },
   { name: ProviderVerification.name, schema: ProviderVerificationSchema },
+  { name: User.name, schema: UserSchema },
 ]);
 
 @Module({

@@ -545,6 +545,11 @@ export class ProviderVerificationService {
     if (!file) {
       throw new BadRequestException('Document file is required');
     }
+    if (documentType === ProviderDocumentType.Passport) {
+      throw new BadRequestException(
+        'Hệ thống hiện chỉ tiếp nhận ảnh Căn cước công dân (mặt trước và mặt sau), không hỗ trợ tải lên Hộ chiếu.',
+      );
+    }
 
     return this.withUploadLock(id, async () => {
       const verification = await this.loadOwnedEditableVerification(actor, id);
@@ -553,6 +558,14 @@ export class ProviderVerificationService {
       }
 
       const validation = this.validateFile(file);
+      if (
+        this.isIdentityCardType(documentType) &&
+        validation.mimeType === 'application/pdf'
+      ) {
+        throw new BadRequestException(
+          'Ảnh CCCD chỉ chấp nhận định dạng ảnh JPG, PNG hoặc WEBP (không nhận file PDF).',
+        );
+      }
       let bufferForChecksum = file.buffer;
       let cleanMimeType = validation.mimeType;
       let cleanExtension = validation.extension;
@@ -898,6 +911,33 @@ export class ProviderVerificationService {
       throw new ConflictException('Document upload is not completed');
     }
 
+    const isCccdDoc = this.isIdentityCardType(documentType);
+    const cccdSide: 'front' | 'back' =
+      documentType === ProviderDocumentType.IdentityCardBack ? 'back' : 'front';
+    let validatedAdminReason: string | null = null;
+    if (isCccdDoc && this.identityService) {
+      await this.identityService.assertViewRateLimit(
+        actor,
+        IdentityPurpose.ProviderKyc,
+        verification._id.toString(),
+        cccdSide,
+        meta,
+      );
+      if (this.isAdmin(actor)) {
+        validatedAdminReason =
+          await this.identityService.assertAdminBreakGlassReason({
+            actor,
+            documentId: version.identityDocumentId ?? null,
+            ownerUserId: verification.userId,
+            purpose: IdentityPurpose.ProviderKyc,
+            contextId: verification._id.toString(),
+            side: cccdSide,
+            reason,
+            meta,
+          });
+      }
+    }
+
     const rawStream = await this.storageService.readPrivateFile(
       version.bucket,
       version.storageKey,
@@ -915,12 +955,13 @@ export class ProviderVerificationService {
     let watermarkApplied = false;
     if (
       this.isIdentityCardType(documentType) &&
-      this.isAdmin(actor) &&
       this.identityWatermark &&
       outputMimeType !== 'application/pdf'
     ) {
       outputBuffer = await this.identityWatermark.applyWatermark(outputBuffer, {
-        viewerLabel: `ADMIN ${actor.email || actor.sub.slice(-6)}`,
+        viewerLabel: this.isAdmin(actor)
+          ? `ADMIN ${actor.email || actor.sub.slice(-6)}`
+          : `OWNER ${actor.email || actor.sub.slice(-6)}`,
         contextLabel: `KYC-${verification._id.toString().slice(-6).toUpperCase()}`,
       });
       outputMimeType = 'image/jpeg';
@@ -951,7 +992,8 @@ export class ProviderVerificationService {
             ? 'back'
             : 'front',
         reason:
-          reason?.trim() ||
+          validatedAdminReason ??
+          reason?.trim() ??
           (this.isAdmin(actor) ? 'KYC_REVIEW' : 'OWNER_SELF_VIEW'),
         watermarkApplied,
         ipAddress: meta.ipAddress,

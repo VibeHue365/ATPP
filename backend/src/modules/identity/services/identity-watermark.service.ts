@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import sharp from 'sharp';
 
 export interface IdentityWatermarkOptions {
@@ -6,6 +10,9 @@ export interface IdentityWatermarkOptions {
   contextLabel: string;
   viewedAt?: Date;
 }
+
+const MAX_INPUT_PIXELS = 25_000_000;
+const MIN_WATERMARK_WIDTH = 800;
 
 function escapeXml(value: string): string {
   return value
@@ -41,11 +48,34 @@ export class IdentityWatermarkService {
     const timeEsc = escapeXml(timestamp);
 
     try {
-      const metadata = await sharp(imageBuffer, { failOn: 'none' }).metadata();
-      const width = Math.max(320, metadata.width || 1000);
-      const height = Math.max(220, metadata.height || 640);
-      const fontSizePrimary = Math.max(13, Math.round(width / 34));
-      const fontSizeSub = Math.max(11, Math.round(width / 42));
+      // Normalize orientation and upscale tiny images so the SVG composite
+      // ALWAYS matches the exact pixel dimensions and remains readable.
+      const basePipeline = sharp(imageBuffer, {
+        failOn: 'none',
+        limitInputPixels: MAX_INPUT_PIXELS,
+      }).rotate();
+      const rawMeta = await basePipeline.metadata();
+      const srcWidth = rawMeta.width || MIN_WATERMARK_WIDTH;
+
+      const workingBuffer =
+        srcWidth < MIN_WATERMARK_WIDTH
+          ? await basePipeline
+              .resize({
+                width: MIN_WATERMARK_WIDTH,
+                withoutEnlargement: false,
+              })
+              .toBuffer()
+          : await basePipeline.toBuffer();
+
+      const meta = await sharp(workingBuffer, {
+        failOn: 'none',
+        limitInputPixels: MAX_INPUT_PIXELS,
+      }).metadata();
+
+      const width = meta.width || MIN_WATERMARK_WIDTH;
+      const height = meta.height || Math.round(width * 0.63);
+      const fontSizePrimary = Math.max(16, Math.round(width / 30));
+      const fontSizeSub = Math.max(13, Math.round(width / 38));
 
       const line1 = `TAGO CONFIDENTIAL • DO NOT SHARE`;
       const line2 = `${viewer} • ${context} • ${timeEsc}`;
@@ -56,7 +86,7 @@ export class IdentityWatermarkService {
           const cy = Math.round(height * ratio);
           const cx = Math.round(width * (idx % 2 === 0 ? 0.5 : 0.48));
           return `
-            <g transform="translate(${cx}, ${cy}) rotate(-22)">
+            <g transform="translate(${cx}, ${cy}) rotate(-20)">
               <text
                 x="0"
                 y="0"
@@ -64,21 +94,25 @@ export class IdentityWatermarkService {
                 font-family="Arial, Helvetica, sans-serif"
                 font-size="${fontSizePrimary}"
                 font-weight="700"
-                fill="rgba(255,255,255,0.34)"
-                stroke="rgba(15,23,42,0.42)"
-                stroke-width="0.9"
-                letter-spacing="1.2"
+                fill="#8E1B2E"
+                fill-opacity="0.34"
+                stroke="#FFFFFF"
+                stroke-opacity="0.55"
+                stroke-width="0.7"
+                letter-spacing="1.1"
               >${line1}</text>
               <text
                 x="0"
-                y="${Math.round(fontSizePrimary * 1.25)}"
+                y="${Math.round(fontSizePrimary * 1.28)}"
                 text-anchor="middle"
                 font-family="Arial, Helvetica, sans-serif"
                 font-size="${fontSizeSub}"
-                font-weight="600"
-                fill="rgba(255,255,255,0.38)"
-                stroke="rgba(15,23,42,0.45)"
-                stroke-width="0.8"
+                font-weight="700"
+                fill="#0F172A"
+                fill-opacity="0.38"
+                stroke="#FFFFFF"
+                stroke-opacity="0.5"
+                stroke-width="0.6"
               >${line2}</text>
             </g>
           `;
@@ -91,17 +125,20 @@ export class IdentityWatermarkService {
         </svg>
       `;
 
-      return await sharp(imageBuffer, { failOn: 'none' })
+      return await sharp(workingBuffer, {
+        failOn: 'none',
+        limitInputPixels: MAX_INPUT_PIXELS,
+      })
         .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
         .jpeg({ quality: 88, mozjpeg: false })
         .toBuffer();
     } catch (err) {
-      this.logger.warn(
-        `SVG watermark failed (${err instanceof Error ? err.message : String(err)}); returning clean JPEG without failing view.`,
+      this.logger.error(
+        `SVG watermark failed (${err instanceof Error ? err.message : String(err)}); refusing to serve unwatermarked CCCD.`,
       );
-      return sharp(imageBuffer, { failOn: 'none' })
-        .jpeg({ quality: 88, mozjpeg: false })
-        .toBuffer();
+      throw new InternalServerErrorException(
+        'Không thể áp dụng lớp bảo vệ Watermark cho ảnh CCCD. Vui lòng thử lại sau.',
+      );
     }
   }
 }

@@ -36,6 +36,7 @@ import type { ProviderDocumentType } from '../../../features/provider-verificati
 import { API_BASE_URL } from '../../../config/env';
 import { tokenStorage } from '../../../services/tokenStorage';
 import { VERIFICATION_STATUS_META } from '../../../utils/bookingStatus';
+import { IdentityCardSecureViewer } from '../../../components/identity/IdentityCardSecureViewer';
 import './partnerVerificationFigma.css';
 
 type TabStatus = 'ALL' | 'SUBMITTED' | 'UNDER_REVIEW' | 'NEEDS_CHANGES' | 'APPROVED' | 'REJECTED';
@@ -216,10 +217,12 @@ export function PartnerVerificationManagement() {
   const [requestChangesNote, setRequestChangesNote] = useState('');
 
   const [lightboxDoc, setLightboxDoc] = useState<{ url: string; title: string } | null>(null);
+  const [identityVaultVerificationId, setIdentityVaultVerificationId] = useState<string | null>(null);
   const [docThumbUrls, setDocThumbUrls] = useState<Record<string, string>>({});
   const [runningOcrDocType, setRunningOcrDocType] = useState<ProviderDocumentType | null>(null);
 
   // Load real private image thumbnails when inspection drawer opens
+  // SECURITY: Never eagerly fetch CCCD images or expose blob: URLs for identity cards.
   useEffect(() => {
     const activeId = activeVerification?.verificationId || activeVerification?._id;
     const docs = activeVerification?.documents;
@@ -234,6 +237,12 @@ export function PartnerVerificationManagement() {
       const next: Record<string, string> = {};
       const token = tokenStorage.getAccessToken();
       for (const doc of docs) {
+        if (
+          doc.documentType === 'IDENTITY_CARD_FRONT' ||
+          doc.documentType === 'IDENTITY_CARD_BACK'
+        ) {
+          continue;
+        }
         const cur = doc.current || doc.versions?.find((v: any) => v.isCurrent);
         if (!cur || cur.uploadStatus !== 'UPLOADED') continue;
         const isImg =
@@ -356,6 +365,13 @@ export function PartnerVerificationManagement() {
     documentType: ProviderDocumentType,
     title: string,
   ) => {
+    if (
+      documentType === 'IDENTITY_CARD_FRONT' ||
+      documentType === 'IDENTITY_CARD_BACK'
+    ) {
+      setIdentityVaultVerificationId(verificationId);
+      return;
+    }
     try {
       const token = tokenStorage.getAccessToken();
       const response = await fetch(
@@ -2136,7 +2152,7 @@ export function PartnerVerificationManagement() {
                                     </td>
                                   </tr>
                                   <tr>
-                                    <td>Số CCCD / Hộ chiếu</td>
+                                    <td>Số CCCD</td>
                                     <td style={{ fontWeight: 600 }}>
                                       {ocrNotStarted
                                         ? 'Chưa chạy OCR'
@@ -2571,6 +2587,19 @@ export function PartnerVerificationManagement() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL 4: SECURE CCCD CANVAS VAULT (NO BLOB URL + BREAK-GLASS + WATERMARK) */}
+      {identityVaultVerificationId && (
+        <IdentityCardSecureViewer
+          asModal
+          isOpen
+          purpose="PROVIDER_KYC"
+          contextId={identityVaultVerificationId}
+          viewerRole="ADMIN"
+          adminReason="KYC_REVIEW"
+          onClose={() => setIdentityVaultVerificationId(null)}
+        />
       )}
     </div>
   );

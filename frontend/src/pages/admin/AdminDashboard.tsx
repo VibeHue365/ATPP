@@ -26,6 +26,7 @@ import {
   Folder,
   Home,
   Image,
+  Lock,
   LogOut,
   MessageSquare,
   Package,
@@ -71,6 +72,7 @@ type AdminTab =
   | 'policies'
   | 'contract-policies'
   | 'users-roles'
+  | 'identity-security'
   | 'notifications'
   | 'messages'
   | 'ai-analytics';
@@ -118,6 +120,7 @@ const FULL_BLEED_TABS = new Set<AdminTab>([
   'disputes',
   'reported-reviews',
   'users-roles',
+  'identity-security',
   'messages',
 ]);
 
@@ -142,6 +145,7 @@ const ReportedReviewsPanel = lazy(() => import('../../features/admin-reviews/com
 const PolicyManagement = lazy(() => import('./components/PolicyManagement').then((module) => ({ default: module.PolicyManagement })));
 const AdminContractPolicyReviewPanel = lazy(() => import('../../features/admin-contract-policy/components/AdminContractPolicyReviewPanel').then((module) => ({ default: module.AdminContractPolicyReviewPanel })));
 const AccessControl = lazy(() => import('./components/AccessControl').then((module) => ({ default: module.AccessControl })));
+const IdentitySecurityAuditPanel = lazy(() => import('./components/IdentitySecurityAuditPanel').then((module) => ({ default: module.IdentitySecurityAuditPanel })));
 const NotificationsPage = lazy(() => import('../notifications/NotificationsPage'));
 const ChatPage = lazy(() => import('../chat/ChatPage'));
 const AiAnalyticsPanel = lazy(() => import('../../features/admin-dashboard/components/AiAnalyticsPanel').then(m => ({ default: m.AiAnalyticsPanel })));
@@ -248,6 +252,7 @@ export const navGroups: NavGroupDef[] = [
     items: [
       { id: 'policies', label: 'Cấu hình chính sách', title: 'Cấu hình Chính sách Hệ thống', icon: Settings },
       { id: 'users-roles', label: 'Tài khoản & Phân quyền', title: 'Tài khoản & Quản trị Phân quyền', icon: UserCheck },
+      { id: 'identity-security', label: 'Bảo mật & Audit CCCD', title: 'Quản trị Bảo mật & Kiểm toán CCCD (NĐ 13/2023)', icon: Lock },
       { id: 'behavior', label: 'Phân tích hành vi', title: 'Phân tích hành vi người dùng', icon: Activity },
       { id: 'user-growth', label: 'Tăng trưởng người dùng', title: 'DAU / MAU và tăng trưởng người dùng', icon: BarChart3 },
       { id: 'low-rating-photographers', label: 'Chất lượng photographer', title: 'Cảnh báo photographer có rating thấp', icon: AlertOctagon },
@@ -365,6 +370,7 @@ function TabPanel({
     case 'policies': return <PolicyManagement />;
     case 'contract-policies': return <AdminContractPolicyReviewPanel />;
     case 'users-roles': return <AccessControl />;
+    case 'identity-security': return <IdentitySecurityAuditPanel />;
     case 'ai-analytics': return <AiAnalyticsPanel />;
     case 'notifications': return <NotificationsPage hideBreadcrumb variant="admin" />;
     case 'messages': return <ChatPage embedded mode="admin" />;
