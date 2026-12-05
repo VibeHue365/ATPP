@@ -44,6 +44,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({
 
   const stateActiveRoomId =
     (location.state as { activeRoomId?: string } | null)?.activeRoomId ?? null;
+  const openSupportOnMount = Boolean(
+    (location.state as { openSupport?: boolean } | null)?.openSupport,
+  );
   const activeRoomId = initialRoomId ?? stateActiveRoomId;
 
   useEffect(() => {
@@ -61,14 +64,13 @@ export const ChatPage: React.FC<ChatPageProps> = ({
   }
 
   return (
-    <div
-      className={embedded ? 'chat-page-embedded' : undefined}
-      style={embedded ? undefined : { padding: '20px 24px 32px' }}
-    >
+    <div className={embedded ? 'chat-page-embedded' : 'chat-page-shell'}>
       <RoleChatWorkspace
         mode={resolvedMode}
         embedded={embedded}
         initialRoomId={activeRoomId}
+        openSupportOnMount={openSupportOnMount}
+        onPageBack={embedded ? undefined : () => navigate(-1)}
         excludeProviderId={excludeProviderId}
         onUnreadCountChange={onUnreadCountChange}
       />

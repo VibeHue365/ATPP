@@ -10,6 +10,7 @@ export const MainLayout: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isChatPage = location.pathname === ROUTES.CHAT;
 
 
   // Redirect to onboarding if user is logged in but hasn't completed onboarding
@@ -30,16 +31,16 @@ export const MainLayout: React.FC = () => {
     }
   }, [isAuthenticated, user, location.pathname, navigate]);
   return (
-    <div className="vh-main-layout">
+    <div className={`vh-main-layout ${isChatPage ? 'vh-main-layout--chat' : ''}`}>
       <LandingHeader />
 
       {/* Page Content */}
-      <main className="vh-content lume-main">
+      <main className={`vh-content lume-main ${isChatPage ? 'vh-content--chat' : ''}`}>
         <Outlet />
       </main>
 
       {/* Same footer as the landing page so every customer page ends the same way. */}
-      <LandingFooter />
+      {!isChatPage && <LandingFooter />}
     </div>
   );
 };

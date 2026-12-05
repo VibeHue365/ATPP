@@ -80,7 +80,7 @@ export class ProvidersService {
     private readonly settlementModel?: Model<SettlementDocument>,
     @Optional()
     private readonly policyResolverService?: PolicyResolverService,
-  ) {}
+  ) { }
 
   async getOrCreateProvider(
     userIdStr: string,
@@ -217,15 +217,15 @@ export class ProvidersService {
   ): UpdateProviderProfileDto {
     const rentalSettings = dto.rentalSettings
       ? {
-          ...this.toPlainSubdoc(provider.rentalSettings),
-          ...dto.rentalSettings,
-        }
+        ...this.toPlainSubdoc(provider.rentalSettings),
+        ...dto.rentalSettings,
+      }
       : undefined;
     const photographySettings = dto.photographySettings
       ? {
-          ...this.toPlainSubdoc(provider.photographySettings),
-          ...dto.photographySettings,
-        }
+        ...this.toPlainSubdoc(provider.photographySettings),
+        ...dto.photographySettings,
+      }
       : undefined;
 
     this.assertGeoPoint(dto.address?.geo, 'address.geo');
@@ -637,8 +637,8 @@ export class ProvidersService {
     const bookingIds = bookings.map((booking) => booking._id);
     const revenueItems = bookingIds.length
       ? await this.bookingItemModel
-          .find({ bookingId: { $in: bookingIds }, providerId } as any)
-          .lean()
+        .find({ bookingId: { $in: bookingIds }, providerId } as any)
+        .lean()
       : [];
     const revenueByBooking = new Map<string, number>();
     const commissionBaseByBooking = new Map<string, number>();
@@ -655,7 +655,7 @@ export class ProvidersService {
       commissionBaseByBooking.set(
         bookingKey,
         (commissionBaseByBooking.get(bookingKey) || 0) +
-          Math.max(0, grossService - providerDiscount),
+        Math.max(0, grossService - providerDiscount),
       );
     }
     const totalRevenue = Array.from(revenueByBooking.values()).reduce(
@@ -665,14 +665,14 @@ export class ProvidersService {
 
     const commissionPolicy: CommissionPolicyValue = this.policyResolverService
       ? await this.policyResolverService.getCommissionPolicy().catch(
-          () =>
-            DEFAULT_POLICY_VALUES[
-              PolicyCode.CommissionPolicy
-            ] as CommissionPolicyValue,
-        )
-      : (DEFAULT_POLICY_VALUES[
+        () =>
+          DEFAULT_POLICY_VALUES[
           PolicyCode.CommissionPolicy
-        ] as CommissionPolicyValue);
+          ] as CommissionPolicyValue,
+      )
+      : (DEFAULT_POLICY_VALUES[
+        PolicyCode.CommissionPolicy
+      ] as CommissionPolicyValue);
 
     const settlementByBooking = new Map<string, number>();
     if (this.settlementModel && bookingIds.length > 0) {
@@ -777,9 +777,9 @@ export class ProvidersService {
     const products =
       productIds.length > 0
         ? await this.productModel
-            .find({ _id: { $in: productIds } })
-            .select('name images')
-            .lean()
+          .find({ _id: { $in: productIds } })
+          .select('name images')
+          .lean()
         : [];
     const productMap = new Map(products.map((p) => [p._id.toString(), p]));
 
@@ -802,10 +802,11 @@ export class ProvidersService {
     // 4. UC-K06 & VS-105: Quản lý tồn kho / Trạng thái sản phẩm kèm tỷ lệ phần trăm
     const totalProducts = await this.productModel.countDocuments({
       providerId,
+      deletedAt: null,
     });
 
     const providerProducts = await this.productModel
-      .find({ providerId })
+      .find({ providerId, deletedAt: null })
       .select('_id');
     const providerProductIds = providerProducts.map((p) => p._id);
 
@@ -1158,11 +1159,11 @@ export class ProvidersService {
     const commissionRate =
       summary.grossEarnings > 0
         ? Number(
-            (
-              (summary.platformCommission / summary.grossEarnings) *
-              100
-            ).toFixed(2),
-          )
+          (
+            (summary.platformCommission / summary.grossEarnings) *
+            100
+          ).toFixed(2),
+        )
         : 0;
 
     return {
@@ -1203,8 +1204,8 @@ export class ProvidersService {
       end = to
         ? new Date(`${to}T23:59:59.999Z`)
         : new Date(
-            Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 3, 1),
-          );
+          Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 3, 1),
+        );
     }
     if (
       Number.isNaN(start.getTime()) ||

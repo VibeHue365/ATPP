@@ -26,6 +26,8 @@ export interface RoleChatWorkspaceProps {
   mode: RoleChatMode;
   embedded?: boolean;
   initialRoomId?: string | null;
+  openSupportOnMount?: boolean;
+  onPageBack?: () => void;
   excludeProviderId?: string;
   studioOwnerUserId?: string | null;
   studioOwnerName?: string | null;
@@ -58,10 +60,11 @@ const MODE_CONFIG: Record<RoleChatMode, ModeCopy> = {
     title: 'Tin nhắn của tôi',
     subtitle: 'Trao đổi với Studio, Tiệm Áo Dài & Thợ chụp',
     searchPlaceholder: 'Tìm tên Studio, Thợ chụp hoặc mã đơn...',
-    newButtonLabel: 'Nhắn Studio',
+    newButtonLabel: 'Liên hệ mới',
     supportButtonLabel: 'Hỗ trợ TàGo',
-    modalTitle: 'Chọn Studio / Tiệm Áo Dài',
-    modalEmptyText: 'Bạn đã tạo hội thoại với tất cả đối tác đang hoạt động.',
+    modalTitle: 'Chọn Studio hoặc Thợ chụp phụ trách',
+    modalEmptyText:
+      'Bạn đã tạo hội thoại với tất cả Studio và Thợ chụp được phân công.',
     emptyInboxText:
       'Chưa có cuộc trò chuyện nào. Hãy chọn một Studio hoặc Thợ chụp để bắt đầu trao đổi.',
     emptyActiveTitle: 'Chọn một hội thoại để xem chi tiết',
@@ -328,6 +331,8 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   mode,
   embedded = false,
   initialRoomId = null,
+  openSupportOnMount = false,
+  onPageBack,
   excludeProviderId,
   studioOwnerUserId = null,
   studioOwnerName = null,
@@ -359,6 +364,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   const [openingSupportChat, setOpeningSupportChat] = useState(false);
 
   const messagesRequestIdRef = useRef(0);
+  const hasOpenedInitialSupportRef = useRef(false);
   const activeRoomRef = useRef<ChatRoom | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -661,6 +667,12 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!openSupportOnMount || hasOpenedInitialSupportRef.current) return;
+    hasOpenedInitialSupportRef.current = true;
+    void handleOpenSupportChat();
+  }, [openSupportOnMount]);
+
   const activePartnerMeta = activeRoom
     ? resolveParticipantMeta(activeRoom.otherParticipant, mode)
     : null;
@@ -677,6 +689,16 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
       {/* Left Sidebar: Inbox */}
       <aside className="rcw-sidebar">
         <div className="rcw-sidebar-header">
+          {onPageBack && (
+            <button
+              type="button"
+              className="rcw-page-back"
+              onClick={onPageBack}
+            >
+              <ArrowLeft size={15} />
+              <span>Quay lại</span>
+            </button>
+          )}
           <div className="rcw-sidebar-title-row">
             <div>
               <h2 className="rcw-sidebar-title">{copy.title}</h2>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   User,
@@ -11,13 +12,13 @@ import {
   Bell,
   LogOut,
   Headphones,
-  Phone,
-  Mail,
+  MessageSquare,
   ChevronDown,
   ChevronRight,
   Store
 } from 'lucide-react';
 import { CONTRACTS_V2_ENABLED } from '../../../config/features';
+import { ROUTES } from '../../../config/routes';
 import type { ProfileTab } from '../types/profile.types';
 
 interface ProfileSidebarProps {
@@ -39,6 +40,7 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
   userRoles = [],
   onNavigateProvider
 }) => {
+  const navigate = useNavigate();
   const isProvider = userRoles.includes('PROVIDER');
   const [isScheduleOpen, setIsScheduleOpen] = useState(true);
 
@@ -276,35 +278,14 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
         </div>
 
         <div className="lume-support-contacts">
-          <a
-            href="tel:19009999"
-            className="lume-support-link phone"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: '#FDF2F4',
-              borderRadius: '8px',
-              padding: '10px',
-              color: '#8E1B2E',
-              fontSize: '13.5px',
-              fontWeight: 800
-            }}
+          <button
+            type="button"
+            className="lume-support-chat-btn"
+            onClick={() => navigate(ROUTES.CHAT, { state: { openSupport: true } })}
           >
-            <Phone size={14} style={{ marginRight: '6px' }} />
-            <span>1900 9999</span>
-          </a>
-          <div style={{ textAlign: 'center', fontSize: '11px', color: '#8C827A', margin: '4px 0 2px 0' }}>
-            Hoặc gửi email
-          </div>
-          <a
-            href="mailto:support@tago.vn"
-            className="lume-support-link"
-            style={{ justifyContent: 'center', fontSize: '12px' }}
-          >
-            <Mail size={13} />
-            <span>support@tago.vn</span>
-          </a>
+            <MessageSquare size={15} />
+            <span>Chat với Admin</span>
+          </button>
         </div>
       </div>
     </aside>

@@ -776,6 +776,23 @@ button {
   flex: 1;
 }
 
+.vh-content--chat {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vh-main-layout--chat {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vh-main-layout--chat > header {
+  flex-shrink: 0;
+}
+
 .vh-footer {
   background-color: var(--color-dark-bg);
   color: #94a3b8;

@@ -19,14 +19,15 @@ export class SizeChartService {
     @InjectModel(Product.name) private readonly products: Model<Product>,
     private readonly users: UsersRepository,
     private readonly repository: ProductsRepository,
-  ) {}
+  ) { }
 
   private async owned(userId: string, productId: string) {
     if (!Types.ObjectId.isValid(productId))
       throw new NotFoundException('Product not found');
     const user = await this.users.findUserById(new Types.ObjectId(userId));
     const product = await this.products.findById(productId).exec();
-    if (!product) throw new NotFoundException('Product not found');
+    if (!product || (product as any).deletedAt)
+      throw new NotFoundException('Product not found');
     if (
       !user?.provider?.providerId ||
       product.providerId.toString() !== user.provider.providerId.toString()
@@ -39,11 +40,11 @@ export class SizeChartService {
   private versionFilter(version: number) {
     return version === 0
       ? {
-          $or: [
-            { sizeChartVersion: 0 },
-            { sizeChartVersion: { $exists: false } },
-          ],
-        }
+        $or: [
+          { sizeChartVersion: 0 },
+          { sizeChartVersion: { $exists: false } },
+        ],
+      }
       : { sizeChartVersion: version };
   }
 
@@ -91,9 +92,9 @@ export class SizeChartService {
       // Replacing an image discards old OCR rows, even if a stale client sends them.
       rows:
         changedSource &&
-        previous &&
-        dto.source === 'IMAGE' &&
-        !trustedImageExtraction
+          previous &&
+          dto.source === 'IMAGE' &&
+          !trustedImageExtraction
           ? []
           : dto.rows,
       requiredMeasurements: dto.requiredMeasurements,

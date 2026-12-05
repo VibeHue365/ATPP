@@ -4,7 +4,10 @@ import {
   BookingScheduleStatus,
   BookingScheduleType,
 } from '../bookings/schemas/booking-schedule.schema';
-import { ProviderCapability, ProviderStatus } from '../providers/schemas/provider.schema';
+import {
+  ProviderCapability,
+  ProviderStatus,
+} from '../providers/schemas/provider.schema';
 import { ProviderStaffStatus } from '../providers/schemas/provider-staff.schema';
 import { ChatService } from './chat.service';
 
@@ -12,7 +15,14 @@ type Row = Record<string, any>;
 
 function makeChain(result: unknown) {
   const q: Row = {};
-  for (const method of ['select', 'populate', 'sort', 'skip', 'limit', 'lean']) {
+  for (const method of [
+    'select',
+    'populate',
+    'sort',
+    'skip',
+    'limit',
+    'lean',
+  ]) {
     q[method] = jest.fn().mockReturnValue(q);
   }
   q.exec = jest.fn().mockResolvedValue(result);
@@ -42,10 +52,12 @@ describe('ChatService role-aware rooms & partners', () => {
     users?: Row[];
   }) {
     const rooms = overrides?.rooms ?? [];
-    const existingRooms = (overrides?.existingRoomParticipants ?? []).map((p) => ({
-      _id: new Types.ObjectId(),
-      participants: p,
-    }));
+    const existingRooms = (overrides?.existingRoomParticipants ?? []).map(
+      (p) => ({
+        _id: new Types.ObjectId(),
+        participants: p,
+      }),
+    );
 
     const roomModel = {
       find: jest.fn((filter: Row) => {
@@ -262,7 +274,9 @@ describe('ChatService role-aware rooms & partners', () => {
           lastMessageAt: new Date(),
         },
       ],
-      providers: [{ _id: providerId, userId: ownerUserId, businessName: 'Cố Đô Studio' }],
+      providers: [
+        { _id: providerId, userId: ownerUserId, businessName: 'Cố Đô Studio' },
+      ],
       staffDocs: [
         {
           _id: staffId,
@@ -328,7 +342,9 @@ describe('ChatService role-aware rooms & partners', () => {
         },
       ],
       schedules: [{ bookingId, assignedStaffId: staffId }],
-      bookings: [{ _id: bookingId, customerId: customerUserId, bookingCode: '5BEC4A' }],
+      bookings: [
+        { _id: bookingId, customerId: customerUserId, bookingCode: '5BEC4A' },
+      ],
       users: [
         { _id: ownerUserId, profile: { fullName: 'Chủ Studio' } },
         { _id: customerUserId, profile: { fullName: 'Ding Le' } },
@@ -342,10 +358,14 @@ describe('ChatService role-aware rooms & partners', () => {
         find: jest
           .fn()
           .mockReturnValueOnce(
-            makeChain([{ _id: ownerUserId, profile: { fullName: 'Chủ Studio' } }]),
+            makeChain([
+              { _id: ownerUserId, profile: { fullName: 'Chủ Studio' } },
+            ]),
           )
           .mockReturnValueOnce(
-            makeChain([{ _id: customerUserId, profile: { fullName: 'Ding Le' } }]),
+            makeChain([
+              { _id: customerUserId, profile: { fullName: 'Ding Le' } },
+            ]),
           ),
       } as any,
       {
@@ -373,16 +393,24 @@ describe('ChatService role-aware rooms & partners', () => {
         ),
       } as any,
       {
-        find: jest.fn().mockReturnValue(
-          makeChain([
-            { _id: bookingId, customerId: customerUserId, bookingCode: '5BEC4A' },
-          ]),
-        ),
+        find: jest
+          .fn()
+          .mockReturnValue(
+            makeChain([
+              {
+                _id: bookingId,
+                customerId: customerUserId,
+                bookingCode: '5BEC4A',
+              },
+            ]),
+          ),
       } as any,
       {
         find: jest
           .fn()
-          .mockReturnValue(makeChain([{ bookingId, assignedStaffId: staffId }])),
+          .mockReturnValue(
+            makeChain([{ bookingId, assignedStaffId: staffId }]),
+          ),
       } as any,
     );
 
@@ -411,7 +439,9 @@ describe('ChatService role-aware rooms & partners', () => {
       {
         find: jest
           .fn()
-          .mockReturnValue(makeChain([{ _id: staffUserId, profile: { fullName: 'Tuấn' } }])),
+          .mockReturnValue(
+            makeChain([{ _id: staffUserId, profile: { fullName: 'Tuấn' } }]),
+          ),
       } as any,
       {
         find: jest.fn().mockReturnValue(makeChain([{ _id: providerId }])),
@@ -447,9 +477,13 @@ describe('ChatService role-aware rooms & partners', () => {
       { find: jest.fn().mockReturnValue(makeChain([])) } as any,
       { aggregate: jest.fn().mockResolvedValue([]) } as any,
       {
-        find: jest.fn().mockReturnValue(
-          makeChain([{ _id: otherProviderUserId, profile: { fullName: 'Shop Huế' } }]),
-        ),
+        find: jest
+          .fn()
+          .mockReturnValue(
+            makeChain([
+              { _id: otherProviderUserId, profile: { fullName: 'Shop Huế' } },
+            ]),
+          ),
       } as any,
       {
         find: jest.fn().mockReturnValue(
@@ -475,6 +509,59 @@ describe('ChatService role-aware rooms & partners', () => {
         businessName: 'Tiệm Áo Dài Huế',
         partnerType: 'PROVIDER',
         subtitle: 'Tiệm Thuê Áo Dài',
+      }),
+    ]);
+  });
+
+  it('offers the assigned staff member as a new chat partner for CUSTOMER', async () => {
+    const customerCtx = buildService({
+      existingRoomParticipants: [],
+      providers: [],
+      bookings: [
+        {
+          _id: bookingId,
+          customerId: customerUserId,
+          bookingCode: '5BEC4A',
+          status: BookingStatus.Confirmed,
+        },
+      ],
+      schedules: [
+        {
+          bookingId,
+          assignedStaffId: staffId,
+          scheduleType: BookingScheduleType.Photoshoot,
+          status: BookingScheduleStatus.Confirmed,
+        },
+      ],
+      staffDocs: [
+        {
+          _id: staffId,
+          name: 'Nguyễn Minh Tuấn',
+          specialty: 'Cổ phục',
+          status: ProviderStaffStatus.Active,
+          linkedUserId: staffUserId,
+        },
+      ],
+      users: [
+        {
+          _id: staffUserId,
+          profile: { fullName: 'Minh Tuấn', avatarUrl: null },
+        },
+      ],
+    });
+
+    const partners = await customerCtx.service.getAvailablePartners(
+      customerUserId.toString(),
+      ['CUSTOMER'],
+    );
+
+    expect(partners).toEqual([
+      expect.objectContaining({
+        _id: staffId,
+        userId: staffUserId,
+        businessName: 'Nguyễn Minh Tuấn',
+        partnerType: 'STAFF',
+        subtitle: 'Thợ chụp đơn #5BEC4A',
       }),
     ]);
   });
