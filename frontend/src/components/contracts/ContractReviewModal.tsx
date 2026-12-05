@@ -20,6 +20,7 @@ import {
   type ContractReadinessStatus,
 } from '../../services/contractService';
 import { translateError } from '../../utils/errorTranslator';
+import { httpClient } from '../../services/httpClient';
 import { useToast } from '../feedback/Toast';
 import { ContractDocumentPreview } from './ContractDocumentPreview';
 import { ContractQuickConsentCard } from './ContractQuickConsentCard';
@@ -37,6 +38,7 @@ export interface ContractReviewModalProps {
     [key: string]: unknown;
   };
   onAllAccepted: () => void;
+  onDeclinedCancel?: () => void;
 }
 
 export const ContractReviewModal: React.FC<ContractReviewModalProps> = ({
@@ -45,6 +47,7 @@ export const ContractReviewModal: React.FC<ContractReviewModalProps> = ({
   bookingId,
   bookingData,
   onAllAccepted,
+  onDeclinedCancel,
 }) => {
   const toast = useToast();
 
@@ -305,6 +308,35 @@ export const ContractReviewModal: React.FC<ContractReviewModalProps> = ({
           toast.success('Đã chấp thuận điều khoản hợp đồng!');
         }
       } else {
+        let isPhotographyBooking =
+          (bookingData as any)?.bookingType === 'PHOTOGRAPHY' ||
+          (currentContract as any)?.scope === 'PHOTOGRAPHY' ||
+          (currentContract as any)?.contractScope === 'PHOTOGRAPHY' ||
+          String((currentContract as any)?.title || '').toUpperCase().includes('CHỤP ẢNH');
+        if (!isPhotographyBooking && bookingId) {
+          try {
+            const bRes = await httpClient.get<any>(`/api/bookings/${bookingId}`);
+            const bObj = bRes?.booking || bRes;
+            if (bObj?.bookingType === 'PHOTOGRAPHY') {
+              isPhotographyBooking = true;
+            }
+          } catch {
+            // ignore lookup error
+          }
+        }
+        if (isPhotographyBooking && bookingId) {
+          try {
+            await httpClient.post(`/api/bookings/${bookingId}/cancel`, {
+              reason: 'Khách hàng từ chối điều khoản hợp đồng dịch vụ chụp ảnh',
+            });
+            toast.success('Đã từ chối hợp đồng và hủy đơn đặt lịch chụp ảnh.');
+            onDeclinedCancel?.();
+            onClose();
+            return;
+          } catch (cancelErr) {
+            console.warn('Could not auto-cancel photography booking after contract decline:', cancelErr);
+          }
+        }
         toast.success('Đã ghi nhận từ chối điều khoản hợp đồng.');
       }
 

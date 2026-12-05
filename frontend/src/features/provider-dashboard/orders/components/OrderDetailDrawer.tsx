@@ -126,6 +126,7 @@ function OrderDetailDrawerContent({
   const [locallySubmittedPickupIds, setLocallySubmittedPickupIds] = useState<Set<string>>(new Set());
   const [locallyReturnedIds, setLocallyReturnedIds] = useState<Set<string>>(new Set());
   const [locallySettledIds, setLocallySettledIds] = useState<Set<string>>(new Set());
+  const [locallyCleanedIds, setLocallyCleanedIds] = useState<Set<string>>(new Set());
   const [identityCardInfo, setIdentityCardInfo] = useState<{
     documentId?: string | null;
     hasIdentityCard?: boolean;
@@ -373,12 +374,12 @@ function OrderDetailDrawerContent({
 
   const isSingleCleaning =
     ['RETURNED', 'COMPLETED'].includes(singleFulfillmentStatus) &&
+    !locallyCleanedIds.has(singleRentalItem?._id) &&
     (singleRf?.inventoryStatus === 'CLEANING' ||
       singleRentalItem?.inventoryItem?.status === 'CLEANING' ||
       (singleFulfillmentStatus === 'RETURNED' && isSingleSettledLocally)) &&
     !hasIncidentPending &&
     !hasDispute &&
-    !isOrderCompleted &&
     !isCancelled;
 
   const isCustomerReturnPending =
@@ -1377,14 +1378,35 @@ function OrderDetailDrawerContent({
         `/api/bookings/${order._id}/items/${targetItem._id}/rental/cleaning-completed`,
         { note: 'Hoàn tất giặt ủi sớm từ thanh tác vụ nhanh' }
       );
+      setLocallyCleanedIds((prev) => new Set(prev).add(targetItem._id));
+      if (onSelectOrderRef.current) {
+        onSelectOrderRef.current({
+          ...order,
+          items: (order.items || []).map((item: any) =>
+            item._id === targetItem._id
+              ? {
+                  ...item,
+                  rentalFulfillment: {
+                    ...item.rentalFulfillment,
+                    inventoryStatus: 'AVAILABLE',
+                  },
+                  inventoryItem: item.inventoryItem
+                    ? { ...item.inventoryItem, status: 'AVAILABLE' }
+                    : item.inventoryItem,
+                }
+              : item,
+          ),
+        });
+      }
       toast.success('Đã hoàn tất giặt ủi sớm, trang phục đã sẵn sàng cho lượt thuê tiếp theo!');
       if (fetchOrders) {
         await fetchOrders(true, true);
       }
       try {
         const fresh = await httpClient.get<any>('/api/bookings/' + order._id);
-        if (fresh && onSelectOrderRef.current) {
-          onSelectOrderRef.current(fresh);
+        const freshBooking = fresh?.booking || fresh;
+        if (freshBooking && Array.isArray(freshBooking.items) && onSelectOrderRef.current) {
+          onSelectOrderRef.current(freshBooking);
         }
       } catch (e) {
         console.warn('Failed to refetch fresh booking:', e);
@@ -2437,7 +2459,7 @@ function OrderDetailDrawerContent({
                 )}
 
                 {/* Single Rental Cleaning In Progress Alert */}
-                {isSingleRentalItem && isSingleCleaning && !isOrderCompleted && (
+                {isSingleRentalItem && isSingleCleaning && (
                   <div
                     style={{
                       backgroundColor: '#F0FDF4',
@@ -2560,19 +2582,31 @@ function OrderDetailDrawerContent({
                     </div>
                     <div className="p-info-item" style={{ gridColumn: '1 / -1' }}>
                       <span className="info-label">CCCD / Giấy tờ tùy thân</span>
-                      <div className="info-val" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <div
+                        className="info-val"
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px',
+                          marginTop: '6px',
+                          padding: '12px 14px',
+                          background: '#F8FAFC',
+                          border: '1px solid #E2E8F0',
+                          borderRadius: '10px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
                           {identityCardInfo?.retention?.status === 'PURGED' ? (
-                            <span style={{ color: '#475569', fontWeight: 600, fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#F1F5F9', border: '1px solid #CBD5E1', padding: '3px 8px', borderRadius: '6px' }}>
-                              <Shield size={13} color="#475569" />
+                            <span style={{ color: '#475569', fontWeight: 700, fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#F1F5F9', border: '1px solid #CBD5E1', padding: '5px 10px', borderRadius: '8px' }}>
+                              <Shield size={14} color="#475569" />
                               <span>
                                 Ảnh CCCD đã tự hủy (Crypto-Shredding)
                                 {identityCardInfo?.idNumberMasked ? ` • ${identityCardInfo.idNumberMasked}` : ''}
                               </span>
                             </span>
                           ) : identityCardInfo?.hasIdentityCard || order.customerIdentityCard?.hasIdentityCard || order.customerIdentityCard?.frontImage ? (
-                            <span style={{ color: '#16A34A', fontWeight: 600, fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '3px 8px', borderRadius: '6px' }}>
-                              <CheckCircle size={13} color="#16A34A" />
+                            <span style={{ color: '#15803D', fontWeight: 700, fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#DCFCE7', border: '1px solid #86EFAC', padding: '5px 10px', borderRadius: '8px' }}>
+                              <CheckCircle size={14} color="#15803D" />
                               <span>
                                 Đã xác thực CCCD
                                 {identityCardInfo?.fullName ? ` • ${identityCardInfo.fullName}` : ''}
@@ -2580,7 +2614,7 @@ function OrderDetailDrawerContent({
                               </span>
                             </span>
                           ) : (
-                            <span style={{ color: '#D97706', fontSize: '12px', fontWeight: 500, background: '#FFFBEB', border: '1px solid #FDE68A', padding: '3px 8px', borderRadius: '6px' }}>
+                            <span style={{ color: '#B45309', fontSize: '12.5px', fontWeight: 700, background: '#FEF3C7', border: '1px solid #FCD34D', padding: '5px 10px', borderRadius: '8px' }}>
                               Khách chưa tải CCCD
                             </span>
                           )}
@@ -2590,28 +2624,29 @@ function OrderDetailDrawerContent({
                               type="button"
                               onClick={() => void handleViewCccd(order._id)}
                               style={{
-                                background: '#FFF1F2',
-                                border: '1px solid #FECDD3',
-                                color: '#9F1239',
-                                borderRadius: '6px',
-                                padding: '4px 10px',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
+                                background: '#881337',
+                                border: '1px solid #881337',
+                                color: '#FFFFFF',
+                                borderRadius: '8px',
+                                padding: '7px 14px',
+                                fontSize: '12.5px',
+                                fontWeight: 700,
                                 cursor: 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: '5px',
+                                gap: '6px',
+                                boxShadow: '0 2px 6px rgba(136, 19, 55, 0.2)',
                               }}
                               title="Mở hộp thoại đối soát CCCD có Watermark (ghi audit log)"
                             >
-                              <ShieldCheck size={13} />
+                              <ShieldCheck size={15} />
                               <span>Mở đối soát CCCD (có Watermark)</span>
                             </button>
                           )}
                         </div>
 
                         {(identityCardInfo?.hasIdentityCard || identityCardInfo?.retention) && (
-                          <div style={{ fontSize: '11.5px', color: '#64748B', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                          <div style={{ fontSize: '11.5px', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                             <span>Mã hóa AES-256-GCM • Tự che sau 30s</span>
                             {identityCardInfo?.retention?.status === 'LEGAL_HOLD' ? (
                               <span style={{ color: '#B45309', fontWeight: 600 }}>
@@ -2629,14 +2664,14 @@ function OrderDetailDrawerContent({
                           </div>
                         )}
 
-                        <div style={{ marginTop: '4px' }}>
+                        <div style={{ paddingTop: '6px', borderTop: '1px dashed #CBD5E1', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <button
                             type="button"
                             onClick={() => void handleOpenCustomerReviews()}
                             style={{
-                              background: '#FAF7F2',
-                              border: '1px solid #DED7CB',
-                              color: '#4A3F35',
+                              background: '#FFFFFF',
+                              border: '1px solid #D97706',
+                              color: '#92400E',
                               borderRadius: '8px',
                               padding: '6px 12px',
                               fontSize: '12px',
@@ -2647,7 +2682,7 @@ function OrderDetailDrawerContent({
                               gap: '6px',
                             }}
                           >
-                            <Star size={13} color="#D97706" fill="#D97706" />
+                            <Star size={14} color="#D97706" fill="#D97706" />
                             <span>Xem đánh giá khách hàng</span>
                           </button>
                         </div>
@@ -4228,7 +4263,7 @@ function OrderDetailDrawerContent({
               </span>
             )}
 
-            {isSingleRentalItem && isSingleCleaning && !isOrderCompleted && (
+            {isSingleRentalItem && isSingleCleaning && (
               <button
                 type="button"
                 className="p-drawer-primary-btn"

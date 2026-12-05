@@ -2308,7 +2308,12 @@ export class DisputesService {
       .find({
         $or: [
           { status: BookingStatus.Disputed },
-          { disputeResult: { $exists: true } },
+          { 'disputeResult.resolvedAt': { $ne: null } },
+          {
+            'disputeResult.decision': {
+              $in: ['SHOP_RIGHT', 'CUSTOMER_RIGHT', 'SPLIT'],
+            },
+          },
         ],
         _id: {
           $nin: existingBookingIds.map((id: string) => new Types.ObjectId(id)),
@@ -2355,7 +2360,8 @@ export class DisputesService {
         : null;
 
       const isResolved =
-        Boolean(b.disputeResult) || b.status !== BookingStatus.Disputed;
+        Boolean(b.disputeResult?.resolvedAt || b.disputeResult?.decision) ||
+        b.status !== BookingStatus.Disputed;
 
       return {
         _id: `bdispute_${b._id}`,

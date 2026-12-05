@@ -258,6 +258,8 @@ export class RentalFulfillmentService {
         },
         {
           $set: {
+            'rentalFulfillment.status': RentalFulfillmentStatus.Completed,
+            'rentalFulfillment.completedAt': new Date(),
             'rentalFulfillment.depositSettlementStatus':
               DepositSettlementStatus.FullyReleased,
             'rentalFulfillment.depositDeductedAmount': 0,
