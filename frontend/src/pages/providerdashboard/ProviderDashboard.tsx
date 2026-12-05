@@ -621,7 +621,8 @@ export const ProviderDashboard: React.FC = () => {
     prodCategoryId,
     setProdCategoryId,
     setStyleCategories,
-    setEventCategories
+    setEventCategories,
+    fetchInventoryData
   });
 
   const { fetchActiveCampaign, openCampaignModal, handleDeactivateCampaign, handleCreateCampaign } = createCampaignActions({

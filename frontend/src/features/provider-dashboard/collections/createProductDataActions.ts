@@ -13,13 +13,14 @@ type Dependencies = Pick<ReturnType<typeof useProviderProductsState>,
   > &
 {
   toast: ReturnType<typeof useToast>;
+  fetchInventoryData?: (options?: { silent?: boolean; itemsOnly?: boolean; page?: number }) => Promise<void>;
 };
 
 /** Recreated each render so handlers retain the dashboard's existing closure semantics. */
 export function createProductDataActions({
   setLoadingProducts, debouncedProdSearch, prodSortBy, prodPage, prodLimit, prodSizeFilter,
   prodColorFilter, products, setProducts, setProdTotal, setProdSummary, toast, setCategories, prodCategoryId, setProdCategoryId,
-  setStyleCategories, setEventCategories,
+  setStyleCategories, setEventCategories, fetchInventoryData,
 }: Dependencies) {
   const fetchProducts = async () => {
     setLoadingProducts(true);
@@ -69,7 +70,7 @@ export function createProductDataActions({
   const handleDeleteProduct = async (id: string, name: string): Promise<boolean> => {
     const result = await ConfirmModal.delete(
       'Xóa sản phẩm Áo Dài?',
-      `Bạn có chắc chắn muốn xóa áo dài "${name}" không? Sản phẩm sẽ bị gỡ bỏ hoàn toàn khỏi cửa hàng.`,
+      `Bạn có chắc chắn muốn xóa áo dài "${name}" không? Sản phẩm sẽ biến mất khỏi gian hàng và danh sách quản lý (nếu đang có lịch thuê hoạt động, dữ liệu lịch hiện tại vẫn được giữ kín để tiếp tục chạy).`,
       {
         confirmButtonText: 'Xóa sản phẩm',
         cancelButtonText: 'Hủy',
@@ -82,7 +83,7 @@ export function createProductDataActions({
 
     try {
       const deletedProduct = products.find((product) => product._id === id);
-      await productsApi.remove(id);
+      const res: any = await productsApi.remove(id);
       setProducts((current) => current.filter((product) => product._id !== id));
       setProdTotal((current) => Math.max(0, current - 1));
       setProdSummary((current) => {
@@ -96,8 +97,15 @@ export function createProductDataActions({
           pending: Math.max(0, current.pending - (wasPending ? 1 : 0)),
         };
       });
-      toast.success(`Đã xóa thành công sản phẩm "${name}".`);
+      if (res?.softDeleted) {
+        toast.success(
+          `Đã xóa "${name}" khỏi gian hàng và danh sách quản lý. Các lịch thuê đang hoạt động của sản phẩm này vẫn tiếp tục chạy.`,
+        );
+      } else {
+        toast.success(`Đã xóa thành công sản phẩm "${name}".`);
+      }
       void fetchProducts();
+      void fetchInventoryData?.({ silent: true });
       return true;
     } catch (err: any) {
       toast.error(err.message || 'Xóa sản phẩm thất bại.');

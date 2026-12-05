@@ -977,6 +977,7 @@ export class SmartTaggingService {
     ]);
     if (
       !product ||
+      (product as any).deletedAt ||
       !provider ||
       product.providerId.toString() !== provider._id.toString()
     ) {
@@ -1017,7 +1018,11 @@ export class SmartTaggingService {
       entityType === SmartTagEntityType.Product
         ? await this.productModel.findById(entityId).exec()
         : await this.portfolioItemModel.findById(entityId).exec();
-    if (!entity) throw new NotFoundException('Content not found');
+    if (
+      !entity ||
+      (entityType === SmartTagEntityType.Product && (entity as any).deletedAt)
+    )
+      throw new NotFoundException('Content not found');
     return entity;
   }
 

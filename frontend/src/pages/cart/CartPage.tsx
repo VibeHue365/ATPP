@@ -129,7 +129,9 @@ export const CartPage: React.FC = () => {
             if (startTime) params.set('startTime', startTime);
             if (endTime) params.set('endTime', endTime);
           }
-          const availability = await httpClient.get<any>(`/products/${item.productId}/availability?${params.toString()}`);
+          const availability = await httpClient
+            .get<any>(`/products/${item.productId}/availability?${params.toString()}`)
+            .catch(() => ({ availableQuantity: 0 }));
           return { key: item.id, stock: Number(availability?.availableQuantity) || 0 };
         }));
         if (!active) return;

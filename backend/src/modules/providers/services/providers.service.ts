@@ -802,10 +802,11 @@ export class ProvidersService {
     // 4. UC-K06 & VS-105: Quản lý tồn kho / Trạng thái sản phẩm kèm tỷ lệ phần trăm
     const totalProducts = await this.productModel.countDocuments({
       providerId,
+      deletedAt: null,
     });
 
     const providerProducts = await this.productModel
-      .find({ providerId })
+      .find({ providerId, deletedAt: null })
       .select('_id');
     const providerProductIds = providerProducts.map((p) => p._id);
 

@@ -26,7 +26,8 @@ export class SizeChartService {
       throw new NotFoundException('Product not found');
     const user = await this.users.findUserById(new Types.ObjectId(userId));
     const product = await this.products.findById(productId).exec();
-    if (!product) throw new NotFoundException('Product not found');
+    if (!product || (product as any).deletedAt)
+      throw new NotFoundException('Product not found');
     if (
       !user?.provider?.providerId ||
       product.providerId.toString() !== user.provider.providerId.toString()
