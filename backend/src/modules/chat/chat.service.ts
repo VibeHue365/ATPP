@@ -6,6 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
 import { ChatRoom, ChatRoomDocument } from './schemas/chat-room.schema';
 import {
@@ -50,7 +51,19 @@ export class ChatService {
     @Optional()
     @InjectModel(BookingSchedule.name)
     private readonly bookingScheduleModel?: Model<BookingSchedule>,
+    @Optional()
+    private readonly configService?: ConfigService,
   ) {}
+
+  private isAdminParticipant(participant: any): boolean {
+    const roles = (participant?.roles || []).map((role: string) =>
+      String(role).toUpperCase(),
+    );
+    return (
+      roles.includes('ADMIN') ||
+      String(participant?.defaultRole || '').toUpperCase() === 'ADMIN'
+    );
+  }
 
   async assertUserInRoom(
     roomId: string,
@@ -148,13 +161,15 @@ export class ChatService {
       shootDate,
       timeSlot: schedule?.timeSlot || null,
       locationAddress:
-        schedule?.locationSnapshot?.address || schedule?.locationAddress || null,
+        schedule?.locationSnapshot?.address ||
+        schedule?.locationAddress ||
+        null,
     };
   }
 
   async getRooms(userId: string, userRoles: string[] = []) {
     const userObjectId = new Types.ObjectId(userId);
-    const rooms = await this.chatRoomModel
+    const fetchedRooms = await this.chatRoomModel
       .find({ participants: userObjectId })
       .populate('participants', 'profile roles defaultRole auth.email')
       .populate({
@@ -163,6 +178,25 @@ export class ChatService {
       })
       .sort({ lastMessageAt: -1 })
       .exec();
+
+    const { isAdmin, isProvider, isStaffOnly } =
+      this.getRolePerspective(userRoles);
+
+    // A support inbox is one logical channel for non-admin users. Historical
+    // data may contain one 1:1 room per admin account, so keep only the most
+    // recently active support room (the query is already sorted descending).
+    let supportRoomSeen = false;
+    const rooms = isAdmin
+      ? fetchedRooms
+      : fetchedRooms.filter((room) => {
+          const otherParticipant = (room.participants || []).find(
+            (participant: any) => participant?._id?.toString?.() !== userId,
+          );
+          if (!this.isAdminParticipant(otherParticipant)) return true;
+          if (supportRoomSeen) return false;
+          supportRoomSeen = true;
+          return true;
+        });
 
     const roomIds = rooms.map((room) => room._id);
     const unreadRows = roomIds.length
@@ -183,9 +217,6 @@ export class ChatService {
     const unreadByRoom = new Map(
       unreadRows.map((row) => [row._id.toString(), row.count]),
     );
-
-    const { isAdmin, isProvider, isStaffOnly } =
-      this.getRolePerspective(userRoles);
 
     const otherByRoomId = new Map<string, any>();
     const otherObjectIds: Types.ObjectId[] = [];
@@ -457,7 +488,9 @@ export class ChatService {
             const staffSchedules =
               schedulesByStaffId.get(staffDoc._id.toString()) || [];
             for (const sch of staffSchedules) {
-              const parentBooking = bookingById.get(sch.bookingId?.toString?.());
+              const parentBooking = bookingById.get(
+                sch.bookingId?.toString?.(),
+              );
               if (parentBooking) {
                 const ctx = this.buildBookingContextPayload(parentBooking, sch);
                 if (ctx) {
@@ -694,7 +727,9 @@ export class ChatService {
       const users = await this.userModel
         .find({
           _id: {
-            $nin: Array.from(excludedUserIds).map((id) => new Types.ObjectId(id)),
+            $nin: Array.from(excludedUserIds).map(
+              (id) => new Types.ObjectId(id),
+            ),
           },
           accountStatus: UserStatus.Active,
           roles: { $nin: ['ADMIN'] },
@@ -712,7 +747,9 @@ export class ChatService {
         const defaultRole = String(candidate.defaultRole || '').toUpperCase();
         const isCandidateProvider =
           roles.some((role: string) =>
-            ['PROVIDER', 'PHOTOGRAPHER', 'MERCHANT', 'STORE_OWNER'].includes(role),
+            ['PROVIDER', 'PHOTOGRAPHER', 'MERCHANT', 'STORE_OWNER'].includes(
+              role,
+            ),
           ) || defaultRole === 'PROVIDER';
         const isCandidateStaff =
           !isCandidateProvider &&
@@ -861,7 +898,11 @@ export class ChatService {
           const custObjectIds: Types.ObjectId[] = [];
           for (const b of bookings) {
             const cid = b.customerId?.toString?.();
-            if (cid && !excludedUserIds.has(cid) && !bookingCodeByCustId.has(cid)) {
+            if (
+              cid &&
+              !excludedUserIds.has(cid) &&
+              !bookingCodeByCustId.has(cid)
+            ) {
               bookingCodeByCustId.set(cid, b.bookingCode || '');
               custObjectIds.push(new Types.ObjectId(cid));
             }
@@ -954,6 +995,16 @@ export class ChatService {
       });
     }
 
+    const results: Array<{
+      _id: any;
+      userId: any;
+      businessName: string;
+      capabilities: string[];
+      avatarUrl: string | null;
+      partnerType: 'PROVIDER' | 'STAFF';
+      subtitle: string;
+    }> = [];
+
     const providers = await this.providerModel
       .find({
         status: ProviderStatus.Active,
@@ -973,33 +1024,33 @@ export class ChatService {
           !excludedUserIds.has(partnerUserId.toString()),
       );
 
-    if (candidateUserIds.length === 0) return [];
+    if (candidateUserIds.length > 0) {
+      const users = await this.userModel
+        .find({ _id: { $in: candidateUserIds } })
+        .select('_id profile.fullName profile.avatarUrl')
+        .lean()
+        .exec();
+      const usersById = new Map(
+        users.map((user) => [user._id.toString(), user]),
+      );
 
-    const users = await this.userModel
-      .find({ _id: { $in: candidateUserIds } })
-      .select('_id profile.fullName profile.avatarUrl')
-      .lean()
-      .exec();
-    const usersById = new Map(users.map((user) => [user._id.toString(), user]));
+      for (const provider of providers) {
+        const partnerUserId = provider.userId?.toString();
+        if (!partnerUserId || excludedUserIds.has(partnerUserId)) continue;
 
-    return providers.flatMap((provider) => {
-      const partnerUserId = provider.userId?.toString();
-      if (!partnerUserId || excludedUserIds.has(partnerUserId)) return [];
+        const partnerUser = usersById.get(partnerUserId);
+        if (!partnerUser) continue;
 
-      const partnerUser = usersById.get(partnerUserId);
-      if (!partnerUser) return [];
+        const caps = provider.capabilities || [];
+        const subtitle =
+          caps.includes(ProviderCapability.Photography) &&
+          caps.includes(ProviderCapability.AoDaiRental)
+            ? 'Studio & Tiệm Áo Dài'
+            : caps.includes(ProviderCapability.Photography)
+              ? 'Studio Chụp Ảnh'
+              : 'Tiệm Thuê Áo Dài';
 
-      const caps = provider.capabilities || [];
-      const subtitle =
-        caps.includes(ProviderCapability.Photography) &&
-        caps.includes(ProviderCapability.AoDaiRental)
-          ? 'Studio & Tiệm Áo Dài'
-          : caps.includes(ProviderCapability.Photography)
-            ? 'Studio Chụp Ảnh'
-            : 'Tiệm Thuê Áo Dài';
-
-      return [
-        {
+        results.push({
           _id: provider._id,
           userId: partnerUser._id,
           businessName:
@@ -1008,11 +1059,126 @@ export class ChatService {
           avatarUrl:
             partnerUser.profile?.avatarUrl ||
             this.resolveProviderAvatar(provider),
-          partnerType: 'PROVIDER' as const,
+          partnerType: 'PROVIDER',
           subtitle,
-        },
-      ];
-    });
+        });
+      }
+    }
+
+    // Customers can proactively contact the photographer assigned to one of
+    // their active photoshoot bookings, provided that staff member has a
+    // linked chat account and no room already exists.
+    if (
+      typeof this.bookingModel?.find === 'function' &&
+      typeof this.bookingScheduleModel?.find === 'function' &&
+      typeof this.providerStaffModel?.find === 'function'
+    ) {
+      const customerBookings = await this.bookingModel
+        .find({
+          customerId: userObjectId,
+          status: {
+            $nin: [
+              BookingStatus.PendingPayment,
+              BookingStatus.Cancelled,
+              BookingStatus.Refunded,
+              BookingStatus.Draft,
+            ],
+          },
+        })
+        .select('_id bookingCode')
+        .sort({ updatedAt: -1 })
+        .lean()
+        .exec();
+
+      const customerBookingIds = customerBookings.map(
+        (booking) => new Types.ObjectId(booking._id.toString()),
+      );
+      if (customerBookingIds.length > 0) {
+        const schedules = await this.bookingScheduleModel
+          .find({
+            bookingId: { $in: customerBookingIds },
+            assignedStaffId: { $ne: null },
+            scheduleType: BookingScheduleType.Photoshoot,
+            status: { $ne: BookingScheduleStatus.Cancelled },
+          })
+          .select('bookingId assignedStaffId')
+          .lean()
+          .exec();
+
+        const bookingCodeById = new Map(
+          customerBookings.map((booking) => [
+            booking._id.toString(),
+            booking.bookingCode || '',
+          ]),
+        );
+        const bookingCodeByStaffId = new Map<string, string>();
+        for (const schedule of schedules) {
+          const staffId = schedule.assignedStaffId?.toString?.();
+          if (staffId && !bookingCodeByStaffId.has(staffId)) {
+            bookingCodeByStaffId.set(
+              staffId,
+              bookingCodeById.get(schedule.bookingId?.toString?.()) || '',
+            );
+          }
+        }
+
+        const assignedStaffIds = Array.from(bookingCodeByStaffId.keys()).map(
+          (id) => new Types.ObjectId(id),
+        );
+        if (assignedStaffIds.length > 0) {
+          const staffMembers = await this.providerStaffModel
+            .find({
+              _id: { $in: assignedStaffIds },
+              status: ProviderStaffStatus.Active,
+              linkedUserId: { $ne: null },
+            })
+            .select('_id name avatarUrl specialty linkedUserId')
+            .lean()
+            .exec();
+          const staffUserIds = staffMembers
+            .map((staff) => staff.linkedUserId)
+            .filter(
+              (id): id is Types.ObjectId =>
+                id != null && !excludedUserIds.has(id.toString()),
+            );
+          const staffUsers = staffUserIds.length
+            ? await this.userModel
+                .find({ _id: { $in: staffUserIds } })
+                .select('_id profile.fullName profile.avatarUrl')
+                .lean()
+                .exec()
+            : [];
+          const staffUsersById = new Map(
+            staffUsers.map((user) => [user._id.toString(), user]),
+          );
+
+          for (const staff of staffMembers) {
+            const linkedUserId = staff.linkedUserId?.toString?.();
+            if (!linkedUserId || excludedUserIds.has(linkedUserId)) continue;
+            const staffUser = staffUsersById.get(linkedUserId);
+            if (!staffUser) continue;
+            const bookingCode = bookingCodeByStaffId.get(staff._id.toString());
+            results.push({
+              _id: staff._id,
+              userId: staffUser._id,
+              businessName:
+                staff.name ||
+                staffUser.profile?.fullName ||
+                'Thợ chụp phụ trách',
+              capabilities: [],
+              avatarUrl:
+                staff.avatarUrl || staffUser.profile?.avatarUrl || null,
+              partnerType: 'STAFF',
+              subtitle: bookingCode
+                ? `Thợ chụp đơn #${bookingCode}`
+                : staff.specialty || 'Thợ chụp phụ trách',
+            });
+          }
+        }
+      }
+    }
+
+    return results;
   }
 
   async getMessages(
@@ -1110,7 +1276,8 @@ export class ChatService {
         .lean()
         .exec();
       const isStudioOwner =
-        studio?.userId && studio.userId.toString() === partnerObjectId.toString();
+        studio?.userId &&
+        studio.userId.toString() === partnerObjectId.toString();
 
       if (!isStudioOwner) {
         const staffSchedules = await this.bookingScheduleModel
@@ -1211,15 +1378,33 @@ export class ChatService {
       );
     }
 
-    const supportAdmin = await this.userModel
-      .findOne({
-        _id: { $ne: new Types.ObjectId(userId) },
-        accountStatus: UserStatus.Active,
-        roles: 'ADMIN',
-      })
-      .select('_id')
-      .sort({ createdAt: 1 })
-      .exec();
+    const preferredAdminEmail = this.configService
+      ?.get<string>('BOOTSTRAP_ADMIN_EMAIL')
+      ?.trim()
+      .toLowerCase();
+    const baseAdminFilter = {
+      _id: { $ne: new Types.ObjectId(userId) },
+      accountStatus: UserStatus.Active,
+      roles: 'ADMIN',
+    };
+
+    const preferredAdmin = preferredAdminEmail
+      ? await this.userModel
+          .findOne({
+            ...baseAdminFilter,
+            'auth.emailNormalized': preferredAdminEmail,
+          })
+          .select('_id')
+          .exec()
+      : null;
+
+    const supportAdmin =
+      preferredAdmin ||
+      (await this.userModel
+        .findOne(baseAdminFilter)
+        .select('_id')
+        .sort({ createdAt: 1 })
+        .exec());
 
     if (!supportAdmin?._id) {
       throw new NotFoundException(
@@ -1227,11 +1412,7 @@ export class ChatService {
       );
     }
 
-    return this.getOrCreateRoom(
-      userId,
-      supportAdmin._id.toString(),
-      userRoles,
-    );
+    return this.getOrCreateRoom(userId, supportAdmin._id.toString(), userRoles);
   }
 
   async createMessage(
@@ -1315,7 +1496,9 @@ export class ChatService {
     skip: number = 0,
   ) {
     if (!this.bookingModel || !this.bookingScheduleModel) {
-      throw new BadRequestException('Tính năng giám sát chat chưa được cấu hình.');
+      throw new BadRequestException(
+        'Tính năng giám sát chat chưa được cấu hình.',
+      );
     }
     if (!Types.ObjectId.isValid(bookingIdStr)) {
       throw new BadRequestException('ID đơn hàng không hợp lệ.');
@@ -1342,7 +1525,9 @@ export class ChatService {
 
     if (!isAdmin) {
       if (!Types.ObjectId.isValid(actorUserId)) {
-        throw new ForbiddenException('Không có quyền giám sát cuộc trò chuyện.');
+        throw new ForbiddenException(
+          'Không có quyền giám sát cuộc trò chuyện.',
+        );
       }
       const ownedProviders = await this.providerModel
         .find({ userId: new Types.ObjectId(actorUserId) })
@@ -1363,7 +1548,9 @@ export class ChatService {
 
     const customerDoc = booking.customerId as any;
     const customerIdStr =
-      customerDoc?._id?.toString?.() ?? booking.customerId?.toString?.() ?? null;
+      customerDoc?._id?.toString?.() ??
+      booking.customerId?.toString?.() ??
+      null;
     const customer = customerDoc?._id
       ? {
           userId: customerDoc._id.toString(),
@@ -1372,13 +1559,20 @@ export class ChatService {
           phone: customerDoc.auth?.phone ?? null,
         }
       : customerIdStr
-        ? { userId: customerIdStr, fullName: 'Khách hàng', avatarUrl: null, phone: null }
+        ? {
+            userId: customerIdStr,
+            fullName: 'Khách hàng',
+            avatarUrl: null,
+            phone: null,
+          }
         : null;
 
     const scheduleQuery: Record<string, any> = {
       bookingId: booking._id,
       scheduleType: BookingScheduleType.Photoshoot,
-      assignedStaffId: staffIdStr ? new Types.ObjectId(staffIdStr) : { $ne: null },
+      assignedStaffId: staffIdStr
+        ? new Types.ObjectId(staffIdStr)
+        : { $ne: null },
       ...(scopedProviderIds ? { providerId: { $in: scopedProviderIds } } : {}),
     };
 
@@ -1390,7 +1584,8 @@ export class ChatService {
 
     const targetSchedule =
       schedules.find(
-        (s) => s.status !== BookingScheduleStatus.Cancelled && s.assignedStaffId,
+        (s) =>
+          s.status !== BookingScheduleStatus.Cancelled && s.assignedStaffId,
       ) ?? schedules.find((s) => Boolean(s.assignedStaffId));
 
     if (!targetSchedule?.assignedStaffId) {
@@ -1421,7 +1616,10 @@ export class ChatService {
 
     const staffInfo = {
       staffId: targetSchedule.assignedStaffId.toString(),
-      name: staffDoc?.name ?? targetSchedule.assignedStaffSnapshot?.name ?? 'Thợ chụp',
+      name:
+        staffDoc?.name ??
+        targetSchedule.assignedStaffSnapshot?.name ??
+        'Thợ chụp',
       avatarUrl:
         staffDoc?.avatarUrl ??
         targetSchedule.assignedStaffSnapshot?.avatarUrl ??

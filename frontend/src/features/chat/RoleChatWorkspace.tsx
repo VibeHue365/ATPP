@@ -58,10 +58,11 @@ const MODE_CONFIG: Record<RoleChatMode, ModeCopy> = {
     title: 'Tin nhắn của tôi',
     subtitle: 'Trao đổi với Studio, Tiệm Áo Dài & Thợ chụp',
     searchPlaceholder: 'Tìm tên Studio, Thợ chụp hoặc mã đơn...',
-    newButtonLabel: 'Nhắn Studio',
+    newButtonLabel: 'Liên hệ mới',
     supportButtonLabel: 'Hỗ trợ TàGo',
-    modalTitle: 'Chọn Studio / Tiệm Áo Dài',
-    modalEmptyText: 'Bạn đã tạo hội thoại với tất cả đối tác đang hoạt động.',
+    modalTitle: 'Chọn Studio hoặc Thợ chụp phụ trách',
+    modalEmptyText:
+      'Bạn đã tạo hội thoại với tất cả Studio và Thợ chụp được phân công.',
     emptyInboxText:
       'Chưa có cuộc trò chuyện nào. Hãy chọn một Studio hoặc Thợ chụp để bắt đầu trao đổi.',
     emptyActiveTitle: 'Chọn một hội thoại để xem chi tiết',
