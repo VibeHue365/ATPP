@@ -31,7 +31,7 @@ export const MainLayout: React.FC = () => {
     }
   }, [isAuthenticated, user, location.pathname, navigate]);
   return (
-    <div className="vh-main-layout">
+    <div className={`vh-main-layout ${isChatPage ? 'vh-main-layout--chat' : ''}`}>
       <LandingHeader />
 
       {/* Page Content */}

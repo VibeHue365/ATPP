@@ -27,6 +27,7 @@ export interface RoleChatWorkspaceProps {
   embedded?: boolean;
   initialRoomId?: string | null;
   openSupportOnMount?: boolean;
+  onPageBack?: () => void;
   excludeProviderId?: string;
   studioOwnerUserId?: string | null;
   studioOwnerName?: string | null;
@@ -331,6 +332,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   embedded = false,
   initialRoomId = null,
   openSupportOnMount = false,
+  onPageBack,
   excludeProviderId,
   studioOwnerUserId = null,
   studioOwnerName = null,
@@ -687,6 +689,16 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
       {/* Left Sidebar: Inbox */}
       <aside className="rcw-sidebar">
         <div className="rcw-sidebar-header">
+          {onPageBack && (
+            <button
+              type="button"
+              className="rcw-page-back"
+              onClick={onPageBack}
+            >
+              <ArrowLeft size={15} />
+              <span>Quay lại</span>
+            </button>
+          )}
           <div className="rcw-sidebar-title-row">
             <div>
               <h2 className="rcw-sidebar-title">{copy.title}</h2>

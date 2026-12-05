@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '../../config/routes';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import {
@@ -66,21 +65,12 @@ export const ChatPage: React.FC<ChatPageProps> = ({
 
   return (
     <div className={embedded ? 'chat-page-embedded' : 'chat-page-shell'}>
-      {!embedded && (
-        <button
-          type="button"
-          className="chat-page-back"
-          onClick={() => navigate(-1)}
-        >
-          <ArrowLeft size={16} />
-          <span>Quay lại</span>
-        </button>
-      )}
       <RoleChatWorkspace
         mode={resolvedMode}
         embedded={embedded}
         initialRoomId={activeRoomId}
         openSupportOnMount={openSupportOnMount}
+        onPageBack={embedded ? undefined : () => navigate(-1)}
         excludeProviderId={excludeProviderId}
         onUnreadCountChange={onUnreadCountChange}
       />
