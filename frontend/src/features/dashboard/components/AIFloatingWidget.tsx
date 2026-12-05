@@ -18,6 +18,7 @@ export const AIFloatingWidget: React.FC = () => {
   const isDashboard =
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/provider/dashboard');
+  const isChatPage = location.pathname === '/dashboard/chat';
 
   if (isDashboard) {
     return null;
@@ -28,8 +29,8 @@ export const AIFloatingWidget: React.FC = () => {
       aria-label="TàGo Stylist AI"
       style={{
         position: 'fixed',
-        bottom: '24px',
-        right: '24px',
+        bottom: isChatPage ? '80px' : '24px',
+        right: isChatPage ? '20px' : '24px',
         zIndex: 99999,
         display: 'flex',
         flexDirection: 'column',
