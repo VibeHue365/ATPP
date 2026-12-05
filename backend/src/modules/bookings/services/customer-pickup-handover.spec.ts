@@ -128,6 +128,9 @@ describe('BookingsService - Customer Pickup & Handover Contract Verification', (
     service.attachPrivateEvidenceReferences = jest
       .fn()
       .mockResolvedValue(undefined);
+    service.assertPrivateEvidenceReferencesOwnedBy = jest
+      .fn()
+      .mockResolvedValue(undefined);
   });
 
   const createMockBooking = (status: BookingStatus) => ({

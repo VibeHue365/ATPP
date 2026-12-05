@@ -630,12 +630,16 @@ export class DisputesService {
     uploaderId: string,
     references: string[],
   ): Promise<void> {
-    const privateReferences = (references ?? []).filter((reference) =>
-      reference.startsWith('private://'),
-    );
+    const privateReferences = [
+      ...new Set(
+        (references ?? []).filter((reference) =>
+          reference.startsWith('private://'),
+        ),
+      ),
+    ];
     if (privateReferences.length === 0) return;
     if (!Types.ObjectId.isValid(uploaderId)) {
-      throw new ForbiddenException('Tài khoản provider không hợp lệ');
+      throw new ForbiddenException('Tài khoản người dùng không hợp lệ');
     }
     const count = await this.privateEvidenceUploadModel.countDocuments({
       reference: { $in: privateReferences },
@@ -655,9 +659,13 @@ export class DisputesService {
     references: string[],
     incidentId: Types.ObjectId,
   ): Promise<void> {
-    const privateReferences = (references ?? []).filter((reference) =>
-      reference.startsWith('private://'),
-    );
+    const privateReferences = [
+      ...new Set(
+        (references ?? []).filter((reference) =>
+          reference.startsWith('private://'),
+        ),
+      ),
+    ];
     if (privateReferences.length === 0) return;
     const result = await this.privateEvidenceUploadModel.updateMany(
       {
@@ -702,6 +710,27 @@ export class DisputesService {
       if (!reference.startsWith('/uploads/dispute-evidence/')) {
         throw new BadRequestException('Tham chiếu ảnh bằng chứng không hợp lệ');
       }
+    }
+  }
+
+  private validateCustomerEvidenceReferences(references: string[]): void {
+    for (const reference of references ?? []) {
+      if (reference.startsWith('private://')) {
+        this.parsePrivateEvidenceReference(reference);
+        continue;
+      }
+      if (reference.startsWith('/uploads/dispute-evidence/')) {
+        continue;
+      }
+      try {
+        const parsed = new URL(reference);
+        if (parsed.protocol === 'https:') {
+          continue;
+        }
+      } catch {
+        // invalid URL falls through to BadRequestException below
+      }
+      throw new BadRequestException('Tham chiếu ảnh bằng chứng không hợp lệ');
     }
   }
 
@@ -1144,6 +1173,29 @@ export class DisputesService {
       throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này');
     }
 
+    const customerEvidencePhotos = Array.isArray(body?.evidencePhotos)
+      ? body.evidencePhotos
+          .filter(
+            (ref): ref is string =>
+              typeof ref === 'string' && ref.trim().length > 0,
+          )
+          .map((ref) => ref.trim())
+      : [];
+    if (customerEvidencePhotos.length > 0) {
+      this.validateCustomerEvidenceReferences(customerEvidencePhotos);
+    }
+    const customerPrivateRefs = [
+      ...new Set(
+        customerEvidencePhotos.filter((ref) => ref.startsWith('private://')),
+      ),
+    ];
+    if (customerPrivateRefs.length > 0) {
+      await this.assertEvidenceReferencesOwnedBy(
+        customerUserId,
+        customerPrivateRefs,
+      );
+    }
+
     // Chuyển incident sang trạng thái tranh chấp
     const transitioned = await this.incidentModel.findOneAndUpdate(
       { _id: incident._id, status: IncidentStatus.PendingCustomer },
@@ -1151,7 +1203,7 @@ export class DisputesService {
         $set: {
           status: IncidentStatus.Disputed,
           customerReason: body?.reason?.trim() || null,
-          customerEvidencePhotos: body?.evidencePhotos || [],
+          customerEvidencePhotos,
         },
       },
       { new: true },
@@ -1161,17 +1213,28 @@ export class DisputesService {
     }
 
     // Đóng dấu giữ lại ảnh bằng chứng phía khách hàng (tránh bị cron 24h xóa nhầm)
-    const customerPrivateRefs = (body?.evidencePhotos || []).filter(
-      (ref) => typeof ref === 'string' && ref.startsWith('private://'),
-    );
-    if (
-      customerPrivateRefs.length > 0 &&
-      typeof this.privateEvidenceUploadModel?.updateMany === 'function'
-    ) {
-      await this.privateEvidenceUploadModel.updateMany(
-        { reference: { $in: customerPrivateRefs } },
-        { $set: { incidentId: incident._id, expiresAt: null } },
-      );
+    if (customerPrivateRefs.length > 0) {
+      try {
+        await this.attachPrivateEvidenceUploads(
+          customerUserId,
+          customerPrivateRefs,
+          incident._id,
+        );
+      } catch (err) {
+        await this.incidentModel
+          .findOneAndUpdate(
+            { _id: incident._id, status: IncidentStatus.Disputed },
+            {
+              $set: {
+                status: IncidentStatus.PendingCustomer,
+                customerReason: null,
+                customerEvidencePhotos: [],
+              },
+            },
+          )
+          .catch(() => {});
+        throw err;
+      }
     }
 
     // Đồng bộ BookingItem issueStatus sang UnderReview CHỈ CHO ÁO BỊ SỰ CỐ, không làm ảnh hưởng áo khác
@@ -1213,7 +1276,7 @@ export class DisputesService {
       { bookingId: booking._id },
       {
         $set: {
-          customerEvidencePhotos: body?.evidencePhotos || [],
+          customerEvidencePhotos,
         },
         $setOnInsert: {
           bookingId: booking._id,

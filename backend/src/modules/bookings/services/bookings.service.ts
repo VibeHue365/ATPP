@@ -4457,6 +4457,17 @@ export class BookingsService implements OnApplicationBootstrap {
 
     const isAdmin = roles?.includes('ADMIN') || roles?.includes('admin');
     if (
+      !isInternalSync &&
+      !isAdmin &&
+      evidencePhotos?.length
+    ) {
+      await this.assertPrivateEvidenceReferencesOwnedBy(
+        evidencePhotos,
+        userId,
+        booking._id,
+      );
+    }
+    if (
       currentStatus === BookingStatus.AwaitingReview &&
       (nextStatus === BookingStatus.Completed ||
         nextStatus === BookingStatus.ComboPhotosApproved) &&
@@ -4551,7 +4562,6 @@ export class BookingsService implements OnApplicationBootstrap {
       if (evidencePhotos && evidencePhotos.length > 0) {
         (booking as any).evidencePhotos = evidencePhotos;
         (booking as any).disputeEvidencePhotos = evidencePhotos;
-        await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
       }
 
       // Tự động đóng băng khoản tiền quyết toán (Hold settlement)
@@ -4903,7 +4913,11 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
-      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
+      await this.attachPrivateEvidenceReferences(
+        evidencePhotos,
+        booking._id,
+        userId,
+      );
     } catch (txErr) {
       if (session) {
         await session.abortTransaction();
@@ -6800,6 +6814,12 @@ export class BookingsService implements OnApplicationBootstrap {
       }
     }
 
+    await this.assertPrivateEvidenceReferencesOwnedBy(
+      evidencePhotos,
+      customerId,
+      booking._id,
+    );
+
     let session: ClientSession | null = null;
     if (typeof this.bookingModel.db?.startSession === 'function') {
       try {
@@ -6816,7 +6836,6 @@ export class BookingsService implements OnApplicationBootstrap {
           ...(booking.handoverPhotos || []),
           ...evidencePhotos,
         ];
-        await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
       }
 
       booking.status = BookingStatus.PickedUp;
@@ -6870,7 +6889,11 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
-      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
+      await this.attachPrivateEvidenceReferences(
+        evidencePhotos,
+        booking._id,
+        customerId,
+      );
     } catch (txErr) {
       if (session) {
         await session.abortTransaction();
@@ -7026,6 +7049,12 @@ export class BookingsService implements OnApplicationBootstrap {
       }
     }
 
+    await this.assertPrivateEvidenceReferencesOwnedBy(
+      evidencePhotos,
+      customerId,
+      booking._id,
+    );
+
     let session: ClientSession | null = null;
     if (typeof this.bookingModel.db?.startSession === 'function') {
       try {
@@ -7043,7 +7072,6 @@ export class BookingsService implements OnApplicationBootstrap {
         description: description.trim(),
         evidencePhotos,
       };
-      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
 
       booking.statusTimeline.push({
         status: BookingStatus.PickedUp,
@@ -7095,7 +7123,11 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
-      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
+      await this.attachPrivateEvidenceReferences(
+        evidencePhotos,
+        booking._id,
+        customerId,
+      );
     } catch (txErr) {
       if (session) {
         await session.abortTransaction();
@@ -7187,6 +7219,12 @@ export class BookingsService implements OnApplicationBootstrap {
         );
       }
     }
+
+    await this.assertPrivateEvidenceReferencesOwnedBy(
+      evidencePhotos,
+      customerId,
+      booking._id,
+    );
 
     let session: ClientSession | null = null;
     if (typeof this.bookingModel.db?.startSession === 'function') {
@@ -7302,7 +7340,11 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
-      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
+      await this.attachPrivateEvidenceReferences(
+        evidencePhotos,
+        booking._id,
+        customerId,
+      );
 
       await this.identityService
         ?.syncBookingLifecycleStatus(
@@ -7389,6 +7431,12 @@ export class BookingsService implements OnApplicationBootstrap {
         'Bắt buộc tải lên ít nhất một ảnh bằng chứng tình trạng áo khi trả.',
       );
     }
+
+    await this.assertPrivateEvidenceReferencesOwnedBy(
+      evidencePhotos,
+      userId,
+      booking._id,
+    );
 
     // 1. Tìm các rental items của booking
     const items = await this.bookingItemModel
@@ -7496,6 +7544,7 @@ export class BookingsService implements OnApplicationBootstrap {
     await this.attachPrivateEvidenceReferences(
       returnEvData?.files,
       booking._id,
+      userId,
     );
 
     // 5. Emit socket update
@@ -7512,21 +7561,94 @@ export class BookingsService implements OnApplicationBootstrap {
     return booking;
   }
 
+  private async assertPrivateEvidenceReferencesOwnedBy(
+    references: string[] | undefined,
+    uploaderId?: string,
+    existingTargetId?: Types.ObjectId,
+  ): Promise<void> {
+    const privateRefs = [
+      ...new Set(
+        (references ?? []).filter(
+          (ref) => typeof ref === 'string' && ref.startsWith('private://'),
+        ),
+      ),
+    ];
+    if (privateRefs.length === 0) return;
+
+    const prefix = 'private://dispute-evidence-private/';
+    for (const ref of privateRefs) {
+      if (!ref.startsWith(prefix)) {
+        throw new BadRequestException(
+          'Tham chiếu ảnh bằng chứng private không hợp lệ',
+        );
+      }
+      const storageKey = ref.slice(prefix.length);
+      if (
+        !storageKey.startsWith('dispute-evidence/') ||
+        storageKey.includes('..')
+      ) {
+        throw new BadRequestException(
+          'Tham chiếu ảnh bằng chứng private không hợp lệ',
+        );
+      }
+    }
+
+    if (!uploaderId) return;
+    if (!Types.ObjectId.isValid(uploaderId)) {
+      throw new ForbiddenException('Tài khoản người dùng không hợp lệ');
+    }
+
+    let uploadModel: any = null;
+    try {
+      uploadModel = this.bookingModel.db?.model?.('PrivateEvidenceUpload');
+    } catch {
+      uploadModel = null;
+    }
+    if (!uploadModel || typeof uploadModel.countDocuments !== 'function') {
+      return;
+    }
+
+    const count = await uploadModel.countDocuments({
+      reference: { $in: privateRefs },
+      uploaderId: new Types.ObjectId(uploaderId),
+      $or: [
+        { incidentId: null, expiresAt: { $gt: new Date() } },
+        ...(existingTargetId ? [{ incidentId: existingTargetId }] : []),
+      ],
+    });
+    if (count !== privateRefs.length) {
+      throw new BadRequestException(
+        'Một hoặc nhiều ảnh bằng chứng đã hết hạn hoặc không thuộc tài khoản của bạn',
+      );
+    }
+  }
+
   private async attachPrivateEvidenceReferences(
     references: string[] | undefined,
     targetId: Types.ObjectId,
+    uploaderId?: string,
   ): Promise<void> {
-    const privateRefs = (references ?? []).filter(
-      (ref) => typeof ref === 'string' && ref.startsWith('private://'),
-    );
+    const privateRefs = [
+      ...new Set(
+        (references ?? []).filter(
+          (ref) => typeof ref === 'string' && ref.startsWith('private://'),
+        ),
+      ),
+    ];
     if (privateRefs.length === 0) return;
     try {
       const uploadModel = this.bookingModel.db?.model?.('PrivateEvidenceUpload');
       if (uploadModel && typeof uploadModel.updateMany === 'function') {
-        await uploadModel.updateMany(
-          { reference: { $in: privateRefs } },
-          { $set: { incidentId: targetId, expiresAt: null } },
-        );
+        const filter: Record<string, any> = {
+          reference: { $in: privateRefs },
+          incidentId: null,
+        };
+        if (uploaderId && Types.ObjectId.isValid(uploaderId)) {
+          filter.uploaderId = new Types.ObjectId(uploaderId);
+        }
+        await uploadModel.updateMany(filter, {
+          $set: { incidentId: targetId, expiresAt: null },
+        });
       }
     } catch (err) {
       console.warn('Could not attach private evidence references:', err);

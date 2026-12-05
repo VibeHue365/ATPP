@@ -1,4 +1,8 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Types } from 'mongoose';
 import { RentalFulfillmentWorkflowService } from './rental-fulfillment-workflow.service';
 import { RentalInventoryStatus } from '../schemas/rental-fulfillment.types';
@@ -7,6 +11,7 @@ import { TimeSlotEngineService } from './time-slot-engine.service';
 
 const query = (value: unknown) => ({
   select: () => query(value),
+  sort: () => query(value),
   lean: () => ({ exec: async () => value }),
   exec: async () => value,
 });
@@ -128,6 +133,7 @@ describe('RentalFulfillmentWorkflowService', () => {
         overdueDomino as any,
       ),
       fulfillment,
+      bookingModel,
       evidenceModel,
       inventoryItemModel,
       reservationModel,
@@ -702,6 +708,214 @@ describe('RentalFulfillmentWorkflowService', () => {
         expect(checkResult.available).toBe(false);
         expect(checkResult.availableQuantity).toBe(0);
       });
+    });
+  });
+
+  describe('evidence viewing & summary retention policy', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    function attachRetentionModels(
+      evidenceModel: any,
+      opts: {
+        unresolvedIncident?: boolean;
+        anyIncident?: boolean;
+        unresolvedDispute?: boolean;
+        anyDispute?: boolean;
+      } = {},
+    ) {
+      evidenceModel.db = {
+        model: (name: string) => {
+          if (name === 'IncidentReport') {
+            return {
+              exists: jest.fn((filter: any) =>
+                Promise.resolve(
+                  filter?.status?.$ne === 'RESOLVED'
+                    ? Boolean(opts.unresolvedIncident)
+                    : Boolean(opts.anyIncident ?? opts.unresolvedIncident),
+                ),
+              ),
+            };
+          }
+          if (name === 'Dispute') {
+            return {
+              exists: jest.fn((filter: any) =>
+                Promise.resolve(
+                  filter?.status?.$ne === 'RESOLVED'
+                    ? Boolean(opts.unresolvedDispute)
+                    : Boolean(opts.anyDispute ?? opts.unresolvedDispute),
+                ),
+              ),
+            };
+          }
+          return {};
+        },
+      };
+    }
+
+    it('keeps consumed evidence viewable for DISPUTED booking even when legacy expiresAt expired and consumedAt > 30 days', async () => {
+      const nowMs = Date.now();
+      const { service, evidenceModel } = setup(true, false, {
+        status: 'DISPUTED',
+      });
+      attachRetentionModels(evidenceModel, { unresolvedDispute: true });
+      const uploadDoc = {
+        fileId: 'legacy-dispute-file',
+        bucket: 'rental-evidence-private',
+        storageKey: 'evidence/legacy.jpg',
+        mimeType: 'image/jpeg',
+        consumedFor: 'PICKUP',
+        consumedAt: new Date(nowMs - 45 * DAY_MS),
+        expiresAt: new Date(nowMs - 43 * DAY_MS),
+        createdAt: new Date(nowMs - 45 * DAY_MS),
+      };
+      evidenceModel.findOne.mockReturnValue(query(uploadDoc));
+      evidenceModel.find.mockReturnValue(query([uploadDoc]));
+
+      const viewing = await service.getEvidenceForViewing(
+        bookingId.toString(),
+        itemId.toString(),
+        'legacy-dispute-file',
+        providerUser,
+      );
+      expect(viewing.fileId).toBe('legacy-dispute-file');
+
+      const summary = await service.getEvidenceSummary(
+        bookingId.toString(),
+        itemId.toString(),
+        providerUser,
+      );
+      expect(summary.pickup).toHaveLength(1);
+      expect(summary.pickup[0].fileId).toBe('legacy-dispute-file');
+    });
+
+    it('retains evidence up to 180 days (and rejects after 180 days) for COMPLETED booking with resolved Dispute', async () => {
+      const nowMs = Date.now();
+      const { service, bookingModel, evidenceModel } = setup(true, false, {
+        status: 'COMPLETED',
+        completedAt: new Date(nowMs - 60 * DAY_MS),
+      });
+      attachRetentionModels(evidenceModel, {
+        unresolvedDispute: false,
+        anyDispute: true,
+      });
+      const uploadDoc = {
+        fileId: 'disputed-completed-file',
+        bucket: 'rental-evidence-private',
+        storageKey: 'evidence/disputed.jpg',
+        mimeType: 'image/jpeg',
+        consumedFor: 'RETURN',
+        consumedAt: new Date(nowMs - 65 * DAY_MS),
+        expiresAt: new Date(nowMs - 35 * DAY_MS),
+        createdAt: new Date(nowMs - 65 * DAY_MS),
+      };
+      evidenceModel.findOne.mockReturnValue(query(uploadDoc));
+      evidenceModel.find.mockReturnValue(query([uploadDoc]));
+
+      const ok = await service.getEvidenceForViewing(
+        bookingId.toString(),
+        itemId.toString(),
+        'disputed-completed-file',
+        providerUser,
+      );
+      expect(ok.fileId).toBe('disputed-completed-file');
+
+      const okSummary = await service.getEvidenceSummary(
+        bookingId.toString(),
+        itemId.toString(),
+        providerUser,
+      );
+      expect(okSummary.return).toHaveLength(1);
+
+      bookingModel.findById.mockReturnValue(
+        query({
+          ...booking,
+          status: 'COMPLETED',
+          completedAt: new Date(nowMs - 190 * DAY_MS),
+        }),
+      );
+      await expect(
+        service.getEvidenceForViewing(
+          bookingId.toString(),
+          itemId.toString(),
+          'disputed-completed-file',
+          providerUser,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('retains evidence up to 30 days (even with expired 48h expiresAt) and rejects after 30 days for normal COMPLETED booking', async () => {
+      const nowMs = Date.now();
+      const { service, bookingModel, evidenceModel } = setup(true, false, {
+        status: 'COMPLETED',
+        completedAt: new Date(nowMs - 10 * DAY_MS),
+      });
+      attachRetentionModels(evidenceModel);
+      const uploadDoc = {
+        fileId: 'normal-completed-file',
+        bucket: 'rental-evidence-private',
+        storageKey: 'evidence/normal.jpg',
+        mimeType: 'image/jpeg',
+        consumedFor: 'PICKUP',
+        consumedAt: new Date(nowMs - 12 * DAY_MS),
+        expiresAt: new Date(nowMs - 10 * DAY_MS),
+        createdAt: new Date(nowMs - 12 * DAY_MS),
+      };
+      evidenceModel.findOne.mockReturnValue(query(uploadDoc));
+      evidenceModel.find.mockReturnValue(query([uploadDoc]));
+
+      const ok = await service.getEvidenceForViewing(
+        bookingId.toString(),
+        itemId.toString(),
+        'normal-completed-file',
+        providerUser,
+      );
+      expect(ok.fileId).toBe('normal-completed-file');
+
+      bookingModel.findById.mockReturnValue(
+        query({
+          ...booking,
+          status: 'COMPLETED',
+          completedAt: new Date(nowMs - 35 * DAY_MS),
+        }),
+      );
+      await expect(
+        service.getEvidenceForViewing(
+          bookingId.toString(),
+          itemId.toString(),
+          'normal-completed-file',
+          providerUser,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      const expiredSummary = await service.getEvidenceSummary(
+        bookingId.toString(),
+        itemId.toString(),
+        providerUser,
+      );
+      expect(expiredSummary.pickup).toHaveLength(0);
+    });
+
+    it('rejects unattached draft upload when expiresAt has passed', async () => {
+      const nowMs = Date.now();
+      const { service, evidenceModel } = setup(true, false, {
+        status: 'CONFIRMED',
+      });
+      evidenceModel.findOne.mockReturnValue(
+        query({
+          fileId: 'expired-draft-file',
+          consumedAt: null,
+          expiresAt: new Date(nowMs - 60_000),
+        }),
+      );
+
+      await expect(
+        service.getEvidenceForViewing(
+          bookingId.toString(),
+          itemId.toString(),
+          'expired-draft-file',
+          providerUser,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

@@ -88,6 +88,9 @@ export class Dispute {
   @Prop({ type: [String], default: [] })
   evidencePhotos: string[];
 
+  @Prop({ type: [String], default: [] })
+  customerEvidencePhotos?: string[];
+
   @Prop({
     type: String,
     enum: Object.values(DisputeStatus),

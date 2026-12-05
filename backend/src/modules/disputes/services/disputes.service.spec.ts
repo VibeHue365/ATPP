@@ -6,7 +6,7 @@ import {
 import { Types } from 'mongoose';
 import { BookingStatus } from '../../bookings/schemas/booking.schema';
 import { EscrowStatus } from '../../payments/schemas/booking-escrow.schema';
-import { DisputeStatus } from '../schemas/dispute.schema';
+import { DisputeSchema, DisputeStatus } from '../schemas/dispute.schema';
 import { IncidentStatus } from '../schemas/incident-report.schema';
 import { DisputesService } from './disputes.service';
 
@@ -425,5 +425,119 @@ describe('DisputesService', () => {
       }),
     );
     expect(bankingService.executeAutoTransfer).not.toHaveBeenCalled();
+  });
+
+  it('defines customerEvidencePhotos on DisputeSchema so Mongoose keeps customer counter-evidence', () => {
+    expect(DisputeSchema.path('customerEvidencePhotos')).toBeDefined();
+  });
+
+  it('rejects private:// customer evidence not owned by customerUserId before transitioning incident', async () => {
+    const incident = {
+      _id: incidentId,
+      bookingId,
+      bookingItemId: new Types.ObjectId(),
+      reportedBy: providerId,
+      description: 'Áo dài bị rách',
+      evidencePhotos: ['/uploads/dispute-evidence/evidence.jpg'],
+      status: IncidentStatus.PendingCustomer,
+    };
+    incidentModel.findById.mockResolvedValue(incident);
+    bookingModel.findById.mockResolvedValue({
+      _id: bookingId,
+      customerId,
+      status: BookingStatus.ReturnPending,
+      statusTimeline: [],
+    });
+    privateEvidenceUploadModel.countDocuments.mockResolvedValue(0);
+
+    await expect(
+      service.customerDisagreeIncident(
+        incidentId.toString(),
+        customerId.toString(),
+        {
+          reason: 'Không phải lỗi của tôi',
+          evidencePhotos: [
+            'private://dispute-evidence-private/dispute-evidence/2026-12-05/stolen.jpg',
+          ],
+        },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(incidentModel.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(privateEvidenceUploadModel.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('attaches customer private evidence with uploaderId + expiresAt checks and persists on incident & dispute', async () => {
+    const customerRef =
+      'private://dispute-evidence-private/dispute-evidence/2026-12-05/customer-proof.jpg';
+    const bookingItemId = new Types.ObjectId();
+    const incident = {
+      _id: incidentId,
+      bookingId,
+      bookingItemId,
+      reportedBy: providerId,
+      description: 'Vết bẩn nhỏ',
+      evidencePhotos: ['/uploads/dispute-evidence/shop.jpg'],
+      status: IncidentStatus.PendingCustomer,
+    };
+    const booking = {
+      _id: bookingId,
+      bookingCode: 'VH-999',
+      customerId,
+      status: BookingStatus.ReturnPending,
+      statusTimeline: [],
+      save: jest.fn(),
+    };
+    incidentModel.findById.mockResolvedValue(incident);
+    incidentModel.findOneAndUpdate.mockResolvedValue({
+      ...incident,
+      status: IncidentStatus.Disputed,
+      customerEvidencePhotos: [customerRef],
+    });
+    bookingModel.findById.mockResolvedValue(booking);
+    privateEvidenceUploadModel.countDocuments.mockResolvedValue(1);
+    privateEvidenceUploadModel.updateMany.mockResolvedValue({
+      modifiedCount: 1,
+    });
+    disputeModel.findOneAndUpdate.mockResolvedValue({
+      status: DisputeStatus.Open,
+    });
+
+    await service.customerDisagreeIncident(
+      incidentId.toString(),
+      customerId.toString(),
+      {
+        reason: 'Ảnh chụp lúc nhận áo đã có vết này',
+        evidencePhotos: [customerRef],
+      },
+    );
+
+    expect(privateEvidenceUploadModel.updateMany).toHaveBeenCalledWith(
+      {
+        reference: { $in: [customerRef] },
+        uploaderId: customerId,
+        incidentId: null,
+        expiresAt: { $gt: expect.any(Date) },
+      },
+      { $set: { incidentId, expiresAt: null } },
+    );
+    expect(incidentModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: incidentId, status: IncidentStatus.PendingCustomer },
+      {
+        $set: {
+          status: IncidentStatus.Disputed,
+          customerReason: 'Ảnh chụp lúc nhận áo đã có vết này',
+          customerEvidencePhotos: [customerRef],
+        },
+      },
+      { new: true },
+    );
+    expect(disputeModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { bookingId },
+      expect.objectContaining({
+        $set: { customerEvidencePhotos: [customerRef] },
+      }),
+      { upsert: true, new: true },
+    );
   });
 });

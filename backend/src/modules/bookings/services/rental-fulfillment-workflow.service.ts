@@ -44,9 +44,17 @@ import { IdentityAuditAction } from '../../identity/schemas/identity-audit-log.s
 import { IdentityPurpose } from '../../identity/schemas/identity-document.schema';
 import {
   assertRentalEvidenceUploadWindow,
+  RENTAL_EVIDENCE_DISPUTE_RETENTION_MS,
   RENTAL_EVIDENCE_RETENTION_MS,
   RENTAL_EVIDENCE_UNATTACHED_TTL_MS,
 } from './rental-evidence-policy';
+
+const TERMINAL_NORMAL_EVIDENCE_STATUSES = new Set<string>([
+  BookingStatus.Completed,
+  BookingStatus.Refunded,
+  BookingStatus.PartiallyRefunded,
+  BookingStatus.Cancelled,
+]);
 
 interface RentalItemAccess {
   bookingId: Types.ObjectId;
@@ -647,24 +655,40 @@ export class RentalFulfillmentWorkflowService {
   ) {
     const access = await this.requireAuthorizedViewer(bookingId, itemId, user);
     const now = new Date();
-    const retentionCutoff = new Date(
-      now.getTime() - RENTAL_EVIDENCE_RETENTION_MS,
-    );
     const evidence = await this.evidenceUploadModel
       .findOne({
         fileId,
         bookingId: access.bookingId,
         bookingItemId: access.itemId,
-        expiresAt: { $gt: now },
-        $or: [
-          { consumedAt: null },
-          { consumedAt: { $gt: retentionCutoff } },
-        ],
       })
       .lean()
       .exec();
-    if (!evidence)
+    if (!evidence) {
       throw new NotFoundException('Không tìm thấy ảnh bằng chứng.');
+    }
+    if (!(evidence as any).consumedAt) {
+      const expiresAtMs = (evidence as any).expiresAt
+        ? new Date((evidence as any).expiresAt).getTime()
+        : NaN;
+      if (!Number.isFinite(expiresAtMs) || expiresAtMs <= now.getTime()) {
+        throw new NotFoundException('Không tìm thấy ảnh bằng chứng.');
+      }
+      return evidence;
+    }
+
+    const retentionPolicy = await this.resolveBookingEvidenceRetention(
+      access.bookingId,
+      access.bookingStatus,
+    );
+    if (
+      !this.isConsumedEvidenceWithinRetention(
+        (evidence as any).consumedAt,
+        retentionPolicy,
+        now,
+      )
+    ) {
+      throw new NotFoundException('Không tìm thấy ảnh bằng chứng.');
+    }
     return evidence;
   }
 
@@ -673,30 +697,42 @@ export class RentalFulfillmentWorkflowService {
   async getEvidenceSummary(bookingId: string, itemId: string, user: AuthUser) {
     const access = await this.requireAuthorizedViewer(bookingId, itemId, user);
     const now = new Date();
-    const retentionCutoff = new Date(
-      now.getTime() - RENTAL_EVIDENCE_RETENTION_MS,
-    );
     const uploads = await this.evidenceUploadModel
       .find({
         bookingId: access.bookingId,
         bookingItemId: access.itemId,
         consumedFor: { $in: ['PICKUP', 'RETURN'] },
-        consumedAt: { $gt: retentionCutoff },
-        expiresAt: { $gt: now },
+        consumedAt: { $ne: null },
       })
-      .select('fileId mimeType createdAt consumedFor')
+      .select('fileId mimeType createdAt consumedFor consumedAt')
       .sort({ createdAt: 1 })
       .lean()
       .exec();
+    const retentionPolicy =
+      uploads.length > 0
+        ? await this.resolveBookingEvidenceRetention(
+            access.bookingId,
+            access.bookingStatus,
+          )
+        : null;
+    const retainedUploads = retentionPolicy
+      ? (uploads as any[]).filter((upload) =>
+          this.isConsumedEvidenceWithinRetention(
+            upload.consumedAt,
+            retentionPolicy,
+            now,
+          ),
+        )
+      : [];
     return {
-      pickup: uploads
+      pickup: retainedUploads
         .filter((upload: any) => upload.consumedFor === 'PICKUP')
         .map((upload: any) => ({
           fileId: upload.fileId,
           type: 'IMAGE',
           uploadedAt: upload.createdAt,
         })),
-      return: uploads
+      return: retainedUploads
         .filter((upload: any) => upload.consumedFor === 'RETURN')
         .map((upload: any) => ({
           fileId: upload.fileId,
@@ -704,6 +740,118 @@ export class RentalFulfillmentWorkflowService {
           uploadedAt: upload.createdAt,
         })),
     };
+  }
+
+  private getOptionalEvidenceModel(name: string): any {
+    const fromEvidenceDb = (this.evidenceUploadModel as any).db?.model;
+    if (typeof fromEvidenceDb === 'function') {
+      try {
+        return fromEvidenceDb.call((this.evidenceUploadModel as any).db, name);
+      } catch {
+        // Fallback to bookingModel db below
+      }
+    }
+    const fromBookingDb = (this.bookingModel as any).db?.model;
+    if (typeof fromBookingDb === 'function') {
+      try {
+        return fromBookingDb.call((this.bookingModel as any).db, name);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  private async resolveBookingEvidenceRetention(
+    bookingId: Types.ObjectId,
+    bookingStatus: BookingStatus,
+  ): Promise<{
+    alwaysViewable: boolean;
+    anchorMs: number | null;
+    retentionMs: number;
+  }> {
+    if (
+      !TERMINAL_NORMAL_EVIDENCE_STATUSES.has(
+        String(bookingStatus || '').toUpperCase(),
+      )
+    ) {
+      return {
+        alwaysViewable: true,
+        anchorMs: null,
+        retentionMs: RENTAL_EVIDENCE_RETENTION_MS,
+      };
+    }
+
+    const booking: any = await this.bookingModel
+      .findById(bookingId)
+      .select('status completedAt updatedAt disputeResult')
+      .lean()
+      .exec();
+
+    if (
+      !booking ||
+      !TERMINAL_NORMAL_EVIDENCE_STATUSES.has(
+        String(booking.status || '').toUpperCase(),
+      )
+    ) {
+      return {
+        alwaysViewable: true,
+        anchorMs: null,
+        retentionMs: RENTAL_EVIDENCE_RETENTION_MS,
+      };
+    }
+
+    const incidentModel = this.getOptionalEvidenceModel('IncidentReport');
+    const disputeModel = this.getOptionalEvidenceModel('Dispute');
+    const [unresolvedIncident, unresolvedDispute, anyIncident, anyDispute] =
+      await Promise.all([
+        incidentModel?.exists?.({
+          bookingId,
+          status: { $ne: 'RESOLVED' },
+        }) ?? Promise.resolve(false),
+        disputeModel?.exists?.({
+          bookingId,
+          status: { $ne: 'RESOLVED' },
+        }) ?? Promise.resolve(false),
+        incidentModel?.exists?.({ bookingId }) ?? Promise.resolve(false),
+        disputeModel?.exists?.({ bookingId }) ?? Promise.resolve(false),
+      ]);
+
+    if (unresolvedIncident || unresolvedDispute) {
+      return {
+        alwaysViewable: true,
+        anchorMs: null,
+        retentionMs: RENTAL_EVIDENCE_DISPUTE_RETENTION_MS,
+      };
+    }
+
+    const hadDispute = Boolean(
+      booking.disputeResult || anyIncident || anyDispute,
+    );
+    const retentionMs = hadDispute
+      ? RENTAL_EVIDENCE_DISPUTE_RETENTION_MS
+      : RENTAL_EVIDENCE_RETENTION_MS;
+    const anchorRaw = booking.completedAt || booking.updatedAt || null;
+
+    return {
+      alwaysViewable: false,
+      anchorMs: anchorRaw ? new Date(anchorRaw).getTime() : null,
+      retentionMs,
+    };
+  }
+
+  private isConsumedEvidenceWithinRetention(
+    consumedAt: Date | string,
+    policy: {
+      alwaysViewable: boolean;
+      anchorMs: number | null;
+      retentionMs: number;
+    },
+    now: Date,
+  ): boolean {
+    if (policy.alwaysViewable) return true;
+    const anchorMs = policy.anchorMs ?? new Date(consumedAt).getTime();
+    return now.getTime() - anchorMs < policy.retentionMs;
   }
 
   private async resolveEvidence(
