@@ -127,21 +127,32 @@ export class LandingCmsService implements OnModuleInit {
         this.logger.log('Seeding initial featured locations...');
         await this.locationModel.insertMany([
           {
-            code: 'hue',
-            name: 'Huế',
-            description: 'Cổ kính và thơ mộng',
+            code: 'dai-noi-hue',
+            name: 'Đại Nội Huế',
+            description: 'Dấu ấn hoàng cung triều Nguyễn',
             image: '/images/location-hue-v2.webp',
             destination: '/photographers?location=Hu%E1%BA%BF',
             displayOrder: 1,
             status: FeaturedLocationStatus.Active,
           },
           {
-            code: 'da-nang',
-            name: 'Đà Nẵng',
-            description: 'Biển và không gian hiện đại',
-            image: '/images/location-da-nang-v2.webp',
-            destination: '/photographers?location=%C4%90%C3%A0+N%E1%BA%B5ng',
+            code: 'lang-khai-dinh',
+            name: 'Lăng Khải Định',
+            description: 'Kiến trúc giao thoa đầy ấn tượng',
+            image:
+              'https://commons.wikimedia.org/wiki/Special:FilePath/Tomb%20of%20emperor%20Khai%20Dinh%20in%20Hue%20%2838647360925%29.jpg?width=1600',
+            destination: '/photographers?location=Hu%E1%BA%BF',
             displayOrder: 2,
+            status: FeaturedLocationStatus.Active,
+          },
+          {
+            code: 'cau-truong-tien',
+            name: 'Cầu Trường Tiền',
+            description: 'Biểu tượng thơ mộng bên sông Hương',
+            image:
+              'https://commons.wikimedia.org/wiki/Special:FilePath/2024-07%20C%E1%BA%A7u%20Tr%C6%B0%E1%BB%9Dng%20Ti%E1%BB%81n%20-%20Truong%20Tien%20Bridge%20-%20Hu%E1%BA%BF%20-%20img%2009.jpg?width=1600',
+            destination: '/photographers?location=Hu%E1%BA%BF',
+            displayOrder: 3,
             status: FeaturedLocationStatus.Active,
           },
         ]);
