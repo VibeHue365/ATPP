@@ -4541,73 +4541,10 @@ export class BookingsService implements OnApplicationBootstrap {
       }
     }
     if (nextStatus === BookingStatus.Disputed) {
-      const isNoShowDispute =
-        note &&
-        (note.includes('vắng mặt') ||
-          note.includes('không đến') ||
-          note.includes('Thợ chụp'));
-
-      if (isNoShowDispute) {
-        let shootStartTime: Date | null = null;
-        try {
-          const scheduleModel = this.bookingModel.db.model('BookingSchedule');
-          const schedule: any = await scheduleModel
-            .findOne({
-              bookingId: booking._id,
-              scheduleType: 'PHOTOSHOOT',
-              status: { $ne: 'CANCELLED' },
-            })
-            .lean()
-            .exec();
-
-          if (schedule?.startsAt) {
-            shootStartTime = new Date(schedule.startsAt);
-          } else if (schedule?.scheduledDate) {
-            shootStartTime = new Date(schedule.scheduledDate);
-            if (schedule.timeSlot) {
-              const startHour = parseInt(
-                schedule.timeSlot.split('-')[0] || '0',
-                10,
-              );
-              if (!isNaN(startHour))
-                shootStartTime.setHours(startHour, 0, 0, 0);
-            }
-          } else {
-            const photoItem = (booking as any).items?.find(
-              (i: any) => i?.shootDate || i?.itemType === 'PHOTOGRAPHY_PACKAGE',
-            );
-            if (photoItem?.shootDate) {
-              shootStartTime = new Date(photoItem.shootDate);
-              if (photoItem.shootTimeSlot) {
-                const startHour = parseInt(
-                  photoItem.shootTimeSlot.split('-')[0] || '0',
-                  10,
-                );
-                if (!isNaN(startHour))
-                  shootStartTime.setHours(startHour, 0, 0, 0);
-              }
-            }
-          }
-        } catch (sErr) {
-          console.warn('Lỗi kiểm tra thời gian chụp:', sErr);
-        }
-
-        if (shootStartTime) {
-          const now = new Date();
-          const minAllowedTime = new Date(
-            shootStartTime.getTime() + 15 * 60 * 1000,
-          );
-          if (now < minAllowedTime) {
-            throw new BadRequestException(
-              'Bạn chỉ có thể báo cáo thợ chụp ảnh vắng mặt sau giờ hẹn ít nhất 15 phút.',
-            );
-          }
-        }
-      }
-
       if (evidencePhotos && evidencePhotos.length > 0) {
         (booking as any).evidencePhotos = evidencePhotos;
         (booking as any).disputeEvidencePhotos = evidencePhotos;
+        await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
       }
 
       // Tự động đóng băng khoản tiền quyết toán (Hold settlement)
@@ -4959,6 +4896,7 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
+      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
     } catch (txErr) {
       if (session) {
         await session.abortTransaction();
@@ -6841,6 +6779,7 @@ export class BookingsService implements OnApplicationBootstrap {
           ...(booking.handoverPhotos || []),
           ...evidencePhotos,
         ];
+        await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
       }
 
       booking.status = BookingStatus.PickedUp;
@@ -6894,6 +6833,7 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
+      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
     } catch (txErr) {
       if (session) {
         await session.abortTransaction();
@@ -7022,6 +6962,7 @@ export class BookingsService implements OnApplicationBootstrap {
         description: description.trim(),
         evidencePhotos,
       };
+      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
 
       booking.statusTimeline.push({
         status: BookingStatus.PickedUp,
@@ -7073,6 +7014,7 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
+      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
     } catch (txErr) {
       if (session) {
         await session.abortTransaction();
@@ -7279,6 +7221,7 @@ export class BookingsService implements OnApplicationBootstrap {
       if (session) {
         await session.commitTransaction();
       }
+      await this.attachPrivateEvidenceReferences(evidencePhotos, booking._id);
 
       // 5. Gửi thông báo cho Shop đối tác
       for (const pId of booking.providerIds) {
@@ -7462,6 +7405,10 @@ export class BookingsService implements OnApplicationBootstrap {
       });
     }
     await booking.save();
+    await this.attachPrivateEvidenceReferences(
+      returnEvData?.files,
+      booking._id,
+    );
 
     // 5. Emit socket update
     const recipientUserIds = await this.getBookingStakeholderUserIds(booking);
@@ -7475,6 +7422,27 @@ export class BookingsService implements OnApplicationBootstrap {
     );
 
     return booking;
+  }
+
+  private async attachPrivateEvidenceReferences(
+    references: string[] | undefined,
+    targetId: Types.ObjectId,
+  ): Promise<void> {
+    const privateRefs = (references ?? []).filter(
+      (ref) => typeof ref === 'string' && ref.startsWith('private://'),
+    );
+    if (privateRefs.length === 0) return;
+    try {
+      const uploadModel = this.bookingModel.db?.model?.('PrivateEvidenceUpload');
+      if (uploadModel && typeof uploadModel.updateMany === 'function') {
+        await uploadModel.updateMany(
+          { reference: { $in: privateRefs } },
+          { $set: { incidentId: targetId, expiresAt: null } },
+        );
+      }
+    } catch (err) {
+      console.warn('Could not attach private evidence references:', err);
+    }
   }
 
   private getCustomerIdStr(booking: any): string {

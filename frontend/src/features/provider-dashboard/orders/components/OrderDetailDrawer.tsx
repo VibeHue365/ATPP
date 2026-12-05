@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Shirt,
   Sparkles,
+  Star,
   User,
   X,
   XCircle,
@@ -142,6 +143,37 @@ function OrderDetailDrawerContent({
     } | null;
   } | null>(null);
   const [isCccdViewerOpen, setIsCccdViewerOpen] = useState(false);
+  const [isCustomerReviewsOpen, setIsCustomerReviewsOpen] = useState(false);
+  const [customerTrustLoading, setCustomerTrustLoading] = useState(false);
+  const [customerTrustData, setCustomerTrustData] = useState<{
+    averageRating: number;
+    totalReviews: number;
+    reviews: any[];
+  } | null>(null);
+
+  const handleOpenCustomerReviews = async () => {
+    const rawCustomer = order?.customerId || (order as any)?.rawBooking?.customerId;
+    const targetCustomerId =
+      typeof rawCustomer === 'object' ? rawCustomer?._id || rawCustomer?.id : rawCustomer;
+    setIsCustomerReviewsOpen(true);
+    if (!targetCustomerId) {
+      setCustomerTrustData({ averageRating: 5, totalReviews: 0, reviews: [] });
+      return;
+    }
+    setCustomerTrustLoading(true);
+    try {
+      const res: any = await httpClient.get(`/reviews/customer/${targetCustomerId}/trust`);
+      setCustomerTrustData({
+        averageRating: Number(res?.averageRating ?? 5),
+        totalReviews: Number(res?.totalReviews ?? 0),
+        reviews: Array.isArray(res?.reviews) ? res.reviews : [],
+      });
+    } catch {
+      setCustomerTrustData({ averageRating: 5, totalReviews: 0, reviews: [] });
+    } finally {
+      setCustomerTrustLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!order?._id) {
@@ -332,7 +364,7 @@ function OrderDetailDrawerContent({
 
   const hasIncidentPending =
     (order as any)?.incident?.status === 'PENDING_CUSTOMER' ||
-    singleRf?.issueStatus === 'REPORTED';
+    (isSingleRentalItem && singleRf?.issueStatus === 'REPORTED');
 
   const hasDispute =
     (order as any)?.incident?.status === 'DISPUTED' ||
@@ -598,7 +630,7 @@ function OrderDetailDrawerContent({
   // Reconcile it once when opening a drawer so a completed handover cannot
   // incorrectly show the upload button again after a list refresh.
   useEffect(() => {
-    const targetItem = singleRentalItem || order?.items?.[0];
+    const targetItem = singleRentalItem;
     if (!order?._id || !targetItem?._id || hasSubmittedPickupEvidence(targetItem)) return;
     let active = true;
     httpClient
@@ -2596,6 +2628,29 @@ function OrderDetailDrawerContent({
                             ) : null}
                           </div>
                         )}
+
+                        <div style={{ marginTop: '4px' }}>
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenCustomerReviews()}
+                            style={{
+                              background: '#FAF7F2',
+                              border: '1px solid #DED7CB',
+                              color: '#4A3F35',
+                              borderRadius: '8px',
+                              padding: '6px 12px',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                            }}
+                          >
+                            <Star size={13} color="#D97706" fill="#D97706" />
+                            <span>Xem đánh giá khách hàng</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -4464,7 +4519,7 @@ function OrderDetailDrawerContent({
               </>
             )}
 
-            {['PICKED_UP', 'RETURN_PENDING', 'OVERDUE'].includes(rawStatus) && (
+            {false && ['PICKED_UP', 'RETURN_PENDING', 'OVERDUE'].includes(rawStatus) && (
               <button
                 type="button"
                 onClick={() => void handleSimulateOverdue(order._id)}
@@ -4673,6 +4728,174 @@ function OrderDetailDrawerContent({
             viewerRole="PROVIDER"
             onClose={() => setIsCccdViewerOpen(false)}
           />
+        )}
+
+        {isCustomerReviewsOpen && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 10000,
+              backgroundColor: 'rgba(15, 23, 42, 0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+            }}
+            onClick={() => setIsCustomerReviewsOpen(false)}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '560px',
+                maxHeight: '82vh',
+                backgroundColor: '#FFFFFF',
+                borderRadius: '16px',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                boxShadow: '0 20px 50px rgba(0,0,0,0.22)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                style={{
+                  backgroundColor: '#8E1B2E',
+                  color: '#FFFFFF',
+                  padding: '16px 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <h4 style={{ margin: 0, fontSize: '15.5px', fontWeight: 800 }}>
+                    Đánh giá tín nhiệm khách hàng: {order.customerName || 'Khách hàng'}
+                  </h4>
+                  <span style={{ fontSize: '12px', opacity: 0.9 }}>
+                    Chỉ hiển thị đánh giá từ các đối tác đã phục vụ khách hàng này
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomerReviewsOpen(false)}
+                  style={{ background: 'none', border: 'none', color: '#FFFFFF', cursor: 'pointer' }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div style={{ padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {customerTrustLoading ? (
+                  <div style={{ textAlign: 'center', padding: '28px', color: '#64748B', fontSize: '13.5px' }}>
+                    Đang tải hồ sơ đánh giá khách hàng...
+                  </div>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        padding: '14px 16px',
+                        borderRadius: '12px',
+                        backgroundColor: '#FAF7F2',
+                        border: '1px solid #ECE4D9',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <span
+                          style={{
+                            fontSize: '22px',
+                            fontWeight: 850,
+                            color: '#B45309',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          <Star size={20} fill="#F59E0B" color="#F59E0B" />
+                          {(customerTrustData?.averageRating ?? 5).toFixed(1)}
+                        </span>
+                        <span style={{ fontSize: '13px', fontWeight: 650, color: '#4A3F35' }}>
+                          Điểm tín nhiệm trung bình ({customerTrustData?.totalReviews ?? 0} lượt đánh giá từ đối tác)
+                        </span>
+                      </div>
+                    </div>
+
+                    {!customerTrustData?.reviews?.length ? (
+                      <div
+                        style={{
+                          textAlign: 'center',
+                          padding: '28px 16px',
+                          backgroundColor: '#F8FAFC',
+                          borderRadius: '12px',
+                          border: '1px dashed #CBD5E1',
+                          color: '#64748B',
+                          fontSize: '13px',
+                        }}
+                      >
+                        Chưa có đánh giá nào từ các đối tác khác về khách hàng này.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        {customerTrustData.reviews.map((rev: any) => {
+                          const provName =
+                            rev.providerId?.businessName || rev.providerId?.brandName || 'Đối tác TàGo';
+                          const bCode =
+                            rev.bookingId?.bookingCode ||
+                            (rev.bookingId?._id ? String(rev.bookingId._id).slice(-6).toUpperCase() : 'N/A');
+                          const dateStr = rev.createdAt
+                            ? new Date(rev.createdAt).toLocaleDateString('vi-VN')
+                            : '';
+                          return (
+                            <div
+                              key={rev._id}
+                              style={{
+                                padding: '14px',
+                                borderRadius: '12px',
+                                border: '1px solid #E2E8F0',
+                                backgroundColor: '#FFFFFF',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '6px',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <strong style={{ fontSize: '13.5px', color: '#1E293B' }}>{provName}</strong>
+                                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#F1F5F9', color: '#475569' }}>
+                                    #{bCode}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '11.5px', color: '#64748B' }}>{dateStr}</span>
+                              </div>
+                              <div style={{ display: 'flex', gap: '2px' }}>
+                                {[1, 2, 3, 4, 5].map((s) => (
+                                  <Star
+                                    key={s}
+                                    size={13}
+                                    fill={s <= rev.rating ? '#F59E0B' : 'none'}
+                                    color={s <= rev.rating ? '#F59E0B' : '#CBD5E1'}
+                                  />
+                                ))}
+                              </div>
+                              {rev.comment && (
+                                <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
+                                  {rev.comment}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>

@@ -148,7 +148,7 @@ export class SessionService {
     if (hasLocalPassword || hasGoogleProvider) securityScore += 35;
     if (hasPhone) securityScore += 25;
 
-    const activeSessions = (activeTokens || []).map((token: any) => ({
+    const rawSessions = (activeTokens || []).map((token: any) => ({
       id: token._id.toString(),
       isCurrent: token._id.toString() === currentSessionId,
       deviceName: token.deviceName || null,
@@ -158,6 +158,31 @@ export class SessionService {
       lastActiveAt: token.updatedAt || token.createdAt || null,
       expiresAt: token.expiresAt || null,
     }));
+
+    // Gom nhóm các phiên trùng cùng thiết bị (cùng deviceName/userAgent & IP) để tránh hiển thị lặp 1 thiết bị nhiều lần
+    const dedupMap = new Map<string, (typeof rawSessions)[number]>();
+    for (const session of rawSessions) {
+      const deviceKey = `${String(session.deviceName || session.userAgent || 'unknown').trim()}::${String(session.ipAddress || '').trim()}`;
+      const existing = dedupMap.get(deviceKey);
+      if (!existing) {
+        dedupMap.set(deviceKey, session);
+        continue;
+      }
+      const existingTime = new Date(existing.lastActiveAt || existing.createdAt || 0).getTime();
+      const currentTime = new Date(session.lastActiveAt || session.createdAt || 0).getTime();
+      if (session.isCurrent && !existing.isCurrent) {
+        dedupMap.set(deviceKey, {
+          ...session,
+          lastActiveAt: currentTime >= existingTime ? session.lastActiveAt : existing.lastActiveAt,
+        });
+      } else if (!existing.isCurrent && currentTime > existingTime) {
+        dedupMap.set(deviceKey, session);
+      } else if (existing.isCurrent && currentTime > existingTime) {
+        existing.lastActiveAt = session.lastActiveAt;
+      }
+    }
+
+    const activeSessions = Array.from(dedupMap.values());
 
     // Đưa phiên hiện tại lên đầu danh sách để dễ quan sát
     activeSessions.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent));

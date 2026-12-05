@@ -1,6 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { API_BASE_URL } from '../../config/env';
-import { tokenStorage } from '../../services/tokenStorage';
+import { httpClient } from '../../services/httpClient';
 
 interface PrivateEvidenceImageProps {
   reference: string;
@@ -34,23 +33,18 @@ export function PrivateEvidenceImage({
 
     const load = async () => {
       try {
-        const token = tokenStorage.getAccessToken();
-        const response = await fetch(
-          `${API_BASE_URL}/api/disputes/incidents/evidence?ref=${encodeURIComponent(reference)}`,
-          {
-            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-            signal: controller.signal,
-          },
+        const blob = await httpClient.getBlob(
+          `/api/disputes/incidents/evidence?ref=${encodeURIComponent(reference)}`,
+          { signal: controller.signal },
         );
-        if (!response.ok) {
-          console.error('[DEBUG] PrivateEvidenceImage response NOT OK:', response.status, response.statusText);
-          throw new Error('Cannot load private evidence: ' + response.status);
-        }
-        nextObjectUrl = URL.createObjectURL(await response.blob());
+        if (controller.signal.aborted) return;
+        nextObjectUrl = URL.createObjectURL(blob);
         setObjectUrl(nextObjectUrl);
       } catch (error: any) {
-        console.error('[DEBUG] PrivateEvidenceImage load failed:', error?.message || error);
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted) {
+          console.error('[DEBUG] PrivateEvidenceImage load failed:', error?.message || error);
+          setFailed(true);
+        }
       }
     };
 

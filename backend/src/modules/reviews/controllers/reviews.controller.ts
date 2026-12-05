@@ -113,6 +113,20 @@ export class ReportReviewDto {
   reason: string;
 }
 
+export class ReportCustomerReviewDto {
+  @IsString()
+  @IsNotEmpty()
+  reason: string;
+
+  @IsString()
+  @IsOptional()
+  reasonType?: string;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
+}
+
 export class RateCustomerDto {
   @IsString()
   @IsNotEmpty()
@@ -207,6 +221,22 @@ export class ReviewsController {
   @UseGuards(JwtAuthGuard)
   async rateCust(@CurrentUser() user: AuthUser, @Body() dto: RateCustomerDto) {
     return this.reviewsService.rateCustomer(user.sub, dto);
+  }
+
+  @Get('customer/me')
+  @UseGuards(JwtAuthGuard)
+  async getMyReceivedCustomerReviews(@CurrentUser() user: AuthUser) {
+    return this.reviewsService.getCustomerReceivedReviews(user.sub);
+  }
+
+  @Post('customer/:id/report')
+  @UseGuards(JwtAuthGuard)
+  async reportCustomerReview(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: ReportCustomerReviewDto,
+  ) {
+    return this.reviewsService.reportCustomerReview(user.sub, id, dto);
   }
 
   @Get('customer/:customerId/trust')

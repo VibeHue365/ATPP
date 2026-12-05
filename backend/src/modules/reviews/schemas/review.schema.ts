@@ -133,8 +133,58 @@ export class CustomerReview {
 
   @Prop({ type: String, default: '', trim: true })
   comment: string;
+
+  @Prop({ type: Boolean, default: false })
+  isReported?: boolean;
+
+  @Prop({ type: String, default: null })
+  reportReason?: string | null;
+
+  @Prop({ type: Date, default: null })
+  reportedAt?: Date | null;
+
+  @Prop({ type: String, default: null })
+  reportCode?: string | null;
+
+  @Prop({ type: String, default: 'PENDING' })
+  reportStatus?: string | null;
+
+  @Prop({ type: String, default: null })
+  reportReasonType?: string | null;
+
+  @Prop({ type: String, default: null })
+  reportDescription?: string | null;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
+  reporterId?: Types.ObjectId | null;
+
+  @Prop({ type: String, default: null })
+  reporterName?: string | null;
+
+  @Prop({ type: String, default: null })
+  reporterCode?: string | null;
+
+  @Prop({ type: Boolean, default: false })
+  isHidden?: boolean;
+
+  @Prop({
+    type: [
+      {
+        timestamp: { type: Date, default: Date.now },
+        title: { type: String, required: true },
+        description: { type: String, required: true },
+      },
+    ],
+    default: [],
+  })
+  historyTimeline?: Array<{
+    timestamp: Date;
+    title: string;
+    description: string;
+  }>;
 }
 
 export const CustomerReviewSchema =
   SchemaFactory.createForClass(CustomerReview);
 CustomerReviewSchema.index({ customerId: 1 });
+CustomerReviewSchema.index({ isReported: 1, reportedAt: -1 });

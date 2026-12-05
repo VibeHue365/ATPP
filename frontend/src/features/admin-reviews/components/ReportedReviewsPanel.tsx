@@ -684,9 +684,26 @@ export function ReportedReviewsPanel() {
 
                       {/* Lý do báo cáo */}
                       <td>
-                        <span className="rr-reason-badge">
-                          <Flag size={11} /> {getReportReason(review)}
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                          <span className="rr-reason-badge">
+                            <Flag size={11} /> {getReportReason(review)}
+                          </span>
+                          {(review as any).reviewKind === 'CUSTOMER_REVIEW' && (
+                            <span
+                              style={{
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                padding: '2px 7px',
+                                borderRadius: '999px',
+                                backgroundColor: '#EFF6FF',
+                                color: '#1D4ED8',
+                                border: '1px solid #BFDBFE',
+                              }}
+                            >
+                              Đánh giá khách hàng
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Ngày báo cáo */}

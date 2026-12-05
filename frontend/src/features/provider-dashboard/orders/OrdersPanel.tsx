@@ -113,12 +113,18 @@ export function OrdersPanel({
 
   const handleOpenIncidentReport = (order: Order) => {
     setReportingOrder(order);
-    const productItem = order.items?.find((i: any) => i.itemType === 'PRODUCT') || order.items?.[0];
-    setSelectedItemId(productItem?._id || '');
+    const isPhotoOnly =
+      order.bookingType === 'PHOTOGRAPHY' ||
+      (order.items?.some((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE') &&
+        !order.items?.some((i: any) => i.itemType === 'PRODUCT'));
+    const defaultItem = isPhotoOnly
+      ? order.items?.find((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE') || order.items?.[0]
+      : order.items?.find((i: any) => i.itemType === 'PRODUCT') || order.items?.[0];
+    setSelectedItemId(defaultItem?._id || '');
     setIncidentDesc('');
     setIncidentPhotos([]);
     setIncidentAmount(order.depositTotal || 0);
-    setIncidentActionType('CLEANING');
+    setIncidentActionType(isPhotoOnly ? 'NO_SHOW' : 'CLEANING');
   };
 
   const handleExportOrdersCsv = React.useCallback(() => {

@@ -508,7 +508,12 @@ export default function AdminDashboard() {
       );
     }
     if (reviewResult.status === "fulfilled") {
-      reviewResult.value.forEach((item) =>
+      const reviewItems = Array.isArray(reviewResult.value)
+        ? reviewResult.value
+        : Array.isArray((reviewResult.value as any)?.reviews)
+          ? (reviewResult.value as any).reviews
+          : [];
+      reviewItems.forEach((item: any) =>
         nextItems.push({
           id: `review-${item._id}`,
           tab: "reported-reviews",

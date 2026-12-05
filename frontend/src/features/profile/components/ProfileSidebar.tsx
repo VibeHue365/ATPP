@@ -5,7 +5,7 @@ import {
   Calendar,
   FileText,
   Heart,
-  MapPin,
+  Star,
   CreditCard,
   Shield,
   Bell,
@@ -199,14 +199,14 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
           )}
         </button>
 
-        {/* Địa chỉ của tôi */}
+        {/* Đánh giá */}
         <button
           type="button"
-          className={`lume-sidebar-menu-btn ${activeTab === 'addresses' ? 'active' : ''}`}
-          onClick={() => onSelectTab('addresses')}
+          className={`lume-sidebar-menu-btn ${activeTab === 'reviews' ? 'active' : ''}`}
+          onClick={() => onSelectTab('reviews')}
         >
-          <MapPin size={18} />
-          <span>Địa chỉ của tôi</span>
+          <Star size={18} />
+          <span>Đánh giá</span>
         </button>
 
         {/* Phương thức thanh toán */}

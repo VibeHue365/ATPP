@@ -272,7 +272,7 @@ export const RentalFulfillmentOperationsPanel = ({ bookingId, item, viewerRole, 
     try {
       const formData = new FormData();
       incidentFiles.forEach((f) => formData.append('images', f));
-      const uploadRes = await httpClient.post<{ urls: string[] }>('/api/disputes/incidents/evidence', formData);
+      const uploadRes = await httpClient.post<{ urls: string[] }>('/api/disputes/incidents/upload-evidence', formData);
       const evidencePhotos = uploadRes.urls || [];
 
       await httpClient.post('/api/disputes/incidents', {

@@ -142,7 +142,7 @@ export class DisputesService {
       description: string;
       evidencePhotos: string[];
       requestedAmount: number;
-      actionType: 'MAINTENANCE' | 'CLEANING' | 'NO_SHOW' | 'OTHER';
+      actionType: 'MAINTENANCE' | 'CLEANING' | 'NO_SHOW' | 'VIOLATION' | 'OTHER';
     },
   ): Promise<IncidentReport> {
     const booking = await this.bookingModel.findById(dto.bookingId);
@@ -171,6 +171,7 @@ export class DisputesService {
 
     const isPhotoOrNoShow =
       dto.actionType === 'NO_SHOW' ||
+      dto.actionType === 'VIOLATION' ||
       booking.bookingType === 'PHOTOGRAPHY' ||
       bookingItem.itemType === ('PHOTOGRAPHY_PACKAGE' as any);
 
@@ -198,7 +199,12 @@ export class DisputesService {
     if (!provider) {
       throw new NotFoundException('Không tìm thấy thông tin đối tác của bạn');
     }
-    if (bookingItem.providerId.toString() !== provider._id.toString()) {
+    const itemProviderId =
+      (bookingItem.providerId as any)?._id?.toString() ||
+      bookingItem.providerId?.toString() ||
+      (booking.providerIds?.[0] as any)?._id?.toString() ||
+      booking.providerIds?.[0]?.toString();
+    if (!itemProviderId || itemProviderId !== provider._id.toString()) {
       throw new ForbiddenException(
         'Bạn không có quyền báo cáo sản phẩm của provider khác',
       );
@@ -274,87 +280,141 @@ export class DisputesService {
       throw error;
     }
 
-    // Cập nhật trạng thái áo dài (InventoryItem) tương ứng
-    await this.attachPrivateEvidenceUploads(
-      providerUserId,
-      dto.evidencePhotos,
-      (incident as any)._id,
-    );
-
-    // Đồng bộ trạng thái sự cố và cọc trên BookingItem
-    if (typeof this.bookingItemModel?.updateOne === 'function') {
-      await this.bookingItemModel.updateOne(
-        { _id: bookingItem._id },
-        {
-          $set: {
-            'rentalFulfillment.issueStatus': RentalIssueStatus.Reported,
-            'rentalFulfillment.depositSettlementStatus':
-              DepositSettlementStatus.Held,
-          },
-        },
+    // Cập nhật trạng thái áo dài (InventoryItem) tương ứng & đồng bộ Booking
+    try {
+      await this.attachPrivateEvidenceUploads(
+        providerUserId,
+        dto.evidencePhotos,
+        (incident as any)._id,
       );
-    }
 
-    if (
-      bookingItem.inventoryItemId &&
-      (dto.actionType === 'CLEANING' || dto.actionType === 'MAINTENANCE')
-    ) {
-      const inventoryStatus =
-        dto.actionType === 'CLEANING'
-          ? InventoryItemStatus.Cleaning
-          : InventoryItemStatus.Maintenance;
-
-      await this.inventoryModel.findByIdAndUpdate(bookingItem.inventoryItemId, {
-        $set: { status: inventoryStatus },
-      });
-    }
-
-    if (isPhotoOrNoShow) {
-      booking.status = BookingStatus.Disputed;
-      booking.statusTimeline.push({
-        status: BookingStatus.Disputed,
-        changedAt: new Date(),
-        note: `Shop ${provider.businessName} báo cáo sự cố (${dto.actionType}): ${dto.description}`,
-      });
-      await booking.save();
-
-      try {
-        await this.settlementsService.holdSettlementsForBooking(
-          booking._id.toString(),
-          `Provider báo sự cố (${dto.actionType}): ${dto.description}`,
-        );
-      } catch (hErr) {
-        console.warn('Lỗi hold settlement khi provider báo sự cố:', hErr);
-      }
-
-      try {
-        await this.disputeModel.findOneAndUpdate(
-          { bookingId: booking._id },
-          {
-            $setOnInsert: {
-              bookingId: booking._id,
-              bookingItemId: bookingItem._id,
-              openedBy: provider._id,
-              againstProviderId: provider._id,
-              reason: `Shop báo cáo sự cố (${dto.actionType}): ${dto.description}`,
-              evidencePhotos: dto.evidencePhotos,
-              status: DisputeStatus.Open,
+      // Đồng bộ trạng thái sự cố và cọc trên BookingItem (chỉ áp dụng cho item thuê đồ)
+      if (
+        typeof this.bookingItemModel?.updateOne === 'function' &&
+        bookingItem.itemType !== ('PHOTOGRAPHY_PACKAGE' as any)
+      ) {
+        if (
+          bookingItem.rentalFulfillment &&
+          typeof bookingItem.rentalFulfillment === 'object'
+        ) {
+          await this.bookingItemModel.updateOne(
+            { _id: bookingItem._id },
+            {
+              $set: {
+                'rentalFulfillment.issueStatus': RentalIssueStatus.Reported,
+                'rentalFulfillment.depositSettlementStatus':
+                  DepositSettlementStatus.Held,
+              },
             },
-          },
-          { upsert: true, new: true },
-        );
-      } catch (dErr) {
-        console.warn('Lỗi tạo Dispute record khi provider báo sự cố:', dErr);
+          );
+        } else {
+          await this.bookingItemModel.updateOne(
+            { _id: bookingItem._id },
+            {
+              $set: {
+                rentalFulfillment: {
+                  issueStatus: RentalIssueStatus.Reported,
+                  depositSettlementStatus: DepositSettlementStatus.Held,
+                },
+              },
+            },
+          );
+        }
       }
-    } else {
-      // Cập nhật trạng thái booking tạm thời để khách hàng phản hồi
-      booking.status = BookingStatus.ReturnPending;
-      booking.statusTimeline.push({
-        status: BookingStatus.ReturnPending,
-        changedAt: new Date(),
-        note: `Shop ${provider.businessName} báo cáo sự cố hỏng đồ và yêu cầu đền bù ${dto.requestedAmount.toLocaleString()}đ`,
-      });
-      await booking.save();
+
+      if (
+        bookingItem.inventoryItemId &&
+        (dto.actionType === 'CLEANING' || dto.actionType === 'MAINTENANCE')
+      ) {
+        const inventoryStatus =
+          dto.actionType === 'CLEANING'
+            ? InventoryItemStatus.Cleaning
+            : InventoryItemStatus.Maintenance;
+
+        await this.inventoryModel.findByIdAndUpdate(
+          bookingItem.inventoryItemId,
+          {
+            $set: { status: inventoryStatus },
+          },
+        );
+      }
+
+      if (isPhotoOrNoShow) {
+        const timelineEntry = {
+          status: BookingStatus.Disputed,
+          changedAt: new Date(),
+          note: `Shop ${provider.businessName} báo cáo sự cố (${dto.actionType}): ${dto.description}`,
+        };
+        if (typeof this.bookingModel?.updateOne === 'function') {
+          await this.bookingModel.updateOne(
+            { _id: booking._id },
+            {
+              $set: { status: BookingStatus.Disputed },
+              $push: { statusTimeline: timelineEntry },
+            },
+          );
+        } else {
+          booking.status = BookingStatus.Disputed;
+          booking.statusTimeline.push(timelineEntry);
+          await booking.save();
+        }
+
+        try {
+          await this.settlementsService.holdSettlementsForBooking(
+            booking._id.toString(),
+            `Provider báo sự cố (${dto.actionType}): ${dto.description}`,
+          );
+        } catch (hErr) {
+          console.warn('Lỗi hold settlement khi provider báo sự cố:', hErr);
+        }
+
+        try {
+          await this.disputeModel.findOneAndUpdate(
+            { bookingId: booking._id },
+            {
+              $setOnInsert: {
+                bookingId: booking._id,
+                bookingItemId: bookingItem._id,
+                openedBy: provider._id,
+                againstProviderId: provider._id,
+                reason: `Shop báo cáo sự cố (${dto.actionType}): ${dto.description}`,
+                evidencePhotos: dto.evidencePhotos,
+                status: DisputeStatus.Open,
+              },
+            },
+            { upsert: true, new: true },
+          );
+        } catch (dErr) {
+          console.warn('Lỗi tạo Dispute record khi provider báo sự cố:', dErr);
+        }
+      } else {
+        // Cập nhật trạng thái booking tạm thời để khách hàng phản hồi
+        const timelineEntry = {
+          status: BookingStatus.ReturnPending,
+          changedAt: new Date(),
+          note: `Shop ${provider.businessName} báo cáo sự cố hỏng đồ và yêu cầu đền bù ${dto.requestedAmount.toLocaleString()}đ`,
+        };
+        if (typeof this.bookingModel?.updateOne === 'function') {
+          await this.bookingModel.updateOne(
+            { _id: booking._id },
+            {
+              $set: { status: BookingStatus.ReturnPending },
+              $push: { statusTimeline: timelineEntry },
+            },
+          );
+        } else {
+          booking.status = BookingStatus.ReturnPending;
+          booking.statusTimeline.push(timelineEntry);
+          await booking.save();
+        }
+      }
+    } catch (err) {
+      if (typeof this.incidentModel?.deleteOne === 'function') {
+        await this.incidentModel
+          .deleteOne({ _id: (incident as any)._id })
+          .catch(() => {});
+      }
+      throw err;
     }
 
     // Đảm bảo Escrow ở trạng thái HELD (tạm giữ) khi có sự cố chờ giải quyết
@@ -391,7 +451,10 @@ export class DisputesService {
       );
     }
 
-    await this.emitBookingUpdateHelper(booking._id, booking.status);
+    await this.emitBookingUpdateHelper(
+      booking._id,
+      isPhotoOrNoShow ? BookingStatus.Disputed : BookingStatus.ReturnPending,
+    );
 
     return incident;
   }
@@ -475,26 +538,42 @@ export class DisputesService {
     mimeType: string;
     fileName: string;
   }> {
-    console.log('[DEBUG] viewEvidence request:', { userId, roles, reference });
     const { bucket, storageKey } =
       this.parsePrivateEvidenceReference(reference);
     const incident = await this.incidentModel.findOne({
-      evidencePhotos: reference,
-    });
-    console.log('[DEBUG] viewEvidence incident query:', {
-      incidentExists: !!incident,
-      incidentId: incident?._id,
+      $or: [{ evidencePhotos: reference }, { customerEvidencePhotos: reference }],
     });
 
-    if (!incident) {
-      if (
-        !Types.ObjectId.isValid(userId) ||
-        !roles?.some((role) => role.toUpperCase() === 'PROVIDER')
-      ) {
-        console.log(
-          '[DEBUG] viewEvidence failed because no incident and user is not provider:',
-          { userId, isValidId: Types.ObjectId.isValid(userId) },
-        );
+    const dispute =
+      !incident && typeof this.disputeModel?.findOne === 'function'
+        ? await this.disputeModel.findOne({
+            $or: [
+              { evidencePhotos: reference },
+              { customerEvidencePhotos: reference },
+            ],
+          })
+        : null;
+
+    const linkedBooking =
+      !incident && !dispute && typeof this.bookingModel?.findOne === 'function'
+        ? await this.bookingModel.findOne({
+            $or: [
+              { evidencePhotos: reference },
+              { disputeEvidencePhotos: reference },
+              { handoverPhotos: reference },
+              { deliveredPhotos: reference },
+              { 'pickupDamageReport.evidencePhotos': reference },
+              { 'customerReturnEvidence.files': reference },
+              { 'customerReturnEvidence.evidencePhotos': reference },
+            ],
+          })
+        : null;
+
+    const targetBookingId =
+      incident?.bookingId || dispute?.bookingId || linkedBooking?._id;
+
+    if (!targetBookingId) {
+      if (!Types.ObjectId.isValid(userId)) {
         throw new NotFoundException('Không tìm thấy ảnh bằng chứng');
       }
       const upload = await this.privateEvidenceUploadModel.findOne({
@@ -504,26 +583,19 @@ export class DisputesService {
         expiresAt: { $gt: new Date() },
       });
       if (!upload) {
-        console.log(
-          '[DEBUG] viewEvidence failed because private upload not found or expired:',
-          { reference, userId },
-        );
         throw new NotFoundException('Không tìm thấy ảnh bằng chứng');
       }
       return this.readEvidenceFile(bucket, storageKey);
     }
 
     if (!roles?.some((role) => role.toUpperCase() === 'ADMIN')) {
-      const booking = await this.bookingModel.findById(incident.bookingId);
+      const booking =
+        linkedBooking || (await this.bookingModel.findById(targetBookingId));
       if (!booking) {
-        console.log(
-          '[DEBUG] viewEvidence failed because booking not found:',
-          incident.bookingId,
-        );
         throw new NotFoundException('Không tìm thấy đơn đặt lịch');
       }
       const isCustomer = this.getCustomerIdStr(booking) === userId;
-      let isReportingProvider = false;
+      let isBookingProvider = false;
       if (
         !isCustomer &&
         roles?.some((role) => role.toUpperCase() === 'PROVIDER') &&
@@ -532,18 +604,18 @@ export class DisputesService {
         const provider = await this.bookingModel.db
           .model('Provider')
           .findOne({ userId: new Types.ObjectId(userId) });
-        isReportingProvider = Boolean(
-          provider &&
-          incident.reportedBy.toString() === provider._id.toString(),
-        );
+        if (provider) {
+          const providerIdStr = provider._id.toString();
+          isBookingProvider = Boolean(
+            incident?.reportedBy?.toString() === providerIdStr ||
+              dispute?.againstProviderId?.toString() === providerIdStr ||
+              (booking.providerIds || []).some(
+                (pId: any) => (pId?._id || pId)?.toString() === providerIdStr,
+              ),
+          );
+        }
       }
-      console.log('[DEBUG] viewEvidence permission evaluation:', {
-        customerId: this.getCustomerIdStr(booking),
-        userId,
-        isCustomer,
-        isReportingProvider,
-      });
-      if (!isCustomer && !isReportingProvider) {
+      if (!isCustomer && !isBookingProvider) {
         throw new ForbiddenException(
           'Bạn không có quyền xem ảnh bằng chứng này',
         );
@@ -1087,6 +1159,20 @@ export class DisputesService {
       throw new ConflictException('Sự cố đã được xử lý bởi thao tác khác');
     }
 
+    // Đóng dấu giữ lại ảnh bằng chứng phía khách hàng (tránh bị cron 24h xóa nhầm)
+    const customerPrivateRefs = (body?.evidencePhotos || []).filter(
+      (ref) => typeof ref === 'string' && ref.startsWith('private://'),
+    );
+    if (
+      customerPrivateRefs.length > 0 &&
+      typeof this.privateEvidenceUploadModel?.updateMany === 'function'
+    ) {
+      await this.privateEvidenceUploadModel.updateMany(
+        { reference: { $in: customerPrivateRefs } },
+        { $set: { incidentId: incident._id, expiresAt: null } },
+      );
+    }
+
     // Đồng bộ BookingItem issueStatus sang UnderReview CHỈ CHO ÁO BỊ SỰ CỐ, không làm ảnh hưởng áo khác
     if (typeof this.bookingItemModel?.updateOne === 'function') {
       await this.bookingItemModel.updateOne(
@@ -1125,16 +1211,16 @@ export class DisputesService {
     await this.disputeModel.findOneAndUpdate(
       { bookingId: booking._id },
       {
+        $set: {
+          customerEvidencePhotos: body?.evidencePhotos || [],
+        },
         $setOnInsert: {
           bookingId: booking._id,
           bookingItemId: incident.bookingItemId,
           openedBy: new Types.ObjectId(customerUserId),
           againstProviderId: incident.reportedBy,
           reason: `Khách hàng khiếu nại yêu cầu đền bù của Shop: ${incident.description}${customerNote}`,
-          evidencePhotos: [
-            ...(incident.evidencePhotos || []),
-            ...(body?.evidencePhotos || []),
-          ],
+          evidencePhotos: incident.evidencePhotos || [],
           status: DisputeStatus.Open,
         },
       },
@@ -1358,22 +1444,34 @@ export class DisputesService {
     }
 
     // 1. Cập nhật trạng thái Escrow sang DisputedResolved
-    const escrow = await this.bookingModel.db
-      .model('BookingEscrow')
-      .findOneAndUpdate(
-        {
-          bookingId: booking._id,
-          status: {
-            $in: [
-              EscrowStatus.Held,
-              EscrowStatus.Settled,
-              EscrowStatus.Disputed,
-            ],
-          },
+    const escrowModel = this.bookingModel.db.model('BookingEscrow');
+    let escrow = await escrowModel.findOneAndUpdate(
+      {
+        bookingId: booking._id,
+        status: {
+          $in: [
+            EscrowStatus.Held,
+            EscrowStatus.Settled,
+            EscrowStatus.Disputed,
+          ],
         },
-        { $set: { status: EscrowStatus.DisputedResolved } },
-        { new: false },
-      );
+      },
+      { $set: { status: EscrowStatus.DisputedResolved } },
+      { new: false },
+    );
+
+    if (!escrow && typeof escrowModel?.findOne === 'function') {
+      const existingEscrow = await escrowModel.findOne({
+        bookingId: booking._id,
+      });
+      if (!existingEscrow) {
+        // Đơn chụp ảnh hoặc đơn chưa tạo BookingEscrow riêng: vẫn cho phép Admin phán quyết
+        escrow = { bookingId: booking._id, status: EscrowStatus.Held };
+      } else if (existingEscrow.status === EscrowStatus.DisputedResolved) {
+        // Khôi phục nếu lần phán quyết trước bị gián đoạn giữa chừng khi incident/booking chưa hoàn tất
+        escrow = existingEscrow;
+      }
+    }
 
     if (!escrow) {
       throw new ConflictException(
@@ -1700,38 +1798,79 @@ export class DisputesService {
           console.warn('Lỗi cập nhật reservation/inventory cho item:', resErr);
         }
 
-        // Cập nhật DUY NHẤT target item
-        if (typeof this.bookingItemModel?.updateOne === 'function') {
-          await this.bookingItemModel.updateOne(
-            { _id: targetItem._id },
-            {
-              $set: {
-                'rentalFulfillment.status': RentalFulfillmentStatus.Completed,
-                'rentalFulfillment.inventoryStatus': itemInventoryStatus,
-                'rentalFulfillment.completedAt': new Date(),
-                'rentalFulfillment.depositSettlementStatus': itemSettlement,
-                'rentalFulfillment.depositRefundAmount': itemRefund,
-                'rentalFulfillment.depositDeductedAmount': itemDeduct,
-                'rentalFulfillment.issueStatus': RentalIssueStatus.Resolved,
-              },
-              $push: {
-                'rentalFulfillment.history': {
-                  action: 'INCIDENT_RESOLVED',
-                  actor: {
-                    role: 'ADMIN',
-                    userId: new Types.ObjectId(adminUserId),
-                  },
-                  occurredAt: new Date(),
-                  note: `Admin giải quyết tranh chấp: ${decisionLabel}`,
-                  metadata: {
-                    decision,
-                    refundAmount: itemRefund,
-                    compensationAmount: itemDeduct,
+        // Cập nhật DUY NHẤT target item (tránh lỗi dot-notation khi rentalFulfillment là null trên gói chụp ảnh)
+        if (
+          typeof this.bookingItemModel?.updateOne === 'function' &&
+          targetItem.itemType !== ('PHOTOGRAPHY_PACKAGE' as any)
+        ) {
+          if (
+            targetItem.rentalFulfillment &&
+            typeof targetItem.rentalFulfillment === 'object'
+          ) {
+            await this.bookingItemModel.updateOne(
+              { _id: targetItem._id },
+              {
+                $set: {
+                  'rentalFulfillment.status': RentalFulfillmentStatus.Completed,
+                  'rentalFulfillment.inventoryStatus': itemInventoryStatus,
+                  'rentalFulfillment.completedAt': new Date(),
+                  'rentalFulfillment.depositSettlementStatus': itemSettlement,
+                  'rentalFulfillment.depositRefundAmount': itemRefund,
+                  'rentalFulfillment.depositDeductedAmount': itemDeduct,
+                  'rentalFulfillment.issueStatus': RentalIssueStatus.Resolved,
+                },
+                $push: {
+                  'rentalFulfillment.history': {
+                    action: 'INCIDENT_RESOLVED',
+                    actor: {
+                      role: 'ADMIN',
+                      userId: new Types.ObjectId(adminUserId),
+                    },
+                    occurredAt: new Date(),
+                    note: `Admin giải quyết tranh chấp: ${decisionLabel}`,
+                    metadata: {
+                      decision,
+                      refundAmount: itemRefund,
+                      compensationAmount: itemDeduct,
+                    },
                   },
                 },
               },
-            },
-          );
+            );
+          } else {
+            await this.bookingItemModel.updateOne(
+              { _id: targetItem._id },
+              {
+                $set: {
+                  rentalFulfillment: {
+                    status: RentalFulfillmentStatus.Completed,
+                    inventoryStatus: itemInventoryStatus,
+                    completedAt: new Date(),
+                    depositSettlementStatus: itemSettlement,
+                    depositRefundAmount: itemRefund,
+                    depositDeductedAmount: itemDeduct,
+                    issueStatus: RentalIssueStatus.Resolved,
+                    history: [
+                      {
+                        action: 'INCIDENT_RESOLVED',
+                        actor: {
+                          role: 'ADMIN',
+                          userId: new Types.ObjectId(adminUserId),
+                        },
+                        occurredAt: new Date(),
+                        note: `Admin giải quyết tranh chấp: ${decisionLabel}`,
+                        metadata: {
+                          decision,
+                          refundAmount: itemRefund,
+                          compensationAmount: itemDeduct,
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            );
+          }
         }
       } else {
         // Fallback khi không có item riêng biệt
@@ -1747,6 +1886,7 @@ export class DisputesService {
             {
               bookingId: (booking as any)._id,
               itemType: 'PRODUCT' as any,
+              rentalFulfillment: { $ne: null },
             },
             {
               $set: {
@@ -1797,13 +1937,29 @@ export class DisputesService {
       }
 
       if (allItemsCompleted) {
-        booking.status = finalBookingStatus;
-        booking.statusTimeline.push({
+        const timelineEntry = {
           status: finalBookingStatus,
           changedAt: new Date(),
           note: `Admin giải quyết tranh chấp. Quyết định: ${decisionLabel}. Hoàn khách: ${refundAmount.toLocaleString('vi-VN')}đ, bồi thường provider: ${compensationAmount.toLocaleString('vi-VN')}đ. Ghi chú: ${notes}`,
-        });
-        await booking.save();
+        };
+        booking.status = finalBookingStatus;
+        if (typeof this.bookingModel?.updateOne === 'function') {
+          await this.bookingModel.updateOne(
+            { _id: booking._id },
+            {
+              $set: {
+                status: finalBookingStatus,
+                disputeResult: (booking as any).disputeResult,
+                rentalDepositRefund: (booking as any).rentalDepositRefund,
+                paymentSummary: booking.paymentSummary,
+              },
+              $push: { statusTimeline: timelineEntry },
+            },
+          );
+        } else {
+          booking.statusTimeline.push(timelineEntry);
+          await booking.save();
+        }
 
         try {
           await this.bookingModel.db
@@ -1820,11 +1976,18 @@ export class DisputesService {
         }
 
         if (decision === 'CUSTOMER_RIGHT') {
-          await this.settlementsService.cancelSettlementsForBooking(
-            booking._id.toString(),
-            notes,
-            adminUserId,
-          );
+          try {
+            await this.settlementsService.cancelSettlementsForBooking(
+              booking._id.toString(),
+              notes,
+              adminUserId,
+            );
+          } catch (cancelErr) {
+            console.warn(
+              'Lỗi hủy settlements khi giải quyết tranh chấp:',
+              cancelErr,
+            );
+          }
         } else {
           try {
             await this.settlementsService.createSettlementsForBooking(
@@ -1860,11 +2023,18 @@ export class DisputesService {
             }
           }
 
-          await this.settlementsService.releaseSettlementsForBooking(
-            booking._id.toString(),
-            notes,
-            adminUserId,
-          );
+          try {
+            await this.settlementsService.releaseSettlementsForBooking(
+              booking._id.toString(),
+              notes,
+              adminUserId,
+            );
+          } catch (relErr) {
+            console.warn(
+              'Lỗi giải ngân settlements khi giải quyết tranh chấp:',
+              relErr,
+            );
+          }
           try {
             await this.paymentsService.executeProfitSplit(booking);
             await this.paymentsService.creditWalletsForBooking(booking._id);
@@ -1877,12 +2047,27 @@ export class DisputesService {
         }
       } else {
         // Vẫn còn item khác chưa hoàn tất -> không đánh dấu Booking hoàn tất sớm
-        booking.statusTimeline.push({
+        const timelineEntry = {
           status: booking.status,
           changedAt: new Date(),
           note: `Admin giải quyết tranh chấp cho sản phẩm gặp sự cố. Quyết định: ${decisionLabel}. Các sản phẩm khác tiếp tục thực hiện.`,
-        });
-        await booking.save();
+        };
+        if (typeof this.bookingModel?.updateOne === 'function') {
+          await this.bookingModel.updateOne(
+            { _id: booking._id },
+            {
+              $set: {
+                disputeResult: (booking as any).disputeResult,
+                rentalDepositRefund: (booking as any).rentalDepositRefund,
+                paymentSummary: booking.paymentSummary,
+              },
+              $push: { statusTimeline: timelineEntry },
+            },
+          );
+        } else {
+          booking.statusTimeline.push(timelineEntry);
+          await booking.save();
+        }
       }
 
       if (decision === 'CUSTOMER_RIGHT' && reportedBy) {

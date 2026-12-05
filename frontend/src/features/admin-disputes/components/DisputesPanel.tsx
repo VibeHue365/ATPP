@@ -58,11 +58,13 @@ const isRentalEvidenceFileId = (reference: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference);
 
 type EvidenceSource = 'BEFORE' | 'AFTER' | 'DAMAGE' | 'OTHER';
+type EvidenceParty = 'SHOP' | 'CUSTOMER';
 
 type EvidenceEntry = {
   id: string;
   reference: string;
   source: EvidenceSource;
+  party: EvidenceParty;
   label: string;
   rental?: { bookingId: string; itemId: string };
 };
@@ -134,6 +136,7 @@ export function DisputesPanel() {
   // Dock sub-tab state
   const [dockSubTab, setDockSubTab] = useState<'OVERVIEW' | 'EVIDENCE' | 'DIALOGUE' | 'LOG' | 'HISTORY'>('OVERVIEW');
   const [evidenceSubFilter, setEvidenceSubFilter] = useState<'BEFORE' | 'AFTER' | 'DAMAGE' | 'OTHER'>('DAMAGE');
+  const [photoEvidenceFilter, setPhotoEvidenceFilter] = useState<'ALL' | 'SHOP' | 'CUSTOMER'>('ALL');
 
   // Modals state
   const [showGuideModal, setShowGuideModal] = useState(false);
@@ -495,7 +498,13 @@ export function DisputesPanel() {
     const itemId = item?._id?.toString?.() || item?._id || '';
     const entries: EvidenceEntry[] = [];
     const seen = new Set<string>();
-    const add = (reference: unknown, source: EvidenceSource, label: string, rental = false) => {
+    const add = (
+      reference: unknown,
+      source: EvidenceSource,
+      party: EvidenceParty,
+      label: string,
+      rental = false,
+    ) => {
       if (typeof reference !== 'string' || !reference.trim()) return;
       const key = `${rental ? 'rental' : 'direct'}:${reference}`;
       if (seen.has(key)) return;
@@ -504,6 +513,7 @@ export function DisputesPanel() {
         id: key,
         reference,
         source,
+        party,
         label,
         rental: rental && bookingId && itemId ? { bookingId, itemId } : undefined,
       });
@@ -511,33 +521,56 @@ export function DisputesPanel() {
 
     const fulfillment = item?.rentalFulfillment;
     fulfillment?.pickupEvidence?.files?.forEach((file: any) =>
-      add(file?.fileId, 'BEFORE', 'Shop bàn giao', true),
+      add(file?.fileId, 'BEFORE', 'SHOP', 'Shop bàn giao', true),
     );
     fulfillment?.customerReturnEvidence?.files?.forEach((fileId: string) =>
-      add(fileId, 'AFTER', 'Khách trả đồ', isRentalEvidenceFileId(fileId)),
+      add(fileId, 'AFTER', 'CUSTOMER', 'Khách trả đồ', isRentalEvidenceFileId(fileId)),
+    );
+    (booking?.customerReturnEvidence?.files || booking?.customerReturnEvidence?.evidencePhotos || []).forEach(
+      (fileId: string) => add(fileId, 'AFTER', 'CUSTOMER', 'Khách trả đồ', isRentalEvidenceFileId(fileId)),
     );
     fulfillment?.returnEvidence?.files?.forEach((file: any) =>
-      add(file?.fileId, 'AFTER', 'Shop nhận lại', true),
+      add(file?.fileId, 'AFTER', 'SHOP', 'Shop nhận lại', true),
     );
 
-    [...(booking?.deliveredPhotos || []), ...(booking?.handoverPhotos || [])].forEach((ref: string) =>
-      add(ref, 'BEFORE', 'Ảnh bàn giao'),
+    (booking?.pickupDamageReport?.evidencePhotos || []).forEach((ref: string) =>
+      add(ref, 'DAMAGE', 'CUSTOMER', 'Khách báo lỗi khi nhận đồ'),
     );
+    [...(booking?.deliveredPhotos || []), ...(booking?.handoverPhotos || [])].forEach((ref: string) =>
+      add(ref, 'BEFORE', 'SHOP', 'Ảnh bàn giao'),
+    );
+
+    const openedById = (selected.openedBy as any)?._id?.toString?.() || (selected.openedBy as any)?.toString?.();
+    const reportedById = (selected.reportedBy as any)?._id?.toString?.() || (selected.reportedBy as any)?.toString?.();
+    const isCustomerOpenedDirect =
+      Boolean((selected as any).isDirectDispute) &&
+      (!openedById || !reportedById || openedById !== reportedById);
+
     (selected.evidencePhotos || []).forEach((ref) =>
-      add(ref, 'DAMAGE', 'Bằng chứng phía Shop'),
+      add(
+        ref,
+        'DAMAGE',
+        isCustomerOpenedDirect ? 'CUSTOMER' : 'SHOP',
+        isCustomerOpenedDirect ? 'Bằng chứng phía Khách' : 'Bằng chứng phía Đối tác',
+      ),
     );
     (selected.customerEvidencePhotos || []).forEach((ref) =>
-      add(ref, 'DAMAGE', 'Bằng chứng phía Khách'),
+      add(ref, 'DAMAGE', 'CUSTOMER', 'Bằng chứng phía Khách'),
     );
     (booking?.disputeEvidencePhotos || booking?.evidencePhotos || []).forEach((ref: string) =>
-      add(ref, 'DAMAGE', 'Bằng chứng khiếu nại'),
+      add(ref, 'DAMAGE', 'CUSTOMER', 'Bằng chứng phía Khách'),
     );
 
     return entries;
   }, [selected]);
 
-  const evidencePhotos = evidenceEntries.map((entry) => entry.reference);
+  const isPhotoDispute = selected ? getServiceType(selected) === 'PHOTO' : false;
   const filteredEvidence = evidenceEntries.filter((entry) => entry.source === evidenceSubFilter);
+  const filteredPhotoEvidence = evidenceEntries.filter((entry) =>
+    photoEvidenceFilter === 'ALL' ? true : entry.party === photoEvidenceFilter,
+  );
+  const shopEvidenceEntries = evidenceEntries.filter((entry) => entry.party === 'SHOP');
+  const customerEvidenceEntries = evidenceEntries.filter((entry) => entry.party === 'CUSTOMER');
   const beforeEvidence = evidenceEntries.find((entry) => entry.source === 'BEFORE');
   const afterEvidence = evidenceEntries.find((entry) => entry.source === 'AFTER')
     || evidenceEntries.find((entry) => entry.source === 'DAMAGE');
@@ -1126,7 +1159,7 @@ export function DisputesPanel() {
                 className={`df-dock-subtab-btn ${dockSubTab === 'EVIDENCE' ? 'active' : ''}`}
                 onClick={() => setDockSubTab('EVIDENCE')}
               >
-                Bằng chứng ({evidencePhotos.length || 2})
+                Bằng chứng ({evidenceEntries.length})
               </button>
               <button
                 type="button"
@@ -1158,106 +1191,232 @@ export function DisputesPanel() {
                 <div className="df-drawer-grid-2col">
                   {/* CỘT TRÁI: Chứng cứ & Thông tin đơn hàng & Đối ứng */}
                   <div className="df-drawer-col">
-                  {/* Evidence Sub-filters */}
-                  <div className="df-evidence-subfilters">
-                    <button
-                      type="button"
-                      className={`df-subfilter-btn ${evidenceSubFilter === 'BEFORE' ? 'active' : ''}`}
-                      onClick={() => setEvidenceSubFilter('BEFORE')}
-                    >
-                      Ảnh lúc giao (Trước)
-                    </button>
-                    <button
-                      type="button"
-                      className={`df-subfilter-btn ${evidenceSubFilter === 'AFTER' ? 'active' : ''}`}
-                      onClick={() => setEvidenceSubFilter('AFTER')}
-                    >
-                      Ảnh lúc trả (Sau)
-                    </button>
-                    <button
-                      type="button"
-                      className={`df-subfilter-btn ${evidenceSubFilter === 'DAMAGE' ? 'active' : ''}`}
-                      onClick={() => setEvidenceSubFilter('DAMAGE')}
-                    >
-                      Ảnh hư hỏng ({evidenceEntries.filter((entry) => entry.source === 'DAMAGE').length})
-                    </button>
-                    <button
-                      type="button"
-                      className={`df-subfilter-btn ${evidenceSubFilter === 'OTHER' ? 'active' : ''}`}
-                      onClick={() => setEvidenceSubFilter('OTHER')}
-                    >
-                      Tài liệu khác
-                    </button>
-                  </div>
-
-                  {/* Evidence Gallery Strip */}
-                  <div className="df-evidence-gallery">
-                    {filteredEvidence.length > 0 ? (
-                      filteredEvidence.map((entry, idx) => (
-                        <div
-                          key={entry.id}
-                          className="df-gallery-thumb-item"
-                          onClick={() => setShowComparisonModal(true)}
-                          title={entry.label}
+                  {isPhotoDispute ? (
+                    <>
+                      {/* Photo Dispute Evidence Filters */}
+                      <div className="df-evidence-subfilters">
+                        <button
+                          type="button"
+                          className={`df-subfilter-btn ${photoEvidenceFilter === 'ALL' ? 'active' : ''}`}
+                          onClick={() => setPhotoEvidenceFilter('ALL')}
                         >
-                          <EvidenceImage entry={entry} alt={`${entry.label} ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        </div>
-                      ))
-                    ) : (
-                      <span className="df-empty-state">Chưa có ảnh thuộc nhóm này</span>
-                    )}
-
-                    <button
-                      type="button"
-                      className="df-gallery-add-btn"
-                      onClick={() => setShowComparisonModal(true)}
-                    >
-                      <Plus size={16} />
-                      <span>Xem tất cả</span>
-                    </button>
-                  </div>
-
-                  {/* Before - After Comparison Card */}
-                  <div className="df-comparison-card">
-                    <div className="df-comparison-header">
-                      <h4 className="df-comparison-title">So sánh trước - sau</h4>
-                      <button
-                        type="button"
-                        className="df-zoom-link"
-                        onClick={() => setShowComparisonModal(true)}
-                      >
-                        <Maximize2 size={13} />
-                        <span>Xem ảnh lớn & đánh dấu</span>
-                      </button>
-                    </div>
-
-                    <div className="df-comparison-grid">
-                      {/* Before */}
-                      <div className="df-comp-item">
-                        <span className="df-comp-label">Trước khi thuê (Giao đồ)</span>
-                        <div className="df-comp-img-wrap">
-                          {beforeEvidence ? <EvidenceImage entry={beforeEvidence} alt="Trước khi thuê" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span>Chưa có ảnh bàn giao</span>}
-                        </div>
-                        <span className="df-comp-meta">
-                          {selected.bookingId?.rentalStartDate
-                            ? `Bàn giao theo lịch: ${new Date(selected.bookingId.rentalStartDate).toLocaleDateString('vi-VN')}`
-                            : 'Đồng kiểm lúc giao'}
-                        </span>
+                          Tất cả bằng chứng ({evidenceEntries.length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`df-subfilter-btn ${photoEvidenceFilter === 'SHOP' ? 'active' : ''}`}
+                          onClick={() => setPhotoEvidenceFilter('SHOP')}
+                        >
+                          Từ Đối tác ({shopEvidenceEntries.length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`df-subfilter-btn ${photoEvidenceFilter === 'CUSTOMER' ? 'active' : ''}`}
+                          onClick={() => setPhotoEvidenceFilter('CUSTOMER')}
+                        >
+                          Từ Khách hàng ({customerEvidenceEntries.length})
+                        </button>
                       </div>
 
-                      {/* After */}
-                      <div className="df-comp-item">
-                        <span className="df-comp-label">Sau khi trả (Khiếu nại)</span>
-                        <div className="df-comp-img-wrap">
-                          {afterEvidence ? <EvidenceImage entry={afterEvidence} alt="Sau khi trả" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span>Chưa có ảnh trả đồ / sự cố</span>}
-                          {afterEvidence?.source === 'DAMAGE' && <div className="df-comp-marker" title="Vị trí ghi nhận sự cố" />}
+                      {/* Photo Dispute Evidence Card */}
+                      <div className="df-comparison-card">
+                        <div className="df-comparison-header">
+                          <h4 className="df-comparison-title">
+                            <Camera size={15} style={{ verticalAlign: '-2px', marginRight: '6px', color: '#881337' }} />
+                            Bằng chứng tranh chấp buổi chụp
+                          </h4>
+                          <button
+                            type="button"
+                            className="df-zoom-link"
+                            onClick={() => setShowComparisonModal(true)}
+                          >
+                            <Maximize2 size={13} />
+                            <span>Xem ảnh lớn</span>
+                          </button>
                         </div>
-                        <span className="df-comp-meta">
-                          {selected.description ? `Sự cố: ${selected.description}` : 'Ghi nhận hư hại lúc nhận lại đồ'}
-                        </span>
+
+                        {selected.bookingId?.deliveryDriveUrl && (
+                          <a
+                            href={selected.bookingId.deliveryDriveUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              background: '#eff6ff',
+                              border: '1px solid #bfdbfe',
+                              padding: '8px 12px',
+                              borderRadius: '8px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              color: '#1d4ed8',
+                              textDecoration: 'none',
+                              marginBottom: '12px',
+                            }}
+                          >
+                            <ExternalLink size={14} />
+                            <span>Mở thư mục Google Drive gốc của thợ ảnh</span>
+                          </a>
+                        )}
+
+                        {filteredPhotoEvidence.length > 0 ? (
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '10px' }}>
+                            {filteredPhotoEvidence.map((entry, idx) => (
+                              <div
+                                key={entry.id}
+                                onClick={() => setShowComparisonModal(true)}
+                                style={{
+                                  position: 'relative',
+                                  height: '112px',
+                                  borderRadius: '8px',
+                                  overflow: 'hidden',
+                                  border: '1px solid #e2e8f0',
+                                  cursor: 'pointer',
+                                  background: '#f8fafc',
+                                }}
+                                title={entry.label}
+                              >
+                                <EvidenceImage
+                                  entry={entry}
+                                  alt={`${entry.label} ${idx + 1}`}
+                                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                />
+                                <span
+                                  style={{
+                                    position: 'absolute',
+                                    left: '6px',
+                                    bottom: '6px',
+                                    padding: '2px 7px',
+                                    borderRadius: '999px',
+                                    fontSize: '10px',
+                                    fontWeight: 700,
+                                    color: '#fff',
+                                    background: entry.party === 'SHOP' ? 'rgba(136, 19, 55, 0.88)' : 'rgba(29, 78, 216, 0.88)',
+                                  }}
+                                >
+                                  {entry.party === 'SHOP' ? 'Đối tác' : 'Khách hàng'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div style={{ padding: '20px', textAlign: 'center', background: '#f8fafc', borderRadius: '8px', color: '#64748b', fontSize: '12.5px' }}>
+                            Chưa có ảnh bằng chứng thuộc nhóm này
+                          </div>
+                        )}
+
+                        {selected.description && (
+                          <div style={{ marginTop: '12px', padding: '10px 12px', background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '8px', fontSize: '12px', color: '#881337' }}>
+                            <strong>Nội dung báo cáo / khiếu nại:</strong> {selected.description}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  </div>
+                    </>
+                  ) : (
+                    <>
+                      {/* Rental Evidence Sub-filters */}
+                      <div className="df-evidence-subfilters">
+                        <button
+                          type="button"
+                          className={`df-subfilter-btn ${evidenceSubFilter === 'BEFORE' ? 'active' : ''}`}
+                          onClick={() => setEvidenceSubFilter('BEFORE')}
+                        >
+                          Ảnh lúc giao (Trước) ({evidenceEntries.filter((entry) => entry.source === 'BEFORE').length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`df-subfilter-btn ${evidenceSubFilter === 'AFTER' ? 'active' : ''}`}
+                          onClick={() => setEvidenceSubFilter('AFTER')}
+                        >
+                          Ảnh lúc trả (Sau) ({evidenceEntries.filter((entry) => entry.source === 'AFTER').length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`df-subfilter-btn ${evidenceSubFilter === 'DAMAGE' ? 'active' : ''}`}
+                          onClick={() => setEvidenceSubFilter('DAMAGE')}
+                        >
+                          Ảnh hư hỏng ({evidenceEntries.filter((entry) => entry.source === 'DAMAGE').length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`df-subfilter-btn ${evidenceSubFilter === 'OTHER' ? 'active' : ''}`}
+                          onClick={() => setEvidenceSubFilter('OTHER')}
+                        >
+                          Tài liệu khác ({evidenceEntries.filter((entry) => entry.source === 'OTHER').length})
+                        </button>
+                      </div>
+
+                      {/* Evidence Gallery Strip */}
+                      <div className="df-evidence-gallery">
+                        {filteredEvidence.length > 0 ? (
+                          filteredEvidence.map((entry, idx) => (
+                            <div
+                              key={entry.id}
+                              className="df-gallery-thumb-item"
+                              onClick={() => setShowComparisonModal(true)}
+                              title={entry.label}
+                            >
+                              <EvidenceImage entry={entry} alt={`${entry.label} ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </div>
+                          ))
+                        ) : (
+                          <span className="df-empty-state">Chưa có ảnh thuộc nhóm này</span>
+                        )}
+
+                        <button
+                          type="button"
+                          className="df-gallery-add-btn"
+                          onClick={() => setShowComparisonModal(true)}
+                        >
+                          <Plus size={16} />
+                          <span>Xem tất cả</span>
+                        </button>
+                      </div>
+
+                      {/* Before - After Comparison Card */}
+                      <div className="df-comparison-card">
+                        <div className="df-comparison-header">
+                          <h4 className="df-comparison-title">So sánh trước - sau</h4>
+                          <button
+                            type="button"
+                            className="df-zoom-link"
+                            onClick={() => setShowComparisonModal(true)}
+                          >
+                            <Maximize2 size={13} />
+                            <span>Xem ảnh lớn & đánh dấu</span>
+                          </button>
+                        </div>
+
+                        <div className="df-comparison-grid">
+                          {/* Before */}
+                          <div className="df-comp-item">
+                            <span className="df-comp-label">Trước khi thuê (Giao đồ)</span>
+                            <div className="df-comp-img-wrap">
+                              {beforeEvidence ? <EvidenceImage entry={beforeEvidence} alt="Trước khi thuê" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span>Chưa có ảnh bàn giao</span>}
+                            </div>
+                            <span className="df-comp-meta">
+                              {selected.bookingId?.rentalStartDate
+                                ? `Bàn giao theo lịch: ${new Date(selected.bookingId.rentalStartDate).toLocaleDateString('vi-VN')}`
+                                : 'Đồng kiểm lúc giao'}
+                            </span>
+                          </div>
+
+                          {/* After */}
+                          <div className="df-comp-item">
+                            <span className="df-comp-label">Sau khi trả (Khiếu nại)</span>
+                            <div className="df-comp-img-wrap">
+                              {afterEvidence ? <EvidenceImage entry={afterEvidence} alt="Sau khi trả" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span>Chưa có ảnh trả đồ / sự cố</span>}
+                              {afterEvidence?.source === 'DAMAGE' && <div className="df-comp-marker" title="Vị trí ghi nhận sự cố" />}
+                            </div>
+                            <span className="df-comp-meta">
+                              {selected.description ? `Sự cố: ${selected.description}` : 'Ghi nhận hư hại lúc nhận lại đồ'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
 
                   {/* Two-column Order & Parties info */}
                   <div className="df-two-cards-grid">
@@ -1638,7 +1797,7 @@ export function DisputesPanel() {
               {dockSubTab === 'EVIDENCE' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
-                    Tất cả tài liệu và ảnh bằng chứng ({evidencePhotos.length || 2})
+                    Tất cả tài liệu và ảnh bằng chứng ({evidenceEntries.length})
                   </h4>
 
                   {selected.bookingId?.deliveryDriveUrl && (
@@ -2008,7 +2167,11 @@ export function DisputesPanel() {
         <div className="df-modal-overlay" onClick={() => setShowComparisonModal(false)}>
           <div className="df-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="df-modal-header">
-              <h3>So sánh chi tiết đối chứng Before - After ({getDisputeCode(selected)})</h3>
+              <h3>
+                {isPhotoDispute
+                  ? `Bằng chứng tranh chấp buổi chụp (${getDisputeCode(selected)})`
+                  : `So sánh chi tiết đối chứng Before - After (${getDisputeCode(selected)})`}
+              </h3>
               <button
                 type="button"
                 className="df-dock-close-btn"
@@ -2018,6 +2181,42 @@ export function DisputesPanel() {
               </button>
             </div>
             <div className="df-modal-body">
+              {isPhotoDispute ? (
+                <div className="df-modal-comparison-grid">
+                  <div className="df-modal-comp-item">
+                    <div className="df-modal-comp-label">
+                      <span>1. Bằng chứng từ Đối tác / Thợ chụp ({shopEvidenceEntries.length})</span>
+                    </div>
+                    {shopEvidenceEntries.length > 0 ? (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '10px' }}>
+                        {shopEvidenceEntries.map((entry, idx) => (
+                          <div key={entry.id} className="df-modal-img-holder" style={{ height: '200px' }}>
+                            <EvidenceImage entry={entry} alt={`Đối tác ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="df-modal-img-holder"><span>Chưa có ảnh từ đối tác</span></div>
+                    )}
+                  </div>
+                  <div className="df-modal-comp-item">
+                    <div className="df-modal-comp-label">
+                      <span>2. Bằng chứng từ Khách hàng ({customerEvidenceEntries.length})</span>
+                    </div>
+                    {customerEvidenceEntries.length > 0 ? (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '10px' }}>
+                        {customerEvidenceEntries.map((entry, idx) => (
+                          <div key={entry.id} className="df-modal-img-holder" style={{ height: '200px' }}>
+                            <EvidenceImage entry={entry} alt={`Khách hàng ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="df-modal-img-holder"><span>Chưa có ảnh từ khách hàng</span></div>
+                    )}
+                  </div>
+                </div>
+              ) : (
               <div className="df-modal-comparison-grid">
                 {/* Before Image */}
                 <div className="df-modal-comp-item">
@@ -2064,6 +2263,7 @@ export function DisputesPanel() {
                   </div>
                 </div>
               </div>
+              )}
 
               <div
                 style={{

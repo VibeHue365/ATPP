@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Camera, User } from 'lucide-react';
+import { Camera, Scissors, Sparkles, User } from 'lucide-react';
 import { useAuth } from '../../../auth/hooks/useAuth';
 import { useToast } from '../../../../components/feedback/Toast';
 import { MEMBERSHIP_TIER_ENABLED } from '../../../../config/features';
@@ -10,18 +10,24 @@ interface ProfileUserCardHeaderProps {
   stats: QuickStatsData;
   activeSubTab: PersonalSubTab;
   onSelectSubTab: (subTab: PersonalSubTab) => void;
-  photoshootCount?: number;
+  aoDaiCount?: number;
+  photographyCount?: number;
+  comboCount?: number;
   reviewsCount?: number;
   offersCount?: number;
+  onSelectScheduleCategory?: (category: 'RENTAL' | 'PHOTOSHOOT' | 'COMBO') => void;
 }
 
 export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
   stats,
   activeSubTab,
   onSelectSubTab,
-  photoshootCount = 0,
+  aoDaiCount = 0,
+  photographyCount = 0,
+  comboCount = 0,
   reviewsCount = 0,
   offersCount = 0,
+  onSelectScheduleCategory,
 }) => {
   const { user, updateAvatar } = useAuth();
   const toast = useToast();
@@ -79,13 +85,6 @@ export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
       setIsUploading(false);
     }
   };
-
-  const formattedSpent = new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND'
-  })
-    .format(stats.totalSpent || 0)
-    .replace('₫', 'đ');
 
   return (
     <div className="lume-personal-header-card">
@@ -147,40 +146,64 @@ export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
           </div>
         </div>
 
-        {/* Stats Row in Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-          <div style={{ textAlign: 'center' }}>
-            <span style={{ display: 'block', fontSize: '18px', fontWeight: 800, color: '#231F20' }}>
-              {stats.photoshootsCount ?? 0}
+        {/* Service Counts Boxes in Header */}
+        <div className="lume-personal-stats-grid">
+          <button
+            type="button"
+            className="lume-personal-stat-box is-aodai"
+            onClick={() => onSelectScheduleCategory?.('RENTAL')}
+            title="Xem lịch thuê áo dài"
+          >
+            <span className="lume-personal-stat-icon is-aodai">
+              <Scissors size={16} />
             </span>
-            <span style={{ fontSize: '11px', color: '#8C827A', fontWeight: 600 }}>Buổi chụp</span>
-          </div>
-          <div style={{ width: '1px', height: '24px', backgroundColor: '#EFEAE2' }} />
-          <div style={{ textAlign: 'center' }}>
-            <span style={{ display: 'block', fontSize: '18px', fontWeight: 800, color: '#231F20' }}>
-              {stats.favoritesCount ?? 0}
+            <div className="lume-personal-stat-meta">
+              <strong className="lume-personal-stat-value">{aoDaiCount}</strong>
+              <span className="lume-personal-stat-label">Đơn áo dài</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="lume-personal-stat-box is-photo"
+            onClick={() => onSelectScheduleCategory?.('PHOTOSHOOT')}
+            title="Xem lịch chụp ảnh"
+          >
+            <span className="lume-personal-stat-icon is-photo">
+              <Camera size={16} />
             </span>
-            <span style={{ fontSize: '11px', color: '#8C827A', fontWeight: 600 }}>Yêu thích</span>
-          </div>
-          <div style={{ width: '1px', height: '24px', backgroundColor: '#EFEAE2' }} />
-          <div style={{ textAlign: 'center' }}>
-            <span style={{ display: 'block', fontSize: '18px', fontWeight: 800, color: '#8E1B2E' }}>
-              {formattedSpent}
+            <div className="lume-personal-stat-meta">
+              <strong className="lume-personal-stat-value">{photographyCount}</strong>
+              <span className="lume-personal-stat-label">Buổi chụp ảnh</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="lume-personal-stat-box is-combo"
+            onClick={() => onSelectScheduleCategory?.('COMBO')}
+            title="Xem lịch combo đã thuê"
+          >
+            <span className="lume-personal-stat-icon is-combo">
+              <Sparkles size={16} />
             </span>
-            <span style={{ fontSize: '11px', color: '#8C827A', fontWeight: 600 }}>Tổng chi tiêu</span>
-          </div>
+            <div className="lume-personal-stat-meta">
+              <strong className="lume-personal-stat-value">{comboCount}</strong>
+              <span className="lume-personal-stat-label">Combo đã thuê</span>
+            </div>
+          </button>
+
           {MEMBERSHIP_TIER_ENABLED && (
-            <>
-              <div style={{ width: '1px', height: '24px', backgroundColor: '#EFEAE2' }} />
-              <div style={{ textAlign: 'center' }}>
-                <span style={{ display: 'block', fontSize: '14px', fontWeight: 800, color: '#B45309' }}>
+            <div className="lume-personal-stat-box is-tier">
+              <div className="lume-personal-stat-meta">
+                <strong className="lume-personal-stat-value" style={{ fontSize: '13.5px', color: '#B45309' }}>
                   {stats.membershipTier || 'Silver Member'}
-                </span>
-                <span style={{ fontSize: '11px', color: '#8C827A', fontWeight: 600 }}>
+                </strong>
+                <span className="lume-personal-stat-label">
                   HSD: {stats.membershipExpiry || `31/12/${new Date().getFullYear()}`}
                 </span>
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -195,18 +218,6 @@ export const ProfileUserCardHeader: React.FC<ProfileUserCardHeaderProps> = ({
           onClick={() => onSelectSubTab('info')}
         >
           Thông tin cá nhân
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeSubTab === 'photoshoot_history'}
-          className={`lume-personal-subnav-btn ${activeSubTab === 'photoshoot_history' ? 'active' : ''}`}
-          onClick={() => onSelectSubTab('photoshoot_history')}
-        >
-          <span>Lịch sử đặt chụp</span>
-          {photoshootCount > 0 && (
-            <span className="lume-personal-subnav-count">{photoshootCount}</span>
-          )}
         </button>
         <button
           type="button"

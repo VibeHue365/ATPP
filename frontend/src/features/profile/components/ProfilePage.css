@@ -953,6 +953,87 @@
   margin: 0;
 }
 
+.lume-personal-stats-grid {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lume-personal-stat-box {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 138px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #FAF7F2;
+  border: 1px solid #ECE4D9;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.lume-personal-stat-box:hover {
+  transform: translateY(-1px);
+  border-color: #D8C7B4;
+  box-shadow: 0 6px 16px rgba(35, 31, 32, 0.06);
+}
+
+.lume-personal-stat-box.is-tier {
+  cursor: default;
+}
+
+.lume-personal-stat-box.is-tier:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.lume-personal-stat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lume-personal-stat-icon.is-aodai {
+  background: #FBECEF;
+  color: #8E1B2E;
+}
+
+.lume-personal-stat-icon.is-photo {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.lume-personal-stat-icon.is-combo {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.lume-personal-stat-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lume-personal-stat-value {
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 850;
+  color: #231F20;
+}
+
+.lume-personal-stat-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: #7D736B;
+  white-space: nowrap;
+}
+
 /* Horizontal Sub Navigation Tabs */
 .lume-personal-subnav-tabs {
   display: flex;

@@ -4,12 +4,12 @@ export type ProfileTab =
   | 'schedule'
   | 'contracts'
   | 'favorites'
-  | 'addresses'
+  | 'reviews'
   | 'payments'
   | 'security'
   | 'notifications';
 
-export type PersonalSubTab = 'info' | 'photoshoot_history' | 'reviews' | 'offers';
+export type PersonalSubTab = 'info' | 'reviews' | 'offers';
 
 export interface ProfileBookingItemRecord {
   _id?: string;

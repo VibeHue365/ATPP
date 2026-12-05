@@ -24,7 +24,7 @@ const ProfileRentalDetailPage = React.lazy(() => import('../../features/profile/
 const ProfilePhotoshootDetailPage = React.lazy(() => import('../../features/profile/components/photoshoot-detail/ProfilePhotoshootDetailPage').then(m => ({ default: m.ProfilePhotoshootDetailPage })));
 const ProfileComboDetailPage = React.lazy(() => import('../../features/profile/components/combo-detail/ProfileComboDetailPage').then(m => ({ default: m.ProfileComboDetailPage })));
 const ProfileFavoritesTab = React.lazy(() => import('../../features/profile/components/tabs/ProfileFavoritesTab').then(m => ({ default: m.ProfileFavoritesTab })));
-const ProfileAddressesTab = React.lazy(() => import('../../features/profile/components/tabs/ProfileAddressesTab').then(m => ({ default: m.ProfileAddressesTab })));
+const ProfileReviewsTab = React.lazy(() => import('../../features/profile/components/tabs/ProfileReviewsTab').then(m => ({ default: m.ProfileReviewsTab })));
 const ProfilePaymentsTab = React.lazy(() => import('../../features/profile/components/tabs/ProfilePaymentsTab').then(m => ({ default: m.ProfilePaymentsTab })));
 const ProfileSecurityTab = React.lazy(() => import('../../features/profile/components/tabs/ProfileSecurityTab').then(m => ({ default: m.ProfileSecurityTab })));
 const ProfileNotificationsTab = React.lazy(() => import('../../features/profile/components/tabs/ProfileNotificationsTab').then(m => ({ default: m.ProfileNotificationsTab })));
@@ -149,7 +149,7 @@ export const ProfilePage: React.FC = () => {
     rawCategory === 'PHOTOSHOOT' || rawCategory === 'COMBO' ? rawCategory : 'RENTAL';
 
   const [activeTab, setActiveTab] = useState<ProfileTab>(
-    ['overview', 'personal', 'schedule', 'contracts', 'favorites', 'addresses', 'payments', 'security', 'notifications'].includes(
+    ['overview', 'personal', 'schedule', 'contracts', 'favorites', 'reviews', 'payments', 'security', 'notifications'].includes(
       initialTab
     )
       ? initialTab
@@ -159,7 +159,7 @@ export const ProfilePage: React.FC = () => {
 
   const rawSubTab = searchParams.get('subtab');
   const parsePersonalSubTab = (val: string | null): PersonalSubTab => {
-    if (val === 'photoshoot_history' || val === 'reviews' || val === 'offers') {
+    if (val === 'reviews' || val === 'offers') {
       return val;
     }
     return 'info';
@@ -173,7 +173,7 @@ export const ProfilePage: React.FC = () => {
     if (
       tabParam &&
       tabParam !== activeTab &&
-      ['overview', 'personal', 'schedule', 'contracts', 'favorites', 'addresses', 'payments', 'security', 'notifications'].includes(tabParam)
+      ['overview', 'personal', 'schedule', 'contracts', 'favorites', 'reviews', 'payments', 'security', 'notifications'].includes(tabParam)
     ) {
       setActiveTab(tabParam);
     }
@@ -1092,7 +1092,13 @@ export const ProfilePage: React.FC = () => {
 
             {activeTab === 'favorites' && <ProfileFavoritesTab />}
 
-            {activeTab === 'addresses' && <ProfileAddressesTab />}
+            {activeTab === 'reviews' && (
+              <ProfileReviewsTab
+                bookings={bookings}
+                onOpenReview={(item) => setReviewingItem(item)}
+                reviewRefreshKey={reviewRefreshKey}
+              />
+            )}
 
             {activeTab === 'payments' && <ProfilePaymentsTab />}
 
