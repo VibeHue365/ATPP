@@ -397,7 +397,13 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
     } else if (activeStatus === 'PICKUP_SOON') {
       list = list.filter((r) => r.status === 'PICKUP_PENDING' || r.status === 'CONFIRMED' || r.status === 'DEPOSIT_PAID');
     } else if (activeStatus === 'DUE_SOON') {
-      list = list.filter((r) => r.status === 'PICKED_UP' || r.status === 'AWAITING_REVIEW' || r.status === 'OVERDUE');
+      list = list.filter((r) =>
+        activeCategory === 'PHOTOSHOOT'
+          ? r.status === 'AWAITING_REVIEW'
+          : r.status === 'PICKED_UP' || r.status === 'COMBO_PHOTOS_APPROVED' || r.status === 'RETURN_PENDING' || r.status === 'OVERDUE',
+      );
+    } else if (activeStatus === 'DISPUTED') {
+      list = list.filter((r) => r.status === 'DISPUTED');
     } else if (activeStatus === 'RETURNED') {
       list = list.filter((r) => r.status === 'RETURNED' || r.status === 'COMPLETED' || r.status === 'RETURN_PENDING');
     } else if (activeStatus === 'CANCELLED') {
@@ -612,6 +618,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
     let subAll = 0;
     let subRenting = 0;
     let subPickupSoon = 0;
+    let subDueSoon = 0;
+    let subDisputed = 0;
     let subReturned = 0;
     let subCancelled = 0;
 
@@ -628,6 +636,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
             subAll++;
             if (b.status === 'PICKED_UP' || b.status === 'IN_PROGRESS' || b.status === 'AWAITING_REVIEW' || b.status === 'OVERDUE') subRenting++;
             if (b.status === 'PICKUP_PENDING' || b.status === 'CONFIRMED' || b.status === 'DEPOSIT_PAID') subPickupSoon++;
+            if (b.status === 'PICKED_UP' || b.status === 'COMBO_PHOTOS_APPROVED' || b.status === 'RETURN_PENDING' || b.status === 'OVERDUE') subDueSoon++;
+            if (b.status === 'DISPUTED') subDisputed++;
             if (b.status === 'RETURNED' || b.status === 'COMPLETED' || b.status === 'RETURN_PENDING' || b.status === 'COMBO_PHOTOS_APPROVED') subReturned++;
             if (b.status === 'CANCELLED' || b.status === 'REFUNDED' || b.status === 'PARTIALLY_REFUNDED') subCancelled++;
           }
@@ -642,6 +652,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
               subAll++;
               if (b.status === 'IN_PROGRESS' || b.status === 'AWAITING_REVIEW') subRenting++;
               if (b.status === 'CONFIRMED' || b.status === 'DEPOSIT_PAID') subPickupSoon++;
+              if (b.status === 'AWAITING_REVIEW') subDueSoon++;
+              if (b.status === 'DISPUTED') subDisputed++;
               if (b.status === 'COMPLETED') subReturned++;
               if (b.status === 'CANCELLED' || b.status === 'REFUNDED' || b.status === 'PARTIALLY_REFUNDED') subCancelled++;
             }
@@ -662,6 +674,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
               subAll += slotCount;
               if (b.status === 'PICKED_UP' || b.status === 'IN_PROGRESS' || b.status === 'OVERDUE') subRenting += slotCount;
               if (b.status === 'PICKUP_PENDING' || b.status === 'CONFIRMED' || b.status === 'DEPOSIT_PAID') subPickupSoon += slotCount;
+              if (b.status === 'PICKED_UP' || b.status === 'RETURN_PENDING' || b.status === 'OVERDUE') subDueSoon += slotCount;
+              if (b.status === 'DISPUTED') subDisputed += slotCount;
               if (b.status === 'RETURNED' || b.status === 'COMPLETED' || b.status === 'RETURN_PENDING') subReturned += slotCount;
               if (b.status === 'CANCELLED' || b.status === 'REFUNDED' || b.status === 'PARTIALLY_REFUNDED') subCancelled += slotCount;
             }
@@ -676,7 +690,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
         subAll,
         subRenting,
         subPickupSoon,
-        subDueSoon: urgentItems.length,
+        subDueSoon,
+        subDisputed,
         subReturned,
         subCancelled
       };
@@ -691,6 +706,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
       subRenting: 0,
       subPickupSoon: 0,
       subDueSoon: 0,
+      subDisputed: 0,
       subReturned: 0,
       subCancelled: 0
     };

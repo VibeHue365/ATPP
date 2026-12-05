@@ -179,7 +179,7 @@ export function IncidentReportModal({
 
               {/* Ảnh bằng chứng */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)' }}>{isReportingPhotoOrder ? 'ẢNH CHỤP BẰNG CHỨNG (NẾU CÓ)' : 'ẢNH CHỤP BẰNG CHỨNG HỎNG HÓC *'}</span>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)' }}>{isReportingPhotoOrder ? 'ẢNH CHỤP BẰNG CHỨNG *' : 'ẢNH CHỤP BẰNG CHỨNG HỎNG HÓC *'}</span>
 
                 <label htmlFor="incident-photo-file" style={{
                   border: '2px dashed #D1D5DB',

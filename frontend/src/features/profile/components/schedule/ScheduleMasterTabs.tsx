@@ -2,7 +2,7 @@ import React from 'react';
 import { Shirt, Camera, Package } from 'lucide-react';
 
 export type MasterCategoryType = 'RENTAL' | 'PHOTOSHOOT' | 'COMBO';
-export type SubStatusFilterType = 'ALL' | 'RENTING' | 'PICKUP_SOON' | 'DUE_SOON' | 'RETURNED' | 'CANCELLED';
+export type SubStatusFilterType = 'ALL' | 'RENTING' | 'PICKUP_SOON' | 'DUE_SOON' | 'DISPUTED' | 'RETURNED' | 'CANCELLED';
 
 interface ScheduleMasterTabsProps {
   activeCategory: MasterCategoryType;
@@ -17,6 +17,7 @@ interface ScheduleMasterTabsProps {
     subRenting: number;
     subPickupSoon: number;
     subDueSoon: number;
+    subDisputed: number;
     subReturned: number;
     subCancelled: number;
   };
@@ -48,14 +49,14 @@ export const ScheduleMasterTabs: React.FC<ScheduleMasterTabsProps> = ({
       return {
         renting: 'Đang diễn ra',
         pickupSoon: 'Sắp diễn ra',
-        dueSoon: 'Sắp đến hạn',
+        dueSoon: 'Sắp trả',
         returned: 'Đã hoàn tất',
       };
     }
     return {
       renting: 'Đang thuê',
       pickupSoon: 'Sắp nhận',
-      dueSoon: 'Sắp đến hạn',
+      dueSoon: 'Sắp trả',
       returned: 'Đã trả',
     };
   };
@@ -67,6 +68,7 @@ export const ScheduleMasterTabs: React.FC<ScheduleMasterTabsProps> = ({
     { key: 'RENTING' as SubStatusFilterType, label: labels.renting, count: counts.subRenting },
     { key: 'PICKUP_SOON' as SubStatusFilterType, label: labels.pickupSoon, count: counts.subPickupSoon },
     { key: 'DUE_SOON' as SubStatusFilterType, label: labels.dueSoon, count: counts.subDueSoon },
+    { key: 'DISPUTED' as SubStatusFilterType, label: 'Tranh chấp', count: counts.subDisputed },
     { key: 'RETURNED' as SubStatusFilterType, label: labels.returned, count: counts.subReturned },
     { key: 'CANCELLED' as SubStatusFilterType, label: 'Đã hủy', count: counts.subCancelled }
   ];

@@ -364,8 +364,8 @@ export function CollectionsPanel({
           <div>{renderInventoryView()}</div>
         ) : (
           <>
-            {/* 3. 4 Metric Summary Cards */}
-            <div className="ps-metrics-grid">
+            {/* 3. 3 Metric Summary Cards */}
+            <div className="ps-metrics-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
               {/* Card 1: Tổng sản phẩm */}
               <div className="ps-metric-card">
                 <div className="ps-metric-icon" style={{ backgroundColor: '#FEF2F2', color: '#881337' }}>
@@ -381,23 +381,7 @@ export function CollectionsPanel({
                 </div>
               </div>
 
-              {/* Card 2: Tổng hiện vật */}
-              <div className="ps-metric-card">
-                <div className="ps-metric-icon" style={{ backgroundColor: '#EFF6FF', color: '#2563EB' }}>
-                  <Package size={20} />
-                </div>
-                <div>
-                  <div className="ps-metric-num">{metrics.totalStock}</div>
-                  <div className="ps-metric-title">Tổng hiện vật</div>
-                  <div className="ps-metric-sub" style={{ color: '#64748B', fontWeight: 600 }}>
-                    {metrics.totalProd > 0
-                      ? `TB ${(metrics.totalStock / metrics.totalProd).toFixed(1)} chiếc/mẫu`
-                      : 'Chưa có hiện vật trong kho'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Card 3: Sản phẩm đang bán */}
+              {/* Card 2: Sản phẩm đang bán */}
               <div className="ps-metric-card">
                 <div className="ps-metric-icon" style={{ backgroundColor: '#FFFBEB', color: '#D97706' }}>
                   <Star size={20} />

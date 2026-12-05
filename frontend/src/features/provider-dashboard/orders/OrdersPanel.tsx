@@ -172,12 +172,17 @@ export function OrdersPanel({
   };
 
   const handleOpenIncidentReport = (order: Order, preferredItem?: any) => {
+    const isPhotoOnly =
+      order.bookingType === 'PHOTOGRAPHY' ||
+      (order.items?.some((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE') &&
+        !order.items?.some((i: any) => i.itemType === 'PRODUCT'));
     const targetItem =
       preferredItem ||
       getReportableRentalItems(order)[0] ||
       getReportablePhotoItems(order)[0] ||
-      order.items?.find((i: any) => i.itemType === 'PRODUCT') ||
-      order.items?.[0];
+      (isPhotoOnly
+        ? order.items?.find((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE') || order.items?.[0]
+        : order.items?.find((i: any) => i.itemType === 'PRODUCT') || order.items?.[0]);
     setReportingOrder(order);
     setSelectedItemId(targetItem?._id || '');
     setIncidentDesc('');

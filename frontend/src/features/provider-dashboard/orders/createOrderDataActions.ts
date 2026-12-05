@@ -118,6 +118,12 @@ export function createOrderDataActions({ setLoadingOrders, setOrders, actionMenu
             ? `#${b.bookingCode}`
             : `#${b._id?.slice(-6).toUpperCase()}`,
           bookingCode: b.bookingCode || '',
+          customerId:
+            typeof cust === 'object'
+              ? (cust?._id ? String(cust._id) : cust?.id ? String(cust.id) : '')
+              : cust
+                ? String(cust)
+                : '',
           customerName: custName,
           customerEmail: custEmail,
           customerPhone: cust?.phone || cust?.profile?.phoneNumber || b.contactPhone || b.customerPhone || '',

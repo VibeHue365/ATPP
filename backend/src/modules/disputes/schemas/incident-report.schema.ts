@@ -40,10 +40,10 @@ export class IncidentReport {
 
   @Prop({
     type: String,
-    enum: ['CLEANING', 'MAINTENANCE', 'NO_SHOW', 'OTHER'],
+    enum: ['CLEANING', 'MAINTENANCE', 'NO_SHOW', 'VIOLATION', 'OTHER'],
     default: 'CLEANING',
   })
-  actionType: 'CLEANING' | 'MAINTENANCE' | 'NO_SHOW' | 'OTHER';
+  actionType: 'CLEANING' | 'MAINTENANCE' | 'NO_SHOW' | 'VIOLATION' | 'OTHER';
 
   @Prop({ type: [String], default: [] })
   evidencePhotos: string[];

@@ -125,6 +125,9 @@ describe('BookingsService - Customer Pickup & Handover Contract Verification', (
       BookingsService.prototype.customerReportDamage.bind(service);
     service.customerRejectHandover =
       BookingsService.prototype.customerRejectHandover.bind(service);
+    service.attachPrivateEvidenceReferences = jest
+      .fn()
+      .mockResolvedValue(undefined);
   });
 
   const createMockBooking = (status: BookingStatus) => ({

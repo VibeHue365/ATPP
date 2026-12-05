@@ -28,10 +28,12 @@ export class CreateIncidentDto {
   )
   evidencePhotos: string[];
   @Type(() => Number) @IsInt() @Min(0) requestedAmount: number;
-  @IsIn(['MAINTENANCE', 'CLEANING', 'NO_SHOW', 'OTHER']) actionType:
+  @IsIn(['MAINTENANCE', 'CLEANING', 'NO_SHOW', 'VIOLATION', 'OTHER'])
+  actionType:
     | 'MAINTENANCE'
     | 'CLEANING'
     | 'NO_SHOW'
+    | 'VIOLATION'
     | 'OTHER';
 }
 

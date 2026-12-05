@@ -635,11 +635,80 @@ export class ReviewsService {
     });
   }
 
+  async getCustomerReceivedReviews(
+    customerIdStr: string,
+  ): Promise<CustomerReview[]> {
+    if (!Types.ObjectId.isValid(customerIdStr)) {
+      return [];
+    }
+    const customerId = new Types.ObjectId(customerIdStr);
+    return this.customerReviewModel
+      .find({
+        customerId,
+        isHidden: { $ne: true },
+      })
+      .populate('providerId', 'businessName brandName media partnerCode')
+      .populate('bookingId', 'bookingCode bookingType createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+  }
+
+  async reportCustomerReview(
+    customerIdStr: string,
+    reviewIdStr: string,
+    dto: { reason: string; reasonType?: string; description?: string },
+  ): Promise<CustomerReview> {
+    if (!Types.ObjectId.isValid(reviewIdStr)) {
+      throw new BadRequestException('Invalid review id');
+    }
+    const customerId = new Types.ObjectId(customerIdStr);
+    const reviewId = new Types.ObjectId(reviewIdStr);
+    const review = await this.customerReviewModel.findOne({
+      _id: reviewId,
+      customerId,
+    });
+    if (!review) {
+      throw new NotFoundException('Không tìm thấy đánh giá để tố cáo');
+    }
+    if (review.isReported) {
+      throw new BadRequestException('Đánh giá này đã được gửi tố cáo trước đó.');
+    }
+
+    const now = new Date();
+    review.isReported = true;
+    review.reportReason = dto.reason?.trim() || 'Đánh giá không hợp lý';
+    review.reportReasonType = dto.reasonType?.trim() || 'UNFAIR_CUSTOMER_REVIEW';
+    review.reportDescription = dto.description?.trim() || dto.reason?.trim() || '';
+    review.reportedAt = now;
+    review.reportStatus = 'PENDING';
+    review.reportCode = `BRC-${review._id.toString().slice(-5).toUpperCase()}`;
+    review.reporterId = customerId;
+    review.reporterCode = `#KH${customerIdStr.slice(-6).toUpperCase()}`;
+    if (!review.historyTimeline) review.historyTimeline = [];
+    review.historyTimeline.push({
+      timestamp: now,
+      title: 'Khách hàng gửi tố cáo đánh giá từ đối tác',
+      description: review.reportDescription || review.reportReason,
+    });
+    await review.save();
+    return review;
+  }
+
   async getCustomerTrustScore(
     customerIdStr: string,
   ): Promise<TrustScoreResult> {
     const customerId = new Types.ObjectId(customerIdStr);
-    const reviews = await this.customerReviewModel.find({ customerId });
+    const query = this.customerReviewModel.find({
+      customerId,
+      isHidden: { $ne: true },
+    });
+    const reviews: CustomerReview[] =
+      typeof (query as any)?.populate === 'function'
+        ? await (query as any)
+            .populate('providerId', 'businessName brandName media partnerCode')
+            .populate('bookingId', 'bookingCode bookingType createdAt')
+            .sort({ createdAt: -1 })
+        : await query;
     const total = reviews.length;
     const average =
       total > 0
@@ -845,7 +914,7 @@ export class ReviewsService {
   }
 
   async getReportedReviewsForAdmin(): Promise<any> {
-    const reviews = await this.reviewModel
+    const serviceReviews = await this.reviewModel
       .find({ isReported: true })
       .populate('customerId', 'profile.fullName auth.email profile.avatarUrl')
       .populate(
@@ -867,17 +936,52 @@ export class ReviewsService {
       .sort({ reportedAt: -1, createdAt: -1 })
       .exec();
 
+    const customerReviews =
+      typeof this.customerReviewModel?.find === 'function'
+        ? await this.customerReviewModel
+            .find({ isReported: true })
+            .populate(
+              'customerId',
+              'profile.fullName auth.email profile.avatarUrl',
+            )
+            .populate(
+              'providerId',
+              'businessName partnerCode media.logoUrl media.coverUrl profile.avatarUrl',
+            )
+            .populate('bookingId', 'bookingCode createdAt customerId')
+            .sort({ reportedAt: -1, createdAt: -1 })
+            .lean()
+            .exec()
+        : [];
+
+    const mappedCustomerReviews = (customerReviews || []).map((cr: any) => ({
+      ...cr,
+      reviewKind: 'CUSTOMER_REVIEW',
+      reporterName:
+        cr.reporterName ||
+        cr.customerId?.profile?.fullName ||
+        cr.customerId?.auth?.email ||
+        'Khách hàng',
+      reportReasonType: cr.reportReasonType || 'UNFAIR_CUSTOMER_REVIEW',
+    }));
+
+    const reviews = [...serviceReviews, ...mappedCustomerReviews].sort(
+      (a: any, b: any) =>
+        new Date(b.reportedAt || b.createdAt || 0).getTime() -
+        new Date(a.reportedAt || a.createdAt || 0).getTime(),
+    );
+
     const total = reviews.length;
     const pending = reviews.filter(
-      (r) => !r.reportStatus || r.reportStatus === 'PENDING',
+      (r: any) => !r.reportStatus || r.reportStatus === 'PENDING',
     ).length;
     const underReview = reviews.filter(
-      (r) => r.reportStatus === 'UNDER_REVIEW',
+      (r: any) => r.reportStatus === 'UNDER_REVIEW',
     ).length;
     const resolved = reviews.filter(
-      (r) => r.reportStatus === 'RESOLVED' || r.reportStatus === 'DISMISSED',
+      (r: any) => r.reportStatus === 'RESOLVED' || r.reportStatus === 'DISMISSED',
     ).length;
-    const hidden = reviews.filter((r) => r.isHidden === true).length;
+    const hidden = reviews.filter((r: any) => r.isHidden === true).length;
 
     return {
       metrics: {
@@ -895,13 +999,24 @@ export class ReviewsService {
     reviewIdStr: string,
     action: 'DELETE' | 'DISMISS' | 'HIDE' | 'UNDER_REVIEW' | 'CONFIRM',
     reason?: string,
-  ): Promise<{ success: boolean; review: Review }> {
+  ): Promise<{ success: boolean; review: any }> {
     const reviewId = new Types.ObjectId(reviewIdStr);
     const review = await this.reviewModel
       .findById(reviewId)
       .populate('customerId')
       .populate('providerId')
       .populate('bookingId');
+
+    if (!review && typeof this.customerReviewModel?.findById === 'function') {
+      const custReview = await this.customerReviewModel
+        .findById(reviewId)
+        .populate('customerId')
+        .populate('providerId')
+        .populate('bookingId');
+      if (custReview) {
+        return this.handleReportedCustomerReview(custReview, action, reason);
+      }
+    }
 
     if (!review) {
       throw new NotFoundException('Không tìm thấy đánh giá');
@@ -998,5 +1113,94 @@ export class ReviewsService {
     }
 
     return { success: true, review };
+  }
+
+  private async handleReportedCustomerReview(
+    custReview: any,
+    action: 'DELETE' | 'DISMISS' | 'HIDE' | 'UNDER_REVIEW' | 'CONFIRM',
+    reason?: string,
+  ): Promise<{ success: boolean; review: any }> {
+    const customer = custReview.customerId as any;
+    const provider = custReview.providerId as any;
+    const booking = custReview.bookingId as any;
+    const bookingCode =
+      booking?.bookingCode ||
+      booking?._id?.toString()?.slice(-6)?.toUpperCase() ||
+      'N/A';
+    const providerUserIdStr = provider?.userId?.toString() || '';
+    const effectiveReason =
+      reason?.trim() || 'Xử lý bởi quản trị viên hệ thống';
+
+    if (!custReview.historyTimeline) {
+      custReview.historyTimeline = [];
+    }
+
+    if (action === 'DELETE' || action === 'HIDE' || action === 'CONFIRM') {
+      custReview.isHidden = true;
+      custReview.reportStatus = 'RESOLVED';
+      custReview.historyTimeline.push({
+        timestamp: new Date(),
+        title:
+          action === 'CONFIRM'
+            ? 'Admin xác nhận đánh giá đối tác vi phạm'
+            : 'Admin đã ẩn/gỡ đánh giá từ đối tác',
+        description: effectiveReason,
+      });
+      await custReview.save();
+
+      if (customer?._id && this.notificationsService) {
+        await this.notificationsService
+          .createNotification(
+            customer._id.toString(),
+            'Tố cáo đánh giá đối tác đã được chấp nhận',
+            `Đơn #${bookingCode}: Đánh giá từ đối tác đã được Admin ẩn khỏi hồ sơ tín nhiệm của bạn. Lý do: ${effectiveReason}`,
+            NotificationType.System,
+            { reviewId: custReview._id.toString(), bookingId: booking?._id?.toString() },
+          )
+          .catch(() => undefined);
+      }
+      if (providerUserIdStr && this.notificationsService) {
+        await this.notificationsService
+          .createNotification(
+            providerUserIdStr,
+            'Đánh giá khách hàng của bạn đã bị ẩn',
+            `Đơn #${bookingCode}: Đánh giá bạn gửi về khách hàng đã bị Admin ẩn do không phù hợp. Lý do: ${effectiveReason}`,
+            NotificationType.System,
+            { reviewId: custReview._id.toString(), bookingId: booking?._id?.toString() },
+          )
+          .catch(() => undefined);
+      }
+    } else if (action === 'DISMISS') {
+      custReview.reportStatus = 'RESOLVED';
+      custReview.isHidden = false;
+      custReview.historyTimeline.push({
+        timestamp: new Date(),
+        title: 'Admin giữ nguyên đánh giá đối tác',
+        description: effectiveReason,
+      });
+      await custReview.save();
+
+      if (customer?._id && this.notificationsService) {
+        await this.notificationsService
+          .createNotification(
+            customer._id.toString(),
+            'Kết quả kiểm duyệt tố cáo đánh giá',
+            `Đơn #${bookingCode}: Admin đã xem xét và giữ nguyên đánh giá từ đối tác. Lý do: ${effectiveReason}`,
+            NotificationType.System,
+            { reviewId: custReview._id.toString(), bookingId: booking?._id?.toString() },
+          )
+          .catch(() => undefined);
+      }
+    } else if (action === 'UNDER_REVIEW') {
+      custReview.reportStatus = 'UNDER_REVIEW';
+      custReview.historyTimeline.push({
+        timestamp: new Date(),
+        title: 'Admin chuyển sang trạng thái đang xem xét',
+        description: effectiveReason,
+      });
+      await custReview.save();
+    }
+
+    return { success: true, review: custReview };
   }
 }

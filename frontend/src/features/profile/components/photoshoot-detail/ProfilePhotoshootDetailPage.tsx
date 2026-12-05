@@ -260,6 +260,10 @@ export const ProfilePhotoshootDetailPage: React.FC<ProfilePhotoshootDetailPagePr
       toast.error('Vui lòng nhập mô tả chi tiết lý do khiếu nại!');
       return;
     }
+    if (disputePhotos.length === 0) {
+      toast.error('Vui lòng tải lên ít nhất 1 ảnh bằng chứng!');
+      return;
+    }
     setIsSubmittingDispute(true);
     try {
       const combinedNote = `[${disputeReason}] ${disputeNotes.trim()}`;
@@ -637,7 +641,7 @@ export const ProfilePhotoshootDetailPage: React.FC<ProfilePhotoshootDetailPagePr
 
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                  Ảnh bằng chứng (tùy chọn)
+                  Ảnh bằng chứng *
                 </label>
                 <label
                   style={{

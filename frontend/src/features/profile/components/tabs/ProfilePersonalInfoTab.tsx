@@ -6,16 +6,10 @@ import { PaymentMethodsCard } from '../personal/PaymentMethodsCard';
 import { RecentActivitiesCard } from '../personal/RecentActivitiesCard';
 import { MembershipTierCard } from '../personal/MembershipTierCard';
 import { MEMBERSHIP_TIER_ENABLED } from '../../../../config/features';
-import { SavedAddressesCard } from '../personal/SavedAddressesCard';
 import { NotificationPreferencesCard } from '../personal/NotificationPreferencesCard';
-import { PersonalPhotoshootHistorySubTab } from '../personal/PersonalPhotoshootHistorySubTab';
-import {
-  PersonalReviewsSubTab,
-  type CustomerWrittenReview,
-} from '../personal/PersonalReviewsSubTab';
+import { PersonalReviewsSubTab, type CustomerWrittenReview } from '../personal/PersonalReviewsSubTab';
 import { PersonalOffersSubTab } from '../personal/PersonalOffersSubTab';
 import {
-  isPhotoshootBookingRecord,
   type PersonalSubTab,
   type ProfileBookingItemRecord,
   type ProfileBookingRecord,
@@ -49,7 +43,6 @@ export const ProfilePersonalInfoTab: React.FC<ProfilePersonalInfoTabProps> = ({
   activeSubTab = 'info',
   onSelectSubTab,
   onNavigateTab = () => {},
-  onViewBookingDetails = () => {},
   onOpenReview = () => {},
   reviewRefreshKey = 0,
 }) => {
@@ -98,26 +91,51 @@ export const ProfilePersonalInfoTab: React.FC<ProfilePersonalInfoTabProps> = ({
     setManualReloadKey((k) => k + 1);
   };
 
-  const photoshootCount = useMemo(
-    () => bookings.filter(isPhotoshootBookingRecord).length,
-    [bookings],
-  );
+  const bookingServiceCounts = useMemo(() => {
+    let aoDaiCount = 0;
+    let photographyCount = 0;
+    let comboCount = 0;
 
-  const reviewedBookingItemIds = useMemo(
-    () => new Set(myReviews.map((r) => String(r.bookingItemId))),
-    [myReviews],
-  );
+    bookings.forEach((b) => {
+      const status = String(b?.status || '').toUpperCase();
+      if (['CANCELLED', 'DRAFT', 'PENDING_PAYMENT'].includes(status)) {
+        return;
+      }
+      const items = Array.isArray(b?.items) ? b.items : [];
+      const hasPhoto = items.some(
+        (i: any) => i?.itemType === 'PHOTOGRAPHY_PACKAGE' || Boolean(i?.photographyPackageId),
+      );
+      const hasProduct = items.some(
+        (i: any) => i?.itemType === 'PRODUCT' || Boolean(i?.productId),
+      );
+      const isCombo = b.bookingType === 'COMBO' || (hasPhoto && hasProduct);
+      const isPhoto = !isCombo && (b.bookingType === 'PHOTOGRAPHY' || hasPhoto);
+
+      if (isCombo) {
+        comboCount += 1;
+      } else if (isPhoto) {
+        photographyCount += 1;
+      } else {
+        aoDaiCount += 1;
+      }
+    });
+
+    return { aoDaiCount, photographyCount, comboCount };
+  }, [bookings]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 1. Header User Card with Stats & Working 4 Sub Navigation Tabs */}
+      {/* 1. Header User Card with Service Counts & 3 Sub Navigation Tabs */}
       <ProfileUserCardHeader
         stats={stats}
         activeSubTab={currentSubTab}
         onSelectSubTab={handleSelectSubTab}
-        photoshootCount={photoshootCount}
+        aoDaiCount={bookingServiceCounts.aoDaiCount}
+        photographyCount={bookingServiceCounts.photographyCount}
+        comboCount={bookingServiceCounts.comboCount}
         reviewsCount={myReviews.length}
         offersCount={specialOffers.length}
+        onSelectScheduleCategory={(cat) => onNavigateTab('schedule', cat)}
       />
 
       {/* 2. Active Sub-Tab Body */}
@@ -131,24 +149,11 @@ export const ProfilePersonalInfoTab: React.FC<ProfilePersonalInfoTabProps> = ({
 
           <div className="lume-personal-column">
             {MEMBERSHIP_TIER_ENABLED && <MembershipTierCard stats={stats} />}
-            <SavedAddressesCard
-              onViewAllAddresses={() => onNavigateTab('addresses')}
-            />
             <NotificationPreferencesCard
               onViewAllNotifications={() => onNavigateTab('notifications')}
             />
           </div>
         </div>
-      )}
-
-      {currentSubTab === 'photoshoot_history' && (
-        <PersonalPhotoshootHistorySubTab
-          bookings={bookings}
-          reviewedBookingItemIds={reviewedBookingItemIds}
-          onViewBookingDetails={onViewBookingDetails}
-          onOpenReview={onOpenReview}
-          onOpenScheduleTab={() => onNavigateTab('schedule', 'PHOTOSHOOT')}
-        />
       )}
 
       {currentSubTab === 'reviews' && (
