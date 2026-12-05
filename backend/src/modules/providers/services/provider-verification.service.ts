@@ -1,4 +1,5 @@
 import { createSafeRegex } from '../../../common/utils/regex.util';
+import { sanitizeRealAvatarUrl } from '../../../common/utils/media-url.util';
 import {
   BadRequestException,
   ConflictException,
@@ -1406,7 +1407,7 @@ export class ProviderVerificationService {
 
     const newNote = {
       adminName: actor.email?.split('@')[0] || 'System Admin',
-      avatar: '/hoang_minh.webp',
+      avatar: null,
       createdAt: new Date(),
       content: content.trim(),
     };
@@ -1420,7 +1421,7 @@ export class ProviderVerificationService {
 
     return {
       success: true,
-      internalNotes: (verification as any).internalNotes,
+      internalNotes: this.sanitizeInternalNotes((verification as any).internalNotes),
     };
   }
 
@@ -2545,6 +2546,42 @@ export class ProviderVerificationService {
     }
     return 'OCR_PROCESSING_FAILED';
   }
+  private sanitizeBusinessProfile<
+    T extends Record<string, any> | null | undefined,
+  >(profile: T): T {
+    if (!profile) {
+      return profile;
+    }
+    const plain =
+      typeof (profile as any).toObject === 'function'
+        ? (profile as any).toObject()
+        : { ...profile };
+    return {
+      ...plain,
+      avatar: sanitizeRealAvatarUrl(plain.avatar) || null,
+    } as T;
+  }
+
+  private sanitizeInternalNotes(
+    notes: unknown,
+  ): Array<Record<string, unknown>> {
+    if (!Array.isArray(notes)) {
+      return [];
+    }
+    return notes.map((note) => {
+      const plain =
+        note && typeof (note as any).toObject === 'function'
+          ? (note as any).toObject()
+          : { ...(note as Record<string, unknown>) };
+      return {
+        ...plain,
+        avatar:
+          sanitizeRealAvatarUrl(plain.avatar as string | null | undefined) ||
+          null,
+      };
+    });
+  }
+
   private toDetailResponse(
     verification: ProviderVerificationDocument,
     includeAdminData: boolean,
@@ -2572,7 +2609,9 @@ export class ProviderVerificationService {
       verificationRevision: verification.verificationRevision,
       requestedCapabilities: verification.requestedCapabilities,
       ...(existingCapabilities !== undefined ? { existingCapabilities } : {}),
-      businessProfile: verification.businessProfile,
+      businessProfile: this.sanitizeBusinessProfile(
+        verification.businessProfile as Record<string, any> | undefined,
+      ),
       aodaiInfo: verification.aodaiInfo,
       photographyInfo: verification.photographyInfo,
       consent: {
@@ -2588,7 +2627,9 @@ export class ProviderVerificationService {
       ocrWarnings: this.ocrWarnings(verification),
       review: verification.review,
       statusTimeline: verification.statusTimeline,
-      internalNotes: (verification as any).internalNotes || [],
+      internalNotes: this.sanitizeInternalNotes(
+        (verification as any).internalNotes,
+      ),
       submittedAt: verification.submittedAt ?? null,
       createdAt: verification.get('createdAt'),
       updatedAt: verification.get('updatedAt'),
@@ -2643,14 +2684,18 @@ export class ProviderVerificationService {
       requestedCapabilities: verification.requestedCapabilities,
       ...(existingCapabilities !== undefined ? { existingCapabilities } : {}),
       businessName: verification.businessProfile?.businessName ?? null,
-      businessProfile: verification.businessProfile,
+      businessProfile: this.sanitizeBusinessProfile(
+        verification.businessProfile as Record<string, any> | undefined,
+      ),
       aodaiInfo: verification.aodaiInfo,
       photographyInfo: verification.photographyInfo,
       documentsCount: verification.documents?.length || 0,
       requiredDocumentsCount,
       documentsValid: validCount,
       documentsAttention: attentionCount,
-      internalNotes: (verification as any).internalNotes || [],
+      internalNotes: this.sanitizeInternalNotes(
+        (verification as any).internalNotes,
+      ),
       review: verification.review,
       statusTimeline: verification.statusTimeline,
       submittedAt: verification.submittedAt ?? null,

@@ -37,6 +37,7 @@ import type {
   CategoryStatus,
   ServiceCategoryType,
 } from '../../../features/categories/types';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './categoryManagementFigma.css';
 
 interface ProductRef {
@@ -104,6 +105,17 @@ export const CategoryManagement: React.FC = () => {
   const [modalCoverImageUrl, setModalCoverImageUrl] = useState<string>('');
   const [modalOrder, setModalOrder] = useState<string>('0');
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        setIsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen, submitting]);
+
   // Drag-to-scroll refs
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const isDraggingRef = useRef<boolean>(false);
@@ -114,6 +126,7 @@ export const CategoryManagement: React.FC = () => {
 
   // Row dropdown action menu state
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
 
   // 1. Fetch categories & products from backend
   const fetchData = async () => {
@@ -868,8 +881,9 @@ export const CategoryManagement: React.FC = () => {
                     const isCurrentDetail = selectedCategory?.id === cat.id;
                     const pCount = getProductCount(cat.id);
 
-                    // Fallback cover/avatar image
-                    const thumbUrl = cat.iconUrl || cat.coverImageUrl || '/hoang_minh.webp';
+                    // Category icon or cover (never fallback to demo portrait image)
+                    const thumbUrl = sanitizeRealAvatarUrl(cat.iconUrl || cat.coverImageUrl);
+                    const thumbKey = `cat-${cat.id}-${thumbUrl}`;
 
                     return (
                       <tr
@@ -900,14 +914,22 @@ export const CategoryManagement: React.FC = () => {
                         {/* Tên danh mục */}
                         <td>
                           <div className="lume-cat-cell">
-                            <img
-                              src={thumbUrl}
-                              alt={cat.name}
-                              className="lume-cat-img"
-                              onError={(e) => {
-                                e.currentTarget.src = '/hoang_minh.webp';
-                              }}
-                            />
+                            {thumbUrl && !failedThumbs[thumbKey] ? (
+                              <img
+                                src={thumbUrl}
+                                alt={cat.name}
+                                className="lume-cat-img"
+                                onError={() =>
+                                  setFailedThumbs((prev) =>
+                                    prev[thumbKey] ? prev : { ...prev, [thumbKey]: true },
+                                  )
+                                }
+                              />
+                            ) : (
+                              <div className="lume-cat-img-fallback" aria-hidden="true">
+                                <Folder size={16} />
+                              </div>
+                            )}
                             <div className="lume-cat-info">
                               <span className="lume-cat-name">{cat.name}</span>
                               <span className="lume-cat-slug">/{cat.slug}</span>
@@ -1131,14 +1153,41 @@ export const CategoryManagement: React.FC = () => {
 
             {/* Top Preview Banner */}
             <div className="lume-detail-preview-top">
-              <img
-                src={selectedCategory.iconUrl || selectedCategory.coverImageUrl || '/hoang_minh.webp'}
-                alt={selectedCategory.name}
-                className="lume-detail-thumb"
-                onError={(e) => {
-                  e.currentTarget.src = '/hoang_minh.webp';
-                }}
-              />
+              {(() => {
+                const detailThumbUrl = sanitizeRealAvatarUrl(
+                  selectedCategory.iconUrl || selectedCategory.coverImageUrl,
+                );
+                const detailThumbKey = `detail-${selectedCategory.id}-${detailThumbUrl}`;
+                if (detailThumbUrl && !failedThumbs[detailThumbKey]) {
+                  return (
+                    <img
+                      src={detailThumbUrl}
+                      alt={selectedCategory.name}
+                      className="lume-detail-thumb"
+                      onError={() =>
+                        setFailedThumbs((prev) =>
+                          prev[detailThumbKey] ? prev : { ...prev, [detailThumbKey]: true },
+                        )
+                      }
+                    />
+                  );
+                }
+                return (
+                  <div
+                    className="lume-detail-thumb"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: '#FDF2F4',
+                      color: '#BE123C',
+                    }}
+                    aria-hidden="true"
+                  >
+                    <Folder size={22} />
+                  </div>
+                );
+              })()}
               <div className="lume-detail-top-info">
                 <div className="lume-detail-top-title">{selectedCategory.name}</div>
                 <div>
@@ -1317,8 +1366,13 @@ export const CategoryManagement: React.FC = () => {
           MODAL: THÊM / SỬA DANH MỤC
           ================================================================= */}
       {isModalOpen && (
-        <div className="lume-category-modal-overlay">
-          <div className="lume-category-modal">
+        <div
+          className="lume-category-modal-overlay"
+          onClick={() => {
+            if (!submitting) setIsModalOpen(false);
+          }}
+        >
+          <div className="lume-category-modal" onClick={(e) => e.stopPropagation()}>
             <div className="lume-category-modal__header">
               <div className="lume-category-modal__title-group">
                 <div className="lume-category-modal__title-icon">
@@ -1331,7 +1385,8 @@ export const CategoryManagement: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer' }}
+                disabled={submitting}
+                style={{ background: 'none', border: 'none', color: '#6B7280', cursor: submitting ? 'not-allowed' : 'pointer' }}
               >
                 <X size={18} />
               </button>
@@ -1457,6 +1512,7 @@ export const CategoryManagement: React.FC = () => {
                   type="button"
                   className="lume-category-btn-cancel"
                   onClick={() => setIsModalOpen(false)}
+                  disabled={submitting}
                 >
                   Hủy bỏ
                 </button>

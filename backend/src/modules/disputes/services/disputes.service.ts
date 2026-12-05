@@ -42,6 +42,7 @@ import {
   InventoryItem,
   InventoryItemStatus,
 } from '../../products/schemas/inventory-item.schema';
+import { calculateDisputePriority } from '../utils/dispute-priority.util';
 import { PaymentsService } from '../../payments/services/payments.service';
 import { RefundWorkflowService } from '../../payments/services/refund-workflow.service';
 import { RefundType } from '../../payments/schemas/refund-request.schema';
@@ -2261,11 +2262,17 @@ export class DisputesService {
       });
     }
 
-    return [...mergedByCase.values()].sort(
-      (a, b) =>
-        new Date(b.createdAt || 0).getTime() -
-        new Date(a.createdAt || 0).getTime(),
-    );
+    const nowMs = Date.now();
+    return [...mergedByCase.values()]
+      .map((entry) => ({
+        ...entry,
+        ...calculateDisputePriority(entry, nowMs),
+      }))
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() -
+          new Date(a.createdAt || 0).getTime(),
+      );
   }
 
   private async executeCompensationTransfer(input: {

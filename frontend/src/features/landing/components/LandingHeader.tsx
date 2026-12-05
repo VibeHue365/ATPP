@@ -4,6 +4,7 @@ import { useAuth } from '../../../features/auth/hooks/useAuth';
 import { useCart } from '../../../context/CartContext';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
 import { ROUTES } from '../../../config/routes';
+import { resolveNotificationDestination } from '../../../utils/notificationRouting';
 import { API_BASE_URL } from '../../../config/env';
 import '../../../pages/LandingPage.css';
 import { useHeaderScroll } from '../hooks/useHeaderScroll';
@@ -130,18 +131,11 @@ export const LandingHeader: React.FC = () => {
       markAsRead(n._id);
     }
     setIsNotiOpen(false);
-    const bookingId = n.metadata?.bookingId ? String(n.metadata.bookingId) : '';
-    const rawUrl = typeof n.metadata?.url === 'string' ? n.metadata.url : '';
-    if (bookingId && (!rawUrl || rawUrl.includes('tab=rentals'))) {
-      navigate(`${ROUTES.PROFILE}?tab=schedule&bookingId=${encodeURIComponent(bookingId)}`);
-    } else if (rawUrl) {
-      navigate(
-        rawUrl.includes('tab=rentals')
-          ? `${ROUTES.PROFILE}?tab=schedule&category=rental`
-          : rawUrl,
-      );
-    } else if (n.type === 'BOOKING' || n.type === 'HANDOVER') {
-      navigate(`${ROUTES.PROFILE}?tab=schedule&category=rental`);
+    const destination = resolveNotificationDestination(n, {
+      fallbackBookingList: true,
+    });
+    if (destination) {
+      navigate(destination);
     }
   };
 

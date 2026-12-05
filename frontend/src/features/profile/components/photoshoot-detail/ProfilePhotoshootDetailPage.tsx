@@ -76,7 +76,7 @@ export const ProfilePhotoshootDetailPage: React.FC<ProfilePhotoshootDetailPagePr
   const photographerName = assignedStaff?.name
     ? `${assignedStaff.name} (${studioName})`
     : studioName;
-  const photographerPhone = assignedStaff?.phone || provider?.phone || provider?.businessPhone || '1900 9999';
+  const photographerPhone = assignedStaff?.phone || provider?.phone || provider?.businessPhone || 'Chưa cập nhật';
 
   const formatDurationLabel = (mins: number) => {
     if (!mins || mins <= 0) return '';
@@ -105,7 +105,7 @@ export const ProfilePhotoshootDetailPage: React.FC<ProfilePhotoshootDetailPagePr
   const shootDateStr = rawDate
     ? new Date(rawDate).toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })
     : 'Chưa cập nhật ngày chụp';
-  const timeSlotStr = item.shootTimeSlot || formatScheduleTimeRange(activePhotoshootSchedule) || '09:00 - 11:00';
+  const timeSlotStr = item.shootTimeSlot || formatScheduleTimeRange(activePhotoshootSchedule) || 'Theo lịch hẹn';
 
   const includedDurationMins = Number(
     activePhotoshootSchedule?.includedDurationMinutes ??
@@ -175,8 +175,8 @@ export const ProfilePhotoshootDetailPage: React.FC<ProfilePhotoshootDetailPagePr
         booking?.schedules?.[0]?.locationSnapshot?.address ||
         '';
 
-  let locationName = 'Đại Nội Huế';
-  let locationAddress = 'Thành phố Huế';
+  let locationName = 'Chưa cập nhật địa điểm';
+  let locationAddress = 'Theo thỏa thuận với studio';
 
   if (rawLocation && rawLocation.trim()) {
     const trimmed = rawLocation.trim();
@@ -189,11 +189,11 @@ export const ProfilePhotoshootDetailPage: React.FC<ProfilePhotoshootDetailPagePr
       locationAddress = trimmed;
     }
   } else if (item.shootLocation && typeof item.shootLocation === 'object') {
-    locationName = item.shootLocation.name || item.shootLocation.address || 'Đại Nội Huế';
-    locationAddress = item.shootLocation.address || item.shootLocation.name || 'Thành phố Huế';
+    locationName = item.shootLocation.name || item.shootLocation.address || 'Chưa cập nhật địa điểm';
+    locationAddress = item.shootLocation.address || item.shootLocation.name || 'Theo thỏa thuận với studio';
   }
 
-  const concept = item.concept || pkgObj?.concept || 'Áo dài Cổ phong / Hoàng cung';
+  const concept = item.concept || pkgObj?.concept || 'Theo gói đã đặt';
 
   // Pricing
   const breakdownOvertime = Array.isArray(item?.priceBreakdown)

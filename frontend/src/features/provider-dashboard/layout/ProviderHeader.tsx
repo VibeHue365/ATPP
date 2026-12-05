@@ -82,7 +82,7 @@ export function ProviderHeader({
     navigate('/auth/login');
   };
 
-  const businessName = provider?.businessName || user?.fullName || 'Huế Áo Dài Studio';
+  const businessName = provider?.businessName || user?.fullName || 'Cửa hàng đối tác';
   const rawAvatar =
     provider?.avatar ||
     provider?.logoUrl ||

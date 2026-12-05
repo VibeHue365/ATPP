@@ -14,6 +14,7 @@ import {
 import { Review, ReviewDocument } from '../reviews/schemas/review.schema';
 import { Dispute, DisputeDocument } from '../disputes/schemas/dispute.schema';
 import { AiService } from '../ai/services/ai.service';
+import { sanitizeRealAvatarUrl } from '../../common/utils/media-url.util';
 
 export interface UserShopInteraction {
   customerId: string;
@@ -432,10 +433,12 @@ export class AdminAiAnalyticsService {
         customerId: cId,
         customerName: user?.profile?.fullName || 'Khách hàng ẩn danh',
         customerEmail: user?.auth?.email || '',
-        customerAvatar: user?.profile?.avatarUrl,
+        customerAvatar: sanitizeRealAvatarUrl(user?.profile?.avatarUrl) || undefined,
         providerId: pId,
         providerName: prov?.businessName || 'Nhà cung cấp',
-        providerAvatar: prov?.media?.logoUrl || prov?.avatarUrl,
+        providerAvatar:
+          sanitizeRealAvatarUrl(prov?.media?.logoUrl || prov?.avatarUrl) ||
+          undefined,
         totalBookings: row.totalBookings,
         completedBookings: row.completedBookings,
         totalSpent: row.totalSpent,
@@ -568,7 +571,9 @@ export class AdminAiAnalyticsService {
       return {
         providerId: pId,
         businessName: prov?.businessName || 'Nhà cung cấp',
-        avatarUrl: prov?.media?.logoUrl || prov?.avatarUrl,
+        avatarUrl:
+          sanitizeRealAvatarUrl(prov?.media?.logoUrl || prov?.avatarUrl) ||
+          undefined,
         totalReviews: agg.totalReviews,
         averageRating: Number(agg.averageRating.toFixed(1)),
         badReviewCount: agg.badReviewCount,

@@ -39,6 +39,7 @@ import type { ProviderProduct, ProviderReview } from '../../../features/admin-di
 import { useToast } from '../../../components/feedback/Toast';
 import { includesVietnamese } from '../../../utils/vietnameseUtils';
 import { getProviderStatusMeta } from '../../../utils/bookingStatus';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './partnerManagementFigma.css';
 
 export interface PartnerDetailItem {
@@ -105,14 +106,8 @@ const parsePartnerDateMs = (iso?: string | null, displayDate?: string): number =
   return 0;
 };
 
-const sanitizeOptionalImageUrl = (url?: string | null): string => {
-  if (!url || typeof url !== 'string') return '';
-  const trimmed = url.trim();
-  if (!trimmed || trimmed.includes('unsplash.com') || trimmed.includes('example.com')) {
-    return '';
-  }
-  return trimmed;
-};
+const sanitizeOptionalImageUrl = (url?: string | null): string =>
+  sanitizeRealAvatarUrl(url);
 
 export function PartnerManagementPanel() {
   const toast = useToast();
@@ -288,12 +283,16 @@ export function PartnerManagementPanel() {
             hasBusinessLicense: p.hasBusinessLicense ?? (p.isVerified ?? !isPending),
             hasStudioProof: p.hasStudioProof ?? (p.isVerified ?? !isPending),
             warning: isSuspended ? 'COMPLAINT_1' : 'NONE',
-            warningLabel: isSuspended ? '1 khiếu nại' : 'Không có',
+            warningLabel: isSuspended
+              ? ((p as any).disputeCount > 0 ? `${(p as any).disputeCount} khiếu nại` : 'Đang tạm ngưng')
+              : 'Không có',
             taxCode: p.taxCode || 'Chưa cập nhật',
             address: p.address || 'Chưa cập nhật',
             bankAccount: p.bankAccount || 'Chưa liên kết',
             bankName: p.bankName || 'Chưa liên kết',
-            lastActive: 'Vừa xong',
+            lastActive: (p as any).updatedAt
+              ? new Date((p as any).updatedAt).toLocaleDateString('vi-VN')
+              : 'Chưa có dữ liệu',
             products: Array.isArray(p.products) ? p.products : [],
             reviews,
           };
@@ -307,7 +306,7 @@ export function PartnerManagementPanel() {
       }
 
       const statsData = resStats.status === 'fulfilled' ? resStats.value : null;
-      const totalProviders = loadedPartners.length || (statsData?.shops?.total ?? 0) + (statsData?.photographers?.total ?? 0) || 18;
+      const totalProviders = loadedPartners.length || (statsData?.shops?.total ?? 0) + (statsData?.photographers?.total ?? 0);
       const activeCount = loadedPartners.filter((p) => p.status === 'ACTIVE').length;
       const pendingCount = statsData?.operational?.pendingVerifications ?? loadedPartners.filter((p) => p.status === 'PENDING').length;
       const suspendedCount = loadedPartners.filter((p) => p.status === 'SUSPENDED').length;
@@ -522,15 +521,15 @@ export function PartnerManagementPanel() {
       try {
         const reason = typeof result.value === 'string' ? result.value.trim() : undefined;
         await adminDirectoryApi.suspendProvider(partner.id, reason);
-      } catch {
-        // Optimistic update
-      }
-      toast.show(`Đã tạm ngưng đối tác "${partner.businessName}"`, 'info');
-      setPartnerList((prev) =>
-        prev.map((p) => (p.id === partner.id ? { ...p, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : p))
-      );
-      if (selectedPartner?.id === partner.id) {
-        setSelectedPartner((prev) => (prev ? { ...prev, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : null));
+        toast.show(`Đã tạm ngưng đối tác "${partner.businessName}"`, 'info');
+        setPartnerList((prev) =>
+          prev.map((p) => (p.id === partner.id ? { ...p, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : p))
+        );
+        if (selectedPartner?.id === partner.id) {
+          setSelectedPartner((prev) => (prev ? { ...prev, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : null));
+        }
+      } catch (err: any) {
+        toast.show(err?.message || 'Không thể tạm ngưng đối tác, vui lòng thử lại', 'error');
       }
     }
   };
@@ -1629,16 +1628,17 @@ export function PartnerManagementPanel() {
 
                   {selectedPartner.reviews && selectedPartner.reviews.length > 0 ? (
                     selectedPartner.reviews.map((rev) => {
-                      const revAvatarKey = `rev-${rev.id}-${rev.avatar || ''}`;
+                      const revAvatar = sanitizeRealAvatarUrl(rev.avatar);
+                      const revAvatarKey = `rev-${rev.id}-${revAvatar}`;
                       const showRevAvatar =
-                        Boolean(rev.avatar) && !failedImages.has(revAvatarKey);
+                        Boolean(revAvatar) && !failedImages.has(revAvatarKey);
                       return (
                       <div key={rev.id} className="lume-partner-tab-card" style={{ padding: '10px 12px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             {showRevAvatar ? (
                               <img
-                                src={rev.avatar}
+                                src={revAvatar}
                                 alt={rev.customerName}
                                 style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }}
                                 onError={() => markImageFailed(revAvatarKey)}

@@ -69,14 +69,11 @@ export const ProductInfoTabs: React.FC<ProductInfoTabsProps> = ({
             >
               <li>
                 Chất liệu chính:{' '}
-                {product.materials?.join(', ') || 'Lụa Hà Đông'}
+                {product.materials?.length ? product.materials.join(', ') : 'Chưa cập nhật'}
               </li>
               <li>
-                Kích thước hỗ trợ: {product.sizes?.join(', ') || 'S, M, L'}
-              </li>
-              <li>
-                Thích hợp chụp ngoại cảnh Đại Nội Huế, Chùa Thiên Mụ, và lăng
-                tẩm hoàng cung.
+                Kích thước hỗ trợ:{' '}
+                {product.sizes?.length ? product.sizes.join(', ') : 'Theo danh sách size hiện có'}
               </li>
             </ul>
           </div>

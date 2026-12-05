@@ -62,7 +62,7 @@ export const ComboDealsSection: React.FC = () => {
               className="text-xs font-bold inline-flex items-center gap-1 hover:underline text-decoration-none"
               style={{ color: 'var(--landing-primary)' }}
             >
-              <span>Xem tất cả</span>
+              <span>{combos.length > 2 ? `Xem tất cả (${combos.length} combo)` : 'Xem tất cả'}</span>
               <ArrowRight size={14} />
             </Link>
           }

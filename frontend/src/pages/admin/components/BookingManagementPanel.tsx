@@ -17,7 +17,6 @@ import {
   Users,
   Eye,
   Edit3,
-  Lock,
   ShieldCheck,
   Check,
   FileText,
@@ -34,6 +33,7 @@ import {
   getBookingStatusLabel,
   type CanonicalBookingStatus,
 } from '../../../utils/bookingStatus';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './bookingManagementFigma.css';
 
 interface BookingCustomer {
@@ -199,6 +199,9 @@ export const BookingManagementPanel: React.FC = () => {
   const [newStatusValue, setNewStatusValue] = useState<string>('CONFIRMED');
   const [statusChangeNote, setStatusChangeNote] = useState<string>('');
   const [updatingStatus, setUpdatingStatus] = useState<boolean>(false);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const markImageFailed = (key: string) =>
+    setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   // Close context dropdown on outside click
   useEffect(() => {
@@ -210,6 +213,26 @@ export const BookingManagementPanel: React.FC = () => {
       document.removeEventListener('click', handleDocClick);
     };
   }, []);
+
+  // Esc closes any open booking modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (disputeModalBooking) {
+        setDisputeModalBooking(null);
+        return;
+      }
+      if (statusModalBooking) {
+        if (!updatingStatus) setStatusModalBooking(null);
+        return;
+      }
+      if (detailModalBooking) {
+        setDetailModalBooking(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [disputeModalBooking, statusModalBooking, detailModalBooking, updatingStatus]);
 
   // Drag to scroll table ref
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
@@ -444,23 +467,6 @@ export const BookingManagementPanel: React.FC = () => {
 
   const handleViewDispute = (booking: BookingDetail) => {
     setDisputeModalBooking(booking);
-  };
-
-  const handleLockTransaction = (booking: BookingDetail) => {
-    Swal.fire({
-      title: 'Khóa giao dịch này?',
-      text: `Bạn có chắc chắn muốn tạm khóa giao dịch cho đơn ${booking.bookingCode} để đối soát và phòng chống gian lận?`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Khóa giao dịch',
-      cancelButtonText: 'Hủy',
-      confirmButtonColor: '#881337',
-      cancelButtonColor: '#64748b',
-    }).then((result) => {
-      if (result.isConfirmed) {
-        toast.success(`Đã khóa giao dịch cho đơn ${booking.bookingCode}`);
-      }
-    });
   };
 
   return (
@@ -883,20 +889,6 @@ export const BookingManagementPanel: React.FC = () => {
                                   <Edit3 size={14} color="#2563eb" />
                                   <span>Cập nhật trạng thái</span>
                                 </button>
-
-                                <div className="lume-action-menu-divider" />
-
-                                <button
-                                  type="button"
-                                  className="lume-action-menu-item danger"
-                                  onClick={() => {
-                                    setOpenActionMenuId(null);
-                                    handleLockTransaction(booking);
-                                  }}
-                                >
-                                  <Lock size={14} color="#dc2626" />
-                                  <span>Khóa giao dịch</span>
-                                </button>
                               </div>
                             )}
                           </div>
@@ -1015,14 +1007,27 @@ export const BookingManagementPanel: React.FC = () => {
             <div className="lume-detail-section">
               <h4 className="lume-detail-section-title">Thông tin khách hàng</h4>
               <div className="lume-detail-user-card">
-                <img
-                  src={activeBooking.customer.avatar || '/avatar_mai_anh.webp'}
-                  alt={activeBooking.customer.fullName}
-                  className="lume-detail-avatar"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = '/avatar_mai_anh.webp';
-                  }}
-                />
+                {(() => {
+                  const custAvatar = sanitizeRealAvatarUrl(activeBooking.customer.avatar);
+                  const custKey = `drawer-cust-${activeBooking.id}-${custAvatar}`;
+                  if (custAvatar && !failedImages[custKey]) {
+                    return (
+                      <img
+                        src={custAvatar}
+                        alt={activeBooking.customer.fullName}
+                        className="lume-detail-avatar"
+                        onError={() => markImageFailed(custKey)}
+                      />
+                    );
+                  }
+                  return (
+                    <div
+                      className="lume-detail-avatar"
+                      style={{ background: '#F3F4F6' }}
+                      aria-hidden="true"
+                    />
+                  );
+                })()}
                 <div className="lume-detail-user-body">
                   <div className="lume-detail-user-name-row">
                     <span className="lume-detail-user-name">{activeBooking.customer.fullName}</span>
@@ -1048,14 +1053,27 @@ export const BookingManagementPanel: React.FC = () => {
             <div className="lume-detail-section">
               <h4 className="lume-detail-section-title">Thông tin đối tác</h4>
               <div className="lume-detail-user-card">
-                <img
-                  src={activeBooking.provider.avatar || '/avatar_mai_anh.webp'}
-                  alt={activeBooking.provider.businessName}
-                  className="lume-detail-avatar"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = '/avatar_mai_anh.webp';
-                  }}
-                />
+                {(() => {
+                  const provAvatar = sanitizeRealAvatarUrl(activeBooking.provider.avatar);
+                  const provKey = `drawer-prov-${activeBooking.id}-${provAvatar}`;
+                  if (provAvatar && !failedImages[provKey]) {
+                    return (
+                      <img
+                        src={provAvatar}
+                        alt={activeBooking.provider.businessName}
+                        className="lume-detail-avatar"
+                        onError={() => markImageFailed(provKey)}
+                      />
+                    );
+                  }
+                  return (
+                    <div
+                      className="lume-detail-avatar"
+                      style={{ background: '#F3F4F6' }}
+                      aria-hidden="true"
+                    />
+                  );
+                })()}
                 <div className="lume-detail-user-body">
                   <div className="lume-detail-user-name-row">
                     <div>
@@ -1088,14 +1106,25 @@ export const BookingManagementPanel: React.FC = () => {
             <div className="lume-detail-section">
               <h4 className="lume-detail-section-title">Thông tin dịch vụ</h4>
               <div className="lume-detail-service-card">
-                <img
-                  src={activeBooking.serviceDetails.image || '/ao_dai_do.webp'}
-                  alt={activeBooking.serviceDetails.name}
-                  className="lume-detail-service-img"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = '/ao_dai_do.webp';
-                  }}
-                />
+                {(() => {
+                  const serviceImg = sanitizeRealAvatarUrl(activeBooking.serviceDetails.image);
+                  const serviceKey = `drawer-svc-${activeBooking.id}-${serviceImg}`;
+                  if (serviceImg && !failedImages[serviceKey]) {
+                    return (
+                      <img
+                        src={serviceImg}
+                        alt={activeBooking.serviceDetails.name}
+                        className="lume-detail-service-img"
+                        onError={() => markImageFailed(serviceKey)}
+                      />
+                    );
+                  }
+                  return (
+                    <div className="lume-detail-service-img-placeholder" aria-hidden="true">
+                      <Calendar size={20} color="#881337" />
+                    </div>
+                  );
+                })()}
                 <div className="lume-detail-service-body">
                   <span className="lume-detail-service-name">{activeBooking.serviceDetails.name}</span>
                   <span className="lume-detail-service-pkg">{activeBooking.serviceDetails.package}</span>
@@ -1352,19 +1381,11 @@ export const BookingManagementPanel: React.FC = () => {
               <button
                 type="button"
                 className="lume-detail-action-outline-btn"
+                style={{ gridColumn: '1 / -1' }}
                 onClick={() => handleOpenStatusModal(activeBooking)}
               >
                 <Edit3 size={13} />
                 <span>Cập nhật trạng thái</span>
-              </button>
-
-              <button
-                type="button"
-                className="lume-detail-action-solid-btn"
-                onClick={() => handleLockTransaction(activeBooking)}
-              >
-                <Lock size={13} />
-                <span>Khóa giao dịch</span>
               </button>
             </div>
           </aside>
@@ -1437,11 +1458,20 @@ export const BookingManagementPanel: React.FC = () => {
                   <h4 className="lume-modal-block-title">Thông tin khách hàng</h4>
                   <div className="lume-detail-user-card" style={{ padding: 0, border: 'none', background: 'transparent' }}>
                     <div className="lume-detail-avatar-circle">
-                      {detailModalBooking.customer?.avatar ? (
-                        <img src={detailModalBooking.customer.avatar} alt="Avatar" />
-                      ) : (
-                        detailModalBooking.customer?.fullName?.charAt(0) || 'K'
-                      )}
+                      {(() => {
+                        const modalCustAvatar = sanitizeRealAvatarUrl(detailModalBooking.customer?.avatar);
+                        const modalCustKey = `modal-cust-${detailModalBooking.id}-${modalCustAvatar}`;
+                        if (modalCustAvatar && !failedImages[modalCustKey]) {
+                          return (
+                            <img
+                              src={modalCustAvatar}
+                              alt="Avatar"
+                              onError={() => markImageFailed(modalCustKey)}
+                            />
+                          );
+                        }
+                        return detailModalBooking.customer?.fullName?.charAt(0) || 'K';
+                      })()}
                     </div>
                     <div className="lume-detail-user-info">
                       <span className="lume-detail-user-name">
@@ -1472,11 +1502,20 @@ export const BookingManagementPanel: React.FC = () => {
                   <h4 className="lume-modal-block-title">Đối tác cung cấp</h4>
                   <div className="lume-detail-user-card" style={{ padding: 0, border: 'none', background: 'transparent' }}>
                     <div className="lume-detail-avatar-circle shop">
-                      {detailModalBooking.provider?.avatar ? (
-                        <img src={detailModalBooking.provider.avatar} alt="Shop" />
-                      ) : (
-                        detailModalBooking.provider?.businessName?.charAt(0) || 'D'
-                      )}
+                      {(() => {
+                        const modalProvAvatar = sanitizeRealAvatarUrl(detailModalBooking.provider?.avatar);
+                        const modalProvKey = `modal-prov-${detailModalBooking.id}-${modalProvAvatar}`;
+                        if (modalProvAvatar && !failedImages[modalProvKey]) {
+                          return (
+                            <img
+                              src={modalProvAvatar}
+                              alt="Shop"
+                              onError={() => markImageFailed(modalProvKey)}
+                            />
+                          );
+                        }
+                        return detailModalBooking.provider?.businessName?.charAt(0) || 'D';
+                      })()}
                     </div>
                     <div className="lume-detail-user-info">
                       <span className="lume-detail-user-name">
@@ -1506,17 +1545,25 @@ export const BookingManagementPanel: React.FC = () => {
               <div className="lume-modal-card-block">
                 <h4 className="lume-modal-block-title">Dịch vụ & Gói đã đặt</h4>
                 <div className="lume-detail-service-card">
-                  {detailModalBooking.serviceDetails?.image ? (
-                    <img
-                      src={detailModalBooking.serviceDetails.image}
-                      alt="Service"
-                      className="lume-detail-service-img"
-                    />
-                  ) : (
-                    <div className="lume-detail-service-img-placeholder">
-                      <Calendar size={20} color="#881337" />
-                    </div>
-                  )}
+                  {(() => {
+                    const modalSvcImg = sanitizeRealAvatarUrl(detailModalBooking.serviceDetails?.image);
+                    const modalSvcKey = `modal-svc-${detailModalBooking.id}-${modalSvcImg}`;
+                    if (modalSvcImg && !failedImages[modalSvcKey]) {
+                      return (
+                        <img
+                          src={modalSvcImg}
+                          alt="Service"
+                          className="lume-detail-service-img"
+                          onError={() => markImageFailed(modalSvcKey)}
+                        />
+                      );
+                    }
+                    return (
+                      <div className="lume-detail-service-img-placeholder">
+                        <Calendar size={20} color="#881337" />
+                      </div>
+                    );
+                  })()}
                   <div className="lume-detail-service-body">
                     <span className="lume-detail-service-name">
                       {detailModalBooking.serviceDetails?.name || detailModalBooking.items}

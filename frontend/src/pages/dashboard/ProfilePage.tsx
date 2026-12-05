@@ -15,6 +15,12 @@ import { CONTRACTS_V2_ENABLED, MEMBERSHIP_TIER_ENABLED } from '../../config/feat
 import { contractService } from '../../services/contractService';
 import { translateError } from '../../utils/errorTranslator';
 import { getBookingStatusLabel, getBookingStatusMeta } from '../../utils/bookingStatus';
+import {
+  buildProviderOrderUrl,
+  extractEntityId,
+  isUserBookingCustomer,
+  isUserBookingProvider,
+} from '../../utils/notificationRouting';
 import { ContractReviewModal } from '../../components/contracts/ContractReviewModal';
 
 // Sub-tabs & Modals lazy-loaded for optimal performance
@@ -371,16 +377,46 @@ export const ProfilePage: React.FC = () => {
 
   // Deep-link handling for ?bookingId=... (from CheckoutResultPage and notifications).
   // Uses handledBookingParamRef so closing the modal or going back never re-opens it.
+  // Never render the customer booking detail UI for a booking owned by another user.
   useEffect(() => {
     if (!notificationBookingId) {
       handledBookingParamRef.current = null;
       return;
     }
+    const currentUserId = String((user as any)?.id || (user as any)?._id || '').trim();
+    if (!currentUserId) return;
     if (handledBookingParamRef.current === notificationBookingId) return;
 
     const urlTab = searchParams.get('tab');
-    const openResolvedBooking = (target: any) => {
+    const openResolvedBooking = (target: any, fromOwnBookingsList: boolean) => {
       handledBookingParamRef.current = notificationBookingId;
+
+      const explicitCustomerId = extractEntityId(target?.customerId);
+      const isOwnedByCustomer = fromOwnBookingsList
+        ? !explicitCustomerId || explicitCustomerId === currentUserId
+        : isUserBookingCustomer(target, currentUserId);
+
+      if (!isOwnedByCustomer) {
+        setActiveDetailBooking(null);
+        setViewingRentalBooking(null);
+        const resolvedId = String(target?._id || notificationBookingId);
+        if (isUserBookingProvider(target, currentUserId, user?.roles)) {
+          navigate(buildProviderOrderUrl(resolvedId), { replace: true });
+          return;
+        }
+        const isAdmin = (user?.roles || []).some(
+          (r) => String(r).toUpperCase() === 'ADMIN',
+        );
+        clearBookingIdParam();
+        if (isAdmin) {
+          toast.info('Đơn hàng này không thuộc tài khoản cá nhân của bạn. Đang chuyển sang trang Quản trị.');
+          navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
+          return;
+        }
+        toast.error('Bạn không có quyền xem chi tiết đơn hàng này ở mục Khách hàng.');
+        return;
+      }
+
       const targetCategory = resolveScheduleCategory(target);
       const isPendingPayment =
         target?.status === 'PENDING_PAYMENT' || target?.status === 'WAITING_PAYMENT';
@@ -403,7 +439,7 @@ export const ProfilePage: React.FC = () => {
       (booking) => String(booking._id) === String(notificationBookingId),
     );
     if (existing) {
-      openResolvedBooking(existing);
+      openResolvedBooking(existing, true);
       return;
     }
 
@@ -414,19 +450,30 @@ export const ProfilePage: React.FC = () => {
       .get<any>(`/api/bookings/${encodeURIComponent(notificationBookingId)}`)
       .then((fresh) => {
         if (!cancelled && fresh?._id) {
-          openResolvedBooking(fresh);
+          openResolvedBooking(fresh, false);
         }
       })
       .catch(() => {
         if (!cancelled) {
           handledBookingParamRef.current = notificationBookingId;
+          clearBookingIdParam();
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [notificationBookingId, bookings, isLoadingBookings, searchParams, resolveScheduleCategory]);
+  }, [
+    notificationBookingId,
+    bookings,
+    isLoadingBookings,
+    searchParams,
+    resolveScheduleCategory,
+    user,
+    navigate,
+    clearBookingIdParam,
+    toast,
+  ]);
 
   // Auto-refresh when tab becomes active (e.g. switching between Provider and Customer tabs)
   useEffect(() => {

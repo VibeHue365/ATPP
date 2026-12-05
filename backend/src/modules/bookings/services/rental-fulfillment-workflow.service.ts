@@ -36,7 +36,12 @@ import {
   TimeSlotEngineService,
 } from './time-slot-engine.service';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { NotificationType } from '../../notifications/schemas/notification.schema';
 import { RentalOverdueDominoService } from './rental-overdue-domino.service';
+import { IdentityService } from '../../identity/services/identity.service';
+import { IdentityAuditService } from '../../identity/services/identity-audit.service';
+import { IdentityAuditAction } from '../../identity/schemas/identity-audit-log.schema';
+import { IdentityPurpose } from '../../identity/schemas/identity-document.schema';
 import {
   assertRentalEvidenceUploadWindow,
   RENTAL_EVIDENCE_RETENTION_MS,
@@ -78,6 +83,10 @@ export class RentalFulfillmentWorkflowService {
     @Optional()
     @Inject(forwardRef(() => RentalOverdueDominoService))
     private readonly overdueDominoService?: RentalOverdueDominoService,
+    @Optional()
+    private readonly identityService?: IdentityService,
+    @Optional()
+    private readonly identityAudit?: IdentityAuditService,
   ) {}
 
   private async getProviderScheduleConfig(
@@ -1187,11 +1196,882 @@ export class RentalFulfillmentWorkflowService {
       .lean()
       .exec();
     if (provider) {
-      return { booking, role: 'PROVIDER', providerId: provider._id };
+      return {
+        booking,
+        role: 'PROVIDER' as const,
+        providerId: provider._id,
+        providerName: (provider as any).businessName || null,
+      };
     }
     throw new ForbiddenException(
       'Bạn không có quyền truy cập thông tin danh tính của đơn hàng này.',
     );
+  }
+
+  private async assertRentalProviderOrAdmin(bookingId: string, user: AuthUser) {
+    const access = await this.resolveBookingAccess(bookingId, user);
+    if (access.role === 'CUSTOMER') {
+      throw new ForbiddenException(
+        'Chỉ cửa hàng cho thuê áo dài hoặc quản trị viên mới có quyền thực hiện thao tác này.',
+      );
+    }
+    const bookingType = String((access.booking as any).bookingType || '').toUpperCase();
+    if (bookingType === BookingType.Photography) {
+      throw new ForbiddenException(
+        'Đơn chụp ảnh lẻ không áp dụng đối soát CCCD bàn giao trang phục.',
+      );
+    }
+    if (access.role === 'PROVIDER' && access.providerId) {
+      const ownsRentalItem = await this.bookingItemModel.exists({
+        bookingId: access.booking._id,
+        itemType: BookingItemType.Product,
+        providerId: access.providerId,
+      });
+      if (!ownsRentalItem) {
+        throw new ForbiddenException(
+          bookingType === BookingType.Combo
+            ? 'Chỉ cửa hàng cho thuê áo dài mới được thao tác đối soát CCCD của đơn Combo này.'
+            : 'Chỉ cửa hàng phụ trách bàn giao trang phục thuê mới được thao tác đối soát CCCD.',
+        );
+      }
+    }
+    return access;
+  }
+
+  private async getRentalStakeholderUserIds(booking: any): Promise<{
+    customerUserId: string | null;
+    rentalProviderUserIds: string[];
+  }> {
+    const customerUserId = booking.customerId?.toString() || null;
+    let providerIds: Types.ObjectId[] = [];
+    try {
+      const rentalItems = await this.bookingItemModel
+        .find({ bookingId: booking._id, itemType: BookingItemType.Product })
+        .select('providerId')
+        .lean()
+        .exec();
+      providerIds = rentalItems
+        .map((it: any) => it?.providerId)
+        .filter((id: any) => id && Types.ObjectId.isValid(id.toString()))
+        .map((id: any) => new Types.ObjectId(id.toString()));
+    } catch {
+      providerIds = [];
+    }
+    if (providerIds.length === 0 && Array.isArray(booking.providerIds)) {
+      providerIds = booking.providerIds
+        .filter((id: any) => id && Types.ObjectId.isValid(id.toString()))
+        .map((id: any) => new Types.ObjectId(id.toString()));
+    }
+    if (providerIds.length === 0) {
+      return { customerUserId, rentalProviderUserIds: [] };
+    }
+    const providers = await this.providerModel
+      .find({ _id: { $in: providerIds } })
+      .select('userId')
+      .lean()
+      .exec();
+    const rentalProviderUserIds = [
+      ...new Set(
+        providers
+          .map((p: any) => p?.userId?.toString())
+          .filter((id: any): id is string => Boolean(id)),
+      ),
+    ];
+    return { customerUserId, rentalProviderUserIds };
+  }
+
+  private buildBookingHandoverIdentityMeta(booking: any) {
+    const auth = booking?.pickupAuthorization ?? null;
+    const isApprovedProxy =
+      auth?.mode === 'PROXY' &&
+      auth?.status === 'APPROVED' &&
+      Boolean(auth?.proxyFullName?.trim());
+    return {
+      expectedRecipientMode: (isApprovedProxy ? 'PROXY' : 'SELF') as
+        | 'SELF'
+        | 'PROXY',
+      expectedRecipientName: isApprovedProxy
+        ? auth.proxyFullName.trim()
+        : (booking?.contactInfo?.fullName ?? null),
+      pickupAuthorization: auth,
+      identityCounterVerification: booking?.identityCounterVerification ?? null,
+      identityReuploadRequest: booking?.identityReuploadRequest ?? null,
+    };
+  }
+
+  private validatePhoneNumber(raw: string): string {
+    const cleaned = String(raw || '')
+      .trim()
+      .replace(/[\s.-]/g, '');
+    if (!/^(\+84|84|0)\d{8,10}$/.test(cleaned)) {
+      throw new BadRequestException(
+        'Số điện thoại người nhận hộ không hợp lệ (cần 9–11 chữ số, bắt đầu bằng 0 hoặc +84).',
+      );
+    }
+    return cleaned;
+  }
+
+  private async emitBookingIdentityRefresh(booking: any) {
+    if (!this.notificationsService?.emitBookingUpdate) return;
+    try {
+      const { customerUserId, rentalProviderUserIds } =
+        await this.getRentalStakeholderUserIds(booking);
+      const recipients = [
+        ...(customerUserId ? [customerUserId] : []),
+        ...rentalProviderUserIds,
+      ];
+      this.notificationsService.emitBookingUpdate(
+        {
+          bookingId: booking._id.toString(),
+          bookingCode: booking.bookingCode,
+          status: booking.status,
+        },
+        recipients,
+      );
+    } catch {
+      // Best-effort realtime notification
+    }
+  }
+
+  async notifyCustomerIdentityUploaded(bookingId: string) {
+    if (!Types.ObjectId.isValid(bookingId)) return;
+    try {
+      const booking = await this.bookingModel
+        .findById(new Types.ObjectId(bookingId))
+        .lean()
+        .exec();
+      if (!booking) return;
+      const { rentalProviderUserIds } =
+        await this.getRentalStakeholderUserIds(booking);
+      const code = booking.bookingCode || bookingId.slice(-6).toUpperCase();
+      if (this.notificationsService?.createNotification) {
+        for (const pUserId of rentalProviderUserIds) {
+          await this.notificationsService
+            .createNotification(
+              pUserId,
+              `Khách hàng đã cập nhật CCCD đơn #${code}`,
+              `Khách hàng vừa tải/cập nhật ảnh CCCD bảo mật cho đơn #${code}. Vui lòng đối chiếu CCCD bản gốc / VNeID trực tiếp khi bàn giao tại quầy.`,
+              NotificationType.Handover,
+              {
+                bookingId: booking._id.toString(),
+                bookingCode: code,
+                action: 'CUSTOMER_IDENTITY_UPDATED',
+                targetRole: 'provider',
+              },
+            )
+            .catch(() => {});
+        }
+      }
+      await this.emitBookingIdentityRefresh(booking);
+    } catch {
+      // Best-effort
+    }
+  }
+
+  async verifyCounterIdentity(
+    bookingId: string,
+    user: AuthUser,
+    body: {
+      verificationMethod?: 'PHYSICAL_CCCD' | 'VNEID' | string;
+      proxyIdLast4?: string;
+      note?: string;
+    },
+    meta?: { ipAddress?: string | null; userAgent?: string | null },
+  ) {
+    const access = await this.assertRentalProviderOrAdmin(bookingId, user);
+    const booking: any = access.booking;
+    const status = String(booking.status || '').toUpperCase();
+
+    if (status !== BookingStatus.PickupPending) {
+      throw new BadRequestException(
+        'Chỉ có thể xác nhận đối chiếu CCCD bản gốc khi đơn đang ở bước Chờ nhận đồ (PICKUP_PENDING).',
+      );
+    }
+
+    const hasValidId = this.identityService
+      ? await this.identityService.hasValidBookingIdentity(bookingId)
+      : Boolean(
+          booking.customerIdentityCard?.hasIdentityCard &&
+            !booking.customerIdentityCard?.purgedAt,
+        );
+    if (!hasValidId) {
+      throw new BadRequestException(
+        'Khách hàng chưa tải ảnh CCCD. Vui lòng nhắc khách tự tải CCCD trên tài khoản của mình trước khi đối chiếu.',
+      );
+    }
+
+    const auth = booking.pickupAuthorization;
+    const isLegacyProxyReupload =
+      booking.identityReuploadRequest?.status === 'PENDING' &&
+      booking.identityReuploadRequest?.reasonCode === 'PROXY_CCCD_REQUIRED' &&
+      auth?.mode === 'PROXY' &&
+      auth?.status === 'APPROVED';
+
+    if (
+      booking.identityReuploadRequest?.status === 'PENDING' &&
+      !isLegacyProxyReupload
+    ) {
+      throw new BadRequestException(
+        'Đơn hàng đang chờ khách tải lại ảnh CCCD mới theo yêu cầu của cửa hàng. Chưa thể xác nhận đối chiếu.',
+      );
+    }
+
+    if (auth?.status === 'REQUESTED_BY_PROVIDER') {
+      throw new BadRequestException(
+        'Chính chủ chưa phản hồi yêu cầu xác nhận người nhận hộ. Không được phép xác nhận bàn giao trước khi chính chủ duyệt.',
+      );
+    }
+    if (auth?.status === 'REJECTED') {
+      throw new BadRequestException(
+        'Chính chủ đã TỪ CHỐI yêu cầu người nhận hộ. Tuyệt đối không bàn giao trang phục cho người không được ủy quyền.',
+      );
+    }
+
+    const rawMethod = String(body?.verificationMethod || 'PHYSICAL_CCCD')
+      .trim()
+      .toUpperCase();
+    if (rawMethod !== 'PHYSICAL_CCCD' && rawMethod !== 'VNEID') {
+      throw new BadRequestException(
+        'Hình thức đối chiếu phải là CCCD bản gốc (PHYSICAL_CCCD) hoặc VNeID.',
+      );
+    }
+    const cleanNote = body?.note?.trim().slice(0, 300) || null;
+    const isProxy = auth?.mode === 'PROXY' && auth?.status === 'APPROVED';
+    const rawLast4 = String(body?.proxyIdLast4 || '').trim();
+    let proxyIdLast4: string | null = null;
+    if (isProxy && rawLast4) {
+      if (!/^\d{4}$/.test(rawLast4)) {
+        throw new BadRequestException(
+          '4 số cuối CCCD người nhận hộ phải gồm đúng 4 chữ số.',
+        );
+      }
+      proxyIdLast4 = rawLast4;
+    }
+    const recipientName = isProxy
+      ? auth?.proxyFullName?.trim() || null
+      : booking.contactInfo?.fullName?.trim() ||
+        booking.customerIdentityCard?.fullName?.trim() ||
+        null;
+    const recipientPhone = isProxy
+      ? auth?.proxyPhone?.trim() || null
+      : booking.contactInfo?.phone?.trim() || null;
+
+    const now = new Date();
+    const record = {
+      verified: true,
+      verifiedAt: now,
+      verifiedByUserId: user.sub,
+      verifiedByProviderId:
+        access.role === 'PROVIDER' && access.providerId
+          ? access.providerId.toString()
+          : null,
+      verifiedByLabel:
+        (access.role === 'PROVIDER' && (access as any).providerName) ||
+        user.email ||
+        user.sub,
+      verificationMethod: rawMethod as 'PHYSICAL_CCCD' | 'VNEID',
+      recipientMode: (isProxy ? 'PROXY' : 'SELF') as 'SELF' | 'PROXY',
+      recipientNameSnapshot: recipientName,
+      recipientPhoneSnapshot: recipientPhone,
+      proxyIdLast4,
+      identityDocumentId:
+        booking.customerIdentityCard?.identityDocumentId || null,
+      note: cleanNote,
+    };
+
+    const verifyUpdateSet: Record<string, any> = {
+      identityCounterVerification: record,
+    };
+    if (isLegacyProxyReupload) {
+      verifyUpdateSet.identityReuploadRequest = {
+        ...booking.identityReuploadRequest,
+        status: 'RESOLVED',
+        resolvedAt: now,
+      };
+    }
+
+    await this.bookingModel.updateOne(
+      { _id: booking._id },
+      { $set: verifyUpdateSet },
+    );
+
+    if (this.identityAudit) {
+      const docId = booking.customerIdentityCard?.identityDocumentId;
+      await this.identityAudit.record({
+        documentId:
+          docId && Types.ObjectId.isValid(docId)
+            ? new Types.ObjectId(docId)
+            : null,
+        ownerUserId: booking.customerId,
+        actorUserId: user.sub,
+        actorRole: access.role,
+        actorLabel: record.verifiedByLabel,
+        action: IdentityAuditAction.CounterVerified,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId,
+        reason:
+          cleanNote ||
+          `Đã đối chiếu ${rawMethod === 'VNEID' ? 'VNeID' : 'CCCD bản gốc'} tại quầy (${isProxy ? `Người nhận hộ: ${recipientName || 'N/A'}` : 'Chính chủ'}).`,
+        ipAddress: meta?.ipAddress ?? null,
+        userAgent: meta?.userAgent ?? null,
+        metadata: {
+          verificationMethod: rawMethod,
+          recipientMode: record.recipientMode,
+          recipientName: recipientName,
+          ...(proxyIdLast4 ? { proxyIdLast4 } : {}),
+        },
+      });
+    }
+
+    const code = booking.bookingCode || bookingId.slice(-6).toUpperCase();
+    if (this.notificationsService?.createNotification && booking.customerId) {
+      await this.notificationsService
+        .createNotification(
+          booking.customerId.toString(),
+          `Cửa hàng đã đối chiếu CCCD đơn #${code}`,
+          `Cửa hàng đã xác nhận đối chiếu ${rawMethod === 'VNEID' ? 'VNeID' : 'CCCD bản gốc'} tại quầy${isProxy && recipientName ? ` cho người nhận hộ ${recipientName}` : ''}. Bạn đã có thể bấm "Xác nhận nhận áo" trên ứng dụng.`,
+          NotificationType.Handover,
+          {
+            bookingId: booking._id.toString(),
+            bookingCode: code,
+            action: 'IDENTITY_COUNTER_VERIFIED',
+            targetRole: 'customer',
+          },
+        )
+        .catch(() => {});
+    }
+
+    await this.emitBookingIdentityRefresh(booking);
+
+    return {
+      success: true,
+      message: 'Đã xác nhận đối chiếu CCCD bản gốc tại quầy thành công.',
+      identityCounterVerification: record,
+    };
+  }
+
+  async requestIdentityReupload(
+    bookingId: string,
+    user: AuthUser,
+    body: {
+      reasonCode?: string;
+      reason?: string;
+    },
+    meta?: { ipAddress?: string | null; userAgent?: string | null },
+  ) {
+    const access = await this.assertRentalProviderOrAdmin(bookingId, user);
+    const booking: any = access.booking;
+    const status = String(booking.status || '').toUpperCase();
+    const allowedStatuses = new Set<string>([
+      BookingStatus.DepositPaid,
+      BookingStatus.Confirmed,
+      BookingStatus.PickupPending,
+    ]);
+    if (!allowedStatuses.has(status)) {
+      throw new BadRequestException(
+        'Chỉ có thể gửi yêu cầu tải lại CCCD trước khi khách xác nhận nhận trang phục.',
+      );
+    }
+
+    const validCodes = new Set([
+      'IMAGE_BLURRY',
+      'NAME_MISMATCH',
+      'NOT_MATCH_PERSON',
+      'PROXY_CCCD_REQUIRED',
+      'OTHER',
+    ]);
+    const rawCode = String(body?.reasonCode || 'OTHER')
+      .trim()
+      .toUpperCase();
+    const reasonCode = (validCodes.has(rawCode) ? rawCode : 'OTHER') as
+      | 'IMAGE_BLURRY'
+      | 'NAME_MISMATCH'
+      | 'NOT_MATCH_PERSON'
+      | 'PROXY_CCCD_REQUIRED'
+      | 'OTHER';
+
+    const defaultLabels: Record<string, string> = {
+      IMAGE_BLURRY: 'Ảnh CCCD bị mờ, chói sáng hoặc không đọc rõ thông tin.',
+      NAME_MISMATCH: 'Họ tên trên CCCD chưa khớp với thông tin người nhận.',
+      NOT_MATCH_PERSON:
+        'Ảnh CCCD không khớp với giấy tờ bản gốc / người đứng nhận tại quầy.',
+      PROXY_CCCD_REQUIRED:
+        'Vui lòng tải ảnh CCCD của người trực tiếp đến nhận hộ trang phục.',
+      OTHER: 'Vui lòng tải lại ảnh CCCD rõ nét để đối chiếu tại quầy.',
+    };
+    const reason =
+      body?.reason?.trim().slice(0, 350) || defaultLabels[reasonCode];
+
+    const now = new Date();
+    const reuploadRecord = {
+      status: 'PENDING' as const,
+      reasonCode,
+      reason,
+      requestedAt: now,
+      requestedByUserId: user.sub,
+      requestedByProviderId:
+        access.role === 'PROVIDER' && access.providerId
+          ? access.providerId.toString()
+          : null,
+      resolvedAt: null,
+    };
+    const resetVerification = {
+      verified: false,
+      verifiedAt: null,
+      verifiedByUserId: null,
+      verifiedByProviderId: null,
+      verifiedByLabel: null,
+      verificationMethod: null,
+      recipientMode: null,
+      recipientNameSnapshot: null,
+      recipientPhoneSnapshot: null,
+      identityDocumentId: null,
+      note: 'Tạm hủy đối chiếu do cửa hàng yêu cầu tải lại CCCD mới.',
+    };
+
+    await this.bookingModel.updateOne(
+      { _id: booking._id },
+      {
+        $set: {
+          identityReuploadRequest: reuploadRecord,
+          identityCounterVerification: resetVerification,
+        },
+      },
+    );
+
+    if (this.identityAudit) {
+      const docId = booking.customerIdentityCard?.identityDocumentId;
+      await this.identityAudit.record({
+        documentId:
+          docId && Types.ObjectId.isValid(docId)
+            ? new Types.ObjectId(docId)
+            : null,
+        ownerUserId: booking.customerId,
+        actorUserId: user.sub,
+        actorRole: access.role,
+        actorLabel:
+          (access.role === 'PROVIDER' && (access as any).providerName) ||
+          user.email ||
+          user.sub,
+        action: IdentityAuditAction.ReuploadRequested,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId,
+        reason,
+        ipAddress: meta?.ipAddress ?? null,
+        userAgent: meta?.userAgent ?? null,
+        metadata: { reasonCode },
+      });
+    }
+
+    const code = booking.bookingCode || bookingId.slice(-6).toUpperCase();
+    if (this.notificationsService?.createNotification && booking.customerId) {
+      await this.notificationsService
+        .createNotification(
+          booking.customerId.toString(),
+          `Yêu cầu tải lại CCCD cho đơn #${code}`,
+          `Cửa hàng đề nghị bạn tự tải lại ảnh CCCD trên ứng dụng cho đơn #${code}. Lý do: ${reason}`,
+          NotificationType.Handover,
+          {
+            bookingId: booking._id.toString(),
+            bookingCode: code,
+            action: 'IDENTITY_REUPLOAD_REQUESTED',
+            reasonCode,
+            targetRole: 'customer',
+          },
+        )
+        .catch(() => {});
+    }
+
+    await this.emitBookingIdentityRefresh(booking);
+
+    return {
+      success: true,
+      message: 'Đã gửi yêu cầu tải lại CCCD đến khách hàng.',
+      identityReuploadRequest: reuploadRecord,
+      identityCounterVerification: resetVerification,
+    };
+  }
+
+  async requestPickupAuthorization(
+    bookingId: string,
+    user: AuthUser,
+    body: {
+      proxyFullName?: string;
+      proxyPhone?: string;
+      proxyRelationship?: string;
+      providerNote?: string;
+      requireCccdReupload?: boolean;
+    },
+    meta?: { ipAddress?: string | null; userAgent?: string | null },
+  ) {
+    const access = await this.assertRentalProviderOrAdmin(bookingId, user);
+    const booking: any = access.booking;
+    const status = String(booking.status || '').toUpperCase();
+    const allowedStatuses = new Set<string>([
+      BookingStatus.DepositPaid,
+      BookingStatus.Confirmed,
+      BookingStatus.PickupPending,
+    ]);
+    if (!allowedStatuses.has(status)) {
+      throw new BadRequestException(
+        'Chỉ có thể gửi yêu cầu xác nhận người nhận hộ trước khi đơn đã nhận trang phục.',
+      );
+    }
+
+    const proxyFullName = String(body?.proxyFullName || '').trim().slice(0, 120);
+    if (proxyFullName.length < 2) {
+      throw new BadRequestException(
+        'Vui lòng nhập họ tên đầy đủ của người đến nhận hộ.',
+      );
+    }
+    const proxyPhone = this.validatePhoneNumber(body?.proxyPhone || '');
+    const proxyRelationship =
+      body?.proxyRelationship?.trim().slice(0, 60) || null;
+    const providerNote = body?.providerNote?.trim().slice(0, 300) || null;
+
+    const now = new Date();
+    const authRecord = {
+      mode: 'PROXY' as const,
+      status: 'REQUESTED_BY_PROVIDER' as const,
+      proxyFullName,
+      proxyPhone,
+      proxyRelationship,
+      responsibilityAccepted: false,
+      requestedBy: 'PROVIDER' as const,
+      requestedByUserId: user.sub,
+      requestedAt: now,
+      providerNote,
+      respondedAt: null,
+      respondedByUserId: null,
+      customerNote: null,
+      rejectionReason: null,
+    };
+    const resetVerification = {
+      verified: false,
+      verifiedAt: null,
+      verifiedByUserId: null,
+      verifiedByProviderId: null,
+      verifiedByLabel: null,
+      verificationMethod: null,
+      recipientMode: null,
+      recipientNameSnapshot: null,
+      recipientPhoneSnapshot: null,
+      identityDocumentId: null,
+      note: 'Chờ chính chủ xác nhận ủy quyền người nhận hộ.',
+    };
+
+    // Keep booking owner's CCCD intact; proxy recipient only presents physical ID/VNeID at the counter
+    // once the booking owner approves the authorization request.
+    const updateSet: Record<string, any> = {
+      pickupAuthorization: authRecord,
+      identityCounterVerification: resetVerification,
+    };
+
+    await this.bookingModel.updateOne(
+      { _id: booking._id },
+      { $set: updateSet },
+    );
+
+    if (this.identityAudit) {
+      const docId = booking.customerIdentityCard?.identityDocumentId;
+      await this.identityAudit.record({
+        documentId:
+          docId && Types.ObjectId.isValid(docId)
+            ? new Types.ObjectId(docId)
+            : null,
+        ownerUserId: booking.customerId,
+        actorUserId: user.sub,
+        actorRole: access.role,
+        actorLabel:
+          (access.role === 'PROVIDER' && (access as any).providerName) ||
+          user.email ||
+          user.sub,
+        action: IdentityAuditAction.ProxyRequested,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId,
+        reason: `Yêu cầu chính chủ xác nhận người nhận hộ: ${proxyFullName} (${proxyPhone}).`,
+        ipAddress: meta?.ipAddress ?? null,
+        userAgent: meta?.userAgent ?? null,
+        metadata: {
+          proxyFullName,
+          proxyPhone,
+          proxyRelationship,
+          requireCccdReupload: Boolean(body?.requireCccdReupload),
+        },
+      });
+    }
+
+    const code = booking.bookingCode || bookingId.slice(-6).toUpperCase();
+    const shopLabel =
+      (access.role === 'PROVIDER' && (access as any).providerName) ||
+      'Cửa hàng';
+    if (this.notificationsService?.createNotification && booking.customerId) {
+      await this.notificationsService
+        .createNotification(
+          booking.customerId.toString(),
+          `Xác nhận người nhận hộ cho đơn #${code}`,
+          `${shopLabel} thông báo có ${proxyFullName} (SĐT: ${proxyPhone}${proxyRelationship ? ` - ${proxyRelationship}` : ''}) đang yêu cầu nhận hộ áo dài cho đơn #${code}. Vui lòng mở đơn để Xác nhận ủy quyền hoặc Từ chối.`,
+          NotificationType.Handover,
+          {
+            bookingId: booking._id.toString(),
+            bookingCode: code,
+            action: 'PROXY_PICKUP_REQUESTED',
+            proxyFullName,
+            proxyPhone,
+            targetRole: 'customer',
+          },
+        )
+        .catch(() => {});
+    }
+
+    await this.emitBookingIdentityRefresh(booking);
+
+    return {
+      success: true,
+      message: 'Đã gửi yêu cầu xác nhận người nhận hộ đến chính chủ đơn hàng.',
+      pickupAuthorization: authRecord,
+      identityReuploadRequest:
+        updateSet.identityReuploadRequest ??
+        booking.identityReuploadRequest ??
+        null,
+    };
+  }
+
+  async respondPickupAuthorization(
+    bookingId: string,
+    user: AuthUser,
+    body: {
+      action?: 'DECLARE_PROXY' | 'APPROVE' | 'REJECT' | 'RESET_SELF' | string;
+      proxyFullName?: string;
+      proxyPhone?: string;
+      proxyRelationship?: string;
+      responsibilityAccepted?: boolean;
+      customerNote?: string;
+      rejectionReason?: string;
+    },
+    meta?: { ipAddress?: string | null; userAgent?: string | null },
+  ) {
+    const access = await this.resolveBookingAccess(bookingId, user);
+    if (access.role !== 'CUSTOMER' && access.role !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Chỉ chính chủ tài khoản đặt đơn mới có quyền khai báo hoặc duyệt ủy quyền nhận hộ.',
+      );
+    }
+
+    const booking: any = access.booking;
+    const status = String(booking.status || '').toUpperCase();
+    const allowedStatuses = new Set<string>([
+      BookingStatus.PendingPayment,
+      BookingStatus.DepositPaid,
+      BookingStatus.Confirmed,
+      BookingStatus.PickupPending,
+    ]);
+    if (!allowedStatuses.has(status)) {
+      throw new BadRequestException(
+        'Không thể thay đổi thông tin người nhận hộ ở trạng thái đơn hàng hiện tại.',
+      );
+    }
+
+    const action = String(body?.action || '')
+      .trim()
+      .toUpperCase();
+    const now = new Date();
+    const existingAuth = booking.pickupAuthorization || null;
+    const resetVerification = {
+      verified: false,
+      verifiedAt: null,
+      verifiedByUserId: null,
+      verifiedByProviderId: null,
+      verifiedByLabel: null,
+      verificationMethod: null,
+      recipientMode: null,
+      recipientNameSnapshot: null,
+      recipientPhoneSnapshot: null,
+      identityDocumentId: null,
+      note: 'Thông tin người nhận đã thay đổi — cần cửa hàng đối chiếu lại bản gốc tại quầy.',
+    };
+
+    let nextAuth: any;
+    let auditAction: IdentityAuditAction | null = null;
+    let auditReason = '';
+    let providerNotifTitle = '';
+    let providerNotifContent = '';
+    const code = booking.bookingCode || bookingId.slice(-6).toUpperCase();
+
+    if (action === 'DECLARE_PROXY' || action === 'APPROVE') {
+      if (
+        action === 'APPROVE' &&
+        existingAuth?.status !== 'REQUESTED_BY_PROVIDER'
+      ) {
+        throw new BadRequestException(
+          'Hiện không có yêu cầu nhận hộ nào từ cửa hàng đang chờ bạn duyệt.',
+        );
+      }
+      if (!body?.responsibilityAccepted) {
+        throw new BadRequestException(
+          'Vui lòng tích xác nhận bạn đồng ý ủy quyền nhận hộ và vẫn chịu trách nhiệm hợp đồng thuê.',
+        );
+      }
+      const proxyFullName = String(
+        body?.proxyFullName ?? existingAuth?.proxyFullName ?? '',
+      )
+        .trim()
+        .slice(0, 120);
+      if (proxyFullName.length < 2) {
+        throw new BadRequestException(
+          'Vui lòng nhập họ tên đầy đủ của người nhận hộ.',
+        );
+      }
+      const proxyPhone = this.validatePhoneNumber(
+        String(body?.proxyPhone ?? existingAuth?.proxyPhone ?? ''),
+      );
+      const proxyRelationship =
+        String(body?.proxyRelationship ?? existingAuth?.proxyRelationship ?? '')
+          .trim()
+          .slice(0, 60) || null;
+      const customerNote = body?.customerNote?.trim().slice(0, 300) || null;
+
+      nextAuth = {
+        mode: 'PROXY',
+        status: 'APPROVED',
+        proxyFullName,
+        proxyPhone,
+        proxyRelationship,
+        responsibilityAccepted: true,
+        requestedBy: action === 'APPROVE' ? 'PROVIDER' : 'CUSTOMER',
+        requestedByUserId:
+          action === 'APPROVE'
+            ? existingAuth?.requestedByUserId || null
+            : user.sub,
+        requestedAt:
+          action === 'APPROVE' ? existingAuth?.requestedAt || now : now,
+        providerNote:
+          action === 'APPROVE' ? existingAuth?.providerNote || null : null,
+        respondedAt: now,
+        respondedByUserId: user.sub,
+        customerNote,
+        rejectionReason: null,
+      };
+      auditAction = IdentityAuditAction.ProxyApproved;
+      auditReason = `Chính chủ xác nhận ủy quyền cho ${proxyFullName} (${proxyPhone}) nhận hộ trang phục.`;
+      providerNotifTitle = `Chính chủ đã duyệt người nhận hộ đơn #${code}`;
+      providerNotifContent = `Khách hàng đã xác nhận ủy quyền cho ${proxyFullName} (SĐT: ${proxyPhone}${proxyRelationship ? ` - ${proxyRelationship}` : ''}) đến nhận hộ áo dài đơn #${code}. Vui lòng đối chiếu CCCD bản gốc của người nhận hộ tại quầy.`;
+    } else if (action === 'REJECT') {
+      if (existingAuth?.status !== 'REQUESTED_BY_PROVIDER') {
+        throw new BadRequestException(
+          'Hiện không có yêu cầu nhận hộ nào từ cửa hàng để từ chối.',
+        );
+      }
+      const rejectionReason =
+        body?.rejectionReason?.trim().slice(0, 300) ||
+        'Tôi không nhờ người này đến nhận hộ.';
+      nextAuth = {
+        ...existingAuth,
+        mode: 'PROXY',
+        status: 'REJECTED',
+        responsibilityAccepted: false,
+        respondedAt: now,
+        respondedByUserId: user.sub,
+        rejectionReason,
+      };
+      auditAction = IdentityAuditAction.ProxyRejected;
+      auditReason = `Chính chủ TỪ CHỐI ủy quyền nhận hộ (${existingAuth?.proxyFullName || 'N/A'}): ${rejectionReason}`;
+      providerNotifTitle = `CẢNH BÁO: Từ chối nhận hộ đơn #${code}`;
+      providerNotifContent = `Chính chủ đơn #${code} đã TỪ CHỐI yêu cầu nhận hộ của ${existingAuth?.proxyFullName || 'người tại quầy'}. Lý do: ${rejectionReason}. KHÔNG bàn giao trang phục!`;
+    } else if (action === 'RESET_SELF') {
+      nextAuth = {
+        mode: 'SELF',
+        status: 'NONE',
+        proxyFullName: null,
+        proxyPhone: null,
+        proxyRelationship: null,
+        responsibilityAccepted: false,
+        requestedBy: null,
+        requestedByUserId: null,
+        requestedAt: null,
+        providerNote: null,
+        respondedAt: now,
+        respondedByUserId: user.sub,
+        customerNote: null,
+        rejectionReason: null,
+      };
+      providerNotifTitle = `Đơn #${code} chuyển về chính chủ tự nhận`;
+      providerNotifContent = `Khách hàng đã chuyển đơn #${code} về hình thức chính chủ trực tiếp đến nhận trang phục.`;
+    } else {
+      throw new BadRequestException(
+        'Hành động ủy quyền không hợp lệ (DECLARE_PROXY, APPROVE, REJECT hoặc RESET_SELF).',
+      );
+    }
+
+    await this.bookingModel.updateOne(
+      { _id: booking._id },
+      {
+        $set: {
+          pickupAuthorization: nextAuth,
+          identityCounterVerification: resetVerification,
+        },
+      },
+    );
+
+    if (this.identityAudit && auditAction) {
+      const docId = booking.customerIdentityCard?.identityDocumentId;
+      await this.identityAudit.record({
+        documentId:
+          docId && Types.ObjectId.isValid(docId)
+            ? new Types.ObjectId(docId)
+            : null,
+        ownerUserId: booking.customerId,
+        actorUserId: user.sub,
+        actorRole: access.role,
+        actorLabel: user.email || user.sub,
+        action: auditAction,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId,
+        reason: auditReason,
+        ipAddress: meta?.ipAddress ?? null,
+        userAgent: meta?.userAgent ?? null,
+        metadata: {
+          action,
+          proxyFullName: nextAuth.proxyFullName,
+          proxyPhone: nextAuth.proxyPhone,
+        },
+      });
+    }
+
+    if (this.notificationsService?.createNotification && providerNotifTitle) {
+      const { rentalProviderUserIds } =
+        await this.getRentalStakeholderUserIds(booking);
+      for (const pUserId of rentalProviderUserIds) {
+        await this.notificationsService
+          .createNotification(
+            pUserId,
+            providerNotifTitle,
+            providerNotifContent,
+            NotificationType.Handover,
+            {
+              bookingId: booking._id.toString(),
+              bookingCode: code,
+              action: `PROXY_PICKUP_${action}`,
+              targetRole: 'provider',
+            },
+          )
+          .catch(() => {});
+      }
+    }
+
+    await this.emitBookingIdentityRefresh(booking);
+
+    return {
+      success: true,
+      message:
+        action === 'REJECT'
+          ? 'Đã từ chối yêu cầu nhận hộ và cảnh báo ngay tới cửa hàng.'
+          : action === 'RESET_SELF'
+            ? 'Đã chuyển về chế độ chính chủ tự nhận trang phục.'
+            : 'Đã xác nhận ủy quyền người nhận hộ thành công.',
+      pickupAuthorization: nextAuth,
+      identityCounterVerification: resetVerification,
+    };
   }
 
   async saveCustomerIdentityCard(
@@ -1206,6 +2086,11 @@ export class RentalFulfillmentWorkflowService {
     },
   ) {
     const { booking, role } = await this.resolveBookingAccess(bookingId, user);
+    if (role === 'PROVIDER') {
+      throw new ForbiddenException(
+        'Để đảm bảo bảo mật theo NĐ 13/2023/NĐ-CP và không lưu bản sao CCCD trên thiết bị của cửa hàng, chỉ khách hàng mới được tự tải CCCD từ tài khoản của mình.',
+      );
+    }
     const existingCard =
       (booking as any).customerIdentityCard &&
       typeof (booking as any).customerIdentityCard === 'object'
@@ -1238,15 +2123,19 @@ export class RentalFulfillmentWorkflowService {
   async getCustomerIdentityCard(bookingId: string, user: AuthUser) {
     const { booking } = await this.resolveBookingAccess(bookingId, user);
     const card = (booking as any).customerIdentityCard;
-    if (!card || (!card.frontImage && !card.backImage)) {
+    const handoverMeta = this.buildBookingHandoverIdentityMeta(booking);
+    if (!card || (!card.frontImage && !card.backImage && !card.hasIdentityCard)) {
       return {
         hasIdentityCard: false,
         idNumberMasked: null,
         fullName: null,
+        ocrStatus: 'NOT_STARTED',
+        ocrWarnings: [],
         capturedAt: null,
         capturedBy: null,
         hasFrontImage: false,
         hasBackImage: false,
+        ...handoverMeta,
       };
     }
     const rawId = card.idNumber || '';
@@ -1260,11 +2149,20 @@ export class RentalFulfillmentWorkflowService {
 
     return {
       identityDocumentId: card.identityDocumentId || null,
-      hasIdentityCard: Boolean(!card.purgedAt && (card.frontImage || card.backImage)),
-      hasFrontImage: Boolean(!card.purgedAt && card.frontImage),
-      hasBackImage: Boolean(!card.purgedAt && card.backImage),
+      hasIdentityCard: Boolean(
+        !card.purgedAt &&
+          (card.hasIdentityCard || card.frontImage || card.backImage),
+      ),
+      hasFrontImage: Boolean(
+        !card.purgedAt && (card.hasFrontImage || card.frontImage),
+      ),
+      hasBackImage: Boolean(
+        !card.purgedAt && (card.hasBackImage || card.backImage),
+      ),
       idNumberMasked,
       fullName: card.fullName || null,
+      ocrStatus: card.ocrStatus || 'NOT_STARTED',
+      ocrWarnings: Array.isArray(card.ocrWarnings) ? card.ocrWarnings : [],
       capturedAt: card.capturedAt || null,
       capturedBy: card.capturedBy || null,
       notes: card.notes || null,
@@ -1278,6 +2176,7 @@ export class RentalFulfillmentWorkflowService {
         !card.purgedAt && card.backImage
           ? `/api/bookings/${bookingId}/customer-identity/image/back`
           : null,
+      ...handoverMeta,
     };
   }
 

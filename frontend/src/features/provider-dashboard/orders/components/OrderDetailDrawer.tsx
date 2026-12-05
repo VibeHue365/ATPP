@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  Download,
   Eye,
   FileText,
   Gift,
@@ -22,8 +21,6 @@ import {
   Phone,
   Play,
   Printer,
-  Send,
-  Shield,
   ShieldCheck,
   Shirt,
   Sparkles,
@@ -32,20 +29,34 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Order } from '../types';
+import { computeCustomerTier, mergeFreshProviderOrder } from '../utils/customerTier';
 import { getMediaUrl } from '../../../../shared/media/mediaUrl';
 import { RentalEvidenceImage } from '../../../rentals/components/RentalEvidenceImage';
 import { OrderStaffAssignmentCard } from './OrderStaffAssignmentCard';
 import { getRentalFulfillmentMeta, normalizeBookingStatusCode } from '../../../../utils/bookingStatus';
 import { BookingContractsSection } from '../../../../components/contracts/BookingContractsSection';
 import { IdentityCardSecureViewer } from '../../../../components/identity/IdentityCardSecureViewer';
+import { ProviderIdentityHandoverCard } from '../../../../components/identity/ProviderIdentityHandoverCard';
 import {
-  formatIdentityRemaining,
+  extractHandoverIdentityState,
+  formatIdentityWarning,
+  getHandoverIdentityBadge,
+} from '../../../../components/identity/identityStatusHelper';
+import {
   identityService,
+  type IdentityDocumentSummary,
 } from '../../../../services/identityService';
 import Swal from 'sweetalert2';
 import { httpClient } from '../../../../services/httpClient';
 import { useSocket } from '../../../../context/SocketContext';
 import { API_BASE_URL } from '../../../../config/env';
+import {
+  canReportPhotoIncident,
+  canReportRentalIncident,
+  getItemIncidentEligibility,
+  getReportablePhotoItems,
+  getReportableRentalItems,
+} from '../incidentEligibility';
 
 interface OrderDetailDrawerProps {
   order: Order | null;
@@ -54,11 +65,13 @@ interface OrderDetailDrawerProps {
   onSelectOrder: (order: Order) => void;
   resolveRescheduleRequest: (order: Order, item: any, approved: boolean) => Promise<void>;
   changeOrderStatus: (_id: string, apiStatus: string) => Promise<boolean | void>;
-  onOpenIncidentReport: (order: Order) => void;
+  onOpenIncidentReport: (order: Order, preferredItem?: any) => void;
   onOpenChat: () => void;
   onOpenFulfillmentModal?: (bookingId: string) => void;
   toast: any;
   fetchOrders?: (silent?: boolean, force?: boolean) => Promise<void>;
+  currentProviderId?: string | null;
+  hasAodaiCapability?: boolean;
 }
 
 // BookingItem is persisted with `rentalFrom` / `rentalTo`.  Some older
@@ -111,6 +124,8 @@ function OrderDetailDrawerContent({
   onOpenFulfillmentModal,
   toast,
   fetchOrders,
+  currentProviderId,
+  hasAodaiCapability,
 }: OrderDetailDrawerProps & { order: Order }) {
   void onOpenFulfillmentModal;
   const [isMaximized, setIsMaximized] = useState(false);
@@ -118,40 +133,75 @@ function OrderDetailDrawerContent({
   const [selectedEvidenceImage, setSelectedEvidenceImage] = useState<string | null>(null);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [internalNoteInput, setInternalNoteInput] = useState('');
-  const [internalNotesList, setInternalNotesList] = useState<Array<{ author: string; time: string; text: string }>>([
-    { author: 'Hệ thống TàGo Escrow', time: order?.orderDate || 'Khi xác nhận', text: 'Khách hàng hoàn tất đặt cọc qua TàGo Escrow. Đơn được xác nhận tự động.' },
-  ]);
   const [locallySubmittedPickupIds, setLocallySubmittedPickupIds] = useState<Set<string>>(new Set());
   const [locallyReturnedIds, setLocallyReturnedIds] = useState<Set<string>>(new Set());
   const [locallySettledIds, setLocallySettledIds] = useState<Set<string>>(new Set());
-  const [identityCardInfo, setIdentityCardInfo] = useState<{
-    documentId?: string | null;
-    hasIdentityCard?: boolean;
-    hasFrontImage?: boolean;
-    hasBackImage?: boolean;
-    fullName?: string | null;
-    idNumberMasked?: string | null;
-    ocrStatus?: string | null;
-    canViewImages?: boolean;
-    retention?: {
-      status?: string;
-      expiresAt?: string | null;
-      remainingSeconds?: number | null;
-      legalHoldReason?: string | null;
-    } | null;
-  } | null>(null);
+  const [identityCardInfo, setIdentityCardInfo] = useState<
+    (Partial<IdentityDocumentSummary> & Record<string, any>) | null
+  >(null);
   const [isCccdViewerOpen, setIsCccdViewerOpen] = useState(false);
 
+  const isPhotographyOnlyOrder =
+    String(order?.bookingType || '').toUpperCase() === 'PHOTOGRAPHY';
+
+  const showCccdHandoverSection = useMemo(() => {
+    if (isPhotographyOnlyOrder) return false;
+    if (hasAodaiCapability === false) return false;
+    const productItems = (order?.items || []).filter(
+      (it: any) =>
+        it?.itemType === 'PRODUCT' ||
+        Boolean(it?.productId) ||
+        (!it?.itemType && !it?.photographyPackageId),
+    );
+    if (productItems.length === 0) return false;
+    if (!currentProviderId) return true;
+    const pid = String(currentProviderId);
+    const resolveItemProviderId = (it: any) =>
+      it?.providerId?._id ||
+      it?.providerId ||
+      it?.productId?.providerId?._id ||
+      it?.productId?.providerId ||
+      null;
+    const anyTagged = productItems.some((it: any) => Boolean(resolveItemProviderId(it)));
+    if (!anyTagged) return true;
+    return productItems.some((it: any) => {
+      const raw = resolveItemProviderId(it);
+      return raw ? String(raw) === pid : false;
+    });
+  }, [isPhotographyOnlyOrder, hasAodaiCapability, order?.items, currentProviderId]);
+
+  const reloadIdentitySummary = useCallback(async (bookingId: string) => {
+    if (!showCccdHandoverSection) {
+      setIdentityCardInfo(null);
+      return null;
+    }
+    try {
+      const unified = await identityService
+        .getByContext('BOOKING_HANDOVER', bookingId)
+        .catch(() => null);
+      if (unified) {
+        setIdentityCardInfo(unified);
+        return unified;
+      }
+      const legacy = await httpClient
+        .get<any>(`/api/bookings/${bookingId}/customer-identity`)
+        .catch(() => null);
+      setIdentityCardInfo(legacy || null);
+      return legacy || null;
+    } catch {
+      setIdentityCardInfo(null);
+      return null;
+    }
+  }, [showCccdHandoverSection]);
+
   useEffect(() => {
-    if (!order?._id) {
+    if (!order?._id || !showCccdHandoverSection) {
       setIdentityCardInfo(null);
       setIsCccdViewerOpen(false);
       return;
     }
     let isSubscribed = true;
-
-    const loadSummary = async () => {
+    const run = async () => {
       try {
         const unified = await identityService
           .getByContext('BOOKING_HANDOVER', order._id)
@@ -172,12 +222,11 @@ function OrderDetailDrawerContent({
         }
       }
     };
-
-    void loadSummary();
+    void run();
     return () => {
       isSubscribed = false;
     };
-  }, [order?._id, (order as any)?.updatedAt]);
+  }, [order?._id, showCccdHandoverSection, (order as any)?.updatedAt, order?.rawStatus]);
 
   // Keyboard shortcut Esc to close
   useEffect(() => {
@@ -230,11 +279,12 @@ function OrderDetailDrawerContent({
         try {
           const fresh = await httpClient.get<any>('/api/bookings/' + order._id);
           if (fresh && onSelectOrderRef.current) {
-            onSelectOrderRef.current(fresh);
+            onSelectOrderRef.current(mergeFreshProviderOrder(order, fresh));
           }
         } catch (err) {
           console.warn('Failed to refetch current booking in drawer:', err);
         }
+        void reloadIdentitySummary(order._id);
         fetchOrders?.(true);
       }
     };
@@ -242,7 +292,7 @@ function OrderDetailDrawerContent({
     return () => {
       socket.off('booking_updated', handler);
     };
-  }, [socket, order?._id, fetchOrders]);
+  }, [socket, order?._id, fetchOrders, reloadIdentitySummary]);
 
   // Do not refetch on every focus/visibility event.  Testers commonly switch
   // between customer and provider tabs, which used to flood this endpoint and
@@ -384,6 +434,17 @@ function OrderDetailDrawerContent({
     !hasDispute &&
     !isOrderCompleted &&
     !isCancelled;
+
+  const incidentEligibilityOptions = {
+    rawStatus,
+    locallyReturnedIds,
+    locallySettledIds,
+  };
+  const reportableRentalItems = getReportableRentalItems(order, incidentEligibilityOptions);
+  const reportablePhotoItems = getReportablePhotoItems(order, incidentEligibilityOptions);
+  const canReportRental = canReportRentalIncident(order, incidentEligibilityOptions);
+  const canReportPhoto = canReportPhotoIncident(order, incidentEligibilityOptions);
+  const canReportAnyIncident = canReportRental || canReportPhoto;
 
   const formatShortTime = (dateVal?: string | Date | null, fallback: string = 'Theo lịch') => {
     if (!dateVal) return fallback;
@@ -544,18 +605,31 @@ function OrderDetailDrawerContent({
     return { label, status: 'pending' as const };
   });
 
-  const handleAddInternalNote = () => {
-    if (!internalNoteInput.trim()) return;
-    setInternalNotesList((prev) => [
-      ...prev,
-      {
-        author: 'Bạn (Nhà cung cấp)',
-        time: 'Vừa xong',
-        text: internalNoteInput.trim(),
-      },
-    ]);
-    setInternalNoteInput('');
-    toast.success('Đã lưu ghi chú nội bộ');
+  const customerTier = useMemo(() => computeCustomerTier(order, orders), [order, orders]);
+
+  const handlePrintReceipt = () => {
+    const code = order.id || `#${order._id.slice(-6).toUpperCase()}`;
+    const grandTotal = Number(order.pricingSummary?.grandTotal ?? order.totalAmount ?? 0);
+    const deposit = Number(order.pricingSummary?.depositTotal ?? order.depositTotal ?? 0);
+    const paid = Number(order.paymentSummary?.totalPaid ?? 0);
+    const itemsRows = (order.items && order.items.length > 0 ? order.items : [{ name: order.productName || 'Dịch vụ', quantity: 1, totalPrice: grandTotal }])
+      .map((it: any) => {
+        const name = escapeHtml(it.productName || it.name || it.productId?.name || it.photographyPackageId?.name || order.productName || 'Dịch vụ');
+        const qty = Number(it.quantity || 1);
+        const amt = Number(it.totalPrice ?? it.subtotal ?? it.unitPrice ?? 0);
+        return `<tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;">${name}</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:center;">${qty}</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${amt.toLocaleString('vi-VN')}đ</td></tr>`;
+      })
+      .join('');
+    const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận đơn ${escapeHtml(code)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:28px;color:#0f172a;max-width:700px;margin:0 auto}h1{font-size:20px;margin:0 0 4px;color:#881337}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#f8fafc;padding:8px;text-align:left;border-bottom:2px solid #cbd5e1;font-size:12px}.meta{font-size:13px;line-height:1.7;margin:12px 0;color:#334155}.totals{margin-top:12px;font-size:13.5px;line-height:1.8;text-align:right}.foot{margin-top:28px;font-size:11.5px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:10px}</style></head><body><h1>BIÊN NHẬN ĐƠN ĐẶT LỊCH TÀGO</h1><div class="meta"><div><strong>Mã đơn:</strong> ${escapeHtml(code)}</div><div><strong>Ngày đặt:</strong> ${escapeHtml(order.orderDate || '—')}</div><div><strong>Khách hàng:</strong> ${escapeHtml(order.customerName || 'Khách hàng')}${order.customerPhone ? ` • ${escapeHtml(order.customerPhone)}` : ''}</div><div><strong>Trạng thái:</strong> ${escapeHtml(order.status || order.rawStatus || '—')}</div></div><table><thead><tr><th>Hạng mục</th><th style="text-align:center;">SL</th><th style="text-align:right;">Thành tiền</th></tr></thead><tbody>${itemsRows}</tbody></table><div class="totals">${deposit > 0 ? `<div>Cọc tài sản trang phục: <strong>${deposit.toLocaleString('vi-VN')}đ</strong></div>` : ''}<div>Tổng giá trị đơn: <strong>${grandTotal.toLocaleString('vi-VN')}đ</strong></div><div>Đã ghi nhận thanh toán: <strong>${paid.toLocaleString('vi-VN')}đ</strong></div></div><div class="foot">In lúc ${escapeHtml(new Date().toLocaleString('vi-VN'))} từ hệ thống TàGo. Chọn "Lưu dưới dạng PDF / Save as PDF" trong hộp thoại in nếu cần lưu tệp PDF.</div></body></html>`;
+    const popup = window.open('', '_blank', 'width=760,height=640');
+    if (popup) {
+      popup.document.write(html);
+      popup.document.close();
+      popup.focus();
+      popup.print();
+    } else {
+      window.print();
+    }
   };
 
   const handleConfirmOrder = async () => {
@@ -568,7 +642,7 @@ function OrderDetailDrawerContent({
         try {
           const fresh = await httpClient.get<any>(`/api/bookings/${order._id}`);
           if (fresh) {
-            onSelectOrder(fresh);
+            onSelectOrder(mergeFreshProviderOrder(order, fresh));
             return;
           }
         } catch {
@@ -852,7 +926,6 @@ function OrderDetailDrawerContent({
     } catch {
       // ignore
     }
-    const hasCccd = Boolean(cccdData?.hasIdentityCard);
     const pendingHandoverItems = rentalItems.filter(
       (item: any) => !locallySubmittedPickupIds.has(item._id) && !hasSubmittedPickupEvidence(item),
     );
@@ -879,20 +952,42 @@ function OrderDetailDrawerContent({
     let activeItemIndex = 0;
     let renderActiveItem = () => undefined;
 
+    const cccdState = extractHandoverIdentityState(cccdData, order);
+    const cccdBadge = getHandoverIdentityBadge(cccdData, order);
+    const ocrWarnBanner =
+      cccdState.hasIdentityCard && cccdState.ocrWarnings.length > 0 && !cccdState.isCounterVerified
+        ? `<div style="margin-top:6px;font-size:11px;color:#9A3412;"><strong>Lưu ý khi đối chiếu:</strong> ${cccdState.ocrWarnings.map((w) => escapeHtml(formatIdentityWarning(w))).join(' • ')}</div>`
+        : '';
+    const proxyModalBanner =
+      cccdState.pickupAuthorization?.status === 'REJECTED'
+        ? `<div style="background:#FEF2F2;border:1.5px solid #EF4444;border-radius:8px;padding:9px 11px;margin-bottom:12px;font-size:12px;color:#991B1B;"><strong>⛔ CẢNH BÁO:</strong> Chính chủ đã <strong>TỪ CHỐI</strong> yêu cầu nhận hộ (${escapeHtml(cccdState.pickupAuthorization.proxyFullName || '')}). Không bàn giao trang phục!</div>`
+        : cccdState.pickupAuthorization?.status === 'REQUESTED_BY_PROVIDER'
+          ? `<div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:9px 11px;margin-bottom:12px;font-size:12px;color:#92400E;">⏳ Đang chờ chính chủ xác nhận người nhận hộ: <strong>${escapeHtml(cccdState.pickupAuthorization.proxyFullName || '')}</strong> (${escapeHtml(cccdState.pickupAuthorization.proxyPhone || '')}).</div>`
+          : cccdState.isProxyApproved && cccdState.pickupAuthorization
+            ? `<div style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:8px;padding:9px 11px;margin-bottom:12px;font-size:12px;color:#065F46;">✓ Chính chủ đã ủy quyền nhận hộ: <strong>${escapeHtml(cccdState.pickupAuthorization.proxyFullName || '')}</strong> (${escapeHtml(cccdState.pickupAuthorization.proxyPhone || '')}).</div>`
+            : '';
+    const cccdModalBanner = cccdState.hasIdentityCard
+      ? `
+        <div style="background:${cccdBadge.bg};border:1px solid ${cccdBadge.border};border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:${cccdBadge.color};">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span><strong>${escapeHtml(cccdBadge.label)}</strong>${cccdState.maskedId ? ` • ${escapeHtml(cccdState.maskedId)}` : ''}</span>
+          </div>
+          ${ocrWarnBanner}
+          ${!cccdState.isCounterVerified ? '<div style="margin-top:5px;font-size:11px;opacity:0.9;">Sau khi gửi ảnh bàn giao, vui lòng mở xem ảnh CCCD và bấm <strong>"Xác nhận đã đối chiếu bản gốc"</strong> để khách có thể bấm nhận áo.</div>' : ''}
+        </div>
+      `
+      : `
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#92400E;line-height:1.45;">
+          ⚠️ <strong>Khách chưa tải ảnh CCCD trên ứng dụng.</strong> Vui lòng nhắc khách tự tải ở mục <em>Lịch của tôi</em> rồi đối chiếu bản gốc tại quầy trước khi giao áo.
+        </div>
+      `;
+
     const result = await Swal.fire({
       title: 'Bàn giao áo dài tại quầy',
       html: `
         <div style="text-align: left; font-size: 13px;">
-          ${hasCccd ? `
-            <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: #166534; display: flex; align-items: center; justify-content: space-between;">
-              <span>✅ <strong>Khách đã tải CCCD:</strong> ${cccdData?.idNumberMasked || '*** (Đã xác thực)'}</span>
-              <span style="font-size: 11px; background: #DCFCE7; padding: 2px 6px; border-radius: 4px;">Đã xác thực</span>
-            </div>
-          ` : `
-            <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: #92400E;">
-              ⚠️ <strong>Khách chưa tải ảnh CCCD trên ứng dụng.</strong> Vui lòng nhắc khách mở mục <em>Lịch của tôi &gt; Thuê áo dài</em> để tải CCCD trước khi xác nhận bàn giao.
-            </div>
-          `}
+          ${cccdModalBanner}
+          ${proxyModalBanner}
 
           <strong style="color: #1F2937; font-size: 12.5px; display: block; margin-bottom: 6px;">
             👗 Ảnh tình trạng áo dài lúc bàn giao *
@@ -2490,8 +2585,8 @@ function OrderDetailDrawerContent({
                     </div>
                     <div className="p-info-item">
                       <span className="info-label">Phân loại khách hàng</span>
-                      <span className="info-val" style={{ color: '#7E22CE', fontWeight: 700 }}>
-                        ★ Khách hàng {order.customerType || 'thân thiết'}
+                      <span className="info-val" style={{ color: customerTier.color, fontWeight: 700 }}>
+                        {customerTier.label}
                       </span>
                     </div>
                     <div className="p-info-item">
@@ -2513,7 +2608,9 @@ function OrderDetailDrawerContent({
                             return `${formatBookingDate(startDate)} → ${formatBookingDate(endDate)}`;
                           }
                           if (primaryItem?.shootDate) {
-                            return `${primaryItem.shootDate} (${primaryItem.timeSlot || 'Theo lịch'})`;
+                            const formattedShootDate = formatBookingDate(primaryItem.shootDate) || primaryItem.shootDate;
+                            const slot = primaryItem.timeSlot || primaryItem.shootTimeSlot || 'Theo lịch';
+                            return `${formattedShootDate} (${slot})`;
                           }
                           if (order.startDate && order.endDate) {
                             return `${new Date(order.startDate).toLocaleDateString('vi-VN')} → ${new Date(order.endDate).toLocaleDateString('vi-VN')}`;
@@ -2526,78 +2623,32 @@ function OrderDetailDrawerContent({
                       <span className="info-label">Địa điểm chụp &amp; Giao nhận</span>
                       <span className="info-val">{order.pickupLocation || 'Tại cửa hàng nhà cung cấp'}</span>
                     </div>
-                    <div className="p-info-item" style={{ gridColumn: '1 / -1' }}>
-                      <span className="info-label">CCCD / Giấy tờ tùy thân</span>
-                      <div className="info-val" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          {identityCardInfo?.retention?.status === 'PURGED' ? (
-                            <span style={{ color: '#475569', fontWeight: 600, fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#F1F5F9', border: '1px solid #CBD5E1', padding: '3px 8px', borderRadius: '6px' }}>
-                              <Shield size={13} color="#475569" />
-                              <span>
-                                Ảnh CCCD đã tự hủy (Crypto-Shredding)
-                                {identityCardInfo?.idNumberMasked ? ` • ${identityCardInfo.idNumberMasked}` : ''}
-                              </span>
-                            </span>
-                          ) : identityCardInfo?.hasIdentityCard || order.customerIdentityCard?.hasIdentityCard || order.customerIdentityCard?.frontImage ? (
-                            <span style={{ color: '#16A34A', fontWeight: 600, fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '3px 8px', borderRadius: '6px' }}>
-                              <CheckCircle size={13} color="#16A34A" />
-                              <span>
-                                Đã xác thực CCCD
-                                {identityCardInfo?.fullName ? ` • ${identityCardInfo.fullName}` : ''}
-                                {identityCardInfo?.idNumberMasked ? ` (${identityCardInfo.idNumberMasked})` : ''}
-                              </span>
-                            </span>
-                          ) : (
-                            <span style={{ color: '#D97706', fontSize: '12px', fontWeight: 500, background: '#FFFBEB', border: '1px solid #FDE68A', padding: '3px 8px', borderRadius: '6px' }}>
-                              Khách chưa tải CCCD
-                            </span>
-                          )}
-
-                          {(identityCardInfo?.hasIdentityCard || order.customerIdentityCard?.hasIdentityCard || order.customerIdentityCard?.frontImage) && (
-                            <button
-                              type="button"
-                              onClick={() => void handleViewCccd(order._id)}
-                              style={{
-                                background: '#FFF1F2',
-                                border: '1px solid #FECDD3',
-                                color: '#9F1239',
-                                borderRadius: '6px',
-                                padding: '4px 10px',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                              }}
-                              title="Mở hộp thoại đối soát CCCD có Watermark (ghi audit log)"
-                            >
-                              <ShieldCheck size={13} />
-                              <span>Mở đối soát CCCD (có Watermark)</span>
-                            </button>
-                          )}
+                    {showCccdHandoverSection && (
+                      <div className="p-info-item" style={{ gridColumn: '1 / -1' }}>
+                        <span className="info-label">CCCD / Giấy tờ tùy thân</span>
+                        <div className="info-val">
+                          <ProviderIdentityHandoverCard
+                            bookingId={order._id}
+                            bookingStatus={String(order.rawStatus || order.status || '')}
+                            summary={identityCardInfo}
+                            booking={order}
+                            onViewCccd={() => void handleViewCccd(order._id)}
+                            toast={toast}
+                            onUpdated={async () => {
+                              await reloadIdentitySummary(order._id);
+                              try {
+                                const fresh = await httpClient.get<any>(`/api/bookings/${order._id}`);
+                                if (fresh && onSelectOrder) {
+                                  onSelectOrder(mergeFreshProviderOrder(order, fresh));
+                                }
+                              } catch {
+                                // ignore if fallback not needed
+                              }
+                            }}
+                          />
                         </div>
-
-                        {(identityCardInfo?.hasIdentityCard || identityCardInfo?.retention) && (
-                          <div style={{ fontSize: '11.5px', color: '#64748B', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                            <span>Mã hóa AES-256-GCM • Tự che sau 30s</span>
-                            {identityCardInfo?.retention?.status === 'LEGAL_HOLD' ? (
-                              <span style={{ color: '#B45309', fontWeight: 600 }}>
-                                • Legal Hold ({identityCardInfo.retention.legalHoldReason || 'Đang xử lý tranh chấp'})
-                              </span>
-                            ) : identityCardInfo?.retention?.status === 'PURGED' ? (
-                              <span>• Chỉ giữ log đối soát &amp; số đã che</span>
-                            ) : typeof identityCardInfo?.retention?.remainingSeconds === 'number' ? (
-                              <span>
-                                • Tự hủy sau {formatIdentityRemaining(identityCardInfo.retention.remainingSeconds)}
-                              </span>
-                            ) : identityCardInfo?.retention?.status === 'ACTIVE' ? (
-                              <span>• Lưu tạm cho đến 24h sau khi hoàn tất / hủy đơn</span>
-                            ) : null}
-                          </div>
-                        )}
                       </div>
-                    </div>
+                    )}
                   </div>
 
                   <div style={{ borderTop: '1px dashed #e2e8f0', paddingTop: '10px', marginTop: '4px' }}>
@@ -2678,8 +2729,8 @@ function OrderDetailDrawerContent({
                                 </>
                               ) : (
                                 <>
-                                  {item.shootDate ? `Lịch chụp: ${item.shootDate}` : 'Gói chụp ảnh chuyên nghiệp'}
-                                  {item.timeSlot ? ` • ${item.timeSlot}` : ''}
+                                  {item.shootDate ? `Lịch chụp: ${formatBookingDate(item.shootDate) || item.shootDate}` : 'Gói chụp ảnh chuyên nghiệp'}
+                                  {item.timeSlot || item.shootTimeSlot ? ` • ${item.timeSlot || item.shootTimeSlot}` : ''}
                                   {` • SL: ${item.quantity || 1}`}
                                 </>
                               )}
@@ -2746,15 +2797,17 @@ function OrderDetailDrawerContent({
                                       <CheckCircle size={12} />
                                       <span>✓ Không sự cố</span>
                                     </button>
-                                    <button
-                                      type="button"
-                                      className="p-drawer-danger-btn"
-                                      style={{ padding: '5px 10px', fontSize: '11.5px' }}
-                                      onClick={() => onOpenIncidentReport(order)}
-                                    >
-                                      <AlertTriangle size={12} />
-                                      <span>⚠️ Yêu cầu đền bù</span>
-                                    </button>
+                                    {getItemIncidentEligibility(order, item, incidentEligibilityOptions).eligible && (
+                                      <button
+                                        type="button"
+                                        className="p-drawer-danger-btn"
+                                        style={{ padding: '5px 10px', fontSize: '11.5px' }}
+                                        onClick={() => onOpenIncidentReport(order, item)}
+                                      >
+                                        <AlertTriangle size={12} />
+                                        <span>⚠️ Yêu cầu đền bù</span>
+                                      </button>
+                                    )}
                                   </>
                                 )}
                                 {['RETURNED', 'COMPLETED'].includes(item.rentalFulfillment?.status || '') &&
@@ -2860,35 +2913,60 @@ function OrderDetailDrawerContent({
                       ))
                     )}
 
-                    <div className="p-quick-doc-item">
-                      <div className="p-quick-doc-left">
-                        <div className="p-quick-doc-icon" style={{ color: '#0284c7' }}>
-                          <FileText size={16} />
-                        </div>
-                        <div className="p-quick-doc-info">
-                          <span className="p-quick-doc-title">Biên bản điện tử đơn đặt lịch</span>
-                          <span className="p-quick-doc-meta">Mã xác nhận đơn {order.id || `#TG-${order._id.slice(-5).toUpperCase()}`}</span>
-                        </div>
-                      </div>
-                      <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#059669', background: '#ECFDF5', padding: '2px 8px', borderRadius: '4px' }}>
-                        Đã xác thực
-                      </span>
-                    </div>
+                    {(() => {
+                      const docCode = String(order.rawStatus || '').toUpperCase();
+                      const docUnpaid = !docCode || ['DRAFT', 'PENDING', 'PENDING_PAYMENT'].includes(docCode);
+                      const docCancelled = docCode === 'CANCELLED';
+                      const docRefunded = docCode === 'REFUNDED' || docCode === 'PARTIALLY_REFUNDED';
+                      const docCompleted = docCode === 'COMPLETED';
+                      const recordBadge = docCancelled
+                        ? { text: 'Đã hủy', color: '#B91C1C', bg: '#FEF2F2' }
+                        : docUnpaid
+                          ? { text: 'Chờ thanh toán', color: '#B45309', bg: '#FFFBEB' }
+                          : { text: 'Đang hiệu lực', color: '#059669', bg: '#ECFDF5' };
+                      const escrowDocBadge = docCancelled
+                        ? { text: 'Đã hủy', color: '#B91C1C', bg: '#FEF2F2' }
+                        : docRefunded
+                          ? { text: 'Đã hoàn tiền', color: '#475569', bg: '#F1F5F9' }
+                          : docUnpaid
+                            ? { text: 'Chưa ký quỹ', color: '#B45309', bg: '#FFFBEB' }
+                            : docCompleted
+                              ? { text: 'Đã tất toán', color: '#15803D', bg: '#DCFCE7' }
+                              : { text: 'Đang tạm giữ', color: '#0369A1', bg: '#E0F2FE' };
+                      return (
+                        <>
+                          <div className="p-quick-doc-item">
+                            <div className="p-quick-doc-left">
+                              <div className="p-quick-doc-icon" style={{ color: '#0284c7' }}>
+                                <FileText size={16} />
+                              </div>
+                              <div className="p-quick-doc-info">
+                                <span className="p-quick-doc-title">Biên bản điện tử đơn đặt lịch</span>
+                                <span className="p-quick-doc-meta">Mã xác nhận đơn {order.id || `#TG-${order._id.slice(-5).toUpperCase()}`}</span>
+                              </div>
+                            </div>
+                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: recordBadge.color, background: recordBadge.bg, padding: '2px 8px', borderRadius: '4px' }}>
+                              {recordBadge.text}
+                            </span>
+                          </div>
 
-                    <div className="p-quick-doc-item">
-                      <div className="p-quick-doc-left">
-                        <div className="p-quick-doc-icon" style={{ color: '#d97706' }}>
-                          <ShieldCheck size={16} />
-                        </div>
-                        <div className="p-quick-doc-info">
-                          <span className="p-quick-doc-title">Hợp đồng ký quỹ TàGo Escrow</span>
-                          <span className="p-quick-doc-meta">Bảo đảm tiền cọc và giải ngân an toàn</span>
-                        </div>
-                      </div>
-                      <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#15803D', background: '#DCFCE7', padding: '2px 8px', borderRadius: '4px' }}>
-                        Đã bảo chứng
-                      </span>
-                    </div>
+                          <div className="p-quick-doc-item">
+                            <div className="p-quick-doc-left">
+                              <div className="p-quick-doc-icon" style={{ color: '#d97706' }}>
+                                <ShieldCheck size={16} />
+                              </div>
+                              <div className="p-quick-doc-info">
+                                <span className="p-quick-doc-title">Trạng thái ký quỹ TàGo Escrow</span>
+                                <span className="p-quick-doc-meta">Theo dõi tiền cọc và giải ngân của đơn</span>
+                              </div>
+                            </div>
+                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: escrowDocBadge.color, background: escrowDocBadge.bg, padding: '2px 8px', borderRadius: '4px' }}>
+                              {escrowDocBadge.text}
+                            </span>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -3187,51 +3265,35 @@ function OrderDetailDrawerContent({
                   )}
                 </div>
 
-                {/* Card 6: Ghi chú nội bộ thẩm định & Điều phối matching Admin */}
+                {/* Card 6: Nhật ký thay đổi trạng thái đơn từ hệ thống */}
                 <div className="p-card-box">
                   <div className="p-card-header">
                     <h3 className="p-card-title">
                       <MessageSquare size={16} color="#881337" />
-                      <span>Ghi chú nội bộ</span>
+                      <span>Nhật ký trạng thái đơn</span>
                     </h3>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {internalNotesList.map((note, idx) => (
-                      <div key={idx} className="p-note-item">
-                        <div className="p-note-content">
-                          <div className="p-note-header">
-                            <span className="p-note-author">{note.author}</span>
-                            <span className="p-note-time">{note.time}</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {Array.isArray((order as any).statusTimeline) && (order as any).statusTimeline.length > 0 ? (
+                      [...(order as any).statusTimeline].reverse().slice(0, 8).map((entry: any, idx: number) => (
+                        <div key={idx} className="p-note-item">
+                          <div className="p-note-content">
+                            <div className="p-note-header">
+                              <span className="p-note-author">{entry.status || 'Cập nhật'}</span>
+                              <span className="p-note-time">
+                                {entry.changedAt ? new Date(entry.changedAt).toLocaleString('vi-VN') : '—'}
+                              </span>
+                            </div>
+                            <p className="p-note-text">{entry.note || `Chuyển trạng thái sang ${entry.status || 'mới'}.`}</p>
                           </div>
-                          <p className="p-note-text">{note.text}</p>
                         </div>
+                      ))
+                    ) : (
+                      <div style={{ fontSize: '12.5px', color: '#64748B', padding: '6px 0' }}>
+                        Chưa có bản ghi thay đổi trạng thái nào.
                       </div>
-                    ))}
-
-                    <div className="p-note-input-row">
-                      <input
-                        type="text"
-                        className="p-note-input"
-                        placeholder="Thêm ghi chú nội bộ (chỉ bạn và nhân viên nhìn thấy)..."
-                        value={internalNoteInput}
-                        onChange={(e) => setInternalNoteInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddInternalNote();
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="p-note-submit-btn"
-                        onClick={handleAddInternalNote}
-                      >
-                        <Send size={13} />
-                        <span>Lưu ghi chú</span>
-                      </button>
-                    </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -3855,7 +3917,7 @@ function OrderDetailDrawerContent({
                       </div>
 
                       <div style={{ fontSize: '11px', color: '#64748B', marginTop: '4px' }}>
-                        Cổng ký quỹ: <strong>TàGo Escrow Banking</strong> &nbsp;|&nbsp; Mã đơn: <strong>{order.id || `#TG-${order._id.slice(-5).toUpperCase()}`}</strong>
+                        Kênh ký quỹ: <strong>{(order as any).paymentSummary?.paymentMethod || (order as any).paymentMethod || 'Ký quỹ TàGo Escrow'}</strong> &nbsp;|&nbsp; Mã đơn: <strong>{order.id || `#TG-${order._id.slice(-5).toUpperCase()}`}</strong>
                       </div>
                     </div>
                   </>
@@ -3867,19 +3929,10 @@ function OrderDetailDrawerContent({
                   type="button"
                   className="p-drawer-secondary-btn"
                   style={{ flex: 1, justifyContent: 'center' }}
-                  onClick={() => toast.success('Đang tạo và in phiếu thu biên lai...')}
+                  onClick={handlePrintReceipt}
                 >
                   <Printer size={14} />
-                  <span>In hóa đơn thu chi</span>
-                </button>
-                <button
-                  type="button"
-                  className="p-drawer-secondary-btn"
-                  style={{ flex: 1, justifyContent: 'center' }}
-                  onClick={() => toast.success('Đã tải tệp PDF biên nhận.')}
-                >
-                  <Download size={14} />
-                  <span>Tải biên nhận PDF</span>
+                  <span>In / Lưu PDF biên nhận</span>
                 </button>
               </div>
             </div>
@@ -3906,10 +3959,15 @@ function OrderDetailDrawerContent({
                 <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
                   Ảnh bằng chứng giao nhận &amp; Kiểm tra
                 </span>
-                {!isCancelled && !isOrderCompleted && (
+                {canReportAnyIncident && (
                   <button
                     type="button"
-                    onClick={() => onOpenIncidentReport(order)}
+                    onClick={() =>
+                      onOpenIncidentReport(
+                        order,
+                        reportableRentalItems[0] || reportablePhotoItems[0],
+                      )
+                    }
                     style={{
                       background: 'none',
                       border: '1px solid #FECACA',
@@ -4025,12 +4083,14 @@ function OrderDetailDrawerContent({
               <span>In phiếu hẹn</span>
             </button>
 
-            {!isCancelled && !isOrderCompleted && !isSingleReturnedAndInspecting && !isCustomerReturnPending && !isSingleInUse && !hasIncidentPending && !hasDispute && (
+            {canReportPhoto && (
               <button
                 type="button"
                 className="p-drawer-danger-btn"
-                onClick={() => onOpenIncidentReport(order)}
-                title="Báo cáo sự cố hoặc hư hỏng"
+                onClick={() =>
+                  onOpenIncidentReport(order, reportablePhotoItems[0] || photoItem)
+                }
+                title="Báo cáo sự cố khách hàng / buổi chụp"
               >
                 <AlertTriangle size={14} />
                 <span>Báo sự cố</span>
@@ -4097,16 +4157,18 @@ function OrderDetailDrawerContent({
             {/* 3. Shop đã nhận lại áo (RETURNED) -> Chọn: Không có sự cố hoặc Báo sự cố */}
             {isSingleRentalItem && isSingleReturnedAndInspecting && (
               <>
-                <button
-                  type="button"
-                  className="p-drawer-danger-btn"
-                  onClick={() => onOpenIncidentReport(order)}
-                  style={{ padding: '8px 14px', fontSize: '13px' }}
-                  title="Yêu cầu đền bù sự cố hư hỏng hoặc vi phạm"
-                >
-                  <AlertTriangle size={14} />
-                  <span>⚠️ Yêu cầu đền bù</span>
-                </button>
+                {reportableRentalItems.length > 0 && (
+                  <button
+                    type="button"
+                    className="p-drawer-danger-btn"
+                    onClick={() => onOpenIncidentReport(order, reportableRentalItems[0])}
+                    style={{ padding: '8px 14px', fontSize: '13px' }}
+                    title="Yêu cầu đền bù sự cố hư hỏng hoặc vi phạm"
+                  >
+                    <AlertTriangle size={14} />
+                    <span>⚠️ Yêu cầu đền bù</span>
+                  </button>
+                )}
                 {isOverdueForSettlement ? (
                   <button
                     type="button"
@@ -4428,16 +4490,18 @@ function OrderDetailDrawerContent({
               rentalItems.every((i) => ['RETURNED', 'COMPLETED'].includes(i.rentalFulfillment?.status)) &&
               rentalItems.some((i) => i.rentalFulfillment?.status === 'RETURNED' && !['FULLY_RELEASED', 'PARTIALLY_DEDUCTED', 'FULLY_DEDUCTED'].includes(i.rentalFulfillment?.depositSettlementStatus)) && (
               <>
-                <button
-                  type="button"
-                  className="p-drawer-danger-btn"
-                  onClick={() => onOpenIncidentReport(order)}
-                  style={{ padding: '8px 14px', fontSize: '13px' }}
-                  title="Yêu cầu đền bù sự cố hư hỏng hoặc vi phạm"
-                >
-                  <AlertTriangle size={14} />
-                  <span>⚠️ Yêu cầu đền bù</span>
-                </button>
+                {reportableRentalItems.length > 0 && (
+                  <button
+                    type="button"
+                    className="p-drawer-danger-btn"
+                    onClick={() => onOpenIncidentReport(order, reportableRentalItems[0])}
+                    style={{ padding: '8px 14px', fontSize: '13px' }}
+                    title="Yêu cầu đền bù sự cố hư hỏng hoặc vi phạm"
+                  >
+                    <AlertTriangle size={14} />
+                    <span>⚠️ Yêu cầu đền bù</span>
+                  </button>
+                )}
                 {isOverdueForSettlement ? (
                   <button
                     type="button"
@@ -4604,7 +4668,7 @@ function OrderDetailDrawerContent({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                 <div className="p-cust-avatar-fallback" style={{ width: '44px', height: '44px', fontSize: '15px' }}>
-                  {order.customerInitials || 'TM'}
+                  {order.customerInitials || order.customerName?.trim()?.charAt(0)?.toUpperCase() || 'K'}
                 </div>
                 <div>
                   <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
@@ -4664,7 +4728,7 @@ function OrderDetailDrawerContent({
           </div>
         )}
 
-        {order?._id && (
+        {order?._id && showCccdHandoverSection && (
           <IdentityCardSecureViewer
             asModal
             isOpen={isCccdViewerOpen}

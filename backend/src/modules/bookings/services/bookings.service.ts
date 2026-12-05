@@ -6821,14 +6821,44 @@ export class BookingsService implements OnApplicationBootstrap {
       );
     }
 
-    if (rentalItems.length > 0 && this.identityService) {
-      const hasIdentity = await this.identityService.hasValidBookingIdentity(
-        booking._id.toString(),
-      );
-      if (!hasIdentity) {
+    if (rentalItems.length > 0) {
+      const reuploadReq = (booking as any).identityReuploadRequest;
+      const proxyAuth = (booking as any).pickupAuthorization;
+      const isLegacyProxyReupload =
+        reuploadReq?.status === 'PENDING' &&
+        reuploadReq?.reasonCode === 'PROXY_CCCD_REQUIRED' &&
+        proxyAuth?.mode === 'PROXY' &&
+        proxyAuth?.status === 'APPROVED';
+      if (reuploadReq?.status === 'PENDING' && !isLegacyProxyReupload) {
         throw new BadRequestException(
-          'Vui lòng tải ảnh Căn cước công dân (mặt trước) và đồng ý bảo mật trước khi xác nhận nhận áo dài.',
+          'Cửa hàng đã yêu cầu tải lại ảnh CCCD mới trước khi bàn giao. Vui lòng cập nhật CCCD trước khi xác nhận nhận áo dài.',
         );
+      }
+      const proxyStatus = proxyAuth?.status;
+      if (proxyStatus === 'REQUESTED_BY_PROVIDER') {
+        throw new BadRequestException(
+          'Đơn hàng đang có yêu cầu xác nhận người nhận hộ chưa được phản hồi. Vui lòng xác nhận ủy quyền hoặc từ chối trước khi nhận áo.',
+        );
+      }
+      if (proxyStatus === 'REJECTED') {
+        throw new BadRequestException(
+          'Bạn đã từ chối yêu cầu nhận hộ cho đơn này. Vui lòng chuyển về chế độ chính chủ tự nhận hoặc khai báo lại người nhận hộ hợp lệ trước khi nhận áo.',
+        );
+      }
+      if (this.identityService) {
+        const hasIdentity = await this.identityService.hasValidBookingIdentity(
+          booking._id.toString(),
+        );
+        if (!hasIdentity) {
+          throw new BadRequestException(
+            'Vui lòng tải ảnh Căn cước công dân (mặt trước) và đồng ý bảo mật trước khi xác nhận nhận áo dài.',
+          );
+        }
+        if (!(booking as any).identityCounterVerification?.verified) {
+          throw new BadRequestException(
+            'Cửa hàng chưa xác nhận đã đối chiếu CCCD bản gốc / VNeID tại quầy. Vui lòng xuất trình giấy tờ gốc để cửa hàng xác nhận trước khi bấm nhận áo.',
+          );
+        }
       }
     }
 
@@ -7009,6 +7039,50 @@ export class BookingsService implements OnApplicationBootstrap {
         throw new BadRequestException(
           'Chưa đến khung giờ nhận đồ theo lịch hẹn. Bạn chỉ có thể xác nhận khi đến giờ nhận áo.',
         );
+      }
+    }
+
+    const rentalItemsForDamage = items.filter(
+      (it) => it.itemType === BookingItemType.Product,
+    );
+    if (rentalItemsForDamage.length > 0) {
+      const reuploadReq = (booking as any).identityReuploadRequest;
+      const proxyAuth = (booking as any).pickupAuthorization;
+      const isLegacyProxyReupload =
+        reuploadReq?.status === 'PENDING' &&
+        reuploadReq?.reasonCode === 'PROXY_CCCD_REQUIRED' &&
+        proxyAuth?.mode === 'PROXY' &&
+        proxyAuth?.status === 'APPROVED';
+      if (reuploadReq?.status === 'PENDING' && !isLegacyProxyReupload) {
+        throw new BadRequestException(
+          'Cửa hàng đã yêu cầu tải lại ảnh CCCD mới trước khi bàn giao. Vui lòng cập nhật CCCD trước khi xác nhận nhận áo dài.',
+        );
+      }
+      const proxyStatus = proxyAuth?.status;
+      if (proxyStatus === 'REQUESTED_BY_PROVIDER') {
+        throw new BadRequestException(
+          'Đơn hàng đang có yêu cầu xác nhận người nhận hộ chưa được phản hồi. Vui lòng xác nhận ủy quyền hoặc từ chối trước khi nhận áo.',
+        );
+      }
+      if (proxyStatus === 'REJECTED') {
+        throw new BadRequestException(
+          'Bạn đã từ chối yêu cầu nhận hộ cho đơn này. Vui lòng chuyển về chế độ chính chủ tự nhận hoặc khai báo lại người nhận hộ hợp lệ trước khi nhận áo.',
+        );
+      }
+      if (this.identityService) {
+        const hasIdentity = await this.identityService.hasValidBookingIdentity(
+          booking._id.toString(),
+        );
+        if (!hasIdentity) {
+          throw new BadRequestException(
+            'Vui lòng tải ảnh Căn cước công dân (mặt trước) và đồng ý bảo mật trước khi nhận áo dài.',
+          );
+        }
+        if (!(booking as any).identityCounterVerification?.verified) {
+          throw new BadRequestException(
+            'Cửa hàng chưa xác nhận đã đối chiếu CCCD bản gốc / VNeID tại quầy. Vui lòng xuất trình giấy tờ gốc để cửa hàng xác nhận trước khi nhận áo.',
+          );
+        }
       }
     }
 

@@ -39,7 +39,7 @@ export const ProviderPhotographyPolicyForm: React.FC = () => {
   const [allowPortfolioUsage, setAllowPortfolioUsage] = useState(false);
 
   // Support Contact & Custom Terms
-  const [hotline, setHotline] = useState('0901234567');
+  const [hotline, setHotline] = useState('');
   const [supportWorkingHours, setSupportWorkingHours] = useState('08:00 - 21:00');
   const [customTermsText, setCustomTermsText] = useState('');
 
@@ -124,8 +124,8 @@ export const ProviderPhotographyPolicyForm: React.FC = () => {
       cancellationNotes: 'Áp dụng theo quy chế sàn TàGo (miễn phí >= 24h, 12h–24h trừ 50% cọc, < 12h trừ 100% cọc).',
     },
     supportContact: {
-      hotline: hotline.trim() || '0901234567',
-      supportWorkingHours: supportWorkingHours.trim() || '08:00 - 21:00',
+      hotline: hotline.trim() || undefined,
+      supportWorkingHours: supportWorkingHours.trim() || undefined,
     },
     customTermsText: customTermsText.trim() || null,
   });

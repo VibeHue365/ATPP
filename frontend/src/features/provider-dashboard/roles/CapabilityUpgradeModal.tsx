@@ -913,8 +913,8 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
               <div className="cu-inherited-card">
                 <div className="cu-inherited-head">
                   <span>Hồ sơ doanh nghiệp kế thừa tự động</span>
-                  <span style={{ color: '#047857', textTransform: 'none', fontWeight: 600 }}>
-                    Đã xác thực
+                  <span style={{ color: verification?.status === 'APPROVED' ? '#047857' : '#64748B', textTransform: 'none', fontWeight: 600 }}>
+                    {verification?.status === 'APPROVED' ? 'Đã xác thực' : 'Kế thừa từ hồ sơ gốc'}
                   </span>
                 </div>
                 <div className="cu-inherited-grid">

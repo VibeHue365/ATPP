@@ -20,7 +20,7 @@ export const OverviewPerformanceSection: React.FC<PerformanceSectionProps> = ({
   const ratingDisplay =
     performance && performance.totalReviews > 0
       ? `${performance.averageRating.toFixed(1)} / 5`
-      : '5.0 / 5';
+      : '— / 5';
 
   const reviewsNote =
     performance && performance.totalReviews > 0
@@ -185,7 +185,7 @@ export const OverviewPerformanceSection: React.FC<PerformanceSectionProps> = ({
               </span>
               <span className="po-encouragement-desc">
                 Cập nhật gói dịch vụ thường xuyên và phản hồi khách nhanh chóng
-                giúp tăng 35% lượt đặt lịch thành công trên TàGo.
+                để nâng cao tỷ lệ đặt lịch thành công trên TàGo.
               </span>
             </div>
           </div>

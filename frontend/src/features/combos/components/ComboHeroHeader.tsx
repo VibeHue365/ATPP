@@ -85,7 +85,9 @@ export const ComboHeroHeader: React.FC<ComboHeroHeaderProps> = ({
             <div className="lume-combo-stat-info-full">
               <div className="lume-combo-stat-label-vip">ĐẶC QUYỀN ĐẶT TRỌN GÓI</div>
               <p className="lume-combo-stat-text-vip">
-                Tiết kiệm lên đến <strong>35%</strong> so với đặt lẻ từng dịch vụ riêng biệt.
+                {maxDiscount > 0
+                  ? <>Tiết kiệm lên đến <strong>{maxDiscount}%</strong> so với đặt lẻ từng dịch vụ riêng biệt.</>
+                  : 'Mức giá trọn gói tối ưu hơn so với đặt lẻ từng dịch vụ riêng biệt.'}
               </p>
             </div>
           </div>

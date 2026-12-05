@@ -1,5 +1,9 @@
-import React, { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  getNotificationTargetRole,
+  resolveNotificationDestination,
+} from '../../utils/notificationRouting';
 import { BookingDetailModal } from '../../components/common/BookingDetailModal';
 import { useToast } from '../../components/feedback/Toast';
 import { useSocket } from '../../context/SocketContext';
@@ -106,6 +110,25 @@ export const ProviderDashboard: React.FC = () => {
   // Cross-feature callbacks are deferred until invocation to preserve the original closures.
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [pendingOrderBookingId, setPendingOrderBookingId] = useState<string | null>(() => {
+    const raw = searchParams.get('bookingId');
+    return raw ? raw.trim() : null;
+  });
+  const handledBookingQueryRef = useRef<string | null>(
+    searchParams.get('bookingId')?.trim() || null,
+  );
+  const handledProductQueryRef = useRef<string | null>(null);
+  const lastAppliedSearchRef = useRef<string | null>(null);
+  const openEditModalRef = useRef<(product: any) => void>(() => {});
+
+  const clearProviderBookingParam = useCallback(() => {
+    setPendingOrderBookingId(null);
+    if (!searchParams.has('bookingId')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('bookingId');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const { logout, user, isAuthenticated } = useAuth();
 
@@ -712,6 +735,17 @@ export const ProviderDashboard: React.FC = () => {
     }
     setIsNotiOpen(false);
 
+    if (getNotificationTargetRole(notification) === 'customer') {
+      const customerDestination = resolveNotificationDestination(notification, {
+        defaultRole: 'customer',
+        fallbackBookingList: true,
+      });
+      if (customerDestination) {
+        navigate(customerDestination);
+      }
+      return;
+    }
+
     if (
       notification?.metadata?.action === 'REVIEW_RENTAL_PRICE' &&
       notification?.metadata?.productId
@@ -728,8 +762,70 @@ export const ProviderDashboard: React.FC = () => {
           error?.message || 'Không thể mở sản phẩm cần xem lại giá.',
         );
       }
+      return;
+    }
+
+    const bookingId = notification?.metadata?.bookingId
+      ? String(notification.metadata.bookingId).trim()
+      : '';
+    if (bookingId) {
+      setPendingOrderBookingId(bookingId);
+      setCurrentView('orders');
     }
   };
+
+  openEditModalRef.current = openEditModal;
+
+  // Sync deep-link query params only when the query string actually changes
+  // so sidebar view switching is never overridden by stale ?view= params.
+  const searchKey = searchParams.toString();
+  useEffect(() => {
+    if (lastAppliedSearchRef.current === searchKey) return;
+    const isInitialSync = lastAppliedSearchRef.current === null;
+    lastAppliedSearchRef.current = searchKey;
+
+    const params = new URLSearchParams(searchKey);
+    const viewParam = params.get('view');
+    const bookingIdParam = params.get('bookingId')?.trim() || '';
+    const productIdParam = params.get('productId')?.trim() || '';
+
+    if (bookingIdParam) {
+      setCurrentView('orders');
+      if (isInitialSync || handledBookingQueryRef.current !== bookingIdParam) {
+        handledBookingQueryRef.current = bookingIdParam;
+        setPendingOrderBookingId(bookingIdParam);
+      }
+      return;
+    }
+
+    handledBookingQueryRef.current = null;
+
+    if (viewParam === 'orders') {
+      setCurrentView('orders');
+      return;
+    }
+
+    if (
+      viewParam === 'collections' &&
+      productIdParam &&
+      handledProductQueryRef.current !== productIdParam
+    ) {
+      handledProductQueryRef.current = productIdParam;
+      setCollectionTab('products');
+      setCurrentView('collections');
+      void productsApi
+        .getMyListing<any>(productIdParam)
+        .then((product) => {
+          openEditModalRef.current(product);
+        })
+        .catch(() => {})
+        .finally(() => {
+          const next = new URLSearchParams(searchKey);
+          next.delete('productId');
+          setSearchParams(next, { replace: true });
+        });
+    }
+  }, [searchKey, setCurrentView, setCollectionTab, setSearchParams]);
 
   useEffect(() => {
     if (currentView === 'overview') {
@@ -1048,6 +1144,9 @@ export const ProviderDashboard: React.FC = () => {
         {currentView === 'orders' && (
           <OrdersPanel
             {...{ toast, tabs, attentionTabs, setOrderTab, orderTab, hasAodaiCapability, hasPhotographyCapability, orders, filterBaseOrders: monthFilteredOrders, allTimeBaseOrders: roleFilteredOrders, setBookingTypeFilter, bookingTypeFilter, orderMonthFilter, setOrderMonthFilter, monthlyRevenue, loadingOrders, filteredOrders, setSelectedBookingId, setIsDetailModalOpen, setActionMenuId, actionMenuId, resolveRescheduleRequest, changeOrderStatus, setReportingOrder, setSelectedItemId, setIncidentDesc, setIncidentPhotos, setIncidentAmount, setIncidentActionType, activePage, setActivePage, fetchOrders }}
+            initialBookingId={pendingOrderBookingId}
+            onConsumeInitialBookingId={clearProviderBookingParam}
+            currentProviderId={provider?._id || null}
             onOpenChat={() => setCurrentView('chat')}
           />
         )}

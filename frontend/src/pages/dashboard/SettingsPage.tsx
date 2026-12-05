@@ -357,10 +357,19 @@ export const SettingsPage: React.FC = () => {
                         disabled
                         readOnly
                       />
-                      <span className="vh-settings-email-verified-badge">
-                        <span className="badge-dot">●</span>
-                        <span>Đã xác thực</span>
-                      </span>
+                      {(user as any)?.isEmailVerified || (user as any)?.emailVerified ? (
+                        <span className="vh-settings-email-verified-badge">
+                          <span className="badge-dot">●</span>
+                          <span>Đã xác thực</span>
+                        </span>
+                      ) : user?.email ? (
+                        <span
+                          className="vh-settings-email-verified-badge"
+                          style={{ background: '#F1F5F9', color: '#64748B', borderColor: '#CBD5E1' }}
+                        >
+                          <span>Chưa xác thực</span>
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -579,7 +588,22 @@ export const SettingsPage: React.FC = () => {
           {activeTab === 'notifications' && (
             <div className="vh-settings-tab-view animate-fade-in" style={{ maxWidth: '600px' }}>
               <h3 className="vh-settings-section-title font-header">Cài đặt thông báo</h3>
-              <p className="text-sm text-stone-500 mb-6">Chọn cách thức bạn muốn nhận thông báo từ Di sản Áo Dài.</p>
+              <p className="text-sm text-stone-500 mb-3">
+                Thông báo đơn hàng quan trọng luôn được gửi trực tiếp trong ứng dụng TàGo.
+              </p>
+              <div
+                style={{
+                  background: '#FFFBEB',
+                  border: '1px solid #FDE68A',
+                  color: '#92400E',
+                  borderRadius: '8px',
+                  padding: '8px 12px',
+                  fontSize: '12px',
+                  marginBottom: '16px',
+                }}
+              >
+                Tùy chỉnh đồng bộ kênh thông báo Email/SMS hiện đang ở chế độ xem trước (chưa đồng bộ máy chủ).
+              </div>
               
               <div className="vh-settings-notifications-list">
                 

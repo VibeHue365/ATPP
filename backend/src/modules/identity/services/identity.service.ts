@@ -99,6 +99,11 @@ export interface IdentityDocumentSummary {
   notes: string | null;
   frontUrl: string | null;
   backUrl: string | null;
+  expectedRecipientMode?: 'SELF' | 'PROXY';
+  expectedRecipientName?: string | null;
+  pickupAuthorization?: Booking['pickupAuthorization'];
+  identityCounterVerification?: Booking['identityCounterVerification'];
+  identityReuploadRequest?: Booking['identityReuploadRequest'];
 }
 
 const MAX_BASE64_DATA_URL_LENGTH = 14 * 1024 * 1024; // ~10.5MB decoded
@@ -429,15 +434,9 @@ export class IdentityService {
       );
     }
 
-    if (
-      role === 'PROVIDER' &&
-      existing &&
-      existing.retention?.status !== IdentityRetentionStatus.Purged &&
-      existing.capturedByRole === 'CUSTOMER' &&
-      Boolean(existing.front || existing.back)
-    ) {
+    if (role === 'PROVIDER') {
       throw new ForbiddenException(
-        'Khách hàng đã tự tải CCCD bảo mật cho đơn này, cửa hàng không được phép ghi đè.',
+        'Để đảm bảo bảo mật theo NĐ 13/2023/NĐ-CP và không lưu bản sao CCCD trên thiết bị của cửa hàng, chỉ khách hàng mới được tự tải CCCD từ tài khoản của mình.',
       );
     }
 
@@ -545,7 +544,8 @@ export class IdentityService {
       };
     }
 
-    // OCR + quality analysis on clean front buffer
+    // OCR + quality analysis on clean front buffer (always matched against the booking owner,
+    // because uploaded CCCD belongs to the contract owner; proxy recipients present physical ID at counter)
     let customerProfileName: string | null = null;
     if (
       !body.fullName?.trim() &&
@@ -679,29 +679,69 @@ export class IdentityService {
       }
     }
 
+    const hasUploadedNewImage = Boolean(parsedFront || parsedBack);
+    const prevReuploadRequest = (booking as any).identityReuploadRequest;
+    const prevCounterVerification = (booking as any).identityCounterVerification;
+    const shouldResolveReupload =
+      hasUploadedNewImage && prevReuploadRequest?.status === 'PENDING';
+    const shouldResetCounterVerification =
+      hasUploadedNewImage && Boolean(prevCounterVerification?.verified);
+
+    const nextReuploadRequest = shouldResolveReupload
+      ? {
+          ...prevReuploadRequest,
+          status: 'RESOLVED' as const,
+          resolvedAt: now,
+        }
+      : (prevReuploadRequest ?? null);
+
+    const nextCounterVerification = shouldResetCounterVerification
+      ? {
+          verified: false,
+          verifiedAt: null,
+          verifiedByUserId: null,
+          verifiedByProviderId: null,
+          verifiedByLabel: null,
+          verificationMethod: null,
+          recipientMode: null,
+          recipientNameSnapshot: null,
+          recipientPhoneSnapshot: null,
+          identityDocumentId: null,
+          note: 'Cần đối chiếu lại do khách hàng vừa tải ảnh CCCD mới.',
+        }
+      : (prevCounterVerification ?? null);
+
     // Keep sanitized booking snapshot in sync (never store plaintext idNumber or internal storageKey on booking!)
+    const bookingUpdateSet: Record<string, any> = {
+      customerIdentityCard: {
+        identityDocumentId: existing._id.toString(),
+        hasIdentityCard: Boolean(frontSide || backSide),
+        hasFrontImage: Boolean(frontSide),
+        hasBackImage: Boolean(backSide),
+        frontImage: null,
+        backImage: null,
+        idNumber: null,
+        idNumberMasked,
+        fullName: finalFullName,
+        ocrStatus,
+        ocrWarnings: warnings,
+        capturedAt: now,
+        capturedBy: role,
+        notes: payload.notes,
+        purgedAt: null,
+        purgeReason: null,
+      },
+    };
+    if (shouldResolveReupload) {
+      bookingUpdateSet.identityReuploadRequest = nextReuploadRequest;
+    }
+    if (shouldResetCounterVerification) {
+      bookingUpdateSet.identityCounterVerification = nextCounterVerification;
+    }
+
     await this.bookingModel.updateOne(
       { _id: booking._id },
-      {
-        $set: {
-          customerIdentityCard: {
-            identityDocumentId: existing._id.toString(),
-            hasIdentityCard: Boolean(frontSide || backSide),
-            hasFrontImage: Boolean(frontSide),
-            hasBackImage: Boolean(backSide),
-            frontImage: null,
-            backImage: null,
-            idNumber: null,
-            idNumberMasked,
-            fullName: finalFullName,
-            capturedAt: now,
-            capturedBy: role,
-            notes: payload.notes,
-            purgedAt: null,
-            purgeReason: null,
-          },
-        },
-      },
+      { $set: bookingUpdateSet },
     );
 
     await this.auditService.record({
@@ -753,9 +793,30 @@ export class IdentityService {
       });
     }
 
+    if (shouldResetCounterVerification) {
+      await this.auditService.record({
+        documentId: existing._id,
+        ownerUserId,
+        actorUserId: actor.sub,
+        actorRole: role,
+        actorLabel: actor.email,
+        action: IdentityAuditAction.CounterVerificationReset,
+        purpose: IdentityPurpose.BookingHandover,
+        contextId: bookingId,
+        reason: 'Khách hàng cập nhật ảnh CCCD mới — yêu cầu cửa hàng đối chiếu lại bản gốc tại quầy.',
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+    }
+
     return this.buildSummary(existing, {
       viewerRole: role,
       bookingStatus: existingStatus,
+      booking: {
+        ...booking,
+        identityReuploadRequest: nextReuploadRequest,
+        identityCounterVerification: nextCounterVerification,
+      },
     });
   }
 
@@ -1158,6 +1219,30 @@ export class IdentityService {
       }
     }
 
+    const bookingHandoverMeta =
+      doc.purpose === IdentityPurpose.BookingHandover && ctx.booking
+        ? (() => {
+            const auth = ctx.booking.pickupAuthorization ?? null;
+            const isApprovedProxy =
+              auth?.mode === 'PROXY' &&
+              auth?.status === 'APPROVED' &&
+              Boolean(auth?.proxyFullName?.trim());
+            return {
+              expectedRecipientMode: (isApprovedProxy ? 'PROXY' : 'SELF') as
+                | 'SELF'
+                | 'PROXY',
+              expectedRecipientName: isApprovedProxy
+                ? auth.proxyFullName.trim()
+                : (ctx.booking.contactInfo?.fullName ?? null),
+              pickupAuthorization: auth,
+              identityCounterVerification:
+                ctx.booking.identityCounterVerification ?? null,
+              identityReuploadRequest:
+                ctx.booking.identityReuploadRequest ?? null,
+            };
+          })()
+        : {};
+
     const docId = doc._id.toString();
     return {
       documentId: docId,
@@ -1199,6 +1284,7 @@ export class IdentityService {
         canViewImages && doc.back
           ? `/api/identity/documents/${docId}/image/back`
           : null,
+      ...bookingHandoverMeta,
     };
   }
 

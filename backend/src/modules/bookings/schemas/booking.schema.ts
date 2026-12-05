@@ -315,8 +315,10 @@ export class Booking {
       idNumber: { type: String, default: null },
       idNumberMasked: { type: String, default: null },
       fullName: { type: String, default: null },
+      ocrStatus: { type: String, default: null },
+      ocrWarnings: { type: [String], default: [] },
       capturedAt: { type: Date, default: null },
-      capturedBy: { type: String, default: 'PROVIDER' },
+      capturedBy: { type: String, default: 'CUSTOMER' },
       notes: { type: String, default: null },
       purgedAt: { type: Date, default: null },
       purgeReason: { type: String, default: null },
@@ -333,11 +335,147 @@ export class Booking {
     idNumber?: string | null;
     idNumberMasked?: string | null;
     fullName?: string | null;
+    ocrStatus?: string | null;
+    ocrWarnings?: string[];
     capturedAt?: Date | null;
     capturedBy?: string | null;
     notes?: string | null;
     purgedAt?: Date | null;
     purgeReason?: string | null;
+  } | null;
+
+  /** Rental only: ủy quyền người nhận hộ (chính chủ khai báo trước hoặc duyệt yêu cầu từ quầy) */
+  @Prop({
+    type: {
+      mode: {
+        type: String,
+        enum: ['SELF', 'PROXY'],
+        default: 'SELF',
+      },
+      status: {
+        type: String,
+        enum: ['NONE', 'REQUESTED_BY_PROVIDER', 'APPROVED', 'REJECTED'],
+        default: 'NONE',
+      },
+      proxyFullName: { type: String, default: null },
+      proxyPhone: { type: String, default: null },
+      proxyRelationship: { type: String, default: null },
+      responsibilityAccepted: { type: Boolean, default: false },
+      requestedBy: {
+        type: String,
+        enum: ['CUSTOMER', 'PROVIDER', null],
+        default: null,
+      },
+      requestedByUserId: { type: String, default: null },
+      requestedAt: { type: Date, default: null },
+      providerNote: { type: String, default: null },
+      respondedAt: { type: Date, default: null },
+      respondedByUserId: { type: String, default: null },
+      customerNote: { type: String, default: null },
+      rejectionReason: { type: String, default: null },
+    },
+    default: null,
+  })
+  pickupAuthorization?: {
+    mode: 'SELF' | 'PROXY';
+    status: 'NONE' | 'REQUESTED_BY_PROVIDER' | 'APPROVED' | 'REJECTED';
+    proxyFullName?: string | null;
+    proxyPhone?: string | null;
+    proxyRelationship?: string | null;
+    responsibilityAccepted?: boolean;
+    requestedBy?: 'CUSTOMER' | 'PROVIDER' | null;
+    requestedByUserId?: string | null;
+    requestedAt?: Date | null;
+    providerNote?: string | null;
+    respondedAt?: Date | null;
+    respondedByUserId?: string | null;
+    customerNote?: string | null;
+    rejectionReason?: string | null;
+  } | null;
+
+  /** Rental only: xác nhận của cửa hàng đã đối chiếu CCCD bản gốc / VNeID trực tiếp tại quầy */
+  @Prop({
+    type: {
+      verified: { type: Boolean, default: false },
+      verifiedAt: { type: Date, default: null },
+      verifiedByUserId: { type: String, default: null },
+      verifiedByProviderId: { type: String, default: null },
+      verifiedByLabel: { type: String, default: null },
+      verificationMethod: {
+        type: String,
+        enum: ['PHYSICAL_CCCD', 'VNEID', null],
+        default: null,
+      },
+      recipientMode: {
+        type: String,
+        enum: ['SELF', 'PROXY', null],
+        default: null,
+      },
+      recipientNameSnapshot: { type: String, default: null },
+      recipientPhoneSnapshot: { type: String, default: null },
+      proxyIdLast4: { type: String, default: null },
+      identityDocumentId: { type: String, default: null },
+      note: { type: String, default: null },
+    },
+    default: null,
+  })
+  identityCounterVerification?: {
+    verified: boolean;
+    verifiedAt?: Date | null;
+    verifiedByUserId?: string | null;
+    verifiedByProviderId?: string | null;
+    verifiedByLabel?: string | null;
+    verificationMethod?: 'PHYSICAL_CCCD' | 'VNEID' | null;
+    recipientMode?: 'SELF' | 'PROXY' | null;
+    recipientNameSnapshot?: string | null;
+    recipientPhoneSnapshot?: string | null;
+    proxyIdLast4?: string | null;
+    identityDocumentId?: string | null;
+    note?: string | null;
+  } | null;
+
+  /** Rental only: yêu cầu của cửa hàng đề nghị khách tự tải lại ảnh CCCD mới */
+  @Prop({
+    type: {
+      status: {
+        type: String,
+        enum: ['NONE', 'PENDING', 'RESOLVED'],
+        default: 'NONE',
+      },
+      reasonCode: {
+        type: String,
+        enum: [
+          'IMAGE_BLURRY',
+          'NAME_MISMATCH',
+          'NOT_MATCH_PERSON',
+          'PROXY_CCCD_REQUIRED',
+          'OTHER',
+          null,
+        ],
+        default: null,
+      },
+      reason: { type: String, default: null },
+      requestedAt: { type: Date, default: null },
+      requestedByUserId: { type: String, default: null },
+      requestedByProviderId: { type: String, default: null },
+      resolvedAt: { type: Date, default: null },
+    },
+    default: null,
+  })
+  identityReuploadRequest?: {
+    status: 'NONE' | 'PENDING' | 'RESOLVED';
+    reasonCode?:
+      | 'IMAGE_BLURRY'
+      | 'NAME_MISMATCH'
+      | 'NOT_MATCH_PERSON'
+      | 'PROXY_CCCD_REQUIRED'
+      | 'OTHER'
+      | null;
+    reason?: string | null;
+    requestedAt?: Date | null;
+    requestedByUserId?: string | null;
+    requestedByProviderId?: string | null;
+    resolvedAt?: Date | null;
   } | null;
 
   /** Rental only: customer return evidence photos and note when customer requests return (moving to RETURN_PENDING) */

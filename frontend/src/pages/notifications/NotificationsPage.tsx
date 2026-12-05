@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { httpClient } from "../../services/httpClient";
 import { useToast } from "../../components/feedback/Toast";
-import { ROUTES } from "../../config/routes";
+import { resolveNotificationDestination } from "../../utils/notificationRouting";
 import { adminVerificationApi } from "../../features/admin-verifications/api/adminVerificationApi";
 import { adminDisputesApi } from "../../features/admin-disputes/api/adminDisputesApi";
 import { adminReportedReviewsApi } from "../../features/admin-reviews/api/adminReportedReviewsApi";
@@ -381,21 +381,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     if (!noti.isRead) {
       handleMarkAsRead(noti._id);
     }
-    if (noti.metadata?.tab) {
-      navigate(`${ROUTES.ADMIN_DASHBOARD}?tab=${noti.metadata.tab}`);
-    } else if (
-      noti.metadata?.bookingId &&
-      (!noti.metadata?.url || String(noti.metadata.url).includes("tab=rentals"))
-    ) {
-      navigate(
-        `${ROUTES.PROFILE}?tab=schedule&bookingId=${encodeURIComponent(String(noti.metadata.bookingId))}`,
-      );
-    } else if (noti.metadata?.url) {
-      navigate(
-        String(noti.metadata.url).includes("tab=rentals")
-          ? `${ROUTES.PROFILE}?tab=schedule&category=rental`
-          : noti.metadata.url,
-      );
+    const destination = resolveNotificationDestination(noti, {
+      allowAdminTab: true,
+      defaultRole: variant,
+    });
+    if (destination) {
+      navigate(destination);
     }
   };
 

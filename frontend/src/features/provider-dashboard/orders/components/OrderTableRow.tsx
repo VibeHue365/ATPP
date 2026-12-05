@@ -112,10 +112,16 @@ export function OrderTableRow({
     if (rawCode === 'CANCELLED' || rawCode === 'REFUNDED' || rawCode === 'PARTIALLY_REFUNDED') {
       return 'Đã hủy / Hoàn tiền';
     }
-    if (order.bookingType === 'PHOTOGRAPHY') {
-      return 'Đã cọc 20%';
-    }
-    if (order.bookingType === 'COMBO') {
+    if (order.bookingType === 'PHOTOGRAPHY' || order.bookingType === 'COMBO') {
+      const grandTotal = Number(order.pricingSummary?.grandTotal ?? order.totalAmount ?? 0);
+      const totalPaid = Number(order.paymentSummary?.totalPaid ?? 0);
+      if (order.paymentSummary?.paymentStatus === 'PAID' || (grandTotal > 0 && totalPaid >= grandTotal)) {
+        return 'Đã thanh toán đủ';
+      }
+      if (grandTotal > 0 && totalPaid > 0) {
+        const pct = Math.min(99, Math.max(1, Math.round((totalPaid / grandTotal) * 100)));
+        return `Đã cọc ${pct}%`;
+      }
       return 'Đã cọc Escrow';
     }
     return 'Đã thanh toán';

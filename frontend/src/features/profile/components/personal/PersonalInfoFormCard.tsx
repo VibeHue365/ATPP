@@ -156,13 +156,19 @@ export const PersonalInfoFormCard: React.FC = () => {
           <div className="lume-form-input-wrapper">
             <input
               type="email"
-              className="lume-form-input lume-form-input-with-badge"
+              className={`lume-form-input ${(user?.isEmailVerified || (user as any)?.emailVerified) ? 'lume-form-input-with-badge' : ''}`}
               value={email}
               disabled
             />
-            <span className="lume-verified-badge">
-              <CheckCircle2 size={12} /> Đã xác thực
-            </span>
+            {user?.isEmailVerified || (user as any)?.emailVerified ? (
+              <span className="lume-verified-badge">
+                <CheckCircle2 size={12} /> Đã xác thực
+              </span>
+            ) : email ? (
+              <span className="lume-verified-badge" style={{ background: '#F1F5F9', color: '#64748B', borderColor: '#CBD5E1' }}>
+                Chưa xác thực
+              </span>
+            ) : null}
           </div>
         </div>
       </div>

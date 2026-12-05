@@ -12,6 +12,14 @@ export interface Customer {
   email: string;
   phone: string;
   avatar: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+  authProviders?: string[];
+  registrationSource?: string;
+  address?: string;
+  lastLoginAt?: string | null;
+  createdAt?: string | null;
+  riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
   status: 'ACTIVE' | 'BANNED';
   isRestricted?: boolean;
   restrictedReason?: string | null;

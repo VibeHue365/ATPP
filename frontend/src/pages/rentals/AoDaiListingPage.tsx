@@ -43,6 +43,8 @@ import {
 } from "../../shared/pricing/campaignPricing";
 
 import { VisualSearchModal } from "../../features/rentals/visual-search/VisualSearchModal";
+import { categoryService } from "../../features/categories/services/categoryService";
+import type { Category } from "../../features/categories/types";
 import "./AoDaiListingPage.css";
 
 const DEFAULT_AODAI_IMAGE = "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=600&q=80";
@@ -103,7 +105,18 @@ interface ProductPageResponse {
     limit: number;
     total: number;
     totalPages: number;
+    totalCandidates?: number;
+    eligibleCandidates?: number;
+    personalized?: boolean;
   };
+}
+
+interface AodaiCategoryOption {
+  id: string;
+  name: string;
+  slug: string;
+  count: number;
+  displayOrder?: number;
 }
 
 const COLOR_PALETTES = [
@@ -144,9 +157,63 @@ export const AoDaiListingPage: React.FC = () => {
   const [retryTick, setRetryTick] = useState<number>(0);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [serverTotalPages, setServerTotalPages] = useState<number>(1);
+  const [personalizedTotalCandidates, setPersonalizedTotalCandidates] = useState<number | null>(null);
+  const [aodaiCategories, setAodaiCategories] = useState<AodaiCategoryOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const loadCategoriesAndFacets = async () => {
+      try {
+        const [catsRes, facetsRes] = await Promise.allSettled([
+          categoryService.getPublic({ type: 'AODAI_CATEGORY', status: 'ACTIVE', limit: 100 }),
+          httpClient.get<{ categoryCounts?: Array<{ categoryId: string; count: number }> }>('/products/facets'),
+        ]);
+        if (!active) return;
+
+        const cats =
+          catsRes.status === 'fulfilled' && Array.isArray(catsRes.value)
+            ? catsRes.value
+            : [];
+        const counts =
+          facetsRes.status === 'fulfilled' && Array.isArray(facetsRes.value?.categoryCounts)
+            ? facetsRes.value.categoryCounts
+            : [];
+
+        const countMap = new Map<string, number>();
+        for (const item of counts) {
+          if (item?.categoryId) {
+            countMap.set(item.categoryId, item.count || 0);
+          }
+        }
+
+        const mapped: AodaiCategoryOption[] = cats
+          .map((cat: Category) => ({
+            id: cat.id,
+            name: cat.name,
+            slug: (cat.slug || '').toLowerCase(),
+            count: countMap.get(cat.id) ?? 0,
+            displayOrder: cat.displayOrder,
+          }))
+          .sort((a, b) => {
+            const orderDiff = (a.displayOrder ?? 999) - (b.displayOrder ?? 999);
+            return orderDiff !== 0 ? orderDiff : b.count - a.count;
+          });
+
+        setAodaiCategories(mapped);
+      } catch {
+        if (active) setAodaiCategories([]);
+      }
+    };
+
+    void loadCategoriesAndFacets();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Map concept param from Landing Page to Category Tab
   const getInitialTab = (): string => {
+    if (searchParams.get("categoryId")) return "all";
     const concept = searchParams.get("concept");
     if (concept === 'ky-yeu') return 'yearbook';
     if (concept === 'cap-doi') return 'couple';
@@ -215,11 +282,35 @@ export const AoDaiListingPage: React.FC = () => {
     if (d) {
       setRentalDate(d);
     }
+    const urlCategoryId = searchParams.get("categoryId");
     const concept = searchParams.get("concept");
-    if (concept === 'ky-yeu') setActiveTab('yearbook');
-    else if (concept === 'cap-doi') setActiveTab('couple');
-    else if (concept === 'cuoi') setActiveTab('ancient');
-    else if (searchParams.get("tab")) {
+    if (urlCategoryId) {
+      setActiveTab('all');
+    } else if (concept === 'ky-yeu') {
+      const matchedKyYeu = aodaiCategories.find((c) => c.slug === 'ao-dai-ky-yeu');
+      if (matchedKyYeu) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('categoryId', matchedKyYeu.id);
+        nextParams.delete('concept');
+        setSearchParams(nextParams, { replace: true });
+        setActiveTab('all');
+      } else {
+        setActiveTab('yearbook');
+      }
+    } else if (concept === 'cap-doi') {
+      setActiveTab('couple');
+    } else if (concept === 'cuoi') {
+      const matchedCuoi = aodaiCategories.find((c) => c.slug === 'ao-dai-cuoi');
+      if (matchedCuoi) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('categoryId', matchedCuoi.id);
+        nextParams.delete('concept');
+        setSearchParams(nextParams, { replace: true });
+        setActiveTab('all');
+      } else {
+        setActiveTab('ancient');
+      }
+    } else if (searchParams.get("tab")) {
       const tab = searchParams.get("tab")!;
       if (tab === 'Nữ') setActiveTab('female');
       else if (tab === 'Nam') setActiveTab('male');
@@ -228,7 +319,7 @@ export const AoDaiListingPage: React.FC = () => {
       else if (tab === 'Kỷ yếu') setActiveTab('yearbook');
       else setActiveTab(tab);
     }
-  }, [searchParams]);
+  }, [searchParams, aodaiCategories]);
 
   // Sidebar Filter states
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -254,13 +345,6 @@ export const AoDaiListingPage: React.FC = () => {
   const toggleSection = (section: string) => {
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
-
-  const [disabledProfilePrefs, setDisabledProfilePrefs] = useState<{
-    size?: boolean;
-    color?: boolean;
-    style?: boolean;
-    occasion?: boolean;
-  }>({});
 
   // Onboarding user preferences extraction
   const userPreferences = user?.preferences;
@@ -410,6 +494,11 @@ export const AoDaiListingPage: React.FC = () => {
           setProducts(items);
           setTotalCount(response?.meta?.total || 0);
           setServerTotalPages(response?.meta?.totalPages || 1);
+          setPersonalizedTotalCandidates(
+            usePersonalizedRanking && typeof response?.meta?.totalCandidates === 'number'
+              ? response.meta.totalCandidates
+              : null,
+          );
           const isUnfilteredQuery =
             activeTab === 'all'
             && !debouncedSearchTerm.trim()
@@ -503,7 +592,7 @@ export const AoDaiListingPage: React.FC = () => {
       }
     }
 
-    const avg = ratedProductsCount > 0 ? (totalRatingPoints / ratedProductsCount).toFixed(1) : "4.9";
+    const avg = ratedProductsCount > 0 ? (totalRatingPoints / ratedProductsCount).toFixed(1) : "";
 
     return {
       totalCount,
@@ -688,7 +777,42 @@ export const AoDaiListingPage: React.FC = () => {
     return null;
   };
 
-  const aodaiCategoryTabs = AODAI_CATEGORY_TABS;
+  const visibleAodaiCategories = useMemo(() => {
+    const hasPositive = aodaiCategories.some((c) => c.count > 0);
+    return hasPositive
+      ? aodaiCategories.filter((c) => c.count > 0 || c.id === categoryId)
+      : aodaiCategories;
+  }, [aodaiCategories, categoryId]);
+
+  const totalFacetCount = useMemo(
+    () => aodaiCategories.reduce((sum, c) => sum + c.count, 0),
+    [aodaiCategories],
+  );
+
+  const aodaiCategoryTabs = useMemo(() => {
+    if (visibleAodaiCategories.length > 0) {
+      return [
+        {
+          id: 'all',
+          label: 'Tất cả mẫu',
+          ...(totalFacetCount > 0 ? { count: totalFacetCount } : {}),
+        },
+        ...visibleAodaiCategories.map((cat) => ({
+          id: `cat:${cat.id}`,
+          label: cat.name,
+          count: cat.count,
+        })),
+      ];
+    }
+    return AODAI_CATEGORY_TABS;
+  }, [visibleAodaiCategories, totalFacetCount]);
+
+  const resolvedActiveCategoryTab =
+    visibleAodaiCategories.length > 0
+      ? categoryId
+        ? `cat:${categoryId}`
+        : 'all'
+      : activeTab;
 
   const activeFilterChips: ActiveFilterChip[] = (() => {
     const chips: ActiveFilterChip[] = [];
@@ -817,9 +941,10 @@ export const AoDaiListingPage: React.FC = () => {
       });
     });
     if (categoryId) {
+      const matchedCat = aodaiCategories.find((c) => c.id === categoryId);
       chips.push({
         id: 'categoryId',
-        label: 'Danh mục đang chọn',
+        label: matchedCat ? `Danh mục: ${matchedCat.name}` : 'Danh mục đang chọn',
         onRemove: () => {
           const params = new URLSearchParams(searchParams);
           params.delete('categoryId');
@@ -831,17 +956,43 @@ export const AoDaiListingPage: React.FC = () => {
     return chips;
   })();
 
-  const suggestedAoDaiCategories: SuggestedCategoryPill[] = AODAI_CATEGORY_TABS
-    .filter((t) => t.id !== activeTab)
-    .slice(0, 4)
-    .map((t) => ({
-      id: t.id,
-      label: t.label,
-      onSelect: () => {
-        handleClearAll();
-        setActiveTab(t.id);
-      },
-    }));
+  const suggestedAoDaiCategories: SuggestedCategoryPill[] =
+    visibleAodaiCategories.length > 0
+      ? visibleAodaiCategories
+          .filter((c) => c.count > 0 && c.id !== categoryId)
+          .slice(0, 4)
+          .map((c) => ({
+            id: c.id,
+            label: c.name,
+            count: c.count,
+            onSelect: () => {
+              setSelectedTypes([]);
+              setSelectedSizes([]);
+              setSelectedColors([]);
+              setMaxPrice(2000000);
+              setSelectedAmenities([]);
+              setSearchLocation('');
+              setSelectedSearchSize('');
+              setRentalType('Theo ngày');
+              setRentalDate('');
+              setSearchTerm('');
+              setDebouncedSearchTerm('');
+              setActiveTab('all');
+              setCurrentPage(1);
+              setSearchParams({ categoryId: c.id }, { replace: true });
+            },
+          }))
+      : AODAI_CATEGORY_TABS
+          .filter((t) => t.id !== activeTab)
+          .slice(0, 4)
+          .map((t) => ({
+            id: t.id,
+            label: t.label,
+            onSelect: () => {
+              handleClearAll();
+              setActiveTab(t.id);
+            },
+          }));
 
   const renderProductCard = (product: ProductFromDb, index: number) => {
     const isFavorited = favorites.includes(product._id);
@@ -1118,9 +1269,9 @@ export const AoDaiListingPage: React.FC = () => {
           title="Thuê áo dài tại miền Trung"
           description="Chọn mẫu, size, hình thức thuê và thời gian nhận trả phù hợp."
           stats={[
-            { value: stats.totalCount > 0 ? `${stats.totalCount}+` : '120+', label: 'Mẫu áo dài' },
-            { value: stats.storesCount > 0 ? `${stats.storesCount}` : '15+', label: 'Cửa hàng', href: '/stores' },
-            { value: '4.9★', label: 'Đánh giá cao' },
+            { value: stats.totalCount > 0 ? `${stats.totalCount}` : '0', label: 'Mẫu áo dài' },
+            { value: stats.storesCount > 0 ? `${stats.storesCount}` : '0', label: 'Cửa hàng', href: '/stores' },
+            { value: stats.avgRating ? `${stats.avgRating}★` : 'Mới', label: 'Đánh giá TB' },
           ]}
         />
 
@@ -1139,8 +1290,27 @@ export const AoDaiListingPage: React.FC = () => {
         {/* 3. Quick Category Tabs */}
         <ListingCategoryTabs
           tabs={aodaiCategoryTabs}
-          activeTab={activeTab}
+          activeTab={resolvedActiveCategoryTab}
           onSelectTab={(tabId) => {
+            const params = new URLSearchParams(searchParams);
+            params.delete('tab');
+            params.delete('concept');
+            if (tabId === 'all') {
+              params.delete('categoryId');
+              setSearchParams(params, { replace: true });
+              setActiveTab('all');
+              setCurrentPage(1);
+              return;
+            }
+            if (tabId.startsWith('cat:')) {
+              params.set('categoryId', tabId.slice(4));
+              setSearchParams(params, { replace: true });
+              setActiveTab('all');
+              setCurrentPage(1);
+              return;
+            }
+            params.delete('categoryId');
+            setSearchParams(params, { replace: true });
             setActiveTab(tabId);
             setCurrentPage(1);
           }}
@@ -1194,53 +1364,25 @@ export const AoDaiListingPage: React.FC = () => {
 
                 {isPersonalizedFilterActive && (
                   <div className="lume-profile-chips">
-                    {userPrefRawColor && !disabledProfilePrefs.color && (
+                    {userPrefSize && (
+                      <span className="lume-profile-chip" title="Đang ưu tiên và lọc sản phẩm có size này khi bật Gợi ý theo hồ sơ">
+                        <span>Size hồ sơ: {userPrefSize}</span>
+                      </span>
+                    )}
+                    {userPrefRawColor && (
                       <span className="lume-profile-chip">
                         <span>{formatColorName(userPrefRawColor)}</span>
-                        <button
-                          type="button"
-                          className="lume-profile-chip-remove"
-                          onClick={() => setDisabledProfilePrefs((p) => ({ ...p, color: true }))}
-                          title="Bỏ lọc màu"
-                        >
-                          ✕
-                        </button>
                       </span>
                     )}
-                    {userPrefRawStyle && !disabledProfilePrefs.style && (
+                    {userPrefRawStyle && (
                       <span className="lume-profile-chip">
                         <span>{formatStyleName(userPrefRawStyle)}</span>
-                        <button
-                          type="button"
-                          className="lume-profile-chip-remove"
-                          onClick={() => setDisabledProfilePrefs((p) => ({ ...p, style: true }))}
-                          title="Bỏ lọc phong cách"
-                        >
-                          ✕
-                        </button>
                       </span>
                     )}
-                    {userPrefRawOccasion && !disabledProfilePrefs.occasion && (
+                    {userPrefRawOccasion && (
                       <span className="lume-profile-chip">
                         <span>{formatOccasionName(userPrefRawOccasion)}</span>
-                        <button
-                          type="button"
-                          className="lume-profile-chip-remove"
-                          onClick={() => setDisabledProfilePrefs((p) => ({ ...p, occasion: true }))}
-                          title="Bỏ lọc dịp"
-                        >
-                          ✕
-                        </button>
                       </span>
-                    )}
-                    {Object.values(disabledProfilePrefs).some(Boolean) && (
-                      <button
-                        type="button"
-                        className="lume-profile-chip-reset"
-                        onClick={() => setDisabledProfilePrefs({})}
-                      >
-                        Khôi phục
-                      </button>
                     )}
                   </div>
                 )}
@@ -1513,7 +1655,12 @@ export const AoDaiListingPage: React.FC = () => {
                 </h2>
                 <div className="lume-toolbar-subtitle-row">
                   <span className="lume-toolbar-count">
-                    {totalCount} mẫu phù hợp với bạn
+                    {isPersonalizedRanking &&
+                    personalizedTotalCandidates != null &&
+                    personalizedTotalCandidates > totalCount &&
+                    userPrefSize
+                      ? `${totalCount} / ${personalizedTotalCandidates} mẫu khớp Size ${userPrefSize}`
+                      : `${totalCount} mẫu phù hợp với bạn`}
                   </span>
                   {userHasOnboarding && (
                     <button
@@ -1603,7 +1750,12 @@ export const AoDaiListingPage: React.FC = () => {
                     : "Chưa có mẫu áo dài nào trong danh mục"
                 }
                 description={
-                  hasActiveFilters
+                  isPersonalizedRanking &&
+                  personalizedTotalCandidates != null &&
+                  personalizedTotalCandidates > 0 &&
+                  userPrefSize
+                    ? `Có ${personalizedTotalCandidates} mẫu phù hợp danh mục/bộ lọc nhưng chưa có Size ${userPrefSize} trong hồ sơ. Bấm "Xem toàn bộ kho" bên dưới để xem tất cả.`
+                    : hasActiveFilters
                     ? "Hãy thử gỡ bớt một vài bộ lọc bên dưới hoặc chuyển nhanh sang bộ sưu tập khác để xem thêm mẫu."
                     : "Các cửa hàng đối tác đang cập nhật thêm bộ sưu tập áo dài mới. Bạn có thể tham khảo trước gói chụp hoặc combo ưu đãi."
                 }
@@ -1622,7 +1774,7 @@ export const AoDaiListingPage: React.FC = () => {
                       }
                 }
                 secondaryActions={[
-                  ...(hasActiveFilters && isPersonalizedRanking
+                  ...(isPersonalizedRanking
                     ? [
                         {
                           label: "Xem toàn bộ kho (tắt gợi ý)",

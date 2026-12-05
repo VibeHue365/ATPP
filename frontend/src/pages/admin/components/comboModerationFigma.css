@@ -1176,8 +1176,13 @@
   transition: all 0.15s;
 }
 
-.lume-combo-btn-reject:hover {
+.lume-combo-btn-reject:hover:not(:disabled) {
   background: #fef2f2;
+}
+
+.lume-combo-btn-reject:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .lume-combo-btn-revision-full {
@@ -1196,8 +1201,13 @@
   transition: all 0.15s;
 }
 
-.lume-combo-btn-revision-full:hover {
+.lume-combo-btn-revision-full:hover:not(:disabled) {
   background: #fff7ed;
+}
+
+.lume-combo-btn-revision-full:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .lume-combo-btn-approve {
@@ -1217,25 +1227,116 @@
   transition: all 0.15s;
 }
 
-.lume-combo-btn-approve:hover {
+.lume-combo-btn-approve:hover:not(:disabled) {
   background: #700f2b;
   border-color: #700f2b;
 }
 
-/* Modals */
-[data-admin-tab="combo-moderation"] .lume-modal-backdrop {
+.lume-combo-btn-approve:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Partner link, audit card & partner info modal rows */
+.lume-combo-partner-link {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #881337;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.lume-combo-partner-link:hover {
+  background: #ffe4e6;
+  border-color: #fda4af;
+}
+
+.lume-combo-audit-card {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.lume-combo-audit-reason {
+  font-size: 13px;
+  color: #881337;
+  line-height: 1.5;
+}
+
+.lume-combo-dock-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lume-combo-dock-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.lume-combo-dock-info-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.lume-combo-dock-info-val {
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+}
+
+.lume-combo-modal-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.lume-combo-modal-textarea:focus {
+  border-color: #881337;
+}
+
+/* Modals (Scoped to .lume-combo-mod-container, above drawer z-index 999) */
+.lume-combo-mod-container .lume-modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 999;
+  z-index: 1100;
   backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   padding: 20px;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-box {
+.lume-combo-mod-container .lume-modal-box {
   background: #ffffff;
   border-radius: 14px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
@@ -1243,6 +1344,7 @@
   flex-direction: column;
   overflow: hidden;
   max-width: 100%;
+  max-height: 90vh;
   width: 100%;
   animation: lumeModalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -1258,66 +1360,69 @@
   }
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-box.size-md {
+.lume-combo-mod-container .lume-modal-box.size-md {
   width: 520px;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-box.size-lg {
+.lume-combo-mod-container .lume-modal-box.size-lg {
   width: 680px;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-header {
+.lume-combo-mod-container .lume-modal-header {
   padding: 18px 20px;
   border-bottom: 1px solid #f1f5f9;
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.lume-modal-header-left {
-  display: flex;
-  align-items: center;
   gap: 12px;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-header-icon {
+.lume-combo-mod-container .lume-modal-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lume-combo-mod-container .lume-modal-header-icon {
   width: 40px;
   height: 40px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-header-icon.red {
+.lume-combo-mod-container .lume-modal-header-icon.red {
   background: #fef2f2;
   color: #dc2626;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-header-icon.revision {
+.lume-combo-mod-container .lume-modal-header-icon.revision {
   background: #fff7ed;
   color: #ea580c;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-header-icon.wine {
+.lume-combo-mod-container .lume-modal-header-icon.wine {
   background: #fff1f2;
   color: #881337;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-title {
+.lume-combo-mod-container .lume-modal-title {
   margin: 0;
   font-size: 16px;
   font-weight: 800;
   color: #0f172a;
 }
 
-.lume-modal-subtitle {
+.lume-combo-mod-container .lume-modal-subtitle {
   margin: 2px 0 0;
   font-size: 12px;
   color: #64748b;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-close-btn {
+.lume-combo-mod-container .lume-modal-close-btn {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1328,9 +1433,10 @@
   justify-content: center;
   color: #64748b;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-body {
+.lume-combo-mod-container .lume-modal-body {
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -1338,7 +1444,7 @@
   overflow-y: auto;
 }
 
-[data-admin-tab="combo-moderation"] .lume-modal-footer {
+.lume-combo-mod-container .lume-modal-footer {
   padding: 14px 20px;
   border-top: 1px solid #f1f5f9;
   display: flex;
@@ -1348,7 +1454,7 @@
   background: #fafaf9;
 }
 
-[data-admin-tab="combo-moderation"] .lume-btn-ghost {
+.lume-combo-mod-container .lume-btn-ghost {
   background: transparent;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -1357,9 +1463,20 @@
   font-weight: 600;
   color: #475569;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-[data-admin-tab="combo-moderation"] .lume-btn-primary {
+.lume-combo-mod-container .lume-btn-ghost:hover:not(:disabled) {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.lume-combo-mod-container .lume-btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.lume-combo-mod-container .lume-btn-primary {
   background: #881337;
   border: 1px solid #881337;
   border-radius: 8px;
@@ -1368,4 +1485,15 @@
   font-weight: 700;
   color: #ffffff;
   cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.lume-combo-mod-container .lume-btn-primary:hover:not(:disabled) {
+  background: #700f2b;
+  border-color: #700f2b;
+}
+
+.lume-combo-mod-container .lume-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

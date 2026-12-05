@@ -6,6 +6,11 @@ import { PrivateEvidenceImage } from '../../../components/common/PrivateEvidence
 import { API_BASE_URL } from '../../../config/env';
 import type { Order } from '../types';
 import type { useProviderIncidentState } from './useProviderIncidentState';
+import {
+  getDefaultActionTypeForItem,
+  getItemIncidentEligibility,
+  isPhotographyItem,
+} from './incidentEligibility';
 
 type IncidentReportModalProps = Pick<ReturnType<typeof useProviderIncidentState>,
   'setReportingOrder' | 'selectedItemId' | 'setSelectedItemId' | 'incidentActionType' | 'setIncidentActionType' | 'incidentDesc' | 'setIncidentDesc' | 'incidentPhotos' | 'setIncidentPhotos' | 'incidentAmount' | 'setIncidentAmount'
@@ -23,7 +28,22 @@ export function IncidentReportModal({
 }: IncidentReportModalProps) {
   return (
     (() => {
-      const isReportingPhotoOrder = reportingOrder.bookingType === 'PHOTOGRAPHY' || reportingOrder.items?.some((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE');
+      const orderItems = Array.isArray(reportingOrder.items) ? reportingOrder.items : [];
+      const selectedItem = orderItems.find((i: any) => i._id === selectedItemId) || null;
+      const isReportingPhotoOrder = selectedItem
+        ? isPhotographyItem(selectedItem)
+        : reportingOrder.bookingType === 'PHOTOGRAPHY';
+      const handleSelectItemChange = (nextItemId: string) => {
+        setSelectedItemId(nextItemId);
+        const nextItem = orderItems.find((i: any) => i._id === nextItemId) || null;
+        if (!nextItem) return;
+        const nextIsPhoto = isPhotographyItem(nextItem);
+        const isCurrentPhotoAction =
+          incidentActionType === 'NO_SHOW' || incidentActionType === 'OTHER';
+        if (nextIsPhoto !== isCurrentPhotoAction) {
+          setIncidentActionType(getDefaultActionTypeForItem(nextItem, reportingOrder));
+        }
+      };
       return (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}>
           <form onSubmit={handleSendIncidentReport} style={{ width: '100%', maxWidth: '500px', backgroundColor: 'white', borderRadius: '16px', boxShadow: 'var(--shadow-xl)', overflow: 'hidden' }}>
@@ -73,16 +93,21 @@ export function IncidentReportModal({
                 <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)' }}>{isReportingPhotoOrder ? 'GÓI CHỤP GẶP SỰ CỐ *' : 'SẢN PHẨM GẶP SỰ CỐ *'}</span>
                 <select
                   value={selectedItemId}
-                  onChange={(e) => setSelectedItemId(e.target.value)}
+                  onChange={(e) => handleSelectItemChange(e.target.value)}
                   style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none' }}
                   required
                 >
                   <option value="">{isReportingPhotoOrder ? '-- Chọn gói chụp trong đơn hàng --' : '-- Chọn sản phẩm trong đơn hàng --'}</option>
-                  {(reportingOrder.items || []).map((item: any) => (
-                    <option key={item._id} value={item._id}>
-                      {item.name || 'Gói chụp / Sản phẩm'} ({item.quantity}x - {item.unitPrice?.toLocaleString()}đ)
-                    </option>
-                  ))}
+                  {orderItems.map((item: any) => {
+                    const eligibility = getItemIncidentEligibility(reportingOrder, item);
+                    const isDisabled = !eligibility.eligible && item._id !== selectedItemId;
+                    return (
+                      <option key={item._id} value={item._id} disabled={isDisabled}>
+                        {item.name || 'Gói chụp / Sản phẩm'} ({item.quantity}x - {item.unitPrice?.toLocaleString()}đ)
+                        {!eligibility.eligible && eligibility.reason ? ` — ${eligibility.reason}` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -106,11 +131,11 @@ export function IncidentReportModal({
                         <input
                           type="radio"
                           name="actionType"
-                          value="VIOLATION"
-                          checked={incidentActionType === 'VIOLATION'}
-                          onChange={() => setIncidentActionType('VIOLATION')}
+                          value="OTHER"
+                          checked={incidentActionType === 'OTHER'}
+                          onChange={() => setIncidentActionType('OTHER')}
                         />
-                        Vi phạm quy định / Tranh chấp (VIOLATION)
+                        Vi phạm quy định / Tranh chấp (OTHER)
                       </label>
                     </>
                   ) : (

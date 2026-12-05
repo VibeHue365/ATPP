@@ -821,5 +821,300 @@ describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
         avatar: '',
       });
     });
+
+    it('sanitizeImageUrl strips bundled public demo and stock URLs while preserving real URLs', () => {
+      const blocked = [
+        '/avatar_mai_anh.webp',
+        '/le_thao.webp',
+        '/hoang_minh.webp',
+        '/uploads/products/demo/avatar_hanna.webp',
+        '/figma/avatar-tran-phu.png',
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
+        'https://example.com/avatar.jpg',
+        'https://ui-avatars.com/api/?name=Admin',
+      ];
+      for (const url of blocked) {
+        expect((service as any).sanitizeImageUrl(url)).toBe('');
+      }
+
+      expect(
+        (service as any).sanitizeImageUrl('https://res.cloudinary.com/demo/real.jpg'),
+      ).toBe('https://res.cloudinary.com/demo/real.jpg');
+      expect((service as any).sanitizeImageUrl('/uploads/avatars/real.jpg')).toBe(
+        '/uploads/avatars/real.jpg',
+      );
+    });
+
+    it('getAllCustomers returns empty avatar for missing or demo public avatars and never injects public stock photos', async () => {
+      const custNoAvatar = new Types.ObjectId();
+      const custLegacyAvatar = new Types.ObjectId();
+      const custRealAvatar = new Types.ObjectId();
+
+      userModel.countDocuments.mockResolvedValue(3);
+      userModel.find.mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue([
+          {
+            _id: custNoAvatar,
+            profile: { fullName: 'Khách Trống', avatarUrl: null },
+            auth: { email: 'empty@test.vn', phone: '0901' },
+            accountStatus: 'ACTIVE',
+          },
+          {
+            _id: custLegacyAvatar,
+            profile: { fullName: 'Khách Seed', avatarUrl: '/avatar_mai_anh.webp' },
+            auth: { email: 'seed@test.vn', phone: '0902' },
+            accountStatus: 'ACTIVE',
+          },
+          {
+            _id: custRealAvatar,
+            profile: {
+              fullName: 'Khách Thật',
+              avatarUrl: 'https://res.cloudinary.com/demo/cust.jpg',
+            },
+            auth: { email: 'real@test.vn', phone: '0903' },
+            accountStatus: 'ACTIVE',
+          },
+        ]),
+      });
+      bookingModel.aggregate.mockResolvedValue([]);
+      bookingModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue([]),
+        }),
+      });
+      disputeModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue([]),
+        }),
+      });
+
+      const result = await service.getAllCustomers(1, 10);
+
+      expect(result.items).toEqual([
+        expect.objectContaining({ id: custNoAvatar.toString(), avatar: '' }),
+        expect.objectContaining({ id: custLegacyAvatar.toString(), avatar: '' }),
+        expect.objectContaining({
+          id: custRealAvatar.toString(),
+          avatar: 'https://res.cloudinary.com/demo/cust.jpg',
+        }),
+      ]);
+    });
+
+    it('getAllCustomers returns real emailVerified, phoneVerified, registrationSource, address, lastLoginAt, createdAt and riskLevel', async () => {
+      const custHighRisk = new Types.ObjectId();
+      const custMediumRisk = new Types.ObjectId();
+      const custLowRisk = new Types.ObjectId();
+      const loginAt = new Date('2026-12-01T09:30:00.000Z');
+      const createdAt = new Date('2026-11-15T08:00:00.000Z');
+
+      userModel.countDocuments.mockResolvedValue(3);
+      userModel.find.mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue([
+          {
+            _id: custHighRisk,
+            profile: { fullName: 'Khách Rủi Ro Cao' },
+            auth: {
+              email: 'high@test.vn',
+              phone: '0901111111',
+              emailVerified: false,
+              phoneVerified: false,
+              authProviders: [{ provider: 'LOCAL' }],
+            },
+            addresses: [
+              {
+                label: 'Nhà riêng',
+                addressLine: '12 Lê Lợi',
+                ward: 'Phường Vĩnh Ninh',
+                district: 'TP Huế',
+                city: 'Thừa Thiên Huế',
+                isDefault: true,
+              },
+            ],
+            security: { lastLoginAt: loginAt },
+            accountStatus: 'ACTIVE',
+            isRestricted: true,
+            restrictedReason: 'Trả đồ trễ hạn > 2h',
+            createdAt,
+          },
+          {
+            _id: custMediumRisk,
+            profile: { fullName: 'Khách Trung Bình' },
+            auth: {
+              email: 'med@test.vn',
+              phone: '',
+              emailVerified: true,
+              phoneVerified: false,
+              authProviders: [{ provider: 'GOOGLE' }],
+            },
+            addresses: [],
+            security: {},
+            accountStatus: 'ACTIVE',
+            isRestricted: false,
+            createdAt,
+          },
+          {
+            _id: custLowRisk,
+            profile: { fullName: 'Khách An Toàn' },
+            auth: {
+              email: 'low@test.vn',
+              phone: '0902222222',
+              emailVerified: true,
+              phoneVerified: true,
+              authProviders: [{ provider: 'LOCAL' }, { provider: 'GOOGLE' }],
+            },
+            addresses: [{ addressLine: '25 Hùng Vương', city: 'Huế', isDefault: false }],
+            security: {},
+            accountStatus: 'ACTIVE',
+            isRestricted: false,
+            createdAt,
+          },
+        ]),
+      });
+
+      bookingModel.aggregate.mockResolvedValue([
+        { _id: custHighRisk, count: 4, cancelledCount: 1, completedCount: 2 },
+        { _id: custMediumRisk, count: 6, cancelledCount: 4, completedCount: 2 },
+        { _id: custLowRisk, count: 2, cancelledCount: 0, completedCount: 2 },
+      ]);
+      bookingModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue([]),
+        }),
+      });
+      disputeModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue([]),
+        }),
+      });
+
+      const result = await service.getAllCustomers(1, 10);
+
+      expect(result.items[0]).toMatchObject({
+        id: custHighRisk.toString(),
+        emailVerified: false,
+        phoneVerified: false,
+        authProviders: ['LOCAL'],
+        registrationSource: 'Email & Mật khẩu',
+        address: '12 Lê Lợi, Phường Vĩnh Ninh, TP Huế, Thừa Thiên Huế',
+        lastLoginAt: loginAt.toISOString(),
+        createdAt: createdAt.toISOString(),
+        riskLevel: 'HIGH',
+      });
+      expect(result.items[1]).toMatchObject({
+        id: custMediumRisk.toString(),
+        emailVerified: true,
+        phoneVerified: false,
+        authProviders: ['GOOGLE'],
+        registrationSource: 'Google OAuth',
+        address: '',
+        lastLoginAt: null,
+        riskLevel: 'MEDIUM',
+      });
+      expect(result.items[2]).toMatchObject({
+        id: custLowRisk.toString(),
+        emailVerified: true,
+        phoneVerified: true,
+        authProviders: ['LOCAL', 'GOOGLE'],
+        registrationSource: 'Email & Google',
+        address: '25 Hùng Vương, Huế',
+        riskLevel: 'LOW',
+      });
+    });
+
+    it('getCustomerDetail returns real verification, auth source, address, lastLoginAt and computed riskLevel', async () => {
+      const custId = new Types.ObjectId();
+      const bookingId = new Types.ObjectId();
+      const loginAt = new Date('2026-12-03T11:15:00.000Z');
+      const createdAt = new Date('2026-10-01T08:00:00.000Z');
+
+      userModel.findById = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue({
+            _id: custId,
+            profile: { fullName: 'Nguyễn Văn A' },
+            auth: {
+              email: 'nva@test.vn',
+              phone: '0905123456',
+              emailVerified: true,
+              phoneVerified: false,
+              authProviders: [{ provider: 'GOOGLE' }],
+            },
+            addresses: [
+              {
+                addressLine: '88 Nguyễn Huệ',
+                city: 'Huế',
+                isDefault: true,
+              },
+            ],
+            security: { lastLoginAt: loginAt },
+            accountStatus: 'ACTIVE',
+            isRestricted: false,
+            createdAt,
+            updatedAt: createdAt,
+          }),
+        }),
+      });
+
+      bookingModel.find
+        .mockReturnValueOnce({
+          select: jest.fn().mockReturnValue({
+            sort: jest.fn().mockReturnValue({
+              limit: jest.fn().mockReturnValue({
+                lean: jest.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        })
+        .mockReturnValueOnce({
+          distinct: jest.fn().mockResolvedValue([bookingId]),
+        });
+
+      disputeModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          sort: jest.fn().mockReturnValue({
+            limit: jest.fn().mockReturnValue({
+              lean: jest
+                .fn()
+                .mockResolvedValue([
+                  { _id: new Types.ObjectId(), disputeCode: 'DT001', status: 'OPEN', reason: 'Hư hỏng' },
+                ]),
+            }),
+          }),
+        }),
+      });
+      paymentModel.aggregate.mockResolvedValue([{ paid: 500000, refunded: 100000 }]);
+      bookingModel.countDocuments
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce(0);
+
+      const detail = await service.getCustomerDetail(custId.toString());
+
+      expect(detail.user).toMatchObject({
+        id: custId.toString(),
+        emailVerified: true,
+        phoneVerified: false,
+        authProviders: ['GOOGLE'],
+        registrationSource: 'Google OAuth',
+        address: '88 Nguyễn Huệ, Huế',
+        lastLoginAt: loginAt.toISOString(),
+        isRestricted: false,
+      });
+      expect(detail.stats).toMatchObject({
+        totalBookings: 1,
+        completedBookings: 1,
+        cancelledBookings: 0,
+        totalDisputes: 1,
+        riskLevel: 'MEDIUM',
+        totalSpent: 400000,
+      });
+    });
   });
 });

@@ -25,6 +25,7 @@ import type {
   UserShopInteraction,
   SentimentCluster,
 } from '../types';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './aiAnalyticsPanel.css';
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
@@ -127,6 +128,9 @@ function TablePagination({ page, totalItems, onPageChange }: TablePaginationProp
 // ─── Expandable shop row ─────────────────────────────────────────────────────
 function ShopRiskRow({ shop }: { shop: ShopRiskProfile }) {
   const [expanded, setExpanded] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const shopAvatar = sanitizeRealAvatarUrl(shop.avatarUrl);
+  const showAvatar = Boolean(shopAvatar && failedAvatarUrl !== shopAvatar);
   return (
     <>
       <tr
@@ -136,8 +140,13 @@ function ShopRiskRow({ shop }: { shop: ShopRiskProfile }) {
       >
         <td>
           <div className="ai-shop-cell">
-            {shop.avatarUrl ? (
-              <img src={shop.avatarUrl} alt={shop.businessName} className="ai-avatar" />
+            {showAvatar ? (
+              <img
+                src={shopAvatar}
+                alt={shop.businessName}
+                className="ai-avatar"
+                onError={() => setFailedAvatarUrl(shopAvatar)}
+              />
             ) : (
               <div className="ai-avatar ai-avatar--placeholder">{shop.businessName.charAt(0)}</div>
             )}
@@ -201,6 +210,9 @@ export function AiAnalyticsPanel() {
   const [interactionSearch, setInteractionSearch] = useState('');
   const [loyaltyTier, setLoyaltyTier] = useState<'ALL' | UserShopInteraction['loyaltyTier']>('ALL');
   const [interactionSort, setInteractionSort] = useState<'BOOKINGS' | 'SPENT' | 'COMPLETED' | 'RATING'>('BOOKINGS');
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
+  const markAvatarFailed = (key: string) =>
+    setFailedAvatars((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   const loadData = useCallback(async (q?: string) => {
     setLoading(true);
@@ -555,12 +567,22 @@ export function AiAnalyticsPanel() {
                       </tr>
                     </thead>
                     <tbody>
-                      {pagedInteractions.map((item) => (
+                      {pagedInteractions.map((item) => {
+                        const custAvatar = sanitizeRealAvatarUrl(item.customerAvatar);
+                        const custKey = `cust-${item.customerId}-${item.providerId}-${custAvatar}`;
+                        const provAvatar = sanitizeRealAvatarUrl(item.providerAvatar);
+                        const provKey = `prov-${item.customerId}-${item.providerId}-${provAvatar}`;
+                        return (
                         <tr key={`${item.customerId}-${item.providerId}`} className="ai-table-row">
                           <td>
                             <div className="ai-user-cell">
-                              {item.customerAvatar ? (
-                                <img src={item.customerAvatar} alt={item.customerName} className="ai-avatar" />
+                              {custAvatar && !failedAvatars[custKey] ? (
+                                <img
+                                  src={custAvatar}
+                                  alt={item.customerName}
+                                  className="ai-avatar"
+                                  onError={() => markAvatarFailed(custKey)}
+                                />
                               ) : (
                                 <div className="ai-avatar ai-avatar--placeholder">{item.customerName.charAt(0)}</div>
                               )}
@@ -572,8 +594,13 @@ export function AiAnalyticsPanel() {
                           </td>
                           <td>
                             <div className="ai-shop-cell">
-                              {item.providerAvatar ? (
-                                <img src={item.providerAvatar} alt={item.providerName} className="ai-avatar" />
+                              {provAvatar && !failedAvatars[provKey] ? (
+                                <img
+                                  src={provAvatar}
+                                  alt={item.providerName}
+                                  className="ai-avatar"
+                                  onError={() => markAvatarFailed(provKey)}
+                                />
                               ) : (
                                 <div className="ai-avatar ai-avatar--placeholder">{item.providerName.charAt(0)}</div>
                               )}
@@ -590,7 +617,8 @@ export function AiAnalyticsPanel() {
                             <td><LoyaltyBadge tier={item.loyaltyTier} /></td>
                           )}
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

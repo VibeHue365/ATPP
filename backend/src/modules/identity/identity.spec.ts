@@ -877,6 +877,10 @@ describe('IdentityModule Security Suite', () => {
         }),
       );
       rig.identityModel.findOne.mockReturnValue(makeQuery(null));
+      rig.identityModel.create = jest.fn(async (payload: any) => ({
+        _id: new Types.ObjectId(),
+        ...payload,
+      }));
 
       await expect(
         rig.service.upsertBookingHandoverDocument(
@@ -1130,6 +1134,108 @@ describe('IdentityModule Security Suite', () => {
       expect(sweep).toEqual({ checked: 201, purgedCount: 1, legalHoldCount: 0 });
       expect(batch2Expired.retention.status).toBe(IdentityRetentionStatus.Purged);
     });
+
+    it('blocks PROVIDER initial CCCD upload (Zero-Storage), compares OCR against approved proxy name, and resets counter verification on re-upload', async () => {
+      const rig = buildIdentityTestRig();
+      const ownerId = new Types.ObjectId();
+      const providerUserId = new Types.ObjectId();
+      const providerId = new Types.ObjectId();
+      const bookingId = new Types.ObjectId();
+
+      const validJpeg = await sharp({
+        create: {
+          width: 400,
+          height: 260,
+          channels: 3,
+          background: { r: 225, g: 225, b: 225 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+
+      (rig.ocrService.analyzeCccdImage as jest.Mock).mockResolvedValue({
+        ocrStatus: 'OCR_PASSED',
+        confidence: 0.94,
+        detectedIdNumber: '046095001234',
+        detectedFullName: 'NGUYEN VAN CHONG',
+        warnings: [],
+      });
+
+      const bookingRecord: any = {
+        _id: bookingId,
+        bookingCode: 'TH-PROXY',
+        customerId: ownerId,
+        providerIds: [providerId],
+        status: BookingStatus.PickupPending,
+        contactInfo: { fullName: 'Tran Thi Vo' },
+        pickupAuthorization: {
+          mode: 'PROXY',
+          status: 'APPROVED',
+          proxyFullName: 'Nguyen Van Chong',
+          proxyPhone: '0905123456',
+        },
+        identityReuploadRequest: {
+          status: 'PENDING',
+          reasonCode: 'PROXY_CCCD_REQUIRED',
+          reason: 'Tải CCCD người nhận hộ',
+        },
+        identityCounterVerification: {
+          verified: true,
+          verifiedAt: new Date(),
+        },
+      };
+
+      rig.bookingModel.findById.mockReturnValue(makeQuery(bookingRecord));
+      rig.providerModel.findOne.mockReturnValue(
+        makeQuery({ _id: providerId, businessName: 'Tiệm Áo Dài Huế' }),
+      );
+      rig.identityModel.findOne.mockReturnValue(makeQuery(null));
+      rig.identityModel.create = jest.fn(async (payload: any) => ({
+        _id: new Types.ObjectId(),
+        ...payload,
+      }));
+
+      // 1) PROVIDER blocked even when customer has NOT uploaded any CCCD yet
+      await expect(
+        rig.service.upsertBookingHandoverDocument(
+          bookingId.toString(),
+          { sub: providerUserId.toString(), email: 'shop@test.vn', roles: ['PROVIDER'] } as any,
+          { frontBuffer: validJpeg, frontMimeType: 'image/jpeg' },
+          { consentAccepted: true },
+          {},
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      // 2) CUSTOMER uploads proxy CCCD -> OCR receives proxyFullName, resolves reupload, resets counter verification
+      const summary = await rig.service.upsertBookingHandoverDocument(
+        bookingId.toString(),
+        { sub: ownerId.toString(), email: 'vo@test.vn', roles: ['USER'] } as any,
+        { frontBuffer: validJpeg, frontMimeType: 'image/jpeg' },
+        { consentAccepted: true },
+        {},
+      );
+
+      expect(rig.ocrService.analyzeCccdImage).toHaveBeenCalledWith(
+        expect.any(Buffer),
+        expect.objectContaining({
+          side: 'front',
+          expectedFullName: 'Tran Thi Vo',
+        }),
+      );
+      expect(rig.bookingModel.updateOne).toHaveBeenCalledWith(
+        { _id: bookingId },
+        expect.objectContaining({
+          $set: expect.objectContaining({
+            identityReuploadRequest: expect.objectContaining({ status: 'RESOLVED' }),
+            identityCounterVerification: expect.objectContaining({ verified: false }),
+          }),
+        }),
+      );
+      expect(summary.expectedRecipientMode).toBe('PROXY');
+      expect(summary.expectedRecipientName).toBe('Nguyen Van Chong');
+      expect(summary.identityReuploadRequest?.status).toBe('RESOLVED');
+      expect(summary.identityCounterVerification?.verified).toBe(false);
+    });
   });
 
   describe('BookingsService.customerConfirmPickup CCCD enforcement', () => {
@@ -1191,6 +1297,46 @@ describe('IdentityModule Security Suite', () => {
         svc.customerConfirmPickup(bookingId.toString(), customerId.toString()),
       ).rejects.toThrow(BadRequestException);
 
+      // Missing mandatory shop counter-verification -> blocked
+      identityServiceMock.hasValidBookingIdentity.mockResolvedValueOnce(true);
+      await expect(
+        svc.customerConfirmPickup(bookingId.toString(), customerId.toString()),
+      ).rejects.toThrow('đối chiếu CCCD bản gốc');
+
+      // Pending re-upload request -> blocked even if previously verified
+      bookingDoc.identityCounterVerification = { verified: true };
+      bookingDoc.identityReuploadRequest = { status: 'PENDING', reason: 'Ảnh mờ' };
+      await expect(
+        svc.customerConfirmPickup(bookingId.toString(), customerId.toString()),
+      ).rejects.toThrow('tải lại ảnh CCCD');
+      bookingDoc.identityReuploadRequest = { status: 'RESOLVED' };
+
+      // Pending provider proxy request -> blocked
+      bookingDoc.pickupAuthorization = {
+        mode: 'PROXY',
+        status: 'REQUESTED_BY_PROVIDER',
+        proxyFullName: 'Nguyễn Văn B',
+      };
+      await expect(
+        svc.customerConfirmPickup(bookingId.toString(), customerId.toString()),
+      ).rejects.toThrow('người nhận hộ');
+
+      // Rejected proxy request -> blocked
+      bookingDoc.pickupAuthorization = {
+        mode: 'PROXY',
+        status: 'REJECTED',
+        proxyFullName: 'Nguyễn Văn B',
+      };
+      await expect(
+        svc.customerConfirmPickup(bookingId.toString(), customerId.toString()),
+      ).rejects.toThrow('từ chối yêu cầu nhận hộ');
+
+      // Approved proxy + valid CCCD + shop counter verified -> allowed
+      bookingDoc.pickupAuthorization = {
+        mode: 'PROXY',
+        status: 'APPROVED',
+        proxyFullName: 'Nguyễn Văn B',
+      };
       identityServiceMock.hasValidBookingIdentity.mockResolvedValueOnce(true);
       const res = await svc.customerConfirmPickup(
         bookingId.toString(),

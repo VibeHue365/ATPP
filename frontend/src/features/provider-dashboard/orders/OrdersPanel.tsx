@@ -12,6 +12,11 @@ import { OrderDetailDrawer } from './components/OrderDetailDrawer';
 import { OrderActionDropdown } from './components/OrderActionDropdown';
 import { RentalOperationsSummary } from './components/RentalOperationsSummary';
 import { parseRentalOrderTab } from './rentalOrderFilters';
+import {
+  getDefaultActionTypeForItem,
+  getReportablePhotoItems,
+  getReportableRentalItems,
+} from './incidentEligibility';
 import './ordersFigma.css';
 
 type OrdersPanelProps = Pick<ReturnType<typeof useProviderOrderState>,
@@ -37,6 +42,9 @@ type OrdersPanelProps = Pick<ReturnType<typeof useProviderOrderState>,
   changeOrderStatus: (_id: string, apiStatus: string) => Promise<boolean | void>;
   onOpenChat: () => void;
   fetchOrders: (silent?: boolean, force?: boolean) => Promise<void>;
+  initialBookingId?: string | null;
+  onConsumeInitialBookingId?: () => void;
+  currentProviderId?: string | null;
 };
 
 export function OrdersPanel({
@@ -73,10 +81,23 @@ export function OrdersPanel({
   setActivePage,
   onOpenChat,
   fetchOrders,
+  initialBookingId,
+  onConsumeInitialBookingId,
+  currentProviderId,
 }: OrdersPanelProps) {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [settledDeepLinkId, setSettledDeepLinkId] = useState<string | null>(null);
+  const attemptedDeepLinkRef = React.useRef<string | null>(null);
+  const isMountedRef = React.useRef(true);
   const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number; bottom: number; left: number } | null>(null);
   const activeRentalFilter = parseRentalOrderTab(orderTab);
+
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Synchronize selected order with updated data when an order is selected
   const activeSelectedOrder = React.useMemo(() => {
@@ -93,6 +114,45 @@ export function OrdersPanel({
     setSelectedOrder(order);
     setSelectedBookingId(order._id);
   }, [setSelectedBookingId]);
+
+  React.useEffect(() => {
+    if (!initialBookingId) {
+      attemptedDeepLinkRef.current = null;
+      return;
+    }
+    const targetId = String(initialBookingId).trim();
+    const match = orders.find((o) => String(o._id) === targetId);
+    if (match) {
+      handleSelectOrder(match);
+      attemptedDeepLinkRef.current = null;
+      setSettledDeepLinkId(null);
+      onConsumeInitialBookingId?.();
+      return;
+    }
+    if (loadingOrders) return;
+    if (attemptedDeepLinkRef.current !== targetId) {
+      attemptedDeepLinkRef.current = targetId;
+      void Promise.resolve(fetchOrders(true, true)).finally(() => {
+        if (isMountedRef.current && attemptedDeepLinkRef.current === targetId) {
+          setSettledDeepLinkId(targetId);
+        }
+      });
+      return;
+    }
+    if (settledDeepLinkId === targetId) {
+      attemptedDeepLinkRef.current = null;
+      setSettledDeepLinkId(null);
+      onConsumeInitialBookingId?.();
+    }
+  }, [
+    initialBookingId,
+    orders,
+    loadingOrders,
+    settledDeepLinkId,
+    handleSelectOrder,
+    fetchOrders,
+    onConsumeInitialBookingId,
+  ]);
 
   const handleOpenActionMenu = (e: React.MouseEvent, order: Order) => {
     e.stopPropagation();
@@ -111,14 +171,19 @@ export function OrdersPanel({
     }
   };
 
-  const handleOpenIncidentReport = (order: Order) => {
+  const handleOpenIncidentReport = (order: Order, preferredItem?: any) => {
+    const targetItem =
+      preferredItem ||
+      getReportableRentalItems(order)[0] ||
+      getReportablePhotoItems(order)[0] ||
+      order.items?.find((i: any) => i.itemType === 'PRODUCT') ||
+      order.items?.[0];
     setReportingOrder(order);
-    const productItem = order.items?.find((i: any) => i.itemType === 'PRODUCT') || order.items?.[0];
-    setSelectedItemId(productItem?._id || '');
+    setSelectedItemId(targetItem?._id || '');
     setIncidentDesc('');
     setIncidentPhotos([]);
     setIncidentAmount(order.depositTotal || 0);
-    setIncidentActionType('CLEANING');
+    setIncidentActionType(getDefaultActionTypeForItem(targetItem, order));
   };
 
   const handleExportOrdersCsv = React.useCallback(() => {
@@ -256,6 +321,8 @@ export function OrdersPanel({
             }}
             toast={toast}
             fetchOrders={fetchOrders}
+            currentProviderId={currentProviderId}
+            hasAodaiCapability={hasAodaiCapability}
           />
         )}
       </div>

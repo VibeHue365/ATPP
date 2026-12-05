@@ -140,8 +140,8 @@ export const StoresListingPage: React.FC = () => {
           title="Showroom Áo Dài & Studio Nhiếp Ảnh Tại Huế"
           description="Khám phá các tiệm áo dài truyền thống lâu đời, showroom cổ phục tinh xảo và studio nhiếp ảnh uy tín nhất tại Cố đô Huế đã được TàGo kiểm định chất lượng."
           stats={[
-            { value: stores.length > 0 ? String(stores.length) : '—', label: 'Đối tác xác minh' },
-            { value: '100%', label: 'Kiểm định uy tín' },
+            { value: stores.length > 0 ? String(stores.length) : '—', label: 'Đối tác hoạt động' },
+            { value: 'Escrow', label: 'Bảo vệ đặt cọc' },
             { value: 'Huế', label: 'Khu vực hoạt động' },
           ]}
         />

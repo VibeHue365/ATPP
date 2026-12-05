@@ -15,8 +15,8 @@ export const ComboValuePropsSection: React.FC = () => {
     },
     {
       icon: <Percent size={26} />,
-      title: 'Tiết Kiệm Lên Đến 35%',
-      desc: 'Mức giá trọn gói ưu đãi độc quyền, tối ưu ngân sách hơn đáng kể so với thuê và chụp riêng lẻ.'
+      title: 'Ưu Đãi Giá Trọn Gói',
+      desc: 'Mức giá combo minh bạch từ đối tác, tối ưu ngân sách so với thuê và chụp riêng lẻ.'
     },
     {
       icon: <ShieldCheck size={26} />,

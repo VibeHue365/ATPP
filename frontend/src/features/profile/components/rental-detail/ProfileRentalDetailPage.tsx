@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckSquare, Sparkles, XCircle, Shield, Upload, CheckCircle, Eye } from 'lucide-react';
+import { AlertTriangle, CheckSquare, Sparkles, XCircle, CheckCircle } from 'lucide-react';
 import { RentalDetailHeader } from './RentalDetailHeader';
 import { RentalMainCard } from './RentalMainCard';
 import { RentalInfoColumns } from './RentalInfoColumns';
@@ -11,8 +11,12 @@ import { RentalReturnModal } from './RentalReturnModal';
 import { PrivateEvidenceImage } from '../../../../components/common/PrivateEvidenceImage';
 import { IdentityCardUploader } from '../../../../components/identity/IdentityCardUploader';
 import { IdentityCardSecureViewer } from '../../../../components/identity/IdentityCardSecureViewer';
+import { CustomerIdentityHandoverCard } from '../../../../components/identity/CustomerIdentityHandoverCard';
 import {
-  formatIdentityRemaining,
+  extractHandoverIdentityState,
+  getCustomerPickupBlockState,
+} from '../../../../components/identity/identityStatusHelper';
+import {
   identityService,
   type IdentityDocumentSummary,
 } from '../../../../services/identityService';
@@ -204,6 +208,7 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
     const handler = (payload: { bookingId: string }) => {
       if (payload?.bookingId === booking._id) {
         fetchIncidentDetails();
+        void loadIdentitySummary();
         onRefreshBooking?.();
       }
     };
@@ -211,7 +216,7 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
     return () => {
       socket.off('booking_updated', handler);
     };
-  }, [socket, booking?._id, fetchIncidentDetails, onRefreshBooking]);
+  }, [socket, booking?._id, fetchIncidentDetails, loadIdentitySummary, onRefreshBooking]);
 
   const items = booking?.items || [];
   const item = items[0] || {};
@@ -287,17 +292,17 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
       it.coverImage ||
       it.image ||
       it.productImage;
-    const itSize = it.selectedSize || it.size || 'M';
-    const itColor = it.selectedColor || it.color || itProd?.color || 'Đa sắc';
+    const itSize = it.selectedSize || it.size || '—';
+    const itColor = it.selectedColor || it.color || itProd?.color || 'Chưa cập nhật';
     const itMaterial =
       (Array.isArray(itProd?.materials) ? itProd.materials.join(', ') : itProd?.material) ||
       it.material ||
-      'Lụa cao cấp';
-    const itBrand = itProd?.brand || provider?.businessName || provider?.fullName || 'TàGo Premium';
+      'Chưa cập nhật';
+    const itBrand = itProd?.brand || provider?.businessName || provider?.fullName || 'Cửa hàng đối tác';
     const itAccessories =
       (Array.isArray(it.accessories) ? it.accessories.join(', ') : it.accessories) ||
       (Array.isArray(itProd?.accessories) ? itProd.accessories.join(', ') : itProd?.accessories) ||
-      'Mấn đội đầu';
+      'Không có';
     const itPrice = it.unitPrice || it.price || itProd?.rentalPrice;
     const itQty = it.quantity || 1;
 
@@ -337,29 +342,36 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
     item.selectedColor ||
     item.color ||
     (Array.isArray(prodObj?.colors) ? prodObj.colors.join(', ') : prodObj?.color) ||
-    'Đa sắc';
-  const itemBrand = prodObj?.brand || provider?.businessName || provider?.fullName || 'TàGo Premium';
+    'Chưa cập nhật';
+  const itemBrand = prodObj?.brand || provider?.businessName || provider?.fullName || 'Cửa hàng đối tác';
   const itemMaterial =
     (Array.isArray(prodObj?.materials) ? prodObj.materials.join(', ') : prodObj?.material) ||
-    'Lụa cao cấp';
+    'Chưa cập nhật';
   const itemAccessories =
     (Array.isArray(item.accessories) ? item.accessories.join(', ') : item.accessories) ||
     (Array.isArray(prodObj?.accessories) ? prodObj.accessories.join(', ') : prodObj?.accessories) ||
-    'Mấn đội đầu';
+    'Không có';
 
   // Dates & Times
   const rawPickup = item.rentalFrom || booking?.rentalFrom || item.startDate || item.shootDate || booking?.startDate;
   const rawReturn = item.rentalTo || item.endDate || booking?.endDate;
 
+  const formatOptionalTime = (raw: any): string => {
+    if (!raw || typeof raw !== 'string' || !raw.includes('T')) return '';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime()) || (d.getHours() === 0 && d.getMinutes() === 0)) return '';
+    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  };
+
   const pickupDateStr = rawPickup
     ? new Date(rawPickup).toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' })
     : 'Chưa cập nhật';
-  const pickupTimeStr = item.shootTimeSlot || item.pickupTime || '09:00';
+  const pickupTimeStr = item.shootTimeSlot || item.pickupTime || formatOptionalTime(rawPickup) || '';
   const readyTimeStr = rawPickup
-    ? new Date(rawPickup).toLocaleDateString('vi-VN') + ' 08:00'
-    : 'Trước giờ nhận 1h';
+    ? new Date(rawPickup).toLocaleDateString('vi-VN') + (formatOptionalTime(rawPickup) ? ` (trước ${formatOptionalTime(rawPickup)})` : ' • Theo lịch hẹn')
+    : 'Theo lịch hẹn';
   const dueTimeStr = rawReturn
-    ? new Date(rawReturn).toLocaleDateString('vi-VN') + ' • Trước 18:00'
+    ? new Date(rawReturn).toLocaleDateString('vi-VN') + (formatOptionalTime(rawReturn) ? ` • ${formatOptionalTime(rawReturn)}` : '')
     : isPhoto
       ? 'Hoàn tất sau buổi chụp'
       : 'Theo thỏa thuận';
@@ -716,26 +728,28 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
   };
 
   const openPickupWithCccdGuard = (mode: PickupModalMode) => {
-    const hasUploadedCccd = Boolean(
-      identityCardInfo?.hasIdentityCard ||
-        booking?.customerIdentityCard?.hasIdentityCard ||
-        booking?.customerIdentityCard?.frontImage,
-    );
-    if (!isPhoto && !hasUploadedCccd) {
-      void Swal.fire({
-        icon: 'warning',
-        title: 'Yêu cầu xác thực CCCD',
-        text: 'Vui lòng gửi ảnh Căn cước công dân (2 mặt) trước khi xác nhận nhận áo dài hoặc thao tác bàn giao.',
-        showCancelButton: true,
-        confirmButtonText: 'Gửi CCCD ngay',
-        cancelButtonText: 'Đóng',
-        confirmButtonColor: '#8E1B2E',
-      }).then((res) => {
-        if (res.isConfirmed) {
-          void handleUploadCccd();
-        }
-      });
+    if (mode === 'REJECT') {
+      setPickupModalMode(mode);
       return;
+    }
+    if (!isPhoto) {
+      const block = getCustomerPickupBlockState(identityCardInfo, booking);
+      if (block.blocked) {
+        void Swal.fire({
+          icon: block.tone === 'blue' ? 'info' : 'warning',
+          title: block.title,
+          text: block.message,
+          showCancelButton: block.canUploadAction,
+          confirmButtonText: block.canUploadAction ? 'Tải CCCD ngay' : 'Đã hiểu',
+          cancelButtonText: 'Đóng',
+          confirmButtonColor: '#8E1B2E',
+        }).then((res) => {
+          if (res.isConfirmed && block.canUploadAction) {
+            void handleUploadCccd();
+          }
+        });
+        return;
+      }
     }
     setPickupModalMode(mode);
   };
@@ -1251,12 +1265,9 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
         const showCccdCard =
           ['CONFIRMED', 'DEPOSIT_PAID', 'READY_FOR_PICKUP', 'PICKUP_PENDING', 'PICKED_UP', 'RETURN_PENDING', 'OVERDUE'].includes(currentStatus) &&
           !isPhoto;
-        const hasCccd = Boolean(
-          identityCardInfo?.hasIdentityCard ||
-          booking?.customerIdentityCard?.hasIdentityCard ||
-          booking?.customerIdentityCard?.frontImage,
-        );
-        const maskedId = identityCardInfo?.idNumberMasked || booking?.customerIdentityCard?.idNumberMasked;
+        const pickupBlock = !isPhoto
+          ? getCustomerPickupBlockState(identityCardInfo, booking)
+          : { blocked: false, code: null, title: '', message: '', canUploadAction: false, tone: 'none' as const };
 
         return (
           <>
@@ -1287,7 +1298,10 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
                     bookingId,
                     itemId,
                     isSubmitting: isSubmittingPickup,
-                    requiresCccd: !isPhoto && !hasCccd,
+                    requiresCccd: pickupBlock.blocked,
+                    cccdBlockMessage: pickupBlock.message,
+                    cccdBlockTone: pickupBlock.tone,
+                    canUploadCccdAction: pickupBlock.canUploadAction,
                     onUploadCccd: () => void handleUploadCccd(),
                     onConfirm: () => openPickupWithCccdGuard('CONFIRM'),
                     onReportDamage: () => openPickupWithCccdGuard('DAMAGE'),
@@ -1471,103 +1485,20 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
               );
             })()}
 
-            {showCccdCard && (
-              <div
-                style={{
-                  backgroundColor: hasCccd ? '#F0FDF4' : '#FFF8F6',
-                  border: `1.5px solid ${hasCccd ? '#86EFAC' : '#FECDD3'}`,
-                  borderRadius: '16px',
-                  padding: '16px 20px',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '14px',
-                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
+            {showCccdCard && booking?._id && (
+              <CustomerIdentityHandoverCard
+                bookingId={booking._id}
+                bookingStatus={currentStatus}
+                canUploadCccd={canUploadCccd}
+                summary={identityCardInfo}
+                booking={booking}
+                onUploadCccd={() => void handleUploadCccd()}
+                onViewCccd={() => void handleViewMyCccd()}
+                onUpdated={async () => {
+                  await loadIdentitySummary();
+                  onRefreshBooking?.();
                 }}
-              >
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1 1 320px' }}>
-                  <div
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '12px',
-                      backgroundColor: hasCccd ? '#DCFCE7' : '#FFE4E6',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: hasCccd ? '#16A34A' : '#9F1239',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {hasCccd ? <CheckCircle size={20} /> : <Shield size={20} />}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '14.5px', fontWeight: 750, color: hasCccd ? '#166534' : '#881337' }}>
-                      {hasCccd ? 'Đã xác thực CCCD nhận trang phục' : 'Xác thực CCCD (Trước khi bàn giao áo)'}
-                    </div>
-                    <div style={{ fontSize: '12.5px', color: hasCccd ? '#15803D' : '#4A3F35', marginTop: '3px', lineHeight: 1.5 }}>
-                      {hasCccd
-                        ? `Hồ sơ CCCD mã hóa AES-256-GCM${maskedId ? ` (${maskedId})` : ''}. ${
-                            identityCardInfo?.retention?.status === 'PURGED'
-                              ? 'Ảnh gốc đã tự động xóa theo chính sách ngắn hạn.'
-                              : identityCardInfo?.retention?.status === 'LEGAL_HOLD'
-                                ? 'Đang bảo lưu do tranh chấp (Legal Hold).'
-                                : formatIdentityRemaining(identityCardInfo?.retention?.remainingSeconds)
-                          }`
-                        : 'Vui lòng chụp hoặc tải lên ảnh 2 mặt CCCD để cửa hàng đối soát trước khi bàn giao áo dài. Ảnh được mã hóa AES-256-GCM và tự xóa sau 24 giờ khi hoàn tất.'}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  {(hasCccd || identityCardInfo?.documentId) && (
-                    <button
-                      type="button"
-                      onClick={() => void handleViewMyCccd()}
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #BBF7D0',
-                        color: '#166534',
-                        padding: '8px 14px',
-                        borderRadius: '10px',
-                        fontSize: '12.5px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                      }}
-                    >
-                      <Eye size={14} />
-                      <span>Xem &amp; Nhật ký CCCD</span>
-                    </button>
-                  )}
-                  {canUploadCccd && (
-                    <button
-                      type="button"
-                      onClick={() => void handleUploadCccd()}
-                      style={{
-                        backgroundColor: hasCccd ? '#FFFFFF' : '#8E1B2E',
-                        border: hasCccd ? '1px solid #D1D5DB' : 'none',
-                        color: hasCccd ? '#374151' : '#FFFFFF',
-                        padding: '9px 16px',
-                        borderRadius: '10px',
-                        fontSize: '13px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        boxShadow: hasCccd ? 'none' : '0 4px 10px rgba(142, 27, 46, 0.2)',
-                      }}
-                    >
-                      <Upload size={15} />
-                      <span>{hasCccd ? 'Cập nhật CCCD' : 'Chụp / Tải CCCD (2 mặt)'}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+              />
             )}
           </>
         );
@@ -1976,21 +1907,26 @@ export const ProfileRentalDetailPage: React.FC<ProfileRentalDetailPageProps> = (
         onSubmit={handleReturnSubmit}
       />
 
-      {booking?._id && (
-        <IdentityCardUploader
-          asModal
-          isOpen={isCccdUploadOpen}
-          purpose="BOOKING_HANDOVER"
-          contextId={booking._id}
-          retentionLabel="24 giờ sau khi đơn hoàn tất / hủy"
-          existingSummary={identityCardInfo}
-          onUploaded={(summary) => {
-            setIdentityCardInfo(summary);
-            onRefreshBooking?.();
-          }}
-          onClose={() => setIsCccdUploadOpen(false)}
-        />
-      )}
+      {booking?._id && (() => {
+        const uploaderState = extractHandoverIdentityState(identityCardInfo, booking);
+        return (
+          <IdentityCardUploader
+            asModal
+            isOpen={isCccdUploadOpen}
+            purpose="BOOKING_HANDOVER"
+            contextId={booking._id}
+            retentionLabel="24 giờ sau khi đơn hoàn tất / hủy"
+            existingSummary={identityCardInfo}
+            expectedRecipientName={uploaderState.expectedRecipientName}
+            isProxyRecipient={uploaderState.isProxyApproved}
+            onUploaded={(summary) => {
+              setIdentityCardInfo(summary);
+              onRefreshBooking?.();
+            }}
+            onClose={() => setIsCccdUploadOpen(false)}
+          />
+        );
+      })()}
 
       {booking?._id && (
         <IdentityCardSecureViewer

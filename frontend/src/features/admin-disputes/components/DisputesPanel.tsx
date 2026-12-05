@@ -29,6 +29,7 @@ import { useDisputes } from '../hooks/useDisputes';
 import type { Dispute, DisputeDecision, ResolvePayload } from '../types';
 import { AdminReloadButton } from '../../../pages/admin/components/AdminReloadButton';
 import { getDisputeStatusMeta, getIncidentStatusMeta } from '../../../utils/bookingStatus';
+import { getDisputePriorityMeta } from '../utils/disputePriority';
 import './disputesFigma.css';
 
 const formatCurrency = (amount: number) =>
@@ -200,13 +201,6 @@ export function DisputesPanel() {
   const isItemPending = (d: Dispute) =>
     !isItemResolved(d) && !isItemNegotiating(d);
 
-  const getPriority = (d: Dispute): 'Cao' | 'Trung bình' | 'Thấp' => {
-    const amount = d.requestedAmount || getDepositTotal(d);
-    if (amount >= 1500000) return 'Cao';
-    if (amount >= 700000) return 'Trung bình';
-    return 'Thấp';
-  };
-
   const formatRelativeTime = (d: Dispute) => {
     const raw = d.createdAt || (d.bookingId as any)?.createdAt;
     if (!raw) return '2 giờ trước';
@@ -229,7 +223,7 @@ export function DisputesPanel() {
     (i) => i.createdAt && Date.now() - new Date(i.createdAt).getTime() <= 7 * 86400000,
   ).length;
   const kpiUrgent = items.filter(
-    (i) => !isItemResolved(i) && (getPriority(i) === 'Cao' || (Date.now() - new Date(i.createdAt || 0).getTime()) > 86400000)
+    (i) => !isItemResolved(i) && getDisputePriorityMeta(i).level === 'HIGH'
   ).length;
   const kpiFrozenEscrow = items
     .filter((i) => !isItemResolved(i))
@@ -319,8 +313,14 @@ export function DisputesPanel() {
           return amtB - amtA;
         }
         if (sortFilter === 'URGENT') {
-          const prioScore = { Cao: 3, 'Trung bình': 2, Thấp: 1 };
-          return prioScore[getPriority(b)] - prioScore[getPriority(a)];
+          const metaA = getDisputePriorityMeta(a);
+          const metaB = getDisputePriorityMeta(b);
+          if (metaB.score !== metaA.score) {
+            return metaB.score - metaA.score;
+          }
+          const timeA = new Date(a.createdAt || 0).getTime();
+          const timeB = new Date(b.createdAt || 0).getTime();
+          return timeA - timeB;
         }
         return 0;
       });
@@ -841,7 +841,7 @@ export function DisputesPanel() {
                   const timeRel = formatRelativeTime(item);
                   const resolved = isItemResolved(item);
                   const negotiating = isItemNegotiating(item);
-                  const priority = getPriority(item);
+                  const priorityMeta = getDisputePriorityMeta(item);
 
                   return (
                     <tr
@@ -929,14 +929,10 @@ export function DisputesPanel() {
                       {/* Độ ưu tiên */}
                       <td>
                         <span
-                          className={`df-prio-pill ${priority === 'Cao'
-                            ? 'df-prio-high'
-                            : priority === 'Trung bình'
-                              ? 'df-prio-med'
-                              : 'df-prio-low'
-                            }`}
+                          className={`df-prio-pill ${priorityMeta.cssClass}`}
+                          title={priorityMeta.tooltip}
                         >
-                          {priority}
+                          {priorityMeta.label}
                         </span>
                       </td>
 
@@ -1036,16 +1032,19 @@ export function DisputesPanel() {
                     </span>
                   )}
 
-                  <span
-                    className={`df-prio-pill ${getPriority(selected) === 'Cao'
-                      ? 'df-prio-high'
-                      : getPriority(selected) === 'Trung bình'
-                        ? 'df-prio-med'
-                        : 'df-prio-low'
-                      }`}
-                  >
-                    Ưu tiên {getPriority(selected).toLowerCase()}
-                  </span>
+                  {(() => {
+                    const selectedPriority = getDisputePriorityMeta(selected);
+                    return (
+                      <span
+                        className={`df-prio-pill ${selectedPriority.cssClass}`}
+                        title={selectedPriority.tooltip}
+                      >
+                        {selectedPriority.level === 'DONE'
+                          ? 'Đã xong'
+                          : `Ưu tiên ${selectedPriority.label.toLowerCase()}`}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className="df-drawer-heading-row">
@@ -2136,9 +2135,19 @@ export function DisputesPanel() {
                 <div className="df-guide-step-card">
                   <div className="df-step-badge">4</div>
                   <div className="df-step-content">
-                    <h4>Đưa ra phán quyết & giải ngân</h4>
+                    <h4>Đưa ra phán quyết &amp; giải ngân</h4>
                     <p>
                       Admin lựa chọn phán quyết (Đối tác đúng, Khách hàng đúng, hoặc Phân chia tỷ lệ), ghi rõ căn cứ vào biên bản và bấm Xác nhận. Hệ thống tự động giải ngân và gửi thông báo điện tử.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="df-guide-step-card">
+                  <div className="df-step-badge">5</div>
+                  <div className="df-step-content">
+                    <h4>Tiêu chí phân loại Độ ưu tiên (SLA &amp; Escrow)</h4>
+                    <p>
+                      Hệ thống tự động chấm điểm cho hồ sơ chưa kết thúc: (1) Thời gian chờ (mở &ge; 48 giờ: +3 điểm; 24–48 giờ: +2 điểm), (2) Giá trị tranh chấp/cọc giữ (&ge; 1.500.000 đ: +3; &ge; 700.000 đ: +2; &lt; 700.000 đ: +1), (3) Đối chất/tranh chấp trực tiếp 2 bên (+1). Tổng &ge; 4 điểm → Cao; 2–3 điểm → Trung bình; &le; 1 điểm → Thấp. Hồ sơ đã giải quyết hiển thị Đã xong.
                     </p>
                   </div>
                 </div>

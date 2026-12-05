@@ -49,9 +49,9 @@ const DEFAULT_FALLBACK_PACKAGE: TopPhotoshootData = {
   providerId: '',
   name: 'Gói Chụp Ảnh Nghệ Thuật',
   providerName: 'TàGo Heritage Photography',
-  price: 1500000,
+  price: 0,
   image: '',
-  rating: 4.9,
+  rating: 0,
 };
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
@@ -112,9 +112,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             providerId: item._id || item.providerId,
             name: pkg?.name || item.businessName || 'Gói chụp nghệ thuật',
             providerName: item.businessName || item.providerName || 'TàGo Studio',
-            price: pkg?.price || 1500000,
+            price: Number(pkg?.price ?? 0),
             image: getMediaUrl(rawImg) || rawImg,
-            rating: item.rating?.averageRating || 4.9,
+            rating: Number(item.rating?.averageRating ?? 0),
           };
         });
         if (packages.length > 0) {
@@ -137,8 +137,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               id: combo._id,
               name: combo.name || 'Combo Áo Dài + Studio',
               providerName: combo.providerId?.businessName || 'Trang phục & Chụp ảnh',
-              discountPercent: combo.discountPercent || 20,
-              price: combo.comboPrice || 850000,
+              discountPercent: Number(combo.discountPercent ?? 0),
+              price: Number(combo.comboPrice ?? 0),
               image: getMediaUrl(rawImg) || rawImg,
             };
           }));

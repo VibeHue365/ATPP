@@ -53,6 +53,7 @@ import {
   ComboPromotionStatus,
 } from '../products/schemas/combo-promotion.schema';
 import { buildVietnameseRegexPattern } from '../../common/utils/vietnamese.util';
+import { sanitizeRealAvatarUrl } from '../../common/utils/media-url.util';
 import {
   InventoryItem,
   InventoryItemDocument,
@@ -1146,16 +1147,7 @@ export class AdminStatsService {
   }
 
   private sanitizeImageUrl(url?: string | null): string {
-    if (!url || typeof url !== 'string') return '';
-    const trimmed = url.trim();
-    if (
-      !trimmed ||
-      trimmed.includes('unsplash.com') ||
-      trimmed.includes('example.com')
-    ) {
-      return '';
-    }
-    return trimmed;
+    return sanitizeRealAvatarUrl(url);
   }
 
   private async getTopPartners(): Promise<
@@ -1577,7 +1569,7 @@ export class AdminStatsService {
       this.userModel
         .find(filter)
         .select(
-          'profile auth.email auth.phone accountStatus isRestricted restrictedReason restrictedAt createdAt',
+          'profile auth.email auth.phone auth.emailVerified auth.phoneVerified auth.authProviders addresses security.lastLoginAt accountStatus isRestricted restrictedReason restrictedAt createdAt',
         )
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
@@ -1714,46 +1706,58 @@ export class AdminStatsService {
       disputeCountByCustomer.set(cid, (disputeCountByCustomer.get(cid) ?? 0) + 1);
     }
 
-    const customerFallbackAvatars = [
-      '/avatar_mai_anh.webp',
-      '/avatar_minh_tam.webp',
-      '/avatar_hanna.webp',
-      '/hoang_minh.webp',
-      '/lam_ngoc.webp',
-      '/tran_bao.webp',
-      '/le_thao.webp',
-    ];
+    const items = customers.map((customer: any) => {
+      const avatarUrl = this.sanitizeImageUrl(customer.profile?.avatarUrl);
+      const cid = customer._id.toString();
+      const totalBookings = bookingStatsByCustomer.get(cid)?.total ?? 0;
+      const cancelledBookings =
+        bookingStatsByCustomer.get(cid)?.cancelled ?? 0;
+      const completedBookings =
+        bookingStatsByCustomer.get(cid)?.completed ?? 0;
+      const disputes = disputeCountByCustomer.get(cid) ?? 0;
+      const status = customer.accountStatus || 'ACTIVE';
+      const isRestricted = Boolean(customer.isRestricted);
 
-    const items = customers.map((customer: any, idx: number) => {
-      let avatarUrl = customer.profile?.avatarUrl;
-      if (
-        !avatarUrl ||
-        avatarUrl.includes('unsplash.com') ||
-        avatarUrl.includes('example.com')
-      ) {
-        avatarUrl =
-          customerFallbackAvatars[idx % customerFallbackAvatars.length];
-      }
       return {
-        id: customer._id.toString(),
+        id: cid,
         fullName: customer.profile?.fullName || 'Khách hàng',
         email: customer.auth?.email || '',
         phone: customer.auth?.phone || '',
         avatar: avatarUrl,
-        status: customer.accountStatus || 'ACTIVE',
-        isRestricted: Boolean(customer.isRestricted),
+        emailVerified: Boolean(customer.auth?.emailVerified),
+        phoneVerified: Boolean(customer.auth?.phoneVerified),
+        authProviders: Array.isArray(customer.auth?.authProviders)
+          ? customer.auth.authProviders.map((p: any) => p?.provider).filter(Boolean)
+          : [],
+        registrationSource: this.formatRegistrationSource(
+          customer.auth?.authProviders,
+        ),
+        address: this.formatDefaultUserAddress(customer.addresses),
+        lastLoginAt: customer.security?.lastLoginAt
+          ? new Date(customer.security.lastLoginAt).toISOString()
+          : null,
+        createdAt: customer.createdAt
+          ? new Date(customer.createdAt).toISOString()
+          : null,
+        status,
+        isRestricted,
         restrictedReason: customer.restrictedReason || null,
         restrictedAt: customer.restrictedAt || null,
         date: customer.createdAt
           ? new Date(customer.createdAt).toLocaleDateString('vi-VN')
           : '2026-01-01',
-        bookings: bookingStatsByCustomer.get(customer._id.toString())?.total ?? 0,
-        cancelledBookings:
-          bookingStatsByCustomer.get(customer._id.toString())?.cancelled ?? 0,
-        completedBookings:
-          bookingStatsByCustomer.get(customer._id.toString())?.completed ?? 0,
-        disputes: disputeCountByCustomer.get(customer._id.toString()) ?? 0,
-        spent: Math.max(0, spentByCustomer.get(customer._id.toString()) ?? 0),
+        bookings: totalBookings,
+        cancelledBookings,
+        completedBookings,
+        disputes,
+        riskLevel: this.computeCustomerRiskLevel({
+          status,
+          isRestricted,
+          totalBookings,
+          cancelledBookings,
+          disputes,
+        }),
+        spent: Math.max(0, spentByCustomer.get(cid) ?? 0),
       };
     });
 
@@ -1776,7 +1780,7 @@ export class AdminStatsService {
       this.userModel
         .findById(custObjId)
         .select(
-          'profile auth.email auth.phone accountStatus createdAt updatedAt',
+          'profile auth.email auth.phone auth.emailVerified auth.phoneVerified auth.authProviders addresses security.lastLoginAt accountStatus isRestricted restrictedReason restrictedAt createdAt updatedAt',
         )
         .lean(),
       this.bookingModel
@@ -1881,7 +1885,22 @@ export class AdminStatsService {
         fullName: user.profile?.fullName || 'Khách hàng',
         email: user.auth?.email || '',
         phone: user.auth?.phone || '',
-        avatar: user.profile?.avatarUrl || '',
+        avatar: this.sanitizeImageUrl(user.profile?.avatarUrl),
+        emailVerified: Boolean(user.auth?.emailVerified),
+        phoneVerified: Boolean(user.auth?.phoneVerified),
+        authProviders: Array.isArray(user.auth?.authProviders)
+          ? user.auth.authProviders.map((p: any) => p?.provider).filter(Boolean)
+          : [],
+        registrationSource: this.formatRegistrationSource(
+          user.auth?.authProviders,
+        ),
+        address: this.formatDefaultUserAddress((user as any).addresses),
+        lastLoginAt: (user as any).security?.lastLoginAt
+          ? new Date((user as any).security.lastLoginAt).toISOString()
+          : null,
+        isRestricted: Boolean((user as any).isRestricted),
+        restrictedReason: (user as any).restrictedReason || null,
+        restrictedAt: (user as any).restrictedAt || null,
         status: user.accountStatus || 'ACTIVE',
         createdAt: (user as any).createdAt,
         updatedAt: (user as any).updatedAt,
@@ -1892,6 +1911,13 @@ export class AdminStatsService {
         cancelledBookings,
         totalRefunds: refunds.length,
         totalDisputes: disputes.length,
+        riskLevel: this.computeCustomerRiskLevel({
+          status: user.accountStatus,
+          isRestricted: Boolean((user as any).isRestricted),
+          totalBookings: allBookingIds.length,
+          cancelledBookings,
+          disputes: disputes.length,
+        }),
         totalSpent,
       },
       bookings: bookings.map((b: any) => ({
@@ -2575,7 +2601,7 @@ export class AdminStatsService {
       const bItems = itemsByBookingId.get(b._id.toString()) || [];
       const disp = disputeByBookingId.get(b._id.toString());
 
-      const customerAvatar = custObj?.profile?.avatarUrl || '';
+      const customerAvatar = this.sanitizeImageUrl(custObj?.profile?.avatarUrl);
       let customerPhone = custObj?.auth?.phone || 'Chưa cập nhật';
       if (customerPhone.startsWith('+84')) {
         customerPhone = '0' + customerPhone.slice(3);
@@ -2754,7 +2780,9 @@ export class AdminStatsService {
           phone: providerPhone,
           city: cleanCity,
           fullAddress: fullProvAddress,
-          avatar: provObj?.media?.logoUrl || provObj?.media?.avatarUrl || '',
+          avatar: this.sanitizeImageUrl(
+            provObj?.media?.logoUrl || provObj?.media?.avatarUrl,
+          ),
         },
         serviceDetails: {
           name:
@@ -4264,5 +4292,70 @@ export class AdminStatsService {
       from: start?.toISOString() ?? null,
       to: end?.toISOString() ?? null,
     };
+  }
+
+  private formatRegistrationSource(
+    authProviders?: Array<{ provider?: string }> | null,
+  ): string {
+    const providers = new Set(
+      (authProviders ?? [])
+        .map((p) => (p?.provider || '').toUpperCase().trim())
+        .filter(Boolean),
+    );
+    if (providers.has('GOOGLE') && providers.has('LOCAL')) {
+      return 'Email & Google';
+    }
+    if (providers.has('GOOGLE')) {
+      return 'Google OAuth';
+    }
+    if (providers.has('LOCAL')) {
+      return 'Email & Mật khẩu';
+    }
+    return 'Chưa xác định';
+  }
+
+  private formatDefaultUserAddress(
+    addresses?: Array<{
+      addressLine?: string | null;
+      ward?: string | null;
+      district?: string | null;
+      city?: string | null;
+      isDefault?: boolean;
+    }> | null,
+  ): string {
+    if (!Array.isArray(addresses) || addresses.length === 0) return '';
+    const chosen = addresses.find((a) => a?.isDefault) ?? addresses[0];
+    if (!chosen) return '';
+    const parts = [chosen.addressLine, chosen.ward, chosen.district, chosen.city]
+      .map((part) => (typeof part === 'string' ? part.trim() : ''))
+      .filter(Boolean);
+    return parts.join(', ');
+  }
+
+  private computeCustomerRiskLevel(params: {
+    status?: string;
+    isRestricted?: boolean;
+    totalBookings: number;
+    cancelledBookings: number;
+    disputes: number;
+  }): 'LOW' | 'MEDIUM' | 'HIGH' {
+    const status = (params.status || '').toUpperCase();
+    if (
+      params.isRestricted ||
+      status === 'BANNED' ||
+      status === 'SUSPENDED' ||
+      params.disputes >= 3
+    ) {
+      return 'HIGH';
+    }
+    if (
+      params.disputes >= 1 ||
+      (params.cancelledBookings >= 3 &&
+        params.totalBookings > 0 &&
+        params.cancelledBookings / params.totalBookings >= 0.5)
+    ) {
+      return 'MEDIUM';
+    }
+    return 'LOW';
   }
 }

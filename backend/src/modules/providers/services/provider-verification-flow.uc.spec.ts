@@ -696,4 +696,59 @@ describe('UC-09 Verify Provider (HuyLDN)', () => {
       ),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('sets null avatar on new internal notes and strips legacy public demo avatars when serializing verifications', async () => {
+    const legacyVerification = verification({
+      status: VerificationStatus.Submitted,
+      businessProfile: {
+        businessName: 'Studio Legacy',
+        ownerName: 'Lê Thảo',
+        phone: '0901000060',
+        email: 'legacy@test.vn',
+        address: '12 Lê Lợi',
+        province: 'Huế',
+        avatar: '/le_thao.webp',
+      },
+      internalNotes: [
+        {
+          adminName: 'admin',
+          avatar: '/hoang_minh.webp',
+          createdAt: new Date(),
+          content: 'Old note',
+        },
+      ],
+      get: jest.fn(() => new Date()),
+    });
+    const { service } = createService({ current: legacyVerification });
+
+    const noteRes = await service.addInternalNote(
+      admin,
+      legacyVerification._id.toString(),
+      'Ghi chú kiểm duyệt mới',
+    );
+    expect(noteRes.success).toBe(true);
+    expect((noteRes.internalNotes as any[])[0]).toMatchObject({
+      avatar: null,
+      content: 'Ghi chú kiểm duyệt mới',
+    });
+    expect((noteRes.internalNotes as any[])[1]).toMatchObject({
+      avatar: null,
+      content: 'Old note',
+    });
+
+    const listSerialized = (service as any).toListItemResponse(legacyVerification);
+    expect(listSerialized.businessProfile.avatar).toBeNull();
+
+    const realVerification = verification({
+      businessProfile: {
+        businessName: 'Studio Thật',
+        avatar: 'https://res.cloudinary.com/demo/real-studio.jpg',
+      },
+      get: jest.fn(() => new Date()),
+    });
+    const realSerialized = (service as any).toListItemResponse(realVerification);
+    expect(realSerialized.businessProfile.avatar).toBe(
+      'https://res.cloudinary.com/demo/real-studio.jpg',
+    );
+  });
 });

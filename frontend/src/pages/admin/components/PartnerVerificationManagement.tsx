@@ -37,6 +37,7 @@ import { API_BASE_URL } from '../../../config/env';
 import { tokenStorage } from '../../../services/tokenStorage';
 import { VERIFICATION_STATUS_META } from '../../../utils/bookingStatus';
 import { IdentityCardSecureViewer } from '../../../components/identity/IdentityCardSecureViewer';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './partnerVerificationFigma.css';
 
 type TabStatus = 'ALL' | 'SUBMITTED' | 'UNDER_REVIEW' | 'NEEDS_CHANGES' | 'APPROVED' | 'REJECTED';
@@ -198,6 +199,7 @@ export function PartnerVerificationManagement() {
 
   // Multi-Selection State
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
 
   // Right Inspection Drawer State
   const [activeVerification, setActiveVerification] = useState<any | null>(null);
@@ -284,25 +286,6 @@ export function PartnerVerificationManagement() {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchTerm]);
-
-  // Keyboard shortcut Esc to close modals / drawer
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (lightboxDoc) {
-          setLightboxDoc(null);
-        } else if (isRejectModalOpen) {
-          setIsRejectModalOpen(false);
-        } else if (isRequestChangesModalOpen) {
-          setIsRequestChangesModalOpen(false);
-        } else if (isDetailOpen) {
-          setIsDetailOpen(false);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [lightboxDoc, isRejectModalOpen, isRequestChangesModalOpen, isDetailOpen]);
 
   // Fetch data cleanly from backend without infinite loops
   const fetchData = useCallback(async () => {
@@ -423,10 +406,33 @@ export function PartnerVerificationManagement() {
     }
   };
 
-  const handleCloseDetail = () => {
+  const handleCloseDetail = useCallback(() => {
     setIsDetailOpen(false);
     setActiveVerification(null);
-  };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (lightboxDoc) {
+        setLightboxDoc(null);
+        return;
+      }
+      if (isRejectModalOpen) {
+        setIsRejectModalOpen(false);
+        return;
+      }
+      if (isRequestChangesModalOpen) {
+        setIsRequestChangesModalOpen(false);
+        return;
+      }
+      if (isDetailOpen) {
+        handleCloseDetail();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxDoc, isRejectModalOpen, isRequestChangesModalOpen, isDetailOpen, handleCloseDetail]);
 
   // Sequential item navigation (< 1 / 8 >)
   const currentItemIndex = items.findIndex(
@@ -459,6 +465,121 @@ export function PartnerVerificationManagement() {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
+  };
+
+  const getReviewableSelectedIds = () => {
+    const selectedSet = new Set(selectedIds);
+    return items
+      .filter(
+        (item) =>
+          selectedSet.has(item.verificationId || item._id) &&
+          (item.status === 'SUBMITTED' || item.status === 'UNDER_REVIEW'),
+      )
+      .map((item) => item.verificationId || item._id);
+  };
+
+  const handleBulkApprove = async () => {
+    const reviewableIds = getReviewableSelectedIds();
+    if (reviewableIds.length === 0) {
+      await Swal.fire(
+        'Không có hồ sơ chờ duyệt',
+        'Chỉ có thể xử lý hàng loạt các hồ sơ đang ở trạng thái Chờ duyệt hoặc Đang đánh giá.',
+        'warning',
+      );
+      return;
+    }
+
+    const res = await Swal.fire({
+      title: `Phê duyệt ${reviewableIds.length} đối tác?`,
+      text: 'Toàn bộ hồ sơ hợp lệ được chọn sẽ được chuyển sang trạng thái ĐÃ PHÊ DUYỆT.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#059669',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Xác nhận duyệt',
+      cancelButtonText: 'Hủy',
+    });
+    if (!res.isConfirmed) return;
+
+    setBulkProcessing(true);
+    try {
+      const results = await Promise.allSettled(
+        reviewableIds.map((id) =>
+          adminVerificationApi.approve(id, { reason: 'Hồ sơ đạt tiêu chuẩn thẩm định.' }),
+        ),
+      );
+      const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+      const failed = results.length - succeeded;
+      if (failed === 0) {
+        await Swal.fire('Thành công', `Đã phê duyệt ${succeeded} hồ sơ đối tác.`, 'success');
+      } else if (succeeded > 0) {
+        await Swal.fire(
+          'Hoàn tất một phần',
+          `Đã phê duyệt ${succeeded}/${results.length} hồ sơ (${failed} hồ sơ không thể xử lý).`,
+          'warning',
+        );
+      } else {
+        await Swal.fire('Lỗi phê duyệt', 'Không thể phê duyệt các hồ sơ đã chọn.', 'error');
+      }
+      setSelectedIds([]);
+      await fetchData();
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleBulkReject = async () => {
+    const reviewableIds = getReviewableSelectedIds();
+    if (reviewableIds.length === 0) {
+      await Swal.fire(
+        'Không có hồ sơ chờ duyệt',
+        'Chỉ có thể xử lý hàng loạt các hồ sơ đang ở trạng thái Chờ duyệt hoặc Đang đánh giá.',
+        'warning',
+      );
+      return;
+    }
+
+    const res = await Swal.fire({
+      title: `Từ chối ${reviewableIds.length} đối tác?`,
+      input: 'textarea',
+      inputLabel: 'Lý do từ chối bắt buộc',
+      inputPlaceholder: 'Nhập lý do từ chối...',
+      inputValidator: (value) => (!value?.trim() ? 'Vui lòng nhập lý do từ chối' : undefined),
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Xác nhận từ chối',
+      cancelButtonText: 'Hủy',
+    });
+    if (!res.isConfirmed) return;
+
+    const trimmed = String(res.value || '').trim();
+    setBulkProcessing(true);
+    try {
+      const results = await Promise.allSettled(
+        reviewableIds.map((id) =>
+          adminVerificationApi.reject(id, { reason: trimmed, note: trimmed }),
+        ),
+      );
+      const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+      const failed = results.length - succeeded;
+      if (failed === 0) {
+        await Swal.fire('Đã từ chối', `Đã từ chối ${succeeded} hồ sơ đối tác.`, 'success');
+      } else if (succeeded > 0) {
+        await Swal.fire(
+          'Hoàn tất một phần',
+          `Đã từ chối ${succeeded}/${results.length} hồ sơ (${failed} hồ sơ không thể xử lý).`,
+          'warning',
+        );
+      } else {
+        await Swal.fire('Lỗi từ chối', 'Không thể từ chối các hồ sơ đã chọn.', 'error');
+      }
+      setSelectedIds([]);
+      await fetchData();
+    } finally {
+      setBulkProcessing(false);
+    }
   };
 
   // Workflow Actions
@@ -980,52 +1101,29 @@ export function PartnerVerificationManagement() {
           </div>
           <div className="pv-selection-actions">
             <button
+              type="button"
               className="pv-btn-approve"
               style={{ padding: '6px 14px', fontSize: '12px' }}
-              onClick={() => {
-                Swal.fire({
-                  title: `Phê duyệt ${selectedIds.length} đối tác?`,
-                  text: 'Toàn bộ đối tác được chọn sẽ được chuyển sang trạng thái ĐÃ PHÊ DUYỆT.',
-                  icon: 'question',
-                  showCancelButton: true,
-                  confirmButtonColor: '#059669',
-                  confirmButtonText: 'Xác nhận duyệt',
-                }).then((res) => {
-                  if (res.isConfirmed) {
-                    Swal.fire('Thành công', 'Đã phê duyệt hàng loạt.', 'success');
-                    setSelectedIds([]);
-                    fetchData();
-                  }
-                });
-              }}
+              disabled={bulkProcessing}
+              onClick={handleBulkApprove}
             >
-              Phê duyệt hàng loạt
+              {bulkProcessing ? 'Đang xử lý...' : 'Phê duyệt hàng loạt'}
             </button>
 
             <button
+              type="button"
               className="pv-btn-reject"
               style={{ padding: '6px 14px', fontSize: '12px' }}
-              onClick={() => {
-                Swal.fire({
-                  title: `Từ chối ${selectedIds.length} đối tác?`,
-                  icon: 'warning',
-                  showCancelButton: true,
-                  confirmButtonColor: '#e11d48',
-                  confirmButtonText: 'Xác nhận từ chối',
-                }).then((res) => {
-                  if (res.isConfirmed) {
-                    Swal.fire('Đã từ chối', 'Đã từ chối hàng loạt.', 'success');
-                    setSelectedIds([]);
-                    fetchData();
-                  }
-                });
-              }}
+              disabled={bulkProcessing}
+              onClick={handleBulkReject}
             >
               Từ chối hàng loạt
             </button>
 
             <button
+              type="button"
               className="pv-btn-view"
+              disabled={bulkProcessing}
               onClick={() => setSelectedIds([])}
             >
               Bỏ chọn
@@ -1079,7 +1177,7 @@ export function PartnerVerificationManagement() {
                 const owner = bp.ownerName || 'Chủ doanh nghiệp';
                 const phone = bp.phone || 'Chưa cập nhật';
                 const province = bp.province || 'Thừa Thiên Huế';
-                const avatar = bp.avatar || '';
+                const avatar = sanitizeRealAvatarUrl(bp.avatar);
                 const code = item.partnerCode || `#DT${String(id).slice(-5).toUpperCase()}`;
 
                 const caps = item.requestedCapabilities || [];
@@ -1349,25 +1447,27 @@ export function PartnerVerificationManagement() {
             <div className="pv-drawer-header-card">
               <div className="pv-dh-main">
                 <div className="pv-dh-left">
-                  {!activeVerification.businessProfile?.avatar ||
-                  avatarErrors[`drawer_${activeVerification.verificationId || activeVerification._id}`] ? (
-                    <div
-                      className="pv-dh-avatar-fallback"
-                      style={{ background: '#F3F4F6' }}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <img
-                      src={activeVerification.businessProfile.avatar}
-                      alt=""
-                      className="pv-dh-avatar"
-                      onError={() =>
-                        handleAvatarError(
-                          `drawer_${activeVerification.verificationId || activeVerification._id}`
-                        )
-                      }
-                    />
-                  )}
+                  {(() => {
+                    const drawerId = activeVerification.verificationId || activeVerification._id;
+                    const drawerAvatar = sanitizeRealAvatarUrl(activeVerification.businessProfile?.avatar);
+                    if (!drawerAvatar || avatarErrors[`drawer_${drawerId}`]) {
+                      return (
+                        <div
+                          className="pv-dh-avatar-fallback"
+                          style={{ background: '#F3F4F6' }}
+                          aria-hidden="true"
+                        />
+                      );
+                    }
+                    return (
+                      <img
+                        src={drawerAvatar}
+                        alt=""
+                        className="pv-dh-avatar"
+                        onError={() => handleAvatarError(`drawer_${drawerId}`)}
+                      />
+                    );
+                  })()}
                   <div className="pv-dh-name-group">
                     <h2>
                       {activeVerification.businessProfile?.businessName ||
@@ -1828,11 +1928,13 @@ export function PartnerVerificationManagement() {
 
                       <div className="pv-notes-list">
                         {(activeVerification.internalNotes && activeVerification.internalNotes.length > 0) ? (
-                          activeVerification.internalNotes.map((note: any, idx: number) => (
+                          activeVerification.internalNotes.map((note: any, idx: number) => {
+                            const noteAvatar = sanitizeRealAvatarUrl(note.avatar);
+                            return (
                             <div key={idx} className="pv-note-item">
-                              {note.avatar && !avatarErrors[`note_${idx}`] ? (
+                              {noteAvatar && !avatarErrors[`note_${idx}`] ? (
                                 <img
-                                  src={note.avatar}
+                                  src={noteAvatar}
                                   alt={note.adminName}
                                   className="pv-note-avatar"
                                   onError={() => handleAvatarError(`note_${idx}`)}
@@ -1854,7 +1956,8 @@ export function PartnerVerificationManagement() {
                                 <p className="pv-note-text">{note.content}</p>
                               </div>
                             </div>
-                          ))
+                            );
+                          })
                         ) : (
                           <div style={{ color: '#94a3b8', fontSize: '12px', fontStyle: 'italic' }}>
                             Chưa có ghi chú nội bộ nào cho hồ sơ này.
@@ -1897,21 +2000,47 @@ export function PartnerVerificationManagement() {
                     <div className="pv-info-item">
                       <span className="info-label">Mô tả doanh nghiệp</span>
                       <span className="info-val">
-                        {activeVerification.businessProfile?.description ||
-                          'Doanh nghiệp chuyên kinh doanh cổ phục truyền thống và dịch vụ chụp hình ngoại cảnh.'}
+                        {activeVerification.businessProfile?.description || 'Chưa cập nhật mô tả doanh nghiệp'}
                       </span>
                     </div>
 
                     <div className="pv-info-item">
                       <span className="info-label">Tài khoản thanh toán Escrow</span>
-                      <span className="info-val">Vietcombank - 0123456789 (CTY TNHH ÁO DÀI CỐ ĐÔ)</span>
+                      <span className="info-val">
+                        {(() => {
+                          const bank =
+                            (activeVerification as any).bankAccount ||
+                            (activeVerification as any).payoutAccount ||
+                            (activeVerification.businessProfile as any)?.bankAccount;
+                          if (bank && typeof bank === 'object') {
+                            const parts = [
+                              bank.bankName || bank.bankCode,
+                              bank.accountNumber,
+                              bank.accountHolder ? `(${bank.accountHolder})` : '',
+                            ].filter(Boolean);
+                            return parts.length > 0 ? parts.join(' - ') : 'Chưa cung cấp tài khoản ngân hàng';
+                          }
+                          return typeof bank === 'string' && bank.trim()
+                            ? bank
+                            : 'Chưa cung cấp tài khoản ngân hàng';
+                        })()}
+                      </span>
                     </div>
 
                     <div className="pv-info-item">
                       <span className="info-label">Điều khoản dịch vụ & Escrow</span>
                       <span className="info-val">
-                        <CheckCircle2 size={14} color="#16a34a" style={{ display: 'inline', marginRight: 4 }} />
-                        Đã ký cam kết điện tử (Phiên bản 1.0)
+                        {(activeVerification as any).agreementAcceptedAt ||
+                        (activeVerification as any).termsAcceptedAt ||
+                        (activeVerification as any).termsAccepted ||
+                        activeVerification.submittedAt ? (
+                          <>
+                            <CheckCircle2 size={14} color="#16a34a" style={{ display: 'inline', marginRight: 4 }} />
+                            Đã chấp thuận khi gửi hồ sơ
+                          </>
+                        ) : (
+                          'Chưa ghi nhận chấp thuận'
+                        )}
                       </span>
                     </div>
 
@@ -2391,27 +2520,48 @@ export function PartnerVerificationManagement() {
               </div>
 
               <div className="pv-footer-actions">
-                <button className="pv-btn-req-changes" onClick={handleOpenRequestChangesModal}>
-                  Yêu cầu bổ sung
-                </button>
+                {(activeVerification.status === 'SUBMITTED' ||
+                  activeVerification.status === 'UNDER_REVIEW') && (
+                  <>
+                    <button
+                      type="button"
+                      className="pv-btn-req-changes"
+                      onClick={handleOpenRequestChangesModal}
+                    >
+                      Yêu cầu bổ sung
+                    </button>
 
-                <button className="pv-btn-reject" onClick={handleOpenRejectModal}>
-                  Từ chối hồ sơ
-                </button>
+                    <button
+                      type="button"
+                      className="pv-btn-reject"
+                      onClick={handleOpenRejectModal}
+                    >
+                      Từ chối hồ sơ
+                    </button>
+                  </>
+                )}
 
                 {activeVerification.status === 'APPROVED' ? (
                   <button
+                    type="button"
                     className="pv-btn-approve"
+                    disabled
                     style={{ background: '#059669', display: 'flex', alignItems: 'center', gap: 6 }}
-                    onClick={() =>
-                      handleApprove(activeVerification.verificationId || activeVerification._id)
-                    }
                   >
                     <CheckCircle2 size={15} />
                     <span>Đã phê duyệt đối tác</span>
                   </button>
+                ) : activeVerification.status === 'REJECTED' ? (
+                  <button type="button" className="pv-btn-reject" disabled>
+                    Đã từ chối hồ sơ
+                  </button>
+                ) : activeVerification.status === 'NEEDS_CHANGES' ? (
+                  <button type="button" className="pv-btn-req-changes" disabled>
+                    Đang chờ đối tác bổ sung
+                  </button>
                 ) : activeVerification.status === 'SUBMITTED' ? (
                   <button
+                    type="button"
                     className="pv-btn-start-review"
                     onClick={() =>
                       handleStartReview(activeVerification.verificationId || activeVerification._id)
@@ -2421,6 +2571,7 @@ export function PartnerVerificationManagement() {
                   </button>
                 ) : (
                   <button
+                    type="button"
                     className="pv-btn-approve"
                     onClick={() =>
                       handleApprove(activeVerification.verificationId || activeVerification._id)

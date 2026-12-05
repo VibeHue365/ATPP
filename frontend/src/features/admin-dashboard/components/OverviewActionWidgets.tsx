@@ -16,6 +16,7 @@ import type {
   PendingTaskItem,
   SystemAlertItem,
 } from '../hooks/useAdminOverviewData';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 
 export interface OverviewActionWidgetsProps {
   tasks: PendingTaskItem[];
@@ -124,10 +125,10 @@ export const OverviewActionWidgets: React.FC<OverviewActionWidgetsProps> = ({
 
         <div className="lume-widget-card__list">
           {topPartners.map((partner) => {
-            const avatarKey = `${partner.rank}-${partner.avatar || ''}`;
+            const safeAvatar = sanitizeRealAvatarUrl(partner.avatar);
+            const avatarKey = `${partner.rank}-${safeAvatar}`;
             const hasValidAvatar =
-              Boolean(partner.avatar && partner.avatar.trim()) &&
-              !failedAvatars.has(avatarKey);
+              Boolean(safeAvatar) && !failedAvatars.has(avatarKey);
 
             return (
               <div key={partner.rank} className="lume-partner-row">
@@ -148,7 +149,7 @@ export const OverviewActionWidgets: React.FC<OverviewActionWidgetsProps> = ({
 
                   {hasValidAvatar ? (
                     <img
-                      src={partner.avatar}
+                      src={safeAvatar}
                       alt={partner.name}
                       className="lume-partner-avatar"
                       onError={() => markAvatarFailed(avatarKey)}

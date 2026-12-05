@@ -29,6 +29,7 @@ import { toLocalDateKey } from '../shared/dateHelpers';
 import { getImageUrl } from '../shared/mediaHelpers';
 import { formatLocationAddress } from '../../../utils/addressFormat';
 import { getRentalFulfillmentMeta } from '../../../utils/bookingStatus';
+import { computeCustomerTier } from '../orders/utils/customerTier';
 import type { Order } from '../types';
 import traditionalAoDaiImg from '../../../assets/images/onboarding_traditional.webp';
 import { RentalEvidenceImage } from '../../rentals/components/RentalEvidenceImage';
@@ -61,6 +62,7 @@ export function RentalOperationsPanel({
   fetchOrders,
   loadingOrders,
   rentalOperationItems,
+  orders = [],
   setSelectedBookingId,
   setIsDetailModalOpen,
   toast: _toast,
@@ -602,8 +604,8 @@ export function RentalOperationsPanel({
                   const isCombo = order.bookingType === 'COMBO' || (order.items && order.items.length > 1);
                   const productName = typeof item.productId === 'object' ? item.productId?.name : item.name || order.productName || 'Áo dài';
                   const productImg = resolveProductImg(item);
-                  const size = item.selectedSize || item.size || item.inventoryItem?.size || 'M';
-                  const color = item.selectedColor || item.color || item.inventoryItem?.color || 'Trắng';
+                  const size = item.selectedSize || item.size || item.inventoryItem?.size || '—';
+                  const color = item.selectedColor || item.color || item.inventoryItem?.color || '—';
 
                   const pickupDate = parseSafeDate(fulfillment.pickupDueAt || order.startDate);
                   const returnDate = parseSafeDate(fulfillment.returnDueAt || item.rentalTo || order.endDate);
@@ -806,7 +808,7 @@ export function RentalOperationsPanel({
               />
               <div style={{ flex: 1 }}>
                 <h4 className="ro-summary-title">
-                  {typeof currentItem.item.productId === 'object' ? currentItem.item.productId?.name : currentItem.item.name || currentItem.order.productName || 'Combo Cố Đô'}
+                  {typeof currentItem.item.productId === 'object' ? currentItem.item.productId?.name : currentItem.item.name || currentItem.order.productName || 'Trang phục thuê'}
                 </h4>
                 <div className="ro-summary-badges">
                   <span className="ro-badge-type ro-badge-combo">
@@ -828,9 +830,14 @@ export function RentalOperationsPanel({
                 <div className="ro-summary-meta">
                   📅 {parseSafeDate(currentItem.order.startDate).toLocaleDateString('vi-VN')} -{' '}
                   {parseSafeDate(currentItem.order.endDate).toLocaleDateString('vi-VN')}<br />
-                  Tổng đơn: <strong>{(currentItem.order.totalAmount || 2800000).toLocaleString('vi-VN')}đ</strong> | Đã cọc:{' '}
+                  Tổng đơn: <strong>{typeof currentItem.order.totalAmount === 'number' ? `${currentItem.order.totalAmount.toLocaleString('vi-VN')}đ` : '—'}</strong> | Cọc đảm bảo:{' '}
                   <strong style={{ color: '#059669' }}>
-                    {(currentItem.order.depositTotal || (currentItem.order.totalAmount ? Math.round(currentItem.order.totalAmount * 0.5) : 1400000)).toLocaleString('vi-VN')}đ (50%)
+                    {(() => {
+                      const dep = Number(currentItem.order.pricingSummary?.depositTotal ?? currentItem.order.depositTotal ?? 0);
+                      const paid = Number(currentItem.order.paymentSummary?.totalPaid ?? 0);
+                      const amt = dep > 0 ? dep : paid;
+                      return amt > 0 ? `${amt.toLocaleString('vi-VN')}đ` : '0đ';
+                    })()}
                   </strong>
                 </div>
               </div>
@@ -894,9 +901,15 @@ export function RentalOperationsPanel({
                           <strong style={{ fontSize: '14px', color: '#111827' }}>
                             {currentItem.order.customerName || 'Khách hàng'}
                           </strong>
-                          <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: '#F3E8FF', color: '#7E22CE' }}>
-                            Khách hàng thân thiết
-                          </span>
+                          {(() => {
+                            const tierPool = orders.length > 0 ? orders : rentalOperationItems.map((x) => x.order);
+                            const tier = computeCustomerTier(currentItem.order, tierPool);
+                            return (
+                              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: tier.bg, color: tier.color }}>
+                                {tier.label}
+                              </span>
+                            );
+                          })()}
                         </div>
                         <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>
                           📞 {currentItem.order.customerPhone || 'Chưa cập nhật'}<br />
@@ -949,13 +962,27 @@ export function RentalOperationsPanel({
                       <div>
                         <span style={{ color: '#6B7280', fontSize: '11px', display: 'block' }}>Ngày nhận</span>
                         <strong>
-                          {parseSafeDate(currentItem.order.startDate).toLocaleDateString('vi-VN')} · 08:00
+                          {(() => {
+                            const raw = currentItem.item?.rentalFulfillment?.pickupDueAt || currentItem.item?.rentalFrom || currentItem.order.startDate;
+                            const d = parseSafeDate(raw);
+                            const hasTime = typeof raw === 'string' && raw.includes('T') && (d.getHours() !== 0 || d.getMinutes() !== 0);
+                            return hasTime
+                              ? `${d.toLocaleDateString('vi-VN')} · ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+                              : d.toLocaleDateString('vi-VN');
+                          })()}
                         </strong>
                       </div>
                       <div>
                         <span style={{ color: '#6B7280', fontSize: '11px', display: 'block' }}>Ngày trả</span>
                         <strong>
-                          {parseSafeDate(currentItem.order.endDate).toLocaleDateString('vi-VN')} · 18:00
+                          {(() => {
+                            const raw = currentItem.item?.rentalFulfillment?.returnDueAt || currentItem.item?.rentalTo || currentItem.order.endDate;
+                            const d = parseSafeDate(raw);
+                            const hasTime = typeof raw === 'string' && raw.includes('T') && (d.getHours() !== 0 || d.getMinutes() !== 0);
+                            return hasTime
+                              ? `${d.toLocaleDateString('vi-VN')} · ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+                              : d.toLocaleDateString('vi-VN');
+                          })()}
                         </strong>
                       </div>
                     </div>
@@ -1141,7 +1168,7 @@ export function RentalOperationsPanel({
                             {typeof it.productId === 'object' ? it.productId?.name : it.name || 'Áo dài'}
                           </strong>
                           <span style={{ fontSize: '11.5px', color: '#6B7280' }}>
-                            Size: {it.selectedSize || it.size || it.inventoryItem?.size || 'M'} · Màu: {it.selectedColor || it.color || it.inventoryItem?.color || 'Trắng'} · SKU: <strong style={{ color: '#8E1B2E', fontFamily: 'monospace' }}>{it.sku || it.inventoryItem?.sku || it.inventoryItemId?.sku || 'Chưa gán SKU'}</strong>
+                            Size: {it.selectedSize || it.size || it.inventoryItem?.size || '—'} · Màu: {it.selectedColor || it.color || it.inventoryItem?.color || '—'} · SKU: <strong style={{ color: '#8E1B2E', fontFamily: 'monospace' }}>{it.sku || it.inventoryItem?.sku || it.inventoryItemId?.sku || 'Chưa gán SKU'}</strong>
                           </span>
                         </div>
                       </div>
@@ -1181,15 +1208,24 @@ export function RentalOperationsPanel({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>Tổng giá trị đơn:</span>
-                      <strong>{(currentItem.order.totalAmount || 2800000).toLocaleString('vi-VN')}đ</strong>
+                      <strong>{typeof currentItem.order.totalAmount === 'number' ? `${currentItem.order.totalAmount.toLocaleString('vi-VN')}đ` : '—'}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669' }}>
-                      <span>Đã đặt cọc đảm bảo:</span>
-                      <strong>{(currentItem.order.depositTotal || 1400000).toLocaleString('vi-VN')}đ</strong>
+                      <span>Tiền cọc đảm bảo:</span>
+                      <strong>{Number(currentItem.order.pricingSummary?.depositTotal ?? currentItem.order.depositTotal ?? 0).toLocaleString('vi-VN')}đ</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #EBE4D8', paddingTop: '6px' }}>
                       <span>Ký quỹ TàGo:</span>
-                      <span style={{ color: '#059669', fontWeight: 700 }}>Đã bảo đảm</span>
+                      {(() => {
+                        const st = String(currentItem.order.rawStatus || '').toUpperCase();
+                        const unpaid = !st || ['DRAFT', 'PENDING', 'PENDING_PAYMENT'].includes(st);
+                        const cancelled = st === 'CANCELLED';
+                        const refunded = st === 'REFUNDED' || st === 'PARTIALLY_REFUNDED';
+                        const done = st === 'COMPLETED';
+                        const txt = cancelled ? 'Đã hủy' : refunded ? 'Đã hoàn tiền' : unpaid ? 'Chờ thanh toán' : done ? 'Đã tất toán' : 'Đang tạm giữ';
+                        const clr = cancelled ? '#B91C1C' : unpaid ? '#B45309' : refunded ? '#475569' : '#059669';
+                        return <span style={{ color: clr, fontWeight: 700 }}>{txt}</span>;
+                      })()}
                     </div>
                   </div>
                 </div>

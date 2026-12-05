@@ -949,11 +949,41 @@ export function CollectionsPanel({
                   {typeof selectedProduct.categoryId === 'object' ? selectedProduct.categoryId?.name : 'Áo dài cổ phục'}
                 </div>
 
-                <div className="ps-drawer-rating">
-                  <Star size={14} fill="#F59E0B" color="#F59E0B" />
-                  <span>4.8</span>
-                  <span style={{ color: '#6B7280', fontWeight: 500 }}>(36 đánh giá)</span>
-                </div>
+                {(() => {
+                  const rawAvg = Number(
+                    (selectedProduct as any)?.rating?.averageRating ??
+                      (selectedProduct as any)?.rating?.average ??
+                      (selectedProduct as any)?.averageRating ??
+                      0,
+                  );
+                  const rawCount = Number(
+                    (selectedProduct as any)?.rating?.totalReviews ??
+                      (selectedProduct as any)?.rating?.count ??
+                      (selectedProduct as any)?.reviewCount ??
+                      0,
+                  );
+                  return (
+                    <div className="ps-drawer-rating">
+                      <Star
+                        size={14}
+                        fill={rawCount > 0 ? '#F59E0B' : 'none'}
+                        color={rawCount > 0 ? '#F59E0B' : '#9CA3AF'}
+                      />
+                      {rawCount > 0 ? (
+                        <>
+                          <span>{rawAvg.toFixed(1)}</span>
+                          <span style={{ color: '#6B7280', fontWeight: 500 }}>
+                            ({rawCount} đánh giá)
+                          </span>
+                        </>
+                      ) : (
+                        <span style={{ color: '#6B7280', fontWeight: 500 }}>
+                          Chưa có đánh giá
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="ps-drawer-quick-actions">
                   <button
@@ -1059,8 +1089,10 @@ export function CollectionsPanel({
                       <span className="ps-info-label">Mô tả</span>
                       <div className="ps-info-value">
                         {(() => {
-                          const desc = selectedProduct.description ||
-                            'Thiết kế lấy cảm hứng từ trang phục cung đình Huế, chất liệu gấm cao cấp, họa tiết thêu thủ công tinh xảo mang đậm dấu ấn di sản truyền thống.';
+                          const desc = selectedProduct.description?.trim() || '';
+                          if (!desc) {
+                            return <span style={{ color: '#9CA3AF' }}>Chưa cập nhật mô tả</span>;
+                          }
                           const shouldTruncate = desc.length > 95;
                           return (
                             <span style={{ color: '#4B5563', lineHeight: 1.5 }}>
@@ -1092,14 +1124,18 @@ export function CollectionsPanel({
                     <div className="ps-info-row">
                       <span className="ps-info-label">Giá thuê / ngày</span>
                       <span className="ps-info-value" style={{ fontWeight: 750, color: '#111827', fontSize: '13.5px' }}>
-                        {(selectedProduct.basePrice ?? 500000).toLocaleString('vi-VN')}đ
+                        {typeof selectedProduct.basePrice === 'number'
+                          ? `${selectedProduct.basePrice.toLocaleString('vi-VN')}đ`
+                          : 'Chưa thiết lập'}
                       </span>
                     </div>
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Tiền đặt cọc</span>
                       <span className="ps-info-value" style={{ fontWeight: 750, color: '#111827', fontSize: '13.5px' }}>
-                        {(selectedProduct.depositAmount ?? 200000).toLocaleString('vi-VN')}đ
+                        {typeof selectedProduct.depositAmount === 'number'
+                          ? `${selectedProduct.depositAmount.toLocaleString('vi-VN')}đ`
+                          : 'Chưa thiết lập'}
                       </span>
                     </div>
 
@@ -1166,100 +1202,163 @@ export function CollectionsPanel({
                     <div className="ps-info-row">
                       <span className="ps-info-label">Kích cỡ</span>
                       <div className="ps-info-value" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {(selectedProduct.sizes || ['S', 'M', 'L', 'XL']).map((sz) => (
-                          <span key={sz} className="ps-size-pill">
-                            {sz}
-                          </span>
-                        ))}
+                        {selectedProduct.sizes && selectedProduct.sizes.length > 0 ? (
+                          selectedProduct.sizes.map((sz) => (
+                            <span key={sz} className="ps-size-pill">
+                              {sz}
+                            </span>
+                          ))
+                        ) : (
+                          <span style={{ color: '#9CA3AF', fontSize: '12.5px' }}>Chưa cập nhật</span>
+                        )}
                       </div>
                     </div>
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Màu sắc</span>
-                      <div className="ps-info-value" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        {(selectedProduct.colors && selectedProduct.colors.length > 0
-                          ? selectedProduct.colors
-                          : ['#DC2626', '#E11D48', '#E5E7EB']
-                        ).slice(0, 4).map((c, i) => (
-                          <span
-                            key={i}
-                            className="ps-swatch"
-                            style={{
-                              width: 16,
-                              height: 16,
-                              backgroundColor:
-                                c.toLowerCase() === 'red' || c === 'Đỏ' ? '#DC2626' :
-                                c.toLowerCase() === 'gold' || c === 'Vàng' ? '#F59E0B' :
-                                c.toLowerCase() === 'pink' || c === 'Hồng' ? '#EC4899' :
-                                c.toLowerCase() === 'blue' || c === 'Xanh dương' ? '#2563EB' :
-                                c.toLowerCase() === 'white' || c === 'Trắng' ? '#FFFFFF' :
-                                c.toLowerCase() === 'black' || c === 'Đen' ? '#111827' : c,
-                            }}
-                          />
-                        ))}
+                      <div className="ps-info-value" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                        {selectedProduct.colors && selectedProduct.colors.length > 0 ? (
+                          selectedProduct.colors.slice(0, 6).map((c, i) => (
+                            <span
+                              key={i}
+                              className="ps-swatch"
+                              title={c}
+                              style={{
+                                width: 16,
+                                height: 16,
+                                backgroundColor:
+                                  c.toLowerCase() === 'red' || c === 'Đỏ' ? '#DC2626' :
+                                  c.toLowerCase() === 'gold' || c === 'Vàng' ? '#F59E0B' :
+                                  c.toLowerCase() === 'pink' || c === 'Hồng' ? '#EC4899' :
+                                  c.toLowerCase() === 'blue' || c === 'Xanh dương' ? '#2563EB' :
+                                  c.toLowerCase() === 'white' || c === 'Trắng' ? '#FFFFFF' :
+                                  c.toLowerCase() === 'black' || c === 'Đen' ? '#111827' : c,
+                              }}
+                            />
+                          ))
+                        ) : (
+                          <span style={{ color: '#9CA3AF', fontSize: '12.5px' }}>Chưa cập nhật</span>
+                        )}
                       </div>
                     </div>
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Chất liệu</span>
-                      <span className="ps-info-value" style={{ color: '#374151' }}>
-                        {selectedProduct.materials?.join(', ') || 'Gấm cao cấp'}
+                      <span className="ps-info-value" style={{ color: selectedProduct.materials?.length ? '#374151' : '#9CA3AF' }}>
+                        {selectedProduct.materials && selectedProduct.materials.length > 0
+                          ? selectedProduct.materials.join(', ')
+                          : 'Chưa cập nhật'}
                       </span>
                     </div>
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Dịp sử dụng</span>
                       <div className="ps-info-value" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {(selectedProduct.occasions || ['Cưới hỏi', 'Chụp ảnh', 'Sự kiện']).map((oc) => (
-                          <span key={oc} className="ps-attr-tag">
-                            {oc}
-                          </span>
-                        ))}
+                        {selectedProduct.occasions && selectedProduct.occasions.length > 0 ? (
+                          selectedProduct.occasions.map((oc) => (
+                            <span key={oc} className="ps-attr-tag">
+                              {oc}
+                            </span>
+                          ))
+                        ) : (
+                          <span style={{ color: '#9CA3AF', fontSize: '12.5px' }}>Chưa cập nhật</span>
+                        )}
                       </div>
                     </div>
 
-                    <div className="ps-info-row">
-                      <span className="ps-info-label">Phong cách</span>
-                      <div className="ps-info-value" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <span className="ps-attr-tag">Cổ điển hoàng cung</span>
-                        <span className="ps-attr-tag">Truyền thống</span>
+                    {Array.isArray((selectedProduct as any).styles) && (selectedProduct as any).styles.length > 0 && (
+                      <div className="ps-info-row">
+                        <span className="ps-info-label">Phong cách</span>
+                        <div className="ps-info-value" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {(selectedProduct as any).styles.map((st: string) => (
+                            <span key={st} className="ps-attr-tag">{st}</span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </>
                 )}
 
-                {activeDrawerTab === 'variants' && (
-                  <div>
-                    <div className="ps-section-header-clean">BIẾN THỂ &amp; TỒN KHO THỰC TẾ</div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {(selectedProduct.sizes || ['S', 'M', 'L']).map((sz) => (
-                        <div
-                          key={sz}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            padding: '10px 12px',
-                            background: '#FAF8F5',
-                            border: '1px solid #E8E2D5',
-                            borderRadius: 8,
-                            fontSize: '12.5px',
-                          }}
-                        >
-                          <div>
-                            <strong>Size {sz}</strong> · Màu Đỏ
-                            <span style={{ display: 'block', fontSize: '11px', color: '#6B7280' }}>
-                              SKU: AD-{selectedProduct._id.slice(-4).toUpperCase()}-{sz}
-                            </span>
-                          </div>
-                          <div style={{ textAlign: 'right' }}>
-                            <span style={{ color: '#059669', fontWeight: 750 }}>5 chiếc sẵn sàng</span>
-                          </div>
+                {activeDrawerTab === 'variants' && (() => {
+                  const invRows = (Array.isArray(inventorySummary) ? inventorySummary : []).filter(
+                    (row: any) => String(row?.productId?._id || row?.productId || row?._id || '') === String(selectedProduct._id),
+                  );
+                  const realVariants: any[] = Array.isArray((selectedProduct as any).variants)
+                    ? (selectedProduct as any).variants
+                    : [];
+                  return (
+                    <div>
+                      <div className="ps-section-header-clean">BIẾN THỂ &amp; TỒN KHO THỰC TẾ</div>
+                      {realVariants.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {realVariants.map((v: any, idx: number) => {
+                            const qty = v.availableCount ?? v.availableQuantity ?? v.stock ?? v.quantity;
+                            return (
+                              <div
+                                key={v._id || `${v.size}-${v.color}-${idx}`}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  padding: '10px 12px',
+                                  background: '#FAF8F5',
+                                  border: '1px solid #E8E2D5',
+                                  borderRadius: 8,
+                                  fontSize: '12.5px',
+                                }}
+                              >
+                                <div>
+                                  <strong>{v.size ? `Size ${v.size}` : 'Mặc định'}</strong>
+                                  {v.color ? ` · Màu ${v.color}` : ''}
+                                  {v.sku && (
+                                    <span style={{ display: 'block', fontSize: '11px', color: '#6B7280' }}>
+                                      SKU: {v.sku}
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ textAlign: 'right' }}>
+                                  <span style={{ color: typeof qty === 'number' && qty > 0 ? '#059669' : '#6B7280', fontWeight: 700 }}>
+                                    {typeof qty === 'number' ? `${qty} chiếc` : 'Xem tab Kho'}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                      ))}
+                      ) : invRows.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {invRows.map((row: any, idx: number) => (
+                            <div
+                              key={idx}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '10px 12px',
+                                background: '#FAF8F5',
+                                border: '1px solid #E8E2D5',
+                                borderRadius: 8,
+                                fontSize: '12.5px',
+                              }}
+                            >
+                              <div>
+                                <strong>{row.size ? `Size ${row.size}` : 'Tổng kho sản phẩm'}</strong>
+                                {row.color ? ` · Màu ${row.color}` : ''}
+                              </div>
+                              <div style={{ textAlign: 'right', color: '#059669', fontWeight: 700 }}>
+                                {Number(row.available ?? row.availableCount ?? 0)} / {Number(row.total ?? row.totalCount ?? 0)} sẵn sàng
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: '12.5px', color: '#6B7280', padding: '12px', background: '#F8FAFC', borderRadius: 8, border: '1px dashed #CBD5E1' }}>
+                          Chưa có dữ liệu tồn kho theo biến thể. Vui lòng kiểm tra hoặc nhập hiện vật trong tab <strong>Kho hiện vật</strong>.
+                        </div>
+                      )}
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {activeDrawerTab === 'images' && (
                   <div>
@@ -1285,29 +1384,40 @@ export function CollectionsPanel({
                   </div>
                 )}
 
-                {activeDrawerTab === 'tags' && (
-                  <div>
-                    <div className="ps-section-header-clean">THẺ TỪ KHÓA &amp; GỢI Ý THÔNG MINH</div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {['áo dài huế', 'cổ phục nhật bình', 'thuê áo dài đẹp', 'di sản việt', 'lễ cưới', 'chụp ngoại cảnh'].map((tg) => (
-                        <span
-                          key={tg}
-                          style={{
-                            padding: '4px 10px',
-                            borderRadius: 999,
-                            backgroundColor: '#FAF4EB',
-                            color: '#4A0E17',
-                            border: '1px solid #E5DFD5',
-                            fontSize: '11.5px',
-                            fontWeight: 650,
-                          }}
-                        >
-                          #{tg}
-                        </span>
-                      ))}
+                {activeDrawerTab === 'tags' && (() => {
+                  const realTags: string[] = Array.isArray((selectedProduct as any).tags)
+                    ? (selectedProduct as any).tags.filter(Boolean)
+                    : [];
+                  return (
+                    <div>
+                      <div className="ps-section-header-clean">THẺ TỪ KHÓA SẢN PHẨM</div>
+                      {realTags.length > 0 ? (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {realTags.map((tg) => (
+                            <span
+                              key={tg}
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: 999,
+                                backgroundColor: '#FAF4EB',
+                                color: '#4A0E17',
+                                border: '1px solid #E5DFD5',
+                                fontSize: '11.5px',
+                                fontWeight: 650,
+                              }}
+                            >
+                              #{tg}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: '12.5px', color: '#6B7280' }}>
+                          Sản phẩm chưa gắn thẻ từ khóa nào.
+                        </div>
+                      )}
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
 

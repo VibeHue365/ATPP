@@ -11,6 +11,7 @@ interface PhotographerHeroProps {
   rating?: number;
   reviewsCount?: number;
   city?: string;
+  isVerified?: boolean;
 }
 
 export const PhotographerHero: React.FC<PhotographerHeroProps> = ({
@@ -23,6 +24,7 @@ export const PhotographerHero: React.FC<PhotographerHeroProps> = ({
   rating = 0,
   reviewsCount = 0,
   city,
+  isVerified = false,
 }) => {
   const bannerStyle = {
     backgroundImage: coverUrl ? `url(${coverUrl})` : 'linear-gradient(135deg, #1E1B19 0%, #2D2926 100%)',
@@ -56,9 +58,11 @@ export const PhotographerHero: React.FC<PhotographerHeroProps> = ({
         <div className="pd-hero-info">
           <div className="pd-hero-name-row">
             <h1 className="pd-hero-name">{name}</h1>
-            <span className="pd-verified-badge" title="Đối tác đã xác thực">
-              <CheckCircle size={18} fill="currentColor" color="white" />
-            </span>
+            {isVerified && (
+              <span className="pd-verified-badge" title="Đối tác đã xác thực">
+                <CheckCircle size={18} fill="currentColor" color="white" />
+              </span>
+            )}
           </div>
 
           <div className="pd-hero-meta-row">

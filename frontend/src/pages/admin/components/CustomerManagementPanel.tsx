@@ -6,7 +6,6 @@ import {
   AlertCircle,
   Lock,
   Search,
-  Calendar,
   Download,
   X,
   ChevronLeft,
@@ -30,9 +29,6 @@ import {
   ShieldCheck,
   Globe,
   MapPin,
-  Languages,
-  Smartphone,
-  Network,
   Activity,
   CreditCard,
   Copy,
@@ -50,7 +46,130 @@ import {
   getRefundStatusMeta,
   getUserStatusMeta,
 } from '../../../utils/bookingStatus';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './customerManagementFigma.css';
+
+function formatDateTimeVi(iso?: string | null): string {
+  if (!iso) return 'Chưa ghi nhận';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Chưa ghi nhận';
+  return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function computeCustomerRiskLevel(params: {
+  status?: string;
+  isRestricted?: boolean;
+  bookings: number;
+  cancellations: number;
+  disputes: number;
+}): 'LOW' | 'MEDIUM' | 'HIGH' {
+  const status = (params.status || '').toUpperCase();
+  if (
+    params.isRestricted ||
+    status === 'BANNED' ||
+    status === 'SUSPENDED' ||
+    params.disputes >= 3
+  ) {
+    return 'HIGH';
+  }
+  if (
+    params.disputes >= 1 ||
+    (params.cancellations >= 3 &&
+      params.bookings > 0 &&
+      params.cancellations / params.bookings >= 0.5)
+  ) {
+    return 'MEDIUM';
+  }
+  return 'LOW';
+}
+
+function deriveCustomerWarning(params: {
+  isRestricted?: boolean;
+  restrictedReason?: string | null;
+  disputes: number;
+  cancellations: number;
+  bookings: number;
+}): {
+  warningType: 'NONE' | 'RESTRICTED' | 'HIGH_DISPUTE' | 'DISPUTE' | 'HIGH_CANCEL';
+  warningLabel: string;
+  warningTone: 'none' | 'amber' | 'red';
+  warningTooltip: string;
+} {
+  if (params.isRestricted) {
+    return {
+      warningType: 'RESTRICTED',
+      warningLabel: 'Hạn chế đặt đơn',
+      warningTone: 'amber',
+      warningTooltip:
+        params.restrictedReason ||
+        'Tài khoản bị hạn chế tạo đơn mới do trả đồ trễ hạn quá 2 giờ',
+    };
+  }
+  if (params.disputes >= 3) {
+    return {
+      warningType: 'HIGH_DISPUTE',
+      warningLabel: `${params.disputes} tranh chấp`,
+      warningTone: 'red',
+      warningTooltip: `Tài khoản phát sinh ${params.disputes} vụ tranh chấp`,
+    };
+  }
+  if (params.disputes >= 1) {
+    return {
+      warningType: 'DISPUTE',
+      warningLabel: `${params.disputes} tranh chấp`,
+      warningTone: 'amber',
+      warningTooltip: `Tài khoản phát sinh ${params.disputes} vụ tranh chấp`,
+    };
+  }
+  if (
+    params.cancellations >= 3 &&
+    params.bookings > 0 &&
+    params.cancellations / params.bookings >= 0.5
+  ) {
+    return {
+      warningType: 'HIGH_CANCEL',
+      warningLabel: `Hủy ${params.cancellations}/${params.bookings} đơn`,
+      warningTone: 'amber',
+      warningTooltip: `Tỷ lệ hủy đơn cao (${Math.round((params.cancellations / params.bookings) * 100)}%)`,
+    };
+  }
+  return {
+    warningType: 'NONE',
+    warningLabel: 'Không có',
+    warningTone: 'none',
+    warningTooltip: '',
+  };
+}
+
+function parseCustomerDateMs(
+  createdAtIso?: string | null,
+  dmyDate?: string,
+): number | null {
+  if (createdAtIso) {
+    const parsedIso = new Date(createdAtIso);
+    if (!Number.isNaN(parsedIso.getTime())) return parsedIso.getTime();
+  }
+  if (dmyDate) {
+    const match = dmyDate.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (match) {
+      const d = new Date(
+        Number(match[3]),
+        Number(match[2]) - 1,
+        Number(match[1]),
+      );
+      if (!Number.isNaN(d.getTime())) return d.getTime();
+    }
+    const parsed = new Date(dmyDate);
+    if (!Number.isNaN(parsed.getTime())) return parsed.getTime();
+  }
+  return null;
+}
 
 export interface CustomerDetailItem {
   id: string;
@@ -59,28 +178,30 @@ export interface CustomerDetailItem {
   avatar: string;
   email: string;
   phone: string;
+  hasPhone: boolean;
+  emailVerified: boolean;
+  phoneVerified: boolean;
   date: string;
-  createdAt?: string;
+  createdAtIso: string | null;
+  lastLoginAt: string | null;
   lastActive: string;
   bookings: number;
   completedBookings: number;
   cancellations: number;
   refunds: number;
   disputes: number;
-  isVerified: boolean;
   status: 'ACTIVE' | 'NEEDS_CHECK' | 'SUSPENDED';
   statusLabel: string;
   isRestricted?: boolean;
   restrictedReason?: string | null;
   restrictedAt?: string | null;
-  warning: 'NONE' | 'DISPUTE_2' | 'REQUEST_2' | 'DISPUTE_ACTIVE' | 'REQUEST_2_WARN';
+  warningType: 'NONE' | 'RESTRICTED' | 'HIGH_DISPUTE' | 'DISPUTE' | 'HIGH_CANCEL';
   warningLabel: string;
+  warningTone: 'none' | 'amber' | 'red';
+  warningTooltip: string;
   riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
   registrationSource: string;
   address: string;
-  language: string;
-  device: string;
-  lastIp: string;
   spent: number;
 }
 
@@ -111,14 +232,55 @@ export function CustomerManagementPanel() {
           setCustomerDetail(res);
           setSelectedCustomer((prev) => {
             if (!prev || prev.id !== selectedCustomer.id) return prev;
+            const nextCancellations = res.stats.cancelledBookings ?? prev.cancellations;
+            const nextDisputes = res.stats.totalDisputes;
+            const nextBookings = res.stats.totalBookings;
+            const nextWarning = deriveCustomerWarning({
+              isRestricted: res.user?.isRestricted ?? prev.isRestricted,
+              restrictedReason: res.user?.restrictedReason ?? prev.restrictedReason,
+              disputes: nextDisputes,
+              cancellations: nextCancellations,
+              bookings: nextBookings,
+            });
             return {
               ...prev,
-              bookings: res.stats.totalBookings,
+              bookings: nextBookings,
               completedBookings: res.stats.completedBookings,
+              cancellations: nextCancellations,
               refunds: res.stats.totalRefunds,
-              disputes: res.stats.totalDisputes,
-              riskLevel: res.stats.riskLevel,
+              disputes: nextDisputes,
+              riskLevel:
+                res.stats.riskLevel ??
+                computeCustomerRiskLevel({
+                  status: prev.status,
+                  isRestricted: res.user?.isRestricted ?? prev.isRestricted,
+                  bookings: nextBookings,
+                  cancellations: nextCancellations,
+                  disputes: nextDisputes,
+                }),
               spent: res.stats.totalSpent,
+              emailVerified:
+                typeof res.user?.emailVerified === 'boolean'
+                  ? res.user.emailVerified
+                  : prev.emailVerified,
+              phoneVerified:
+                typeof res.user?.phoneVerified === 'boolean'
+                  ? res.user.phoneVerified
+                  : prev.phoneVerified,
+              lastLoginAt:
+                res.user && 'lastLoginAt' in res.user
+                  ? (res.user.lastLoginAt ?? null)
+                  : prev.lastLoginAt,
+              lastActive:
+                res.user && 'lastLoginAt' in res.user
+                  ? formatDateTimeVi(res.user.lastLoginAt)
+                  : prev.lastActive,
+              registrationSource: res.user?.registrationSource || prev.registrationSource,
+              address:
+                res.user?.address && res.user.address.trim()
+                  ? res.user.address.trim()
+                  : prev.address,
+              ...nextWarning,
             };
           });
         }
@@ -216,6 +378,7 @@ export function CustomerManagementPanel() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [verifiedFilter, setVerifiedFilter] = useState<string>('ALL');
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
+  const [dateRangeFilter, setDateRangeFilter] = useState<'ALL' | '7D' | '30D' | 'THIS_MONTH'>('ALL');
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -243,10 +406,39 @@ export function CustomerManagementPanel() {
           const codeIndex = String(idx + 1).padStart(4, '0');
           const rawUserStatus = (c.status || 'ACTIVE').toUpperCase();
           const userStatusMeta = getUserStatusMeta(rawUserStatus);
-          const safeAvatar =
-            c.avatar && c.avatar.trim().length > 0 && !c.avatar.includes('unsplash.com') && !c.avatar.includes('example.com')
-              ? c.avatar
-              : '';
+          const safeAvatar = sanitizeRealAvatarUrl(c.avatar);
+          const normalizedStatus =
+            rawUserStatus === 'BANNED' || rawUserStatus === 'SUSPENDED'
+              ? 'SUSPENDED'
+              : 'ACTIVE';
+          const totalBookings = c.bookings || 0;
+          const cancellations = c.cancelledBookings ?? 0;
+          const disputes = c.disputes ?? 0;
+          const isRestricted = Boolean(c.isRestricted);
+          const phoneValue = c.phone?.trim() || '';
+          const hasPhone = Boolean(phoneValue && phoneValue !== 'Chưa cập nhật');
+          const emailVerified =
+            typeof c.emailVerified === 'boolean'
+              ? c.emailVerified
+              : Boolean((c as { isVerified?: boolean }).isVerified);
+          const phoneVerified = Boolean(c.phoneVerified);
+          const lastLoginAt = c.lastLoginAt ?? null;
+          const warningMeta = deriveCustomerWarning({
+            isRestricted,
+            restrictedReason: c.restrictedReason || null,
+            disputes,
+            cancellations,
+            bookings: totalBookings,
+          });
+          const riskLevel =
+            c.riskLevel ??
+            computeCustomerRiskLevel({
+              status: normalizedStatus,
+              isRestricted,
+              bookings: totalBookings,
+              cancellations,
+              disputes,
+            });
 
           return {
             id: c.id,
@@ -254,28 +446,28 @@ export function CustomerManagementPanel() {
             fullName: c.fullName || 'Khách hàng',
             avatar: safeAvatar,
             email: c.email || 'Chưa có email',
-            phone: c.phone || 'Chưa cập nhật',
-            date: c.date || '01/01/2026',
-            lastActive: 'Hôm nay',
-            bookings: c.bookings || 0,
+            phone: hasPhone ? phoneValue : 'Chưa cập nhật',
+            hasPhone,
+            emailVerified,
+            phoneVerified,
+            date: c.date || 'Chưa rõ',
+            createdAtIso: c.createdAt ?? null,
+            lastLoginAt,
+            lastActive: formatDateTimeVi(lastLoginAt),
+            bookings: totalBookings,
             completedBookings: c.completedBookings ?? 0,
-            cancellations: c.cancelledBookings ?? 0,
+            cancellations,
             refunds: 0,
-            disputes: c.disputes ?? 0,
-            isVerified: Boolean(c.email && c.phone && c.phone !== 'Chưa cập nhật'),
-            status: rawUserStatus === 'BANNED' || rawUserStatus === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
+            disputes,
+            status: normalizedStatus,
             statusLabel: userStatusMeta.label,
-            isRestricted: Boolean(c.isRestricted),
+            isRestricted,
             restrictedReason: c.restrictedReason || null,
             restrictedAt: c.restrictedAt || null,
-            warning: 'NONE',
-            warningLabel: 'Không có',
-            riskLevel: 'LOW',
-            registrationSource: 'Website TàGo',
-            address: 'Việt Nam',
-            language: 'Tiếng Việt',
-            device: 'Trình duyệt Web / Di động',
-            lastIp: 'Mạng bảo mật (Nội bộ)',
+            ...warningMeta,
+            riskLevel,
+            registrationSource: c.registrationSource || 'Chưa xác định',
+            address: c.address && c.address.trim() ? c.address.trim() : 'Chưa cập nhật',
             spent: c.spent || 0,
           };
         });
@@ -345,6 +537,11 @@ export function CustomerManagementPanel() {
 
   // Client filtering
   const filteredCustomers = useMemo(() => {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const sevenDaysAgo = nowMs - 7 * 24 * 60 * 60 * 1000;
+    const thirtyDaysAgo = nowMs - 30 * 24 * 60 * 60 * 1000;
+
     return customerList.filter((item) => {
       if (searchQuery.trim()) {
         const matchName = includesVietnamese(item.fullName, searchQuery);
@@ -355,21 +552,48 @@ export function CustomerManagementPanel() {
       }
 
       if (statusFilter !== 'ALL') {
-        if (statusFilter !== item.status) return false;
+        if (statusFilter === 'NEEDS_CHECK') {
+          if (!item.isRestricted || item.status === 'SUSPENDED') return false;
+        } else if (statusFilter !== item.status) {
+          return false;
+        }
       }
 
       if (verifiedFilter !== 'ALL') {
-        if (verifiedFilter === 'VERIFIED' && !item.isVerified) return false;
-        if (verifiedFilter === 'UNVERIFIED' && item.isVerified) return false;
+        if (verifiedFilter === 'VERIFIED' && !item.emailVerified) return false;
+        if (verifiedFilter === 'UNVERIFIED' && item.emailVerified) return false;
       }
 
       if (riskFilter !== 'ALL') {
         if (riskFilter !== item.riskLevel) return false;
       }
 
+      if (dateRangeFilter !== 'ALL') {
+        const createdMs = parseCustomerDateMs(item.createdAtIso, item.date);
+        if (createdMs === null) return false;
+        if (dateRangeFilter === '7D' && createdMs < sevenDaysAgo) return false;
+        if (dateRangeFilter === '30D' && createdMs < thirtyDaysAgo) return false;
+        if (dateRangeFilter === 'THIS_MONTH') {
+          const d = new Date(createdMs);
+          if (
+            d.getMonth() !== now.getMonth() ||
+            d.getFullYear() !== now.getFullYear()
+          ) {
+            return false;
+          }
+        }
+      }
+
       return true;
     });
-  }, [customerList, searchQuery, statusFilter, verifiedFilter, riskFilter]);
+  }, [
+    customerList,
+    searchQuery,
+    statusFilter,
+    verifiedFilter,
+    riskFilter,
+    dateRangeFilter,
+  ]);
 
   // Pagination & display control
   const [perPage, setPerPage] = useState<number | 'all'>('all');
@@ -378,7 +602,7 @@ export function CustomerManagementPanel() {
   // Reset page when filters or perPage change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, verifiedFilter, riskFilter, perPage]);
+  }, [searchQuery, statusFilter, verifiedFilter, riskFilter, dateRangeFilter, perPage]);
 
   const totalItems = filteredCustomers.length;
   const pageSizeNumber = perPage === 'all' ? (totalItems || 1) : perPage;
@@ -429,15 +653,21 @@ export function CustomerManagementPanel() {
     if (result.isConfirmed) {
       try {
         await adminDirectoryApi.banCustomer(customer.id);
-      } catch {
-        // Optimistic update
-      }
-      toast.show(`Đã khóa tài khoản ${customer.fullName}`, 'success');
-      setCustomerList((prev) =>
-        prev.map((c) => (c.id === customer.id ? { ...c, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : c))
-      );
-      if (selectedCustomer?.id === customer.id) {
-        setSelectedCustomer((prev) => (prev ? { ...prev, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : null));
+        toast.show(`Đã khóa tài khoản ${customer.fullName}`, 'success');
+        setCustomerList((prev) =>
+          prev.map((c) =>
+            c.id === customer.id
+              ? { ...c, status: 'SUSPENDED', statusLabel: 'Tạm ngưng', riskLevel: 'HIGH' }
+              : c,
+          ),
+        );
+        if (selectedCustomer?.id === customer.id) {
+          setSelectedCustomer((prev) =>
+            prev ? { ...prev, status: 'SUSPENDED', statusLabel: 'Tạm ngưng', riskLevel: 'HIGH' } : null,
+          );
+        }
+      } catch (err: any) {
+        toast.show(err?.message || 'Không thể khóa tài khoản, vui lòng thử lại', 'error');
       }
     }
   };
@@ -458,11 +688,21 @@ export function CustomerManagementPanel() {
       try {
         await adminDirectoryApi.unbanCustomer(customer.id);
         toast.show(`Đã mở khóa tài khoản ${customer.fullName}`, 'success');
-        setCustomerList((prev) =>
-          prev.map((c) => (c.id === customer.id ? { ...c, status: 'ACTIVE', statusLabel: 'Hoạt động' } : c))
-        );
+        const applyUnlock = (c: CustomerDetailItem): CustomerDetailItem => ({
+          ...c,
+          status: 'ACTIVE',
+          statusLabel: 'Hoạt động',
+          riskLevel: computeCustomerRiskLevel({
+            status: 'ACTIVE',
+            isRestricted: c.isRestricted,
+            bookings: c.bookings,
+            cancellations: c.cancellations,
+            disputes: c.disputes,
+          }),
+        });
+        setCustomerList((prev) => prev.map((c) => (c.id === customer.id ? applyUnlock(c) : c)));
         if (selectedCustomer?.id === customer.id) {
-          setSelectedCustomer((prev) => (prev ? { ...prev, status: 'ACTIVE', statusLabel: 'Hoạt động' } : null));
+          setSelectedCustomer((prev) => (prev ? applyUnlock(prev) : null));
         }
       } catch {
         toast.show('Không thể mở khóa tài khoản, vui lòng thử lại', 'error');
@@ -486,17 +726,32 @@ export function CustomerManagementPanel() {
       try {
         await adminDirectoryApi.unrestrictCustomer(customer.id);
         toast.show(`Đã gỡ hạn chế đặt đơn cho ${customer.fullName}`, 'success');
-        setCustomerList((prev) =>
-          prev.map((c) =>
-            c.id === customer.id
-              ? { ...c, isRestricted: false, restrictedReason: null, restrictedAt: null }
-              : c,
-          ),
-        );
+        const applyUnrestrict = (c: CustomerDetailItem): CustomerDetailItem => {
+          const nextWarning = deriveCustomerWarning({
+            isRestricted: false,
+            restrictedReason: null,
+            disputes: c.disputes,
+            cancellations: c.cancellations,
+            bookings: c.bookings,
+          });
+          return {
+            ...c,
+            isRestricted: false,
+            restrictedReason: null,
+            restrictedAt: null,
+            ...nextWarning,
+            riskLevel: computeCustomerRiskLevel({
+              status: c.status,
+              isRestricted: false,
+              bookings: c.bookings,
+              cancellations: c.cancellations,
+              disputes: c.disputes,
+            }),
+          };
+        };
+        setCustomerList((prev) => prev.map((c) => (c.id === customer.id ? applyUnrestrict(c) : c)));
         if (selectedCustomer?.id === customer.id) {
-          setSelectedCustomer((prev) =>
-            prev ? { ...prev, isRestricted: false, restrictedReason: null, restrictedAt: null } : null,
-          );
+          setSelectedCustomer((prev) => (prev ? applyUnrestrict(prev) : null));
         }
       } catch {
         toast.show('Không thể gỡ hạn chế tài khoản, vui lòng thử lại', 'error');
@@ -521,10 +776,16 @@ export function CustomerManagementPanel() {
         await adminDirectoryApi.banCustomer(customer.id);
         toast.show(`Đã tạm ngưng tài khoản ${customer.fullName}`, 'info');
         setCustomerList((prev) =>
-          prev.map((c) => (c.id === customer.id ? { ...c, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : c))
+          prev.map((c) =>
+            c.id === customer.id
+              ? { ...c, status: 'SUSPENDED', statusLabel: 'Tạm ngưng', riskLevel: 'HIGH' }
+              : c,
+          ),
         );
         if (selectedCustomer?.id === customer.id) {
-          setSelectedCustomer((prev) => (prev ? { ...prev, status: 'SUSPENDED', statusLabel: 'Tạm ngưng' } : null));
+          setSelectedCustomer((prev) =>
+            prev ? { ...prev, status: 'SUSPENDED', statusLabel: 'Tạm ngưng', riskLevel: 'HIGH' } : null,
+          );
         }
       } catch {
         toast.show('Không thể tạm ngưng tài khoản', 'error');
@@ -537,7 +798,7 @@ export function CustomerManagementPanel() {
       toast.show('Không có dữ liệu khách hàng để xuất', 'warning');
       return;
     }
-    const headers = ['Mã KH', 'Họ tên', 'Email', 'SĐT', 'Ngày tham gia', 'Booking', 'Hủy đơn', 'Hoàn thành', 'Tranh chấp', 'Xác minh', 'Trạng thái'];
+    const headers = ['Mã KH', 'Họ tên', 'Email', 'SĐT', 'Ngày tham gia', 'Booking', 'Hủy đơn', 'Hoàn thành', 'Tranh chấp', 'Xác thực Email', 'Trạng thái'];
     const rows = filteredCustomers.map((c) => [
       c.customerCode,
       `"${c.fullName.replace(/"/g, '""')}"`,
@@ -548,7 +809,7 @@ export function CustomerManagementPanel() {
       c.cancellations,
       c.completedBookings,
       c.disputes,
-      c.isVerified ? 'Đã xác minh' : 'Chưa xác minh',
+      c.emailVerified ? 'Đã xác thực Email' : 'Chưa xác thực',
       c.statusLabel,
     ]);
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
@@ -709,24 +970,30 @@ export function CustomerManagementPanel() {
                 </select>
               </div>
 
-              {/* Dropdown 2: Xác minh */}
+              {/* Dropdown 2: Xác thực Email */}
               <div className="lume-cust-select-group">
-                <label className="lume-cust-select-label">Xác minh</label>
+                <label className="lume-cust-select-label" htmlFor="cust-email-verify-filter">
+                  Xác thực Email
+                </label>
                 <select
+                  id="cust-email-verify-filter"
                   className="lume-cust-select-input"
                   value={verifiedFilter}
                   onChange={(e) => setVerifiedFilter(e.target.value)}
                 >
                   <option value="ALL">Tất cả</option>
-                  <option value="VERIFIED">Đã xác minh</option>
-                  <option value="UNVERIFIED">Chưa xác minh</option>
+                  <option value="VERIFIED">Đã xác thực Email</option>
+                  <option value="UNVERIFIED">Chưa xác thực</option>
                 </select>
               </div>
 
               {/* Dropdown 3: Mức độ rủi ro */}
               <div className="lume-cust-select-group">
-                <label className="lume-cust-select-label">Mức độ rủi ro</label>
+                <label className="lume-cust-select-label" htmlFor="cust-risk-filter">
+                  Mức độ rủi ro
+                </label>
                 <select
+                  id="cust-risk-filter"
                   className="lume-cust-select-input"
                   value={riskFilter}
                   onChange={(e) => setRiskFilter(e.target.value)}
@@ -738,13 +1005,26 @@ export function CustomerManagementPanel() {
                 </select>
               </div>
 
-              {/* Button 4: Khoảng thời gian đăng ký */}
+              {/* Dropdown 4: Khoảng thời gian đăng ký */}
               <div className="lume-cust-select-group">
-                <label className="lume-cust-select-label">Khoảng thời gian đăng ký</label>
-                <button type="button" className="lume-cust-date-btn">
-                  <Calendar size={14} color="#6B7280" />
-                  <span>Chọn khoảng thời gian</span>
-                </button>
+                <label className="lume-cust-select-label" htmlFor="cust-date-range-filter">
+                  Khoảng thời gian đăng ký
+                </label>
+                <select
+                  id="cust-date-range-filter"
+                  className="lume-cust-select-input"
+                  value={dateRangeFilter}
+                  onChange={(e) =>
+                    setDateRangeFilter(
+                      e.target.value as 'ALL' | '7D' | '30D' | 'THIS_MONTH',
+                    )
+                  }
+                >
+                  <option value="ALL">Tất cả thời gian</option>
+                  <option value="7D">7 ngày qua</option>
+                  <option value="30D">30 ngày qua</option>
+                  <option value="THIS_MONTH">Tháng này</option>
+                </select>
               </div>
 
               {/* Button 5: Xuất dữ liệu */}
@@ -817,7 +1097,7 @@ export function CustomerManagementPanel() {
                     <th style={{ textAlign: 'center' }}>Hủy đơn</th>
                     <th style={{ textAlign: 'center' }}>Hoàn thành</th>
                     <th style={{ textAlign: 'center' }}>Tranh chấp</th>
-                    <th>Xác minh</th>
+                    <th>Xác thực Email</th>
                     <th>Trạng thái</th>
                     <th>Cảnh báo</th>
                     <th style={{ textAlign: 'center' }}>Thao tác</th>
@@ -919,17 +1199,23 @@ export function CustomerManagementPanel() {
                         {/* Tranh chấp */}
                         <td className="lume-cust-stat-num">{cust.disputes}</td>
 
-                        {/* Xác minh */}
+                        {/* Xác thực Email */}
                         <td>
-                          {cust.isVerified ? (
-                            <span className="lume-cust-pill-verified">
+                          {cust.emailVerified ? (
+                            <span
+                              className="lume-cust-pill-verified"
+                              title="Email đã xác thực qua OTP hoặc Google OAuth"
+                            >
                               <span className="lume-cust-dot-icon" />
-                              Đã xác minh
+                              Đã xác thực Email
                             </span>
                           ) : (
-                            <span className="lume-cust-pill-unverified">
+                            <span
+                              className="lume-cust-pill-unverified"
+                              title="Tài khoản chưa hoàn tất xác thực email"
+                            >
                               <span className="lume-cust-dot-icon" />
-                              Chưa xác minh
+                              Chưa xác thực
                             </span>
                           )}
                         </td>
@@ -947,35 +1233,23 @@ export function CustomerManagementPanel() {
 
                         {/* Cảnh báo */}
                         <td>
-                          {cust.isRestricted ? (
-                            <span
-                              className="lume-cust-warning-badge amber"
-                              title={cust.restrictedReason || 'Tài khoản bị hạn chế tạo đơn mới do trả đồ trễ hạn quá 2 giờ'}
-                            >
-                              <AlertTriangle size={12} />
-                              Hạn chế đặt đơn
-                            </span>
-                          ) : cust.warning === 'NONE' ? (
+                          {cust.warningTone === 'none' ? (
                             <span className="lume-cust-warning-text">Không có</span>
-                          ) : cust.warning === 'DISPUTE_2' ? (
-                            <span className="lume-cust-warning-badge red">
+                          ) : cust.warningTone === 'red' ? (
+                            <span
+                              className="lume-cust-warning-badge red"
+                              title={cust.warningTooltip}
+                            >
                               <span className="lume-cust-dot-icon" />
-                              2 vụ
-                            </span>
-                          ) : cust.warning === 'REQUEST_2' ? (
-                            <span className="lume-cust-warning-badge amber">
-                              <AlertTriangle size={12} />
-                              2 yêu cầu
-                            </span>
-                          ) : cust.warning === 'DISPUTE_ACTIVE' ? (
-                            <span className="lume-cust-warning-badge red">
-                              <span className="lume-cust-dot-icon" />
-                              Tranh chấp
+                              {cust.warningLabel}
                             </span>
                           ) : (
-                            <span className="lume-cust-warning-badge amber">
+                            <span
+                              className="lume-cust-warning-badge amber"
+                              title={cust.warningTooltip}
+                            >
                               <AlertTriangle size={12} />
-                              2 vụ
+                              {cust.warningLabel}
                             </span>
                           )}
                         </td>
@@ -1151,15 +1425,21 @@ export function CustomerManagementPanel() {
                   </button>
                 </div>
                 <div className="lume-cust-panel-tags-row">
-                  {selectedCustomer.isVerified ? (
-                    <span className="lume-cust-pill-verified-modern">
+                  {selectedCustomer.emailVerified ? (
+                    <span
+                      className="lume-cust-pill-verified-modern"
+                      title="Xác thực qua OTP Email hoặc Google OAuth"
+                    >
                       <BadgeCheck size={12} />
-                      Đã xác thực
+                      Đã xác thực Email
                     </span>
                   ) : (
-                    <span className="lume-cust-pill-unverified-modern">
+                    <span
+                      className="lume-cust-pill-unverified-modern"
+                      title="Tài khoản chưa hoàn tất xác thực email"
+                    >
                       <Clock3 size={12} />
-                      Chưa xác thực
+                      Chưa xác thực Email
                     </span>
                   )}
                   <span
@@ -1232,10 +1512,21 @@ export function CustomerManagementPanel() {
                   </div>
                   <span className="lume-cust-contact-text">{selectedCustomer.email}</span>
                 </div>
-                {selectedCustomer.isVerified && (
-                  <span className="lume-cust-pill-verified-modern">
+                {selectedCustomer.emailVerified ? (
+                  <span
+                    className="lume-cust-pill-verified-modern"
+                    title="Xác thực qua OTP Email hoặc Google OAuth"
+                  >
                     <BadgeCheck size={11} />
-                    Xác thực
+                    Đã xác thực
+                  </span>
+                ) : (
+                  <span
+                    className="lume-cust-pill-unverified-modern"
+                    title="Chưa xác thực Email"
+                  >
+                    <Clock3 size={11} />
+                    Chưa xác thực
                   </span>
                 )}
               </div>
@@ -1247,12 +1538,22 @@ export function CustomerManagementPanel() {
                   </div>
                   <span className="lume-cust-contact-text">{selectedCustomer.phone}</span>
                 </div>
-                {selectedCustomer.isVerified && (
-                  <span className="lume-cust-pill-verified-modern">
+                {selectedCustomer.phoneVerified ? (
+                  <span
+                    className="lume-cust-pill-verified-modern"
+                    title="Đã xác thực qua SMS OTP"
+                  >
                     <BadgeCheck size={11} />
-                    Xác thực
+                    Xác thực SMS
                   </span>
-                )}
+                ) : selectedCustomer.hasPhone ? (
+                  <span
+                    className="lume-cust-pill-neutral-modern"
+                    title="SĐT đã chuẩn hóa & kiểm tra duy nhất để liên hệ giao nhận; chưa bật xác thực SMS OTP"
+                  >
+                    Liên hệ
+                  </span>
+                ) : null}
               </div>
 
               <div className="lume-cust-contact-line">
@@ -1375,7 +1676,9 @@ export function CustomerManagementPanel() {
                       </div>
                       <span className="lume-cust-panel-stat-title">Đã hủy đơn</span>
                     </div>
-                    <div className="lume-cust-panel-stat-val">{selectedCustomer.cancellations}</div>
+                    <div className="lume-cust-panel-stat-val">
+                      {customerDetail?.stats.cancelledBookings ?? selectedCustomer.cancellations}
+                    </div>
                   </div>
 
                   {/* Box 4: Hoàn tiền */}
@@ -1425,30 +1728,6 @@ export function CustomerManagementPanel() {
                     <strong>{selectedCustomer.address}</strong>
                   </div>
 
-                  <div className="lume-cust-additional-row">
-                    <div className="lume-cust-additional-row-left">
-                      <Languages size={13} color="#881337" />
-                      <span>Ngôn ngữ</span>
-                    </div>
-                    <strong>{selectedCustomer.language}</strong>
-                  </div>
-
-                  <div className="lume-cust-additional-row">
-                    <div className="lume-cust-additional-row-left">
-                      <Smartphone size={13} color="#881337" />
-                      <span>Thiết bị thường dùng</span>
-                    </div>
-                    <strong>{selectedCustomer.device}</strong>
-                  </div>
-
-                  <div className="lume-cust-additional-row">
-                    <div className="lume-cust-additional-row-left">
-                      <Network size={13} color="#881337" />
-                      <span>IP gần nhất</span>
-                    </div>
-                    <strong>{selectedCustomer.lastIp}</strong>
-                  </div>
-
                   {/* Expanded system details */}
                   {isExpandedMore && (
                     <>
@@ -1465,7 +1744,10 @@ export function CustomerManagementPanel() {
                           <Shield size={13} color="#881337" />
                           <span>Mức độ rủi ro</span>
                         </div>
-                        <strong style={{ color: selectedCustomer.riskLevel === 'HIGH' ? '#DC2626' : selectedCustomer.riskLevel === 'MEDIUM' ? '#D97706' : '#059669' }}>
+                        <strong
+                          title="Cao: bị khóa/hạn chế hoặc ≥ 3 tranh chấp; Trung bình: 1–2 tranh chấp hoặc hủy ≥ 50% (từ 3 đơn); Thấp: còn lại"
+                          style={{ color: selectedCustomer.riskLevel === 'HIGH' ? '#DC2626' : selectedCustomer.riskLevel === 'MEDIUM' ? '#D97706' : '#059669' }}
+                        >
                           {selectedCustomer.riskLevel === 'LOW' ? 'Thấp (An toàn)' : selectedCustomer.riskLevel === 'MEDIUM' ? 'Trung bình' : 'Cao'}
                         </strong>
                       </div>
@@ -1624,8 +1906,8 @@ export function CustomerManagementPanel() {
                 <div className="lume-cust-timeline-item">
                   <div className="lume-cust-timeline-dot" />
                   <div className="lume-cust-timeline-content">
-                    <span className="lume-cust-timeline-title">Hoạt động gần nhất</span>
-                    <span className="lume-cust-timeline-time">{selectedCustomer.lastActive} • {selectedCustomer.device}</span>
+                    <span className="lume-cust-timeline-title">Đăng nhập gần nhất</span>
+                    <span className="lume-cust-timeline-time">{selectedCustomer.lastActive}</span>
                   </div>
                 </div>
 
@@ -1633,16 +1915,18 @@ export function CustomerManagementPanel() {
                   <div
                     className="lume-cust-timeline-dot"
                     style={{
-                      background: selectedCustomer.isVerified ? '#059669' : '#D97706',
-                      boxShadow: selectedCustomer.isVerified
+                      background: selectedCustomer.emailVerified ? '#059669' : '#D97706',
+                      boxShadow: selectedCustomer.emailVerified
                         ? '0 0 0 3px rgba(5, 150, 105, 0.15)'
                         : '0 0 0 3px rgba(217, 119, 6, 0.15)',
                     }}
                   />
                   <div className="lume-cust-timeline-content">
-                    <span className="lume-cust-timeline-title">Trạng thái hồ sơ KYC</span>
+                    <span className="lume-cust-timeline-title">Xác thực Email tài khoản</span>
                     <span className="lume-cust-timeline-time">
-                      {selectedCustomer.isVerified ? 'Đã hoàn tất xác minh định danh tài khoản' : 'Chưa hoàn tất xác minh hồ sơ'}
+                      {selectedCustomer.emailVerified
+                        ? 'Email đã xác thực qua OTP / Google OAuth'
+                        : 'Tài khoản chưa hoàn tất xác thực email'}
                     </span>
                   </div>
                 </div>
@@ -1660,16 +1944,23 @@ export function CustomerManagementPanel() {
                   </div>
                 </div>
 
-                <div className="lume-cust-timeline-item">
-                  <div
-                    className="lume-cust-timeline-dot"
-                    style={{ background: '#9CA3AF', boxShadow: '0 0 0 3px rgba(156, 163, 175, 0.15)' }}
-                  />
-                  <div className="lume-cust-timeline-content">
-                    <span className="lume-cust-timeline-title">Địa chỉ IP ghi nhận</span>
-                    <span className="lume-cust-timeline-time">{selectedCustomer.lastIp}</span>
+                {selectedCustomer.isRestricted && (
+                  <div className="lume-cust-timeline-item">
+                    <div
+                      className="lume-cust-timeline-dot"
+                      style={{ background: '#D97706', boxShadow: '0 0 0 3px rgba(217, 119, 6, 0.15)' }}
+                    />
+                    <div className="lume-cust-timeline-content">
+                      <span className="lume-cust-timeline-title">Hạn chế quyền đặt đơn</span>
+                      <span className="lume-cust-timeline-time">
+                        {selectedCustomer.restrictedAt
+                          ? formatDateTimeVi(selectedCustomer.restrictedAt)
+                          : 'Đang áp dụng'}{' '}
+                        • {selectedCustomer.restrictedReason || 'Trả đồ trễ hạn quá 2 giờ'}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
 

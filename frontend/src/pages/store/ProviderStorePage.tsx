@@ -468,9 +468,10 @@ export const ProviderStorePage: React.FC = () => {
                     fontWeight: 700,
                   }}
                 >
-                  <Star style={{ width: 14, height: 14, fill: '#FFB800', color: '#FFB800' }} />
-                  {store.rating?.averageRating ? store.rating.averageRating.toFixed(1) : '5.0'}
-                  {store.rating?.reviewCount ? ` (${store.rating.reviewCount} đánh giá)` : ''}
+                  <Star style={{ width: 14, height: 14, fill: store.rating?.averageRating ? '#FFB800' : 'none', color: '#FFB800' }} />
+                  {store.rating?.averageRating
+                    ? `${store.rating.averageRating.toFixed(1)}${store.rating?.reviewCount ? ` (${store.rating.reviewCount} đánh giá)` : ''}`
+                    : 'Chưa có đánh giá'}
                 </span>
               </div>
 

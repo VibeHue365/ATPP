@@ -333,9 +333,9 @@ export const PhotographerCard: React.FC<PhotographerCardProps> = ({
                 : 'Chưa có đánh giá'
             }
           >
-            <Star size={12} className="pl-star-icon" fill="#F59E0B" color="#F59E0B" />
+            <Star size={12} className="pl-star-icon" fill={photographer.rating > 0 ? '#F59E0B' : 'none'} color="#F59E0B" />
             <span className="pl-rating-value">
-              {photographer.rating > 0 ? photographer.rating.toFixed(1) : '5.0'}
+              {photographer.rating > 0 ? photographer.rating.toFixed(1) : 'Mới'}
             </span>
             {photographer.reviewsCount > 0 && (
               <span className="pl-rating-count">({photographer.reviewsCount})</span>

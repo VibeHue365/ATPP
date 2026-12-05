@@ -8,6 +8,62 @@ export type IdentityOcrSummaryStatus =
   | 'NEEDS_MANUAL_REVIEW'
   | 'OCR_FAILED';
 
+export type PickupAuthorizationMode = 'SELF' | 'PROXY';
+export type PickupAuthorizationStatus =
+  | 'NONE'
+  | 'REQUESTED_BY_PROVIDER'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export interface PickupAuthorizationInfo {
+  mode: PickupAuthorizationMode;
+  status: PickupAuthorizationStatus;
+  proxyFullName?: string | null;
+  proxyPhone?: string | null;
+  proxyRelationship?: string | null;
+  responsibilityAccepted?: boolean;
+  requestedBy?: 'CUSTOMER' | 'PROVIDER' | null;
+  requestedByUserId?: string | null;
+  requestedAt?: string | null;
+  providerNote?: string | null;
+  respondedAt?: string | null;
+  respondedByUserId?: string | null;
+  customerNote?: string | null;
+  rejectionReason?: string | null;
+}
+
+export interface IdentityCounterVerificationInfo {
+  verified: boolean;
+  verifiedAt?: string | null;
+  verifiedByUserId?: string | null;
+  verifiedByProviderId?: string | null;
+  verifiedByLabel?: string | null;
+  verificationMethod?: 'PHYSICAL_CCCD' | 'VNEID' | null;
+  recipientMode?: 'SELF' | 'PROXY' | null;
+  recipientNameSnapshot?: string | null;
+  recipientPhoneSnapshot?: string | null;
+  proxyIdLast4?: string | null;
+  identityDocumentId?: string | null;
+  note?: string | null;
+}
+
+export type IdentityReuploadReasonCode =
+  | 'IMAGE_BLURRY'
+  | 'NAME_MISMATCH'
+  | 'NOT_MATCH_PERSON'
+  | 'PROXY_CCCD_REQUIRED'
+  | 'OTHER';
+
+export interface IdentityReuploadRequestInfo {
+  status: 'NONE' | 'PENDING' | 'RESOLVED';
+  reasonCode?: IdentityReuploadReasonCode | null;
+  reason?: string | null;
+  requestedAt?: string | null;
+  requestedByUserId?: string | null;
+  requestedByProviderId?: string | null;
+  resolvedAt?: string | null;
+}
+
 export interface IdentityDocumentSummary {
   documentId: string | null;
   hasIdentityCard: boolean;
@@ -41,6 +97,11 @@ export interface IdentityDocumentSummary {
   notes: string | null;
   frontUrl: string | null;
   backUrl: string | null;
+  expectedRecipientMode?: PickupAuthorizationMode;
+  expectedRecipientName?: string | null;
+  pickupAuthorization?: PickupAuthorizationInfo | null;
+  identityCounterVerification?: IdentityCounterVerificationInfo | null;
+  identityReuploadRequest?: IdentityReuploadRequestInfo | null;
 }
 
 export interface IdentityAuditLogEntry {
@@ -144,6 +205,12 @@ export const IDENTITY_AUDIT_ACTION_LABELS: Record<string, string> = {
   OCR_FAILED: 'OCR không đạt / cần kiểm tra',
   VIEW_GRANTED: 'Mở xem đối soát hợp lệ',
   VIEW_DENIED: 'Từ chối truy cập (Chặn PBAC)',
+  COUNTER_VERIFIED: 'Đã đối chiếu bản gốc tại quầy',
+  COUNTER_VERIFICATION_RESET: 'Đặt lại đối chiếu (cập nhật CCCD/người nhận)',
+  REUPLOAD_REQUESTED: 'Cửa hàng yêu cầu tải lại CCCD',
+  PROXY_REQUESTED: 'Cửa hàng gửi yêu cầu xác nhận nhận hộ',
+  PROXY_APPROVED: 'Chính chủ xác nhận ủy quyền nhận hộ',
+  PROXY_REJECTED: 'Chính chủ từ chối ủy quyền nhận hộ',
   LEGAL_HOLD_APPLIED: 'Đóng băng xóa (Tranh chấp)',
   LEGAL_HOLD_RELEASED: 'Gỡ đóng băng tranh chấp',
   PURGED_AUTO: 'Tự động xóa & hủy khóa DEK',
@@ -224,9 +291,95 @@ export const identityService = {
     if (params.backFile) {
       formData.append('back', params.backFile);
     }
+    if (params.purpose === 'BOOKING_HANDOVER') {
+      return httpClient.post<IdentityDocumentSummary>(
+        `/api/bookings/${encodeURIComponent(params.contextId)}/customer-identity`,
+        formData,
+      );
+    }
     return httpClient.post<IdentityDocumentSummary>(
       '/api/identity/documents',
       formData,
+    );
+  },
+
+  verifyBookingCounterIdentity: async (
+    bookingId: string,
+    payload: {
+      verificationMethod: 'PHYSICAL_CCCD' | 'VNEID';
+      proxyIdLast4?: string;
+      note?: string;
+    },
+  ): Promise<{
+    success: boolean;
+    message: string;
+    identityCounterVerification: IdentityCounterVerificationInfo;
+  }> => {
+    return httpClient.post(
+      `/api/bookings/${encodeURIComponent(bookingId)}/customer-identity/verify-counter`,
+      payload,
+    );
+  },
+
+  requestBookingIdentityReupload: async (
+    bookingId: string,
+    payload: {
+      reasonCode: IdentityReuploadReasonCode;
+      reason?: string;
+    },
+  ): Promise<{
+    success: boolean;
+    message: string;
+    identityReuploadRequest: IdentityReuploadRequestInfo;
+    identityCounterVerification: IdentityCounterVerificationInfo;
+  }> => {
+    return httpClient.post(
+      `/api/bookings/${encodeURIComponent(bookingId)}/customer-identity/request-reupload`,
+      payload,
+    );
+  },
+
+  requestBookingPickupAuthorization: async (
+    bookingId: string,
+    payload: {
+      proxyFullName: string;
+      proxyPhone: string;
+      proxyRelationship?: string;
+      providerNote?: string;
+      requireCccdReupload?: boolean;
+    },
+  ): Promise<{
+    success: boolean;
+    message: string;
+    pickupAuthorization: PickupAuthorizationInfo;
+    identityReuploadRequest?: IdentityReuploadRequestInfo | null;
+  }> => {
+    return httpClient.post(
+      `/api/bookings/${encodeURIComponent(bookingId)}/pickup-authorization/request`,
+      payload,
+    );
+  },
+
+  respondBookingPickupAuthorization: async (
+    bookingId: string,
+    payload: {
+      action: 'DECLARE_PROXY' | 'APPROVE' | 'REJECT' | 'RESET_SELF';
+      proxyFullName?: string;
+      proxyPhone?: string;
+      proxyRelationship?: string;
+      responsibilityAccepted?: boolean;
+      customerNote?: string;
+      rejectionReason?: string;
+    },
+  ): Promise<{
+    success: boolean;
+    message: string;
+    pickupAuthorization: PickupAuthorizationInfo;
+    identityCounterVerification: IdentityCounterVerificationInfo;
+  }> => {
+    return httpClient.post(
+      `/api/bookings/${encodeURIComponent(bookingId)}/pickup-authorization`,
+      payload,
     );
   },
 

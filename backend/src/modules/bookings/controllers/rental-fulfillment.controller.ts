@@ -316,7 +316,7 @@ export class RentalFulfillmentController {
     const backFile = files?.back?.[0];
 
     if (this.identityService) {
-      return this.identityService.upsertBookingHandoverDocument(
+      const summary = await this.identityService.upsertBookingHandoverDocument(
         bookingId,
         user,
         {
@@ -337,6 +337,8 @@ export class RentalFulfillmentController {
         },
         this.extractMeta(request),
       );
+      await this.workflow.notifyCustomerIdentityUploaded(bookingId);
+      return summary;
     }
 
     return this.workflow.saveCustomerIdentityCard(bookingId, user, {
@@ -344,6 +346,91 @@ export class RentalFulfillmentController {
       fullName: body?.fullName,
       notes: body?.notes,
     });
+  }
+
+  @Post(':bookingId/customer-identity/verify-counter')
+  async verifyCounterIdentity(
+    @CurrentUser() user: AuthUser,
+    @Param('bookingId') bookingId: string,
+    @Body()
+    body: {
+      verificationMethod?: 'PHYSICAL_CCCD' | 'VNEID';
+      proxyIdLast4?: string;
+      note?: string;
+    },
+    @Req() request?: RequestMeta,
+  ) {
+    return this.workflow.verifyCounterIdentity(
+      bookingId,
+      user,
+      body || {},
+      this.extractMeta(request),
+    );
+  }
+
+  @Post(':bookingId/customer-identity/request-reupload')
+  async requestIdentityReupload(
+    @CurrentUser() user: AuthUser,
+    @Param('bookingId') bookingId: string,
+    @Body()
+    body: {
+      reasonCode?: string;
+      reason?: string;
+    },
+    @Req() request?: RequestMeta,
+  ) {
+    return this.workflow.requestIdentityReupload(
+      bookingId,
+      user,
+      body || {},
+      this.extractMeta(request),
+    );
+  }
+
+  @Post(':bookingId/pickup-authorization/request')
+  async requestPickupAuthorization(
+    @CurrentUser() user: AuthUser,
+    @Param('bookingId') bookingId: string,
+    @Body()
+    body: {
+      proxyFullName?: string;
+      proxyPhone?: string;
+      proxyRelationship?: string;
+      providerNote?: string;
+      requireCccdReupload?: boolean;
+    },
+    @Req() request?: RequestMeta,
+  ) {
+    return this.workflow.requestPickupAuthorization(
+      bookingId,
+      user,
+      body || {},
+      this.extractMeta(request),
+    );
+  }
+
+  @Post(':bookingId/pickup-authorization')
+  async respondPickupAuthorization(
+    @CurrentUser() user: AuthUser,
+    @Param('bookingId') bookingId: string,
+    @Body()
+    body: {
+      action?: 'DECLARE_PROXY' | 'APPROVE' | 'REJECT' | 'RESET_SELF';
+      proxyFullName?: string;
+      proxyPhone?: string;
+      proxyRelationship?: string;
+      responsibilityAccepted?: boolean;
+      customerNote?: string;
+      rejectionReason?: string;
+    },
+    @Req() request?: RequestMeta,
+  ) {
+    return this.workflow.respondPickupAuthorization(
+      bookingId,
+      user,
+      body || {},
+      this.extractMeta(request),
+    );
   }
 
   @Get(':bookingId/customer-identity')

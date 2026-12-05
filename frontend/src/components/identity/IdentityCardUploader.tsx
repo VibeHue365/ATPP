@@ -23,6 +23,8 @@ interface IdentityCardUploaderProps {
   contextId: string;
   retentionLabel: string;
   existingSummary?: IdentityDocumentSummary | null;
+  expectedRecipientName?: string | null;
+  isProxyRecipient?: boolean;
   onUploaded: (summary: IdentityDocumentSummary) => void;
   onClose?: () => void;
 }
@@ -34,6 +36,8 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
   contextId,
   retentionLabel,
   existingSummary,
+  expectedRecipientName,
+  isProxyRecipient = false,
   onUploaded,
   onClose,
 }) => {
@@ -139,10 +143,12 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
           </div>
           <div>
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#111827' }}>
-              Xác thực CCCD bảo mật TàGo Vault
+              Tải ảnh CCCD
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#6B7280' }}>
-              Chụp/tải ảnh 2 mặt CCCD để đối soát đơn thuê hợp lệ
+              {isProxyRecipient && expectedRecipientName
+                ? `Tải CCCD của chủ đơn. Người nhận hộ (${expectedRecipientName}) chỉ cần mang CCCD bản gốc khi đến quầy.`
+                : 'Chụp hoặc tải ảnh 2 mặt CCCD để cửa hàng đối chiếu bản gốc tại quầy.'}
             </p>
           </div>
         </div>
@@ -193,7 +199,7 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
             fontWeight: 600,
           }}
         >
-          🔒 AES-256-GCM (KEK/DEK)
+          🔒 Bảo mật thông tin
         </span>
         <span
           style={{
@@ -204,7 +210,7 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
             fontWeight: 600,
           }}
         >
-          🧹 Tự xóa EXIF GPS
+          📍 Ẩn vị trí ảnh
         </span>
         <span
           style={{
@@ -411,9 +417,9 @@ export const IdentityCardUploader: React.FC<IdentityCardUploaderProps> = ({
           style={{ marginTop: 3, accentColor: '#8E1B2E' }}
         />
         <span>
-          Tôi đồng ý cho TàGo mã hóa AES-256-GCM, xóa dữ liệu EXIF, đóng watermark
-          chống rò rỉ và <strong>tự động xóa ảnh CCCD gốc sau {retentionLabel}</strong>{' '}
-          theo Nghị định 13/2023/NĐ-CP. Mọi lượt mở xem đều được ghi Audit Log.
+          Tôi đồng ý cung cấp ảnh CCCD để đối chiếu nhận trang phục theo Nghị định
+          13/2023/NĐ-CP. Ảnh được bảo mật và{' '}
+          <strong>tự động xóa sau {retentionLabel}</strong>.
         </span>
       </label>
 

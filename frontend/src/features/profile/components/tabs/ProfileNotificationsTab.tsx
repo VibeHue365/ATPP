@@ -2,6 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Bell, CheckCheck, Clock, Calendar, CreditCard, Truck, RefreshCw, AlertTriangle, ShieldCheck, Sparkles, CloudRain, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNotifications, getTimeAgo } from '../../../notifications/hooks/useNotifications';
 import { getNotificationTypeMeta } from '../../../../utils/bookingStatus';
+import {
+  isProviderNotification,
+  resolveNotificationDestination,
+} from '../../../../utils/notificationRouting';
 
 interface ProfileNotificationsTabProps {
   onOpenBooking?: (bookingId: string) => void;
@@ -108,14 +112,22 @@ export const ProfileNotificationsTab: React.FC<ProfileNotificationsTabProps> = (
                   if (!n.isRead) markAsRead(n._id);
                   const bookingId = n.metadata?.bookingId ? String(n.metadata.bookingId) : '';
                   const rawUrl = typeof n.metadata?.url === 'string' ? n.metadata.url : '';
+                  if (isProviderNotification(n)) {
+                    const providerDest = resolveNotificationDestination(n, {
+                      defaultRole: 'provider',
+                    });
+                    if (providerDest && onNavigateUrl) {
+                      onNavigateUrl(providerDest);
+                    }
+                    return;
+                  }
                   if (bookingId && onOpenBooking && (!rawUrl || rawUrl.includes('tab=rentals'))) {
                     onOpenBooking(bookingId);
-                  } else if (rawUrl && onNavigateUrl) {
-                    onNavigateUrl(
-                      rawUrl.includes('tab=rentals')
-                        ? '/dashboard/profile?tab=schedule&category=rental'
-                        : rawUrl,
-                    );
+                  } else if (onNavigateUrl) {
+                    const dest = resolveNotificationDestination(n, {
+                      defaultRole: 'customer',
+                    });
+                    if (dest) onNavigateUrl(dest);
                   }
                 }}
                 style={{

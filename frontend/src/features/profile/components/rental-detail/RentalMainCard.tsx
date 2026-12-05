@@ -54,6 +54,9 @@ interface RentalMainCardProps {
     itemId?: string;
     isSubmitting?: boolean;
     requiresCccd?: boolean;
+    cccdBlockMessage?: string;
+    cccdBlockTone?: 'red' | 'amber' | 'blue' | 'none';
+    canUploadCccdAction?: boolean;
     onUploadCccd?: () => void;
     onConfirm?: () => void;
     onReportDamage?: () => void;
@@ -669,46 +672,61 @@ export const RentalMainCard: React.FC<RentalMainCardProps> = ({
             )}
           </div>
 
-          {/* Yêu cầu gửi CCCD trước khi nhận áo */}
-          {pickupInspection.requiresCccd && (
-            <div
-              style={{
-                backgroundColor: '#FEF2F2',
-                border: '1.5px solid #FCA5A5',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#991B1B', fontSize: '12.5px', fontWeight: 600, flex: '1 1 240px' }}>
-                <ShieldCheck size={17} color="#DC2626" style={{ flexShrink: 0 }} />
-                <span>Bạn cần gửi ảnh <strong>Căn cước công dân (CCCD)</strong> trước khi xác nhận nhận áo dài hoặc thao tác bàn giao.</span>
+          {/* Yêu cầu CCCD / đối chiếu bản gốc / ủy quyền nhận hộ trước khi nhận áo */}
+          {pickupInspection.requiresCccd && (() => {
+            const tone = pickupInspection.cccdBlockTone || 'red';
+            const palette =
+              tone === 'blue'
+                ? { bg: '#EFF6FF', border: '#93C5FD', text: '#1E40AF', icon: '#2563EB' }
+                : tone === 'amber'
+                  ? { bg: '#FFFBEB', border: '#FCD34D', text: '#92400E', icon: '#D97706' }
+                  : { bg: '#FEF2F2', border: '#FCA5A5', text: '#991B1B', icon: '#DC2626' };
+            const showUploadBtn =
+              pickupInspection.onUploadCccd &&
+              pickupInspection.canUploadCccdAction !== false;
+            return (
+              <div
+                style={{
+                  backgroundColor: palette.bg,
+                  border: `1.5px solid ${palette.border}`,
+                  borderRadius: '10px',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: palette.text, fontSize: '12.5px', fontWeight: 600, flex: '1 1 240px', lineHeight: 1.45 }}>
+                  <ShieldCheck size={17} color={palette.icon} style={{ flexShrink: 0 }} />
+                  <span>
+                    {pickupInspection.cccdBlockMessage ||
+                      'Bạn cần gửi ảnh Căn cước công dân (CCCD) và chờ cửa hàng đối chiếu bản gốc tại quầy trước khi xác nhận nhận áo dài.'}
+                  </span>
+                </div>
+                {showUploadBtn && (
+                  <button
+                    type="button"
+                    onClick={pickupInspection.onUploadCccd}
+                    style={{
+                      backgroundColor: '#8E1B2E',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '7px 14px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    Tải CCCD ngay
+                  </button>
+                )}
               </div>
-              {pickupInspection.onUploadCccd && (
-                <button
-                  type="button"
-                  onClick={pickupInspection.onUploadCccd}
-                  style={{
-                    backgroundColor: '#8E1B2E',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '7px 14px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
-                >
-                  Gửi CCCD ngay
-                </button>
-              )}
-            </div>
-          )}
+            );
+          })()}
 
           {/* 3 Action Buttons */}
           <div
@@ -726,7 +744,12 @@ export const RentalMainCard: React.FC<RentalMainCardProps> = ({
               type="button"
               onClick={pickupInspection.onConfirm}
               disabled={pickupInspection.isSubmitting || pickupInspection.requiresCccd}
-              title={pickupInspection.requiresCccd ? 'Vui lòng gửi CCCD trước khi xác nhận nhận áo' : undefined}
+              title={
+                pickupInspection.requiresCccd
+                  ? pickupInspection.cccdBlockMessage ||
+                    'Cần hoàn tất CCCD và đối chiếu bản gốc tại quầy trước khi nhận áo'
+                  : undefined
+              }
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -759,7 +782,12 @@ export const RentalMainCard: React.FC<RentalMainCardProps> = ({
               type="button"
               onClick={pickupInspection.onReportDamage}
               disabled={pickupInspection.isSubmitting || pickupInspection.requiresCccd}
-              title={pickupInspection.requiresCccd ? 'Vui lòng gửi CCCD trước khi thao tác nhận áo' : undefined}
+              title={
+                pickupInspection.requiresCccd
+                  ? pickupInspection.cccdBlockMessage ||
+                    'Cần hoàn tất CCCD và đối chiếu bản gốc tại quầy trước khi thao tác nhận áo'
+                  : undefined
+              }
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -786,12 +814,11 @@ export const RentalMainCard: React.FC<RentalMainCardProps> = ({
               <span>Có vấn đề nhưng vẫn nhận áo</span>
             </button>
 
-            {/* Action C: Từ chối nhận */}
+            {/* Action C: Từ chối nhận — luôn mở để khách từ chối áo lỗi */}
             <button
               type="button"
               onClick={pickupInspection.onReject}
-              disabled={pickupInspection.isSubmitting || pickupInspection.requiresCccd}
-              title={pickupInspection.requiresCccd ? 'Vui lòng gửi CCCD trước khi thao tác bàn giao' : undefined}
+              disabled={pickupInspection.isSubmitting}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -803,15 +830,15 @@ export const RentalMainCard: React.FC<RentalMainCardProps> = ({
                 color: '#DC2626',
                 fontSize: '12.5px',
                 fontWeight: 700,
-                opacity: pickupInspection.requiresCccd ? 0.45 : 1,
-                cursor: (pickupInspection.isSubmitting || pickupInspection.requiresCccd) ? 'not-allowed' : 'pointer',
+                opacity: pickupInspection.isSubmitting ? 0.55 : 1,
+                cursor: pickupInspection.isSubmitting ? 'not-allowed' : 'pointer',
                 transition: 'all 0.15s'
               }}
               onMouseOver={(e) => {
-                if (!pickupInspection.requiresCccd) e.currentTarget.style.backgroundColor = '#FEE2E2';
+                if (!pickupInspection.isSubmitting) e.currentTarget.style.backgroundColor = '#FEE2E2';
               }}
               onMouseOut={(e) => {
-                if (!pickupInspection.requiresCccd) e.currentTarget.style.backgroundColor = '#FEF2F2';
+                if (!pickupInspection.isSubmitting) e.currentTarget.style.backgroundColor = '#FEF2F2';
               }}
             >
               <XCircle size={14} />

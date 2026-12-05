@@ -4,6 +4,7 @@ import { httpClient } from '../../../services/httpClient';
 import { useToast } from '../../../components/feedback/Toast';
 import { API_BASE_URL } from '../../../config/env';
 import { getComboStatusMeta } from '../../../utils/bookingStatus';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './comboModerationFigma.css';
 
 import {
@@ -192,17 +193,7 @@ export const ComboModerationManagement: React.FC = () => {
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number>(0);
   const [detailSubtab, setDetailSubtab] = useState<'info' | 'schedule' | 'terms' | 'reviews'>('info');
   const [actionMenuOpenId, setActionMenuOpenId] = useState<string | null>(null);
-
-  // Close drawer on Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedCombo(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  const [failedPartnerAvatars, setFailedPartnerAvatars] = useState<Record<string, boolean>>({});
 
   // Current combo index for navigation
   const currentIndex = useMemo(() => {
@@ -240,6 +231,34 @@ export const ComboModerationManagement: React.FC = () => {
   const [revisionNotes, setRevisionNotes] = useState<string>('');
   const [partnerProfileModal, setPartnerProfileModal] = useState<any | null>(null);
   const [processingAction, setProcessingAction] = useState<boolean>(false);
+
+  // Esc closes the topmost open modal first, then the detail drawer
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (rejectModalCombo) {
+        if (!processingAction) setRejectModalCombo(null);
+        return;
+      }
+      if (revisionModalCombo) {
+        if (!processingAction) setRevisionModalCombo(null);
+        return;
+      }
+      if (partnerProfileModal) {
+        setPartnerProfileModal(null);
+        return;
+      }
+      if (isGuidelineOpen) {
+        setIsGuidelineOpen(false);
+        return;
+      }
+      if (selectedCombo) {
+        setSelectedCombo(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [rejectModalCombo, revisionModalCombo, partnerProfileModal, isGuidelineOpen, selectedCombo, processingAction]);
 
   // Providers list for filter dropdown
   const [providersList, setProvidersList] = useState<{ id: string; name: string }[]>([]);
@@ -1452,7 +1471,10 @@ export const ComboModerationManagement: React.FC = () => {
                     className={`lume-combo-dsubtab-btn ${detailSubtab === 'reviews' ? 'active' : ''}`}
                     onClick={() => setDetailSubtab('reviews')}
                   >
-                    Đánh giá (4.9 ★)
+                    {(() => {
+                      const r = Number((selectedCombo.providerId as any)?.rating?.averageRating ?? selectedCombo.providerId?.rating ?? 0);
+                      return r > 0 ? `Đánh giá (${r.toFixed(1)} ★)` : 'Đánh giá';
+                    })()}
                   </button>
                 </div>
 
@@ -1462,28 +1484,41 @@ export const ComboModerationManagement: React.FC = () => {
                     {/* Partner Card */}
                     <div className="lume-combo-partner-profile-card">
                       <div className="lume-combo-partner-profile-left">
-                        {selectedCombo.providerId?.avatar && resolveImageUrl(selectedCombo.providerId.avatar) ? (
-                          <img
-                            src={resolveImageUrl(selectedCombo.providerId.avatar)}
-                            alt="Avatar đối tác"
-                            className="lume-combo-partner-profile-avatar"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <div
-                            className="lume-combo-partner-profile-avatar"
-                            style={{ backgroundColor: '#EAE4DA' }}
-                            aria-hidden="true"
-                          />
-                        )}
+                        {(() => {
+                          const partnerAvatar = sanitizeRealAvatarUrl(selectedCombo.providerId?.avatar);
+                          const avatarKey = `${selectedCombo._id}-${partnerAvatar}`;
+                          if (partnerAvatar && !failedPartnerAvatars[avatarKey]) {
+                            return (
+                              <img
+                                src={partnerAvatar}
+                                alt="Avatar đối tác"
+                                className="lume-combo-partner-profile-avatar"
+                                onError={() =>
+                                  setFailedPartnerAvatars((prev) =>
+                                    prev[avatarKey] ? prev : { ...prev, [avatarKey]: true },
+                                  )
+                                }
+                              />
+                            );
+                          }
+                          return (
+                            <div
+                              className="lume-combo-partner-profile-avatar"
+                              style={{ backgroundColor: '#F3F4F6' }}
+                              aria-hidden="true"
+                            />
+                          );
+                        })()}
                         <div>
                           <div className="lume-combo-partner-profile-name">
-                            {selectedCombo.providerId?.businessName || 'Áo Dài Cố Đô'}
+                            {selectedCombo.providerId?.businessName || 'Chưa cập nhật đối tác'}
                           </div>
                           <div className="lume-combo-partner-profile-code">
-                            Mã đối tác: {selectedCombo.partnerCode || '#DT00012'} • ★ 4.9 uy tín
+                            Mã đối tác: {selectedCombo.partnerCode || (selectedCombo.providerId?._id ? `#DT${String(selectedCombo.providerId._id).slice(-5).toUpperCase()}` : '—')}
+                            {(() => {
+                              const r = Number((selectedCombo.providerId as any)?.rating?.averageRating ?? selectedCombo.providerId?.rating ?? 0);
+                              return r > 0 ? ` • ★ ${r.toFixed(1)}` : ' • Chưa có đánh giá';
+                            })()}
                           </div>
                         </div>
                       </div>
@@ -1493,9 +1528,9 @@ export const ComboModerationManagement: React.FC = () => {
                         className="lume-combo-partner-link"
                         onClick={() =>
                           setPartnerProfileModal({
-                            name: selectedCombo.providerId?.businessName || 'Áo Dài Cố Đô',
-                            code: selectedCombo.partnerCode || '#DT00012',
-                            phone: selectedCombo.providerId?.phone || '0905 123 456',
+                            name: selectedCombo.providerId?.businessName || 'Chưa cập nhật đối tác',
+                            code: selectedCombo.partnerCode || (selectedCombo.providerId?._id ? `#DT${String(selectedCombo.providerId._id).slice(-5).toUpperCase()}` : '—'),
+                            phone: selectedCombo.providerId?.phone || 'Chưa cập nhật',
                             address:
                               typeof selectedCombo.providerId?.address === 'string'
                                 ? selectedCombo.providerId.address
@@ -1506,8 +1541,8 @@ export const ComboModerationManagement: React.FC = () => {
                                     (selectedCombo.providerId?.address as any)?.city,
                                   ]
                                     .filter(Boolean)
-                                    .join(', ') || 'Đang cập nhật địa chỉ',
-                            rating: selectedCombo.providerId?.rating || 4.9,
+                                    .join(', ') || 'Chưa cập nhật địa chỉ',
+                            rating: Number((selectedCombo.providerId as any)?.rating?.averageRating ?? selectedCombo.providerId?.rating ?? 0),
                           })
                         }
                       >
@@ -1532,20 +1567,24 @@ export const ComboModerationManagement: React.FC = () => {
                       <div className="lume-combo-spec-row">
                         <span className="lume-combo-spec-label">Địa điểm tổ chức</span>
                         <span className="lume-combo-spec-val">
-                          {selectedCombo.location || selectedCombo.photographyPackageId?.location || 'Đại Nội Huế, Sông Hương'}
+                          {selectedCombo.location || selectedCombo.photographyPackageId?.location || 'Theo thỏa thuận khi đặt'}
                         </span>
                       </div>
 
                       <div className="lume-combo-spec-row">
                         <span className="lume-combo-spec-label">Khung giờ thực hiện</span>
                         <span className="lume-combo-spec-val">
-                          {selectedCombo.shootTimeSlot || '08:00 - 11:00'}
+                          {selectedCombo.shootTimeSlot || 'Linh hoạt theo lịch khách chọn'}
                         </span>
                       </div>
 
                       <div className="lume-combo-spec-row">
                         <span className="lume-combo-spec-label">Thời hạn áp dụng</span>
-                        <span className="lume-combo-spec-val">01/07/2026 - 31/12/2026</span>
+                        <span className="lume-combo-spec-val">
+                          {(selectedCombo as any).validFrom || (selectedCombo as any).validTo
+                            ? `${(selectedCombo as any).validFrom ? formatDate((selectedCombo as any).validFrom) : '—'} - ${(selectedCombo as any).validTo ? formatDate((selectedCombo as any).validTo) : 'Không giới hạn'}`
+                            : 'Không giới hạn'}
+                        </span>
                       </div>
 
                       <div className="lume-combo-spec-row">
@@ -1593,24 +1632,9 @@ export const ComboModerationManagement: React.FC = () => {
                     </div>
 
                     <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '16px 18px' }}>
-                      <h4 style={{ margin: '0 0 12px', fontSize: 13, fontWeight: 700, color: '#0f172a' }}>Lộ trình mẫu chuẩn của combo</h4>
-                      <div style={{ borderLeft: '2px solid #fecdd3', paddingLeft: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#881337' }}>08:00 - 08:30</div>
-                          <div style={{ fontSize: 13, color: '#334155', marginTop: 2 }}>Đón khách tại cửa hàng đối tác, chọn áo dài & phụ kiện nón lá</div>
-                        </div>
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#881337' }}>08:30 - 09:15</div>
-                          <div style={{ fontSize: 13, color: '#334155', marginTop: 2 }}>Trang điểm tự nhiên & làm tóc cổ phong xứ Huế</div>
-                        </div>
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#881337' }}>09:15 - 10:45</div>
-                          <div style={{ fontSize: 13, color: '#334155', marginTop: 2 }}>Di chuyển đến Đại Nội / Sông Hương, thực hiện bộ ảnh ngoại cảnh cùng nhiếp ảnh gia</div>
-                        </div>
-                        <div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#881337' }}>10:45 - 11:00</div>
-                          <div style={{ fontSize: 13, color: '#334155', marginTop: 2 }}>Hoàn trả trang phục & bàn giao toàn bộ file ảnh gốc chất lượng cao</div>
-                        </div>
+                      <h4 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 700, color: '#0f172a' }}>Mô tả lịch trình combo</h4>
+                      <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                        {(selectedCombo as any).scheduleDescription || selectedCombo.description || 'Đối tác chưa khai báo lịch trình chi tiết cho combo này.'}
                       </div>
                     </div>
                   </div>
@@ -1621,50 +1645,41 @@ export const ComboModerationManagement: React.FC = () => {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px' }}>
                       <strong style={{ display: 'block', color: '#0f172a', marginBottom: 4 }}>
-                        1. Chính sách hoàn hủy & đổi lịch
+                        Quy chế áp dụng
                       </strong>
                       <span style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
-                        Miễn phí hủy lịch trước 48 giờ. Hủy trong vòng 24-48 giờ hoàn 50% tiền cọc. Đổi ngày chụp miễn phí tối đa 1 lần nếu thông báo trước 24 giờ.
-                      </span>
-                    </div>
-
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px' }}>
-                      <strong style={{ display: 'block', color: '#0f172a', marginBottom: 4 }}>
-                        2. Cam kết bàn giao ảnh
-                      </strong>
-                      <span style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
-                        Toàn bộ ảnh gốc (100+ ảnh) được tải lên Google Drive trong vòng 24h sau buổi chụp. 20 ảnh chỉnh sửa Photoshop chuyên nghiệp được bàn giao trong 3-5 ngày làm việc.
-                      </span>
-                    </div>
-
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px' }}>
-                      <strong style={{ display: 'block', color: '#0f172a', marginBottom: 4 }}>
-                        3. Trách nhiệm trang phục & phụ kiện
-                      </strong>
-                      <span style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
-                        Khách hàng có trách nhiệm giữ gìn áo dài và phụ kiện trong suốt buổi chụp. Trường hợp hư hỏng nặng hoặc rách vải do lỗi chủ quan sẽ bồi hoàn theo quy định của tiệm.
+                        {(selectedCombo as any).terms || 'Áp dụng theo hợp đồng chính sách thuê áo dài, chụp ảnh và quy chế ký quỹ Escrow của sàn TàGo.'}
                       </span>
                     </div>
                   </div>
                 )}
 
                 {/* Subtab 4: Đánh giá */}
-                {detailSubtab === 'reviews' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
-                      <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: 32, fontWeight: 800, color: '#881337', lineHeight: 1 }}>4.9</div>
-                        <div style={{ display: 'flex', gap: 2, justifyContent: 'center', margin: '6px 0', color: '#f59e0b', fontSize: 16 }}>
-                          {'★'.repeat(5)}
+                {detailSubtab === 'reviews' && (() => {
+                  const p: any = selectedCombo.providerId || {};
+                  const avg = Number(p?.rating?.averageRating ?? p?.rating ?? 0);
+                  const totalRev = Number(p?.rating?.totalReviews ?? p?.totalReviews ?? 0);
+                  const hasRating = avg > 0 || totalRev > 0;
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
+                        <div style={{ textAlign: 'center', minWidth: 96 }}>
+                          <div style={{ fontSize: 30, fontWeight: 800, color: '#881337', lineHeight: 1 }}>
+                            {hasRating ? avg.toFixed(1) : '—'}
+                          </div>
+                          <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>
+                            {totalRev > 0 ? `${totalRev} đánh giá` : 'Chưa có đánh giá'}
+                          </div>
                         </div>
-                        <div style={{ fontSize: 12, color: '#64748b' }}>128 đánh giá thực tế</div>
-                      </div>
-                      <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6, borderLeft: '1px solid #e2e8f0', paddingLeft: 18 }}>
-                        Đối tác đã đồng hành cùng TàGo hơn 2 năm, đạt tỷ lệ hoàn thành lịch hẹn 99.4%, không có bất kỳ tranh chấp chưa xử lý nào. Đánh giá chất lượng dịch vụ đạt chuẩn Premium.
+                        <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6, borderLeft: '1px solid #e2e8f0', paddingLeft: 18 }}>
+                          {hasRating
+                            ? 'Điểm đánh giá được tổng hợp trực tiếp từ hồ sơ đối tác trên hệ thống.'
+                            : 'Đối tác / combo này chưa ghi nhận đánh giá từ khách hàng.'}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
 
@@ -1675,40 +1690,50 @@ export const ComboModerationManagement: React.FC = () => {
                   {selectedCombo.code || `CB${selectedCombo._id.slice(-6).toUpperCase()}`}
                 </span>
                 <span>•</span>
-                <span style={{ color: '#059669', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
-                  <ShieldCheck size={15} /> Đối tác đã xác thực KYC
-                </span>
+                {(() => {
+                  const p: any = selectedCombo.providerId || {};
+                  const isKyc = Boolean(p.isVerified || p.verificationStatus === 'APPROVED');
+                  return (
+                    <span style={{ color: isKyc ? '#059669' : '#64748b', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                      <ShieldCheck size={15} /> {isKyc ? 'Đối tác đã xác thực KYC' : 'Chưa rõ trạng thái KYC'}
+                    </span>
+                  );
+                })()}
               </div>
 
               <div className="lume-combo-drawer-footer-actions">
-                <button
-                  type="button"
-                  className="lume-combo-btn-reject"
-                  onClick={() => handleOpenRejectModal(selectedCombo)}
-                  disabled={processingAction}
-                >
-                  <XCircle size={16} />
-                  <span>Từ chối</span>
-                </button>
+                {selectedCombo.status !== 'REJECTED' && (
+                  <button
+                    type="button"
+                    className="lume-combo-btn-reject"
+                    onClick={() => handleOpenRejectModal(selectedCombo)}
+                    disabled={processingAction}
+                  >
+                    <XCircle size={16} />
+                    <span>Từ chối</span>
+                  </button>
+                )}
 
-                <button
-                  type="button"
-                  className="lume-combo-btn-revision-full"
-                  onClick={() => handleOpenRevisionModal(selectedCombo)}
-                  disabled={processingAction}
-                >
-                  <AlertCircle size={16} />
-                  <span>Yêu cầu bổ sung</span>
-                </button>
+                {selectedCombo.status !== 'CHANGES_REQUESTED' && (
+                  <button
+                    type="button"
+                    className="lume-combo-btn-revision-full"
+                    onClick={() => handleOpenRevisionModal(selectedCombo)}
+                    disabled={processingAction}
+                  >
+                    <AlertCircle size={16} />
+                    <span>Yêu cầu bổ sung</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   className="lume-combo-btn-approve"
                   onClick={() => handleApprove(selectedCombo)}
-                  disabled={processingAction}
+                  disabled={processingAction || selectedCombo.status === 'ACTIVE'}
                 >
                   <CheckCircle size={16} />
-                  <span>Duyệt combo</span>
+                  <span>{selectedCombo.status === 'ACTIVE' ? 'Đã phê duyệt' : 'Duyệt combo'}</span>
                 </button>
               </div>
             </div>
@@ -1833,11 +1858,10 @@ export const ComboModerationManagement: React.FC = () => {
               </label>
               <textarea
                 rows={3}
-                className="lume-combo-search-input"
+                className="lume-combo-modal-textarea"
                 placeholder="Nhập hướng dẫn cụ thể để đối tác khắc phục trước khi gửi lại..."
                 value={rejectCustomReason}
                 onChange={(e) => setRejectCustomReason(e.target.value)}
-                style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical' }}
               />
             </div>
 
@@ -1943,11 +1967,10 @@ export const ComboModerationManagement: React.FC = () => {
               </label>
               <textarea
                 rows={3}
-                className="lume-combo-search-input"
+                className="lume-combo-modal-textarea"
                 placeholder="Nhập chi tiết yêu cầu để đối tác chỉnh sửa nhanh chóng..."
                 value={revisionNotes}
                 onChange={(e) => setRevisionNotes(e.target.value)}
-                style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical' }}
               />
             </div>
 
@@ -2016,14 +2039,14 @@ export const ComboModerationManagement: React.FC = () => {
                 </div>
                 <div className="lume-combo-dock-info-row">
                   <span className="lume-combo-dock-info-label">Điểm đánh giá uy tín</span>
-                  <span className="lume-combo-dock-info-val" style={{ color: '#d97706', fontWeight: 800 }}>
-                    ★ {partnerProfileModal.rating} / 5.0
+                  <span className="lume-combo-dock-info-val" style={{ color: partnerProfileModal.rating > 0 ? '#d97706' : '#64748b', fontWeight: 700 }}>
+                    {partnerProfileModal.rating > 0 ? `★ ${partnerProfileModal.rating.toFixed(1)} / 5.0` : 'Chưa có đánh giá'}
                   </span>
                 </div>
                 <div className="lume-combo-dock-info-row">
                   <span className="lume-combo-dock-info-label">Tình trạng kiểm định</span>
-                  <span className="lume-combo-status-pill approved" style={{ padding: '2px 8px' }}>
-                    <ShieldCheck size={12} /> Đã xác thực KYC
+                  <span className="lume-combo-dock-info-val" style={{ color: '#475569', fontSize: 12.5 }}>
+                    Xem tại mục Quản lý Đối tác
                   </span>
                 </div>
               </div>

@@ -149,8 +149,10 @@ export class ProductsRepository {
       Nam: 'nam',
       couple: '(doi|đôi|cap|cặp)',
       'Cặp đôi': '(doi|đôi|cap|cặp)',
-      ancient: '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc)',
-      'Cổ phục': '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc)',
+      ancient:
+        '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc|ngu than|ngũ thân|cung dinh|cung đình|phuong bao|phượng bào)',
+      'Cổ phục':
+        '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc|ngu than|ngũ thân|cung dinh|cung đình|phuong bao|phượng bào)',
       yearbook: '(ky yeu|kỷ yếu|hoc sinh|học sinh|sinh vien|sinh viên)',
       'Kỷ yếu': '(ky yeu|kỷ yếu|hoc sinh|học sinh|sinh vien|sinh viên)',
       wedding: '(cuoi|cưới|hy|hỷ|dau|dâu|re|rể)',
@@ -356,8 +358,10 @@ export class ProductsRepository {
       Nam: 'nam',
       couple: '(doi|đôi|cap|cặp)',
       'Cặp đôi': '(doi|đôi|cap|cặp)',
-      ancient: '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc)',
-      'Cổ phục': '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc)',
+      ancient:
+        '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc|ngu than|ngũ thân|cung dinh|cung đình|phuong bao|phượng bào)',
+      'Cổ phục':
+        '(co phuc|cổ phục|nhat binh|nhật bình|ao tac|áo tấc|ngu than|ngũ thân|cung dinh|cung đình|phuong bao|phượng bào)',
       yearbook: '(ky yeu|kỷ yếu|hoc sinh|học sinh|sinh vien|sinh viên)',
       'Kỷ yếu': '(ky yeu|kỷ yếu|hoc sinh|học sinh|sinh vien|sinh viên)',
       wedding: '(cuoi|cưới|hy|hỷ|dau|dâu|re|rể)',

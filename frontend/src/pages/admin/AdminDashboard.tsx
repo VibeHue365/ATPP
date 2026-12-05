@@ -47,6 +47,7 @@ import { adminVerificationApi } from '../../features/admin-verifications/api/adm
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useToast } from '../../components/feedback/Toast';
 import { httpClient } from '../../services/httpClient';
+import { sanitizeRealAvatarUrl } from '../../shared/media/mediaUrl';
 import './adminDashboard.css';
 import { adminSiteBrowsing } from '../../features/auth/utils/adminSiteBrowsing';
 
@@ -419,7 +420,7 @@ export default function AdminDashboard() {
   );
   const activeDefinition =
     tabs.find((tab) => tab.id === activeTab) || standaloneTab;
-  const avatar = user?.avatar || user?.avatarUrl || "";
+  const avatar = sanitizeRealAvatarUrl(user?.avatar || user?.avatarUrl);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const showAvatar = Boolean(avatar && failedAvatarUrl !== avatar);
   const isAdmin =

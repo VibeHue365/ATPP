@@ -228,6 +228,7 @@ describe('Customer Pickup Inspection and Reporting Workflow Suite', () => {
   const bookingWithCccd: any = {
     ...mockBookingWithObjectAddress,
     customerIdentityCard: { hasIdentityCard: true, idNumberMasked: '********1234' },
+    identityCounterVerification: { verified: true, verificationMethod: 'PHYSICAL_CCCD' },
   };
 
   beforeEach(() => {
@@ -304,7 +305,7 @@ describe('Customer Pickup Inspection and Reporting Workflow Suite', () => {
   it('blocks pickup confirmation until the customer has uploaded a CCCD', async () => {
     render(<ProfileRentalDetailPage booking={mockBookingWithObjectAddress} onBack={() => {}} />);
 
-    expect(screen.getByText(/trước khi xác nhận nhận áo dài hoặc thao tác bàn giao/i)).toBeDefined();
+    expect(screen.getByText(/tự tải ảnh Căn cước công dân/i)).toBeDefined();
     fireEvent.click(screen.getAllByText(/Áo đúng tình trạng/i)[0]);
 
     await new Promise((resolve) => setTimeout(resolve, 50));

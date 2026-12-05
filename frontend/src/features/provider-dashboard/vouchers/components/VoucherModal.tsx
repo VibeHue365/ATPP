@@ -496,7 +496,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
                   </div>
                   <ul className="vc-tips-list">
                     <li>
-                      <strong>Ưu đãi 10% - 20%:</strong> Phù hợp cho khách hàng mới, giúp tăng 35% tỷ lệ hoàn tất đặt lịch.
+                      <strong>Ưu đãi 10% - 20%:</strong> Phù hợp cho khách hàng mới để khuyến khích hoàn tất đặt lịch đầu tiên.
                     </li>
                     <li>
                       <strong>Đơn hàng tối thiểu:</strong> Thiết lập mức tối thiểu cao hơn 15-20% giá thuê trang phục cơ bản để khách chọn thêm phụ kiện.

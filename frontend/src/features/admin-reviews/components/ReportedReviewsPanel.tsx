@@ -23,6 +23,7 @@ import { AdminReloadButton } from '../../../pages/admin/components/AdminReloadBu
 import { adminReportedReviewsApi } from '../api/adminReportedReviewsApi';
 import { useReportedReviews } from '../hooks/useReportedReviews';
 import type { ReportedReview, ReportAction } from '../types';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './reportedReviewsFigma.css';
 
 const formatReportedTime = (value?: string | Date) => {
@@ -77,34 +78,37 @@ export function ReportedReviewsPanel() {
   // Modal state
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [isHandling, setIsHandling] = useState(false);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
+  const markAvatarFailed = (key: string) =>
+    setFailedAvatars((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   // Field extractors
   const getReportCode = (review: ReportedReview) =>
     review.reportCode || `#BR${review._id.slice(-5).toUpperCase()}`;
 
   const getBookingCode = (review: ReportedReview) =>
-    review.bookingId?.bookingCode || `#BK${review.bookingId?._id?.slice(-6).toUpperCase() || '20240728'}`;
+    review.bookingId?.bookingCode || (review.bookingId?._id ? `#BK${review.bookingId._id.slice(-6).toUpperCase()}` : '—');
 
   const getCustomerName = (review: ReportedReview) =>
-    review.customerId?.profile?.fullName || 'Nguyễn Văn A';
+    review.customerId?.profile?.fullName || 'Khách hàng ẩn danh';
 
   const getCustomerCode = (review: ReportedReview) =>
     `#KH${String(review.customerId?._id || review._id).slice(-6).toUpperCase()}`;
 
   const getProviderName = (review: ReportedReview) =>
-    review.providerId?.businessName || 'Áo Dài Cố Đô';
+    review.providerId?.businessName || 'Chưa rõ đối tác';
 
   const getProviderCode = (review: ReportedReview) =>
     review.providerId?.partnerCode || `#DT${String(review.providerId?._id || review._id).slice(-5).toUpperCase()}`;
 
   const getReporterName = (review: ReportedReview) =>
-    review.reporterName || 'Lê Thị B';
+    review.reporterName || 'Người dùng hệ thống';
 
   const getReporterCode = (review: ReportedReview) =>
     review.reporterCode || `#KH${String(review._id).slice(-4).toUpperCase()}`;
 
   const getReportReason = (review: ReportedReview) =>
-    review.reportReason || 'Ngôn từ xúc phạm';
+    review.reportReason || 'Chưa ghi rõ lý do';
 
   const getReportStatus = (review: ReportedReview): 'PENDING' | 'UNDER_REVIEW' | 'RESOLVED' => {
     if (review.reportStatus === 'UNDER_REVIEW') return 'UNDER_REVIEW';
@@ -112,37 +116,25 @@ export function ReportedReviewsPanel() {
     return 'PENDING';
   };
 
-  const getCustomerAvatar = (review: ReportedReview) => {
-    const avatar = review.customerId?.profile?.avatarUrl;
-    if (avatar && avatar.trim()) return avatar;
-    const name = getCustomerName(review);
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f1f5f9&color=475569&bold=true`;
-  };
+  const getCustomerAvatar = (review: ReportedReview) =>
+    sanitizeRealAvatarUrl(review.customerId?.profile?.avatarUrl);
 
-  const getProviderAvatar = (review: ReportedReview) => {
-    const logo =
-      review.providerId?.media?.logoUrl ||
-      review.providerId?.profile?.avatarUrl ||
-      review.providerId?.media?.coverUrl;
-    if (logo && logo.trim()) return logo;
+  const getProviderAvatar = (review: ReportedReview) =>
+    [
+      review.providerId?.media?.logoUrl,
+      review.providerId?.profile?.avatarUrl,
+      review.providerId?.media?.coverUrl,
+      review.bookingItemId?.coverImage,
+      review.bookingItemId?.productId?.coverImage,
+      review.bookingItemId?.productId?.images?.[0],
+      review.bookingItemId?.photographyPackageId?.coverImageUrl,
+      review.bookingItemId?.photographyPackageId?.coverImage,
+    ]
+      .map(sanitizeRealAvatarUrl)
+      .find(Boolean) ?? '';
 
-    const itemCover =
-      review.bookingItemId?.coverImage ||
-      review.bookingItemId?.productId?.coverImage ||
-      review.bookingItemId?.productId?.images?.[0] ||
-      review.bookingItemId?.photographyPackageId?.coverImageUrl ||
-      review.bookingItemId?.photographyPackageId?.coverImage;
-    if (itemCover && itemCover.trim()) return itemCover;
-
-    const name = getProviderName(review);
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=fff1f2&color=be123c&bold=true`;
-  };
-
-  const getReporterAvatar = (review: ReportedReview) => {
-    if (review.reporterAvatar && review.reporterAvatar.trim()) return review.reporterAvatar;
-    const name = getReporterName(review);
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f8fafc&color=334155&bold=true`;
-  };
+  const getReporterAvatar = (review: ReportedReview) =>
+    sanitizeRealAvatarUrl(review.reporterAvatar);
 
   // KPIs
   const kpiTotal = metrics?.total ?? items.length;
@@ -612,7 +604,7 @@ export function ReportedReviewsPanel() {
                   const isSelected = selected?._id === review._id && isDetailOpen;
                   const stt = (currentPage - 1) * pageSize + idx + 1;
                   const status = getReportStatus(review);
-                  const rating = review.rating || 5;
+                  const rating = typeof review.rating === 'number' ? review.rating : 0;
                   const custName = getCustomerName(review);
                   const provName = getProviderName(review);
 
@@ -631,7 +623,7 @@ export function ReportedReviewsPanel() {
                       <td>
                         <div className="rr-review-preview">
                           <span className="rr-review-text" title={review.comment || ''}>
-                            {review.comment || 'Dịch vụ quá tệ, lừa đảo. Không nên đặt ở đây...'}
+                            {review.comment || '(Không có nội dung bình luận)'}
                           </span>
                           <div className="rr-stars">
                             {Array.from({ length: 5 }).map((_, sIdx) => (
@@ -649,14 +641,27 @@ export function ReportedReviewsPanel() {
                       {/* Khách hàng */}
                       <td>
                         <div className="rr-party-cell">
-                          <img
-                            src={getCustomerAvatar(review)}
-                            alt={custName}
-                            className="rr-party-avatar"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(custName)}&background=f1f5f9&color=475569`;
-                            }}
-                          />
+                          {(() => {
+                            const custAvatar = getCustomerAvatar(review);
+                            const custKey = `row-cust-${review._id}-${custAvatar}`;
+                            if (custAvatar && !failedAvatars[custKey]) {
+                              return (
+                                <img
+                                  src={custAvatar}
+                                  alt={custName}
+                                  className="rr-party-avatar"
+                                  onError={() => markAvatarFailed(custKey)}
+                                />
+                              );
+                            }
+                            return (
+                              <div
+                                className="rr-party-avatar"
+                                style={{ background: '#F3F4F6' }}
+                                aria-hidden="true"
+                              />
+                            );
+                          })()}
                           <div className="rr-party-info">
                             <span className="rr-party-name">{custName}</span>
                             <span className="rr-party-code">{getCustomerCode(review)}</span>
@@ -667,14 +672,27 @@ export function ReportedReviewsPanel() {
                       {/* Đối tác / Sản phẩm */}
                       <td>
                         <div className="rr-party-cell">
-                          <img
-                            src={getProviderAvatar(review)}
-                            alt={provName}
-                            className="rr-party-avatar"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(provName)}&background=fff1f2&color=be123c`;
-                            }}
-                          />
+                          {(() => {
+                            const provAvatar = getProviderAvatar(review);
+                            const provKey = `row-prov-${review._id}-${provAvatar}`;
+                            if (provAvatar && !failedAvatars[provKey]) {
+                              return (
+                                <img
+                                  src={provAvatar}
+                                  alt={provName}
+                                  className="rr-party-avatar"
+                                  onError={() => markAvatarFailed(provKey)}
+                                />
+                              );
+                            }
+                            return (
+                              <div
+                                className="rr-party-avatar"
+                                style={{ background: '#F3F4F6' }}
+                                aria-hidden="true"
+                              />
+                            );
+                          })()}
                           <div className="rr-party-info">
                             <span className="rr-party-name">{provName}</span>
                             <span className="rr-party-code">{getProviderCode(review)}</span>
@@ -890,14 +908,27 @@ export function ReportedReviewsPanel() {
 
                     <div className="rr-review-user-row">
                       <div className="rr-user-identity">
-                        <img
-                          src={getCustomerAvatar(selected)}
-                          alt={getCustomerName(selected)}
-                          className="rr-party-avatar"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(getCustomerName(selected))}&background=f1f5f9&color=475569`;
-                          }}
-                        />
+                        {(() => {
+                          const drawerCustAvatar = getCustomerAvatar(selected);
+                          const drawerCustKey = `drawer-cust-${selected._id}-${drawerCustAvatar}`;
+                          if (drawerCustAvatar && !failedAvatars[drawerCustKey]) {
+                            return (
+                              <img
+                                src={drawerCustAvatar}
+                                alt={getCustomerName(selected)}
+                                className="rr-party-avatar"
+                                onError={() => markAvatarFailed(drawerCustKey)}
+                              />
+                            );
+                          }
+                          return (
+                            <div
+                              className="rr-party-avatar"
+                              style={{ background: '#F3F4F6' }}
+                              aria-hidden="true"
+                            />
+                          );
+                        })()}
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
@@ -916,15 +947,15 @@ export function ReportedReviewsPanel() {
                           <Star
                             key={sIdx}
                             size={14}
-                            fill={sIdx < (selected.rating || 5) ? '#f59e0b' : 'none'}
-                            color={sIdx < (selected.rating || 5) ? '#f59e0b' : '#cbd5e1'}
+                            fill={sIdx < (selected.rating ?? 0) ? '#f59e0b' : 'none'}
+                            color={sIdx < (selected.rating ?? 0) ? '#f59e0b' : '#cbd5e1'}
                           />
                         ))}
                       </div>
                     </div>
 
                     <div className="rr-review-comment-box">
-                      "{selected.comment || 'Dịch vụ quá tệ, lừa đảo. Không nên đặt ở đây!!! Nhân viên thái độ rất kém, đồ cũ và dơ.'}"
+                      {selected.comment ? `"${selected.comment}"` : '(Không có nội dung bình luận)'}
                     </div>
 
                     {selected.images && selected.images.length > 0 && (
@@ -957,14 +988,26 @@ export function ReportedReviewsPanel() {
                     <div className="rr-mini-card">
                       <span className="rr-mini-card-head">Đối tác / Sản phẩm</span>
                       <div className="rr-mini-card-body">
-                        <img
-                          src={getProviderAvatar(selected)}
-                          alt={getProviderName(selected)}
-                          style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover' }}
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(getProviderName(selected))}&background=fff1f2&color=be123c`;
-                          }}
-                        />
+                        {(() => {
+                          const drawerProvAvatar = getProviderAvatar(selected);
+                          const drawerProvKey = `drawer-prov-${selected._id}-${drawerProvAvatar}`;
+                          if (drawerProvAvatar && !failedAvatars[drawerProvKey]) {
+                            return (
+                              <img
+                                src={drawerProvAvatar}
+                                alt={getProviderName(selected)}
+                                style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover' }}
+                                onError={() => markAvatarFailed(drawerProvKey)}
+                              />
+                            );
+                          }
+                          return (
+                            <div
+                              style={{ width: '40px', height: '40px', borderRadius: '6px', background: '#F3F4F6', flexShrink: 0 }}
+                              aria-hidden="true"
+                            />
+                          );
+                        })()}
                         <div>
                           <div className="rr-mini-card-title">{getProviderName(selected)}</div>
                           <div style={{ fontSize: '10.5px', color: '#64748b' }}>{getProviderCode(selected)}</div>
@@ -1016,14 +1059,26 @@ export function ReportedReviewsPanel() {
                           Người báo cáo:
                         </span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-                          <img
-                            src={getReporterAvatar(selected)}
-                            alt={getReporterName(selected)}
-                            style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(getReporterName(selected))}&background=f8fafc&color=334155`;
-                            }}
-                          />
+                          {(() => {
+                            const reporterAvatar = getReporterAvatar(selected);
+                            const reporterKey = `drawer-rep-${selected._id}-${reporterAvatar}`;
+                            if (reporterAvatar && !failedAvatars[reporterKey]) {
+                              return (
+                                <img
+                                  src={reporterAvatar}
+                                  alt={getReporterName(selected)}
+                                  style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
+                                  onError={() => markAvatarFailed(reporterKey)}
+                                />
+                              );
+                            }
+                            return (
+                              <div
+                                style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#F3F4F6', flexShrink: 0 }}
+                                aria-hidden="true"
+                              />
+                            );
+                          })()}
                           <strong style={{ fontSize: '12px', color: '#0f172a' }}>{getReporterName(selected)}</strong>
                           <span style={{ fontSize: '10.5px', color: '#64748b' }}>{getReporterCode(selected)}</span>
                         </div>
@@ -1044,7 +1099,7 @@ export function ReportedReviewsPanel() {
                         Mô tả thêm từ người báo cáo:
                       </span>
                       <div className="rr-report-desc-box">
-                        "{selected.reportDescription || 'Sử dụng từ ngữ thô tục, xúc phạm đối tác. Đề nghị kiểm tra và gỡ bỏ.'}"
+                        {selected.reportDescription ? `"${selected.reportDescription}"` : '(Người báo cáo không nhập mô tả bổ sung)'}
                       </div>
                     </div>
                   </div>
@@ -1082,20 +1137,14 @@ export function ReportedReviewsPanel() {
                     <h4 className="rr-card-title">Tiến trình & Lịch sử xử lý</h4>
 
                     <div className="rr-timeline-list">
-                      <div className="rr-timeline-item">
-                        <div className="rr-timeline-dot" />
-                        <div className="rr-timeline-time">{formatReportedTime(selected.reportedAt)}</div>
-                        <div className="rr-timeline-desc">
-                          Khách hàng {getReporterName(selected)} đã gửi báo cáo vi phạm.
-                        </div>
-                      </div>
-
                       <div className="rr-timeline-item" style={{ paddingBottom: 0 }}>
                         <div className="rr-timeline-dot" />
                         <div className="rr-timeline-time">
-                          {formatReportedTime(new Date(new Date(selected.reportedAt || 0).getTime() + 8 * 60 * 1000))}
+                          {formatReportedTime(selected.reportedAt)}
                         </div>
-                        <div className="rr-timeline-desc">Hệ thống tiếp nhận báo cáo vào danh sách kiểm duyệt.</div>
+                        <div className="rr-timeline-desc">
+                          {getReporterName(selected)} đã gửi báo cáo vi phạm vào danh sách kiểm duyệt.
+                        </div>
                       </div>
 
                       {selected.historyTimeline &&

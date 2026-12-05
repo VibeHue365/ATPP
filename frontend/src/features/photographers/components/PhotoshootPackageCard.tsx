@@ -16,15 +16,15 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
     typeof item.rating === 'number'
       ? item.rating
       : typeof item.rating === 'object' && item.rating !== null
-      ? (item.rating as any).averageRating ?? 4.9
-      : 4.9;
+      ? Number((item.rating as any).averageRating ?? 0)
+      : 0;
 
   const reviewCountValue: number =
     typeof item.reviewCount === 'number'
       ? item.reviewCount
       : typeof item.rating === 'object' && item.rating !== null
-      ? (item.rating as any).totalReviews ?? 12
-      : 12;
+      ? Number((item.rating as any).totalReviews ?? 0)
+      : 0;
 
   return (
     <div
@@ -79,7 +79,7 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
               style={{ color: 'var(--landing-primary)' }}
             >
               <Clock size={12} />
-              <span>{item.durationMinutes || 90} phút</span>
+              <span>{item.durationMinutes ? `${item.durationMinutes} phút` : 'Theo gói'}</span>
             </span>
 
             <span 
@@ -101,16 +101,27 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
 
           {/* Rating Row */}
           <div className="lume-photoshoot-card__rating flex items-center gap-1.5 mt-0.5">
-            <div className="flex items-center gap-1 text-xs font-bold text-stone-800">
-              <Star size={13} className="fill-[#C28E3A] stroke-[#C28E3A]" />
-              <span>{Number.isFinite(ratingValue) ? ratingValue.toFixed(1) : '4.9'}</span>
-            </div>
-            <span 
-              className="text-[11px] font-medium"
-              style={{ color: 'var(--landing-text-muted)' }}
-            >
-              ({reviewCountValue} đánh giá)
-            </span>
+            {ratingValue > 0 && reviewCountValue > 0 ? (
+              <>
+                <div className="flex items-center gap-1 text-xs font-bold text-stone-800">
+                  <Star size={13} className="fill-[#C28E3A] stroke-[#C28E3A]" />
+                  <span>{ratingValue.toFixed(1)}</span>
+                </div>
+                <span
+                  className="text-[11px] font-medium"
+                  style={{ color: 'var(--landing-text-muted)' }}
+                >
+                  ({reviewCountValue} đánh giá)
+                </span>
+              </>
+            ) : (
+              <span
+                className="text-[11px] font-medium"
+                style={{ color: 'var(--landing-text-muted)' }}
+              >
+                Chưa có đánh giá
+              </span>
+            )}
           </div>
         </div>
 
@@ -126,7 +137,11 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
             >
               Giá gói
             </span>
-            <PriceDisplay price={item.price || 500000} suffix="/gói" />
+            {item.price && item.price > 0 ? (
+              <PriceDisplay price={item.price} suffix="/gói" />
+            ) : (
+              <span className="text-xs font-bold text-stone-700">Liên hệ</span>
+            )}
           </div>
 
           <Link

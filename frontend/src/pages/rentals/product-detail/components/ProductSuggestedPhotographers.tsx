@@ -84,11 +84,18 @@ export const ProductSuggestedPhotographers: React.FC<ProductSuggestedPhotographe
                   color: 'var(--color-text-primary)',
                 }}
               >
-                <Star size={11} className="fill-amber-400 stroke-amber-400" />
+                <Star
+                  size={11}
+                  className={
+                    typeof photographer.rating === 'number' && photographer.rating > 0
+                      ? 'fill-amber-400 stroke-amber-400'
+                      : 'stroke-amber-400'
+                  }
+                />
                 <span>
-                  {typeof photographer.rating === 'number'
+                  {typeof photographer.rating === 'number' && photographer.rating > 0
                     ? photographer.rating.toFixed(1)
-                    : '5.0'}
+                    : 'Mới'}
                 </span>
                 {photographer.count > 0 ? (
                   <span

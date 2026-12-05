@@ -18,15 +18,24 @@ export interface CustomerDetailResponse {
     avatar: string;
     email: string;
     phone: string;
+    emailVerified?: boolean;
+    phoneVerified?: boolean;
+    authProviders?: string[];
+    registrationSource?: string;
+    lastLoginAt?: string | null;
+    isRestricted?: boolean;
+    restrictedReason?: string | null;
+    restrictedAt?: string | null;
     createdAt?: string;
     updatedAt?: string;
-    isVerified: boolean;
+    isVerified?: boolean;
     status: 'ACTIVE' | 'SUSPENDED';
-    address: string;
+    address?: string;
   };
   stats: {
     totalBookings: number;
     completedBookings: number;
+    cancelledBookings?: number;
     totalSpent: number;
     totalRefunds: number;
     totalDisputes: number;

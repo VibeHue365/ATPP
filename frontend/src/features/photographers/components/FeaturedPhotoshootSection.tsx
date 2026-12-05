@@ -11,6 +11,7 @@ import { PhotoshootCardSkeleton } from './PhotoshootCardSkeleton';
 
 export const FeaturedPhotoshootSection: React.FC = () => {
   const [items, setItems] = useState<PhotoshootPackageItem[]>([]);
+  const [totalPackageCount, setTotalPackageCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -18,16 +19,47 @@ export const FeaturedPhotoshootSection: React.FC = () => {
     const fetchLivePackages = async () => {
       try {
         setLoading(true);
-        const response = await photographersApi.getAll({ limit: 4 });
-        if (active && response?.data && response.data.length > 0) {
-          const mapped: PhotoshootPackageItem[] = response.data.slice(0, 4).map((p: any, idx: number) => {
+        const [photographersRes, pkgCatsRes] = await Promise.allSettled([
+          photographersApi.getAll({ limit: 12 }),
+          photographersApi.getPackageCategories(),
+        ]);
+        if (!active) return;
+
+        const providers =
+          photographersRes.status === 'fulfilled' && Array.isArray(photographersRes.value?.data)
+            ? photographersRes.value.data
+            : [];
+
+        const packageLists: Array<{ provider: any; pkgs: any[] }> = providers.map((p: any) => {
+          const rawPackages = Array.isArray(p.packages) && p.packages.length > 0
+            ? p.packages
+            : p.defaultPackage
+            ? [p.defaultPackage]
+            : [{}];
+          return { provider: p, pkgs: rawPackages };
+        });
+
+        const roundRobinCards: PhotoshootPackageItem[] = [];
+        const seenIds = new Set<string>();
+        const maxPerProvider = Math.max(0, ...packageLists.map((entry) => entry.pkgs.length));
+
+        for (let round = 0; round < maxPerProvider && roundRobinCards.length < 8; round++) {
+          for (let pIdx = 0; pIdx < packageLists.length && roundRobinCards.length < 8; pIdx++) {
+            const { provider: p, pkgs } = packageLists[pIdx];
+            const pkg = pkgs[round];
+            if (!pkg) continue;
+
+            const cardId = String(pkg?._id || p._id || p.id || `featured-photoshoot-${pIdx}-${round}`);
+            if (seenIds.has(cardId)) continue;
+            seenIds.add(cardId);
+
             const rawRating = p.rating;
             const parsedRating =
               typeof rawRating === 'number'
                 ? rawRating
                 : typeof rawRating === 'object' && rawRating !== null
-                ? rawRating.averageRating ?? 4.9
-                : 4.9;
+                ? rawRating.averageRating ?? 0
+                : 0;
 
             const parsedReviews =
               typeof p.reviewCount === 'number'
@@ -36,15 +68,14 @@ export const FeaturedPhotoshootSection: React.FC = () => {
                 ? rawRating.totalReviews ?? 0
                 : 0;
 
-            const pkg = p.defaultPackage || (p.packages && p.packages[0]);
             const pkgImg =
-              getMediaUrl(p.coverImage) ||
               getMediaUrl(pkg?.images?.[0]) ||
+              getMediaUrl(p.coverImage) ||
               getMediaUrl(p.media?.coverUrl) ||
               '';
 
-            return {
-              id: pkg?._id || p._id || p.id || `featured-photoshoot-${idx}`,
+            roundRobinCards.push({
+              id: cardId,
               name: pkg?.name || p.name || 'Gói chụp ảnh',
               photographerName: p.businessName || p.providerName || 'Nhiếp ảnh gia',
               price: pkg?.price ?? p.price ?? 0,
@@ -53,10 +84,25 @@ export const FeaturedPhotoshootSection: React.FC = () => {
               durationMinutes: pkg?.includedDurationMinutes ?? p.durationMinutes ?? 60,
               image: pkgImg,
               badge: p.badge,
-              category: p.categoryName || 'Chụp ảnh',
-            };
-          });
-          setItems(mapped);
+              category: pkg?.categoryName || p.categoryName || 'Chụp ảnh',
+            });
+          }
+        }
+
+        setItems(roundRobinCards);
+
+        if (pkgCatsRes.status === 'fulfilled' && Array.isArray(pkgCatsRes.value?.data)) {
+          const sumFromCats = pkgCatsRes.value.data.reduce(
+            (sum, cat) => sum + (cat.packageCount || 0),
+            0,
+          );
+          setTotalPackageCount(sumFromCats);
+        } else {
+          const sumFromProviders = providers.reduce(
+            (sum: number, p: any) => sum + (Array.isArray(p.packages) ? p.packages.length : 1),
+            0,
+          );
+          setTotalPackageCount(sumFromProviders);
         }
       } catch (err) {
         console.error('Lỗi khi tải gói chụp ảnh nổi bật:', err);
@@ -83,7 +129,9 @@ export const FeaturedPhotoshootSection: React.FC = () => {
             className="text-xs font-bold inline-flex items-center gap-1 hover:underline text-decoration-none"
             style={{ color: 'var(--landing-primary)' }}
           >
-            <span>Xem tất cả</span>
+            <span>
+              {totalPackageCount > items.length ? `Xem tất cả (${totalPackageCount} gói)` : 'Xem tất cả'}
+            </span>
             <ArrowRight size={14} />
           </Link>
         }

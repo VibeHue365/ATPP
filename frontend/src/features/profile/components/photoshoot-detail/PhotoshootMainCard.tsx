@@ -184,17 +184,17 @@ export const PhotoshootMainCard: React.FC<PhotoshootMainCardProps> = ({ photosho
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: '#574D4F' }}>
             <Clock size={14} color="#8E1B2E" />
-            <span>Khung giờ: <strong style={{ color: '#231F20' }}>{photoshootData.timeSlot || '09:00 - 11:00'}</strong></span>
+            <span>Khung giờ: <strong style={{ color: '#231F20' }}>{photoshootData.timeSlot || 'Theo lịch hẹn'}</strong></span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: '#574D4F' }}>
             <MapPin size={14} color="#8E1B2E" />
-            <span>Địa điểm: <strong style={{ color: '#231F20' }}>{photoshootData.locationName || 'Đại Nội Huế'}</strong></span>
+            <span>Địa điểm: <strong style={{ color: '#231F20' }}>{photoshootData.locationName || 'Chưa cập nhật'}</strong></span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: '#574D4F' }}>
             <Sparkles size={14} color="#8E1B2E" />
-            <span>Concept: <strong style={{ color: '#231F20' }}>{photoshootData.concept || 'Áo dài Cổ phong'}</strong></span>
+            <span>Concept: <strong style={{ color: '#231F20' }}>{photoshootData.concept || 'Theo gói đã đặt'}</strong></span>
           </div>
         </div>
 

@@ -1402,8 +1402,13 @@
   transition: all 0.15s ease;
 }
 
-.pv-btn-req-changes:hover {
+.pv-btn-req-changes:hover:not(:disabled) {
   background: #fffbeb;
+}
+
+.pv-btn-req-changes:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .pv-btn-reject {
@@ -1418,8 +1423,13 @@
   transition: all 0.15s ease;
 }
 
-.pv-btn-reject:hover {
+.pv-btn-reject:hover:not(:disabled) {
   background: #fff1f2;
+}
+
+.pv-btn-reject:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .pv-btn-approve {
@@ -1435,8 +1445,14 @@
   transition: all 0.15s ease;
 }
 
-.pv-btn-approve:hover {
+.pv-btn-approve:hover:not(:disabled) {
   background: #047857;
+}
+
+.pv-btn-approve:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .pv-btn-start-review {

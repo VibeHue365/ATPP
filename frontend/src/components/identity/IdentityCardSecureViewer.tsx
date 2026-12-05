@@ -296,7 +296,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
     const confirm = await Swal.fire({
       icon: 'warning',
       title: 'Xóa vĩnh viễn ảnh CCCD?',
-      text: 'Thao tác này sẽ xóa file ảnh khỏi kho lưu trữ và hủy khóa giải mã (Crypto-shredding). Không thể hoàn tác.',
+      text: 'Ảnh CCCD gốc sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể khôi phục.',
       showCancelButton: true,
       confirmButtonText: 'Xóa vĩnh viễn',
       cancelButtonText: 'Hủy',
@@ -372,10 +372,14 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
           </div>
           <div>
             <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 800 }}>
-              Hồ sơ đối soát CCCD (Mã hóa AES-256-GCM)
+              {viewerRole === 'ADMIN'
+                ? 'Hồ sơ đối soát CCCD (Mã hóa AES-256-GCM)'
+                : 'Thông tin CCCD đối chiếu'}
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748B' }}>
-              Ảnh đóng watermark định danh người xem &amp; vẽ qua Canvas bảo mật (không tạo link tải)
+              {viewerRole === 'ADMIN'
+                ? 'Ảnh đóng watermark định danh người xem & vẽ qua Canvas bảo mật (không tạo link tải)'
+                : 'Chỉ hiển thị trực tiếp để đối chiếu và không hỗ trợ tải xuống'}
             </p>
           </div>
         </div>
@@ -567,9 +571,9 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
               }}
             >
               <Lock size={22} style={{ margin: '0 auto 6px', color: '#64748B' }} />
-              Ảnh CCCD gốc đã được tự động xóa vật lý và hủy khóa giải mã
-              (Crypto-shredding). Chỉ thông tin đã che và lịch sử Audit Log được lưu
-              lại để đối chiếu.
+              {viewerRole === 'ADMIN'
+                ? 'Ảnh CCCD gốc đã được tự động xóa vật lý và hủy khóa giải mã (Crypto-shredding). Chỉ thông tin đã che và lịch sử Audit Log được lưu lại để đối chiếu.'
+                : 'Ảnh CCCD gốc đã được xóa khỏi hệ thống theo chính sách bảo mật. Chỉ giữ lại số đã che và lịch sử đối chiếu.'}
             </div>
           ) : (
             <div style={{ marginBottom: 14 }}>
@@ -609,7 +613,7 @@ export const IdentityCardSecureViewer: React.FC<IdentityCardSecureViewerProps> =
                     {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
                     <span>
                       {loadingImages
-                        ? 'Đang giải mã & đóng watermark...'
+                        ? 'Đang tải ảnh...'
                         : revealed
                           ? 'Che ảnh ngay'
                           : 'Xác nhận mở xem đối soát'}

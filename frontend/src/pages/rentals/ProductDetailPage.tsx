@@ -439,7 +439,7 @@ export const ProductDetailPage: React.FC = () => {
             return {
               id: p._id,
               name: p.businessName || 'Nhiếp ảnh gia',
-              rating: typeof p.rating?.averageRating === 'number' ? p.rating.averageRating : 5.0,
+              rating: typeof p.rating?.averageRating === 'number' ? p.rating.averageRating : 0,
               count: p.rating?.totalReviews ?? (p.reviewCount || 0),
               desc: p.quote || pkg?.name || 'Gói chụp ảnh áo dài chuyên nghiệp',
               price: priceVal ? `${Number(priceVal).toLocaleString('vi-VN')}đ` : 'Liên hệ',
@@ -558,7 +558,7 @@ export const ProductDetailPage: React.FC = () => {
           return {
             id: prov._id,
             name: displayName,
-            rating: typeof prov.rating?.averageRating === 'number' ? prov.rating.averageRating : 5.0,
+            rating: typeof prov.rating?.averageRating === 'number' ? prov.rating.averageRating : 0,
             count: typeof prov.rating?.totalReviews === 'number' ? prov.rating.totalReviews : 0,
             desc: quote,
             price: minPrice ? `${minPrice.toLocaleString('vi-VN')}đ` : 'Liên hệ',

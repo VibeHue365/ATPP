@@ -10,6 +10,7 @@ import Swal from 'sweetalert2';
 import { httpClient } from '../../../services/httpClient';
 import { useToast } from '../../../components/feedback/Toast';
 import { useAuth } from '../../../features/auth/hooks/useAuth';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './accessControlFigma.css';
 
 interface UserItem {
@@ -258,6 +259,7 @@ export const AccessControl: React.FC = () => {
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
   const [dockSubTab, setDockSubTab] = useState<'OVERVIEW' | 'ROLES' | 'LOGS'>('ROLES');
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
 
   // KPI Metrics (Defaults 0, populated from authentic database)
   const [metrics, setMetrics] = useState<UserMetrics>({
@@ -1072,18 +1074,31 @@ export const AccessControl: React.FC = () => {
                             <td>{(page - 1) * limit + idx + 1}</td>
                             <td>
                               <div className="ac-user-cell">
-                                <img
-                                  src={
-                                    u.avatarUrl ||
-                                    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80'
+                                {(() => {
+                                  const userAvatar = sanitizeRealAvatarUrl(u.avatarUrl);
+                                  const avatarKey = `row-${u.id}-${userAvatar}`;
+                                  if (userAvatar && !failedAvatars[avatarKey]) {
+                                    return (
+                                      <img
+                                        src={userAvatar}
+                                        alt={u.fullName}
+                                        className="ac-avatar"
+                                        onError={() =>
+                                          setFailedAvatars((prev) =>
+                                            prev[avatarKey] ? prev : { ...prev, [avatarKey]: true },
+                                          )
+                                        }
+                                      />
+                                    );
                                   }
-                                  alt={u.fullName}
-                                  className="ac-avatar"
-                                  onError={(e: any) => {
-                                    e.target.src =
-                                      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80';
-                                  }}
-                                />
+                                  return (
+                                    <div
+                                      className="ac-avatar"
+                                      style={{ background: '#F3F4F6' }}
+                                      aria-hidden="true"
+                                    />
+                                  );
+                                })()}
                                 <div className="ac-user-names">
                                   <span className="ac-user-fullname">{u.fullName}</span>
                                   <span className="ac-user-id">
@@ -1153,7 +1168,7 @@ export const AccessControl: React.FC = () => {
                             <td>
                               <div style={{ display: 'flex', flexDirection: 'column' }}>
                                 <span style={{ fontSize: '12px' }}>
-                                  {formatDate(u.lastLoginAt) || '24/07/2024 10:00'}
+                                  {u.lastLoginAt ? formatDate(u.lastLoginAt) : 'Chưa ghi nhận'}
                                 </span>
                                 <span
                                   style={{
@@ -1274,14 +1289,31 @@ export const AccessControl: React.FC = () => {
 
                   {/* Profile Header */}
                   <div className="ac-dock-profile">
-                    <img
-                      src={
-                        selectedUser.avatarUrl ||
-                        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=160&q=80'
+                    {(() => {
+                      const dockAvatar = sanitizeRealAvatarUrl(selectedUser.avatarUrl);
+                      const dockAvatarKey = `dock-${selectedUser.id}-${dockAvatar}`;
+                      if (dockAvatar && !failedAvatars[dockAvatarKey]) {
+                        return (
+                          <img
+                            src={dockAvatar}
+                            alt={selectedUser.fullName}
+                            className="ac-dock-avatar"
+                            onError={() =>
+                              setFailedAvatars((prev) =>
+                                prev[dockAvatarKey] ? prev : { ...prev, [dockAvatarKey]: true },
+                              )
+                            }
+                          />
+                        );
                       }
-                      alt={selectedUser.fullName}
-                      className="ac-dock-avatar"
-                    />
+                      return (
+                        <div
+                          className="ac-dock-avatar"
+                          style={{ background: '#F3F4F6' }}
+                          aria-hidden="true"
+                        />
+                      );
+                    })()}
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>
@@ -1506,10 +1538,19 @@ export const AccessControl: React.FC = () => {
                       </div>
                       <div style={{ marginBottom: '14px' }}>
                         <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>
-                          TRẠNG THÁI XÁC MINH
+                          TRẠNG THÁI XÁC THỰC
                         </div>
-                        <div style={{ fontWeight: 600, color: '#059669' }}>
-                          {selectedUser.emailVerified ? 'Đã xác minh Email & SĐT' : 'Chưa xác minh'}
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            color: selectedUser.emailVerified ? '#059669' : '#D97706',
+                          }}
+                        >
+                          {selectedUser.emailVerified
+                            ? selectedUser.phoneVerified
+                              ? 'Đã xác thực Email & SĐT'
+                              : 'Đã xác thực Email'
+                            : 'Chưa xác thực Email'}
                         </div>
                       </div>
                     </div>
@@ -1518,24 +1559,59 @@ export const AccessControl: React.FC = () => {
                   {/* Subtab: Nhật ký hoạt động */}
                   {dockSubTab === 'LOGS' && (
                     <div style={{ fontSize: '12px' }}>
-                      <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
-                        <div style={{ fontWeight: 600, color: '#0f172a' }}>
-                          Đăng nhập thành công
-                        </div>
-                        <div style={{ color: '#64748b' }}>
-                          IP: 14.232.208.12 • Trình duyệt: Chrome 127
-                        </div>
-                        <div style={{ color: '#94a3b8', fontSize: '11px' }}>
-                          {formatDate(selectedUser.lastLoginAt)}
-                        </div>
-                      </div>
-                      <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
-                        <div style={{ fontWeight: 600, color: '#0f172a' }}>
-                          Cập nhật mật khẩu
-                        </div>
-                        <div style={{ color: '#64748b' }}>Hệ thống gửi mã OTP qua Email</div>
-                        <div style={{ color: '#94a3b8', fontSize: '11px' }}>15/07/2024 10:20</div>
-                      </div>
+                      {selectedUser.recentLoginHistory &&
+                      selectedUser.recentLoginHistory.length > 0 ? (
+                        selectedUser.recentLoginHistory.map((entry) => (
+                          <div
+                            key={entry.id}
+                            style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}
+                          >
+                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                              {entry.status === 'SUCCESS'
+                                ? 'Đăng nhập thành công'
+                                : 'Đăng nhập thất bại'}
+                            </div>
+                            <div style={{ color: '#64748b' }}>
+                              Phương thức: {entry.provider}
+                              {entry.ipAddress ? ` • IP: ${entry.ipAddress}` : ''}
+                            </div>
+                            <div style={{ color: '#94a3b8', fontSize: '11px' }}>
+                              {formatDate(entry.loggedInAt)}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <>
+                          <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                              Đăng nhập gần nhất
+                            </div>
+                            <div style={{ color: '#64748b' }}>
+                              {selectedUser.lastLoginAt
+                                ? formatDate(selectedUser.lastLoginAt)
+                                : 'Chưa ghi nhận lần đăng nhập'}
+                            </div>
+                          </div>
+                          <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                              Xác thực Email
+                            </div>
+                            <div style={{ color: '#64748b' }}>
+                              {selectedUser.emailVerified
+                                ? 'Đã xác thực Email'
+                                : 'Chưa xác thực Email'}
+                            </div>
+                          </div>
+                          <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                              Ngày tạo tài khoản
+                            </div>
+                            <div style={{ color: '#94a3b8', fontSize: '11px' }}>
+                              {formatDate(selectedUser.createdAt)}
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1577,7 +1653,7 @@ export const AccessControl: React.FC = () => {
               </div>
               <div className="ac-kpi-info">
                 <span className="ac-kpi-label">Tổng số vai trò</span>
-                <span className="ac-kpi-value">{roles.length || 4}</span>
+                <span className="ac-kpi-value">{roles.length}</span>
                 <span className="ac-kpi-subtext">Hệ thống & Tùy chỉnh</span>
               </div>
             </div>
@@ -1589,7 +1665,7 @@ export const AccessControl: React.FC = () => {
               </div>
               <div className="ac-kpi-info">
                 <span className="ac-kpi-label">Tổng số quyền</span>
-                <span className="ac-kpi-value">{permissions.length || 63}</span>
+                <span className="ac-kpi-value">{permissions.length}</span>
                 <span className="ac-kpi-subtext">{availableModules.length} phân nhóm module</span>
               </div>
             </div>
@@ -1614,9 +1690,11 @@ export const AccessControl: React.FC = () => {
               <div className="ac-kpi-info">
                 <span className="ac-kpi-label">Cập nhật gần nhất</span>
                 <span className="ac-kpi-value" style={{ fontSize: '18px' }}>
-                  {activeRoleItem.updatedAt ? formatDate(activeRoleItem.updatedAt) : 'Gần đây'}
+                  {activeRoleItem.updatedAt ? formatDate(activeRoleItem.updatedAt) : 'Chưa có dữ liệu'}
                 </span>
-                <span className="ac-kpi-subtext">Bởi System Admin</span>
+                <span className="ac-kpi-subtext">
+                  {(activeRoleItem as any).updatedByName || 'Quản trị hệ thống'}
+                </span>
               </div>
             </div>
           </div>

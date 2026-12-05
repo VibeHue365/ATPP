@@ -26,6 +26,7 @@ import { httpClient } from '../../../services/httpClient';
 import { useToast } from '../../../components/feedback/Toast';
 import { API_BASE_URL } from '../../../config/env';
 import { getModerationStatusMeta } from '../../../utils/bookingStatus';
+import { sanitizeRealAvatarUrl } from '../../../shared/media/mediaUrl';
 import './productModerationFigma.css';
 
 type ModerationStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED';
@@ -62,7 +63,7 @@ interface ModerationItem {
     businessName: string;
     contact?: { phone?: string; email?: string };
     address?: string;
-    media?: { avatarUrl?: string };
+    media?: { avatarUrl?: string; logoUrl?: string };
   };
   // Photography Package fields:
   durationHours?: number;
@@ -111,6 +112,37 @@ const resolveImageUrl = (url?: string, fallback: string = fallbackThumb): string
     return `${API_BASE_URL}${normalized}`;
   }
   return url.startsWith('/') ? url : `/${url}`;
+};
+
+const REJECT_PRESETS = [
+  'Hình ảnh mờ hoặc không đúng quy chuẩn nhận diện di sản',
+  'Thông tin sản phẩm/dịch vụ không rõ ràng hoặc sai lệch danh mục',
+  'Giá niêm yết hoặc mức cọc bất thường so với quy định thị trường',
+  'Nghi vấn vi phạm bản quyền thương hiệu hoặc chính sách nền tảng',
+  'Lý do khác',
+] as const;
+
+const INITIAL_REVISION_CHECKLIST = {
+  sizeChart: false,
+  detailedPhotos: false,
+  materialDetails: false,
+  packageDetails: false,
+};
+
+const getModerationItemId = (item: Pick<ModerationItem, '_id' | 'id'>): string =>
+  item._id || item.id;
+
+const getApproveButtonLabel = (status: ModerationStatus): string => {
+  switch (status) {
+    case 'APPROVED':
+      return 'Đã phê duyệt';
+    case 'REJECTED':
+      return 'Đã từ chối';
+    case 'CHANGES_REQUESTED':
+      return 'Đã yêu cầu bổ sung';
+    default:
+      return 'Phê duyệt sản phẩm';
+  }
 };
 
 export const ProductModerationPanel: React.FC = () => {
@@ -162,6 +194,7 @@ export const ProductModerationPanel: React.FC = () => {
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
   const [detailSubtab, setDetailSubtab] = useState<'info' | 'standards' | 'terms' | 'reputation'>('info');
   const [approvedCustomTags, setApprovedCustomTags] = useState<string[]>([]);
+  const [failedPartnerAvatars, setFailedPartnerAvatars] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setApprovedCustomTags(
@@ -193,17 +226,6 @@ export const ProductModerationPanel: React.FC = () => {
     }
   };
 
-  // Keyboard shortcut: Esc to close slide-over inspection drawer
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isDetailOpen) {
-        setIsDetailOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDetailOpen]);
-
   // Drag to scroll table horizontally
   const tableScrollRef = React.useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -232,17 +254,77 @@ export const ProductModerationPanel: React.FC = () => {
   // Modals
   const [isGuidelineOpen, setIsGuidelineOpen] = useState<boolean>(false);
   const [rejectModalProduct, setRejectModalProduct] = useState<ModerationItem | null>(null);
-  const [rejectPreset, setRejectPreset] = useState<string>('Hình ảnh mờ hoặc không đúng quy chuẩn');
+  const [rejectPreset, setRejectPreset] = useState<string>(REJECT_PRESETS[0]);
   const [rejectCustomReason, setRejectCustomReason] = useState<string>('');
   const [revisionModalProduct, setRevisionModalProduct] = useState<ModerationItem | null>(null);
   const [revisionChecklist, setRevisionChecklist] = useState<Record<string, boolean>>({
-    sizeChart: false,
-    detailedPhotos: false,
-    materialDetails: false,
-    packageDetails: false,
+    ...INITIAL_REVISION_CHECKLIST,
   });
   const [revisionNotes, setRevisionNotes] = useState<string>('');
   const [processingAction, setProcessingAction] = useState<boolean>(false);
+
+  const openRejectModal = useCallback((item: ModerationItem) => {
+    setRejectPreset(REJECT_PRESETS[0]);
+    setRejectCustomReason('');
+    setRejectModalProduct(item);
+  }, []);
+
+  const closeRejectModal = useCallback(() => {
+    setRejectModalProduct(null);
+    setRejectPreset(REJECT_PRESETS[0]);
+    setRejectCustomReason('');
+  }, []);
+
+  const openRevisionModal = useCallback((item: ModerationItem) => {
+    setRevisionChecklist({ ...INITIAL_REVISION_CHECKLIST });
+    setRevisionNotes('');
+    setRevisionModalProduct(item);
+  }, []);
+
+  const closeRevisionModal = useCallback(() => {
+    setRevisionModalProduct(null);
+    setRevisionChecklist({ ...INITIAL_REVISION_CHECKLIST });
+    setRevisionNotes('');
+  }, []);
+
+  // Keyboard shortcut: Esc closes the topmost open modal first, then the drawer
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (rejectModalProduct) {
+        if (!processingAction) closeRejectModal();
+        return;
+      }
+      if (revisionModalProduct) {
+        if (!processingAction) closeRevisionModal();
+        return;
+      }
+      if (isGuidelineOpen) {
+        setIsGuidelineOpen(false);
+        return;
+      }
+      if (isDetailOpen) {
+        setIsDetailOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isDetailOpen,
+    rejectModalProduct,
+    revisionModalProduct,
+    isGuidelineOpen,
+    processingAction,
+    closeRejectModal,
+    closeRevisionModal,
+  ]);
+
+  // Keep drawer closed if activeProduct becomes null after list refresh
+  useEffect(() => {
+    if (!activeProduct && isDetailOpen) {
+      setIsDetailOpen(false);
+    }
+  }, [activeProduct, isDetailOpen]);
 
 
   // Fetch filter options (Categories & Providers)
@@ -393,12 +475,11 @@ export const ProductModerationPanel: React.FC = () => {
         }
 
         // Keep active product in sync if already selected
-        if (loadedItems.length > 0) {
-          setActiveProduct((prev) => {
-            if (!prev) return null;
-            return loadedItems.find((p) => p._id === prev._id || p.id === prev.id) || null;
-          });
-        }
+        setActiveProduct((prev) => {
+          if (!prev) return null;
+          const prevId = getModerationItemId(prev);
+          return loadedItems.find((p) => getModerationItemId(p) === prevId) || null;
+        });
       }
     } catch (err: any) {
       console.error('Error loading products for moderation:', err);
@@ -425,7 +506,8 @@ export const ProductModerationPanel: React.FC = () => {
     }
     setProcessingAction(true);
     try {
-      await httpClient.patch(`/admin/products/${product._id || product.id}/moderation`, {
+      const targetId = getModerationItemId(product);
+      await httpClient.patch(`/admin/products/${targetId}/moderation`, {
         action: 'APPROVED',
         ...((product.customTags?.length || 0) > 0
           ? { approvedCustomTags: selectedCustomTags || [] }
@@ -445,9 +527,9 @@ export const ProductModerationPanel: React.FC = () => {
         })),
       };
       setItems((prev) =>
-        prev.map((p) => (p._id === product._id ? approvedProduct : p))
+        prev.map((p) => (getModerationItemId(p) === targetId ? approvedProduct : p))
       );
-      if (activeProduct && (activeProduct._id === product._id || activeProduct.id === product.id)) {
+      if (activeProduct && getModerationItemId(activeProduct) === targetId) {
         setActiveProduct(approvedProduct);
       }
       setMetrics((prev) => ({
@@ -467,13 +549,16 @@ export const ProductModerationPanel: React.FC = () => {
 
   const handleSubmitReject = async () => {
     if (!rejectModalProduct) return;
-    const finalReason = rejectCustomReason.trim()
-      ? `${rejectPreset}: ${rejectCustomReason.trim()}`
-      : rejectPreset;
+    const finalReason = (
+      rejectCustomReason.trim()
+        ? `${rejectPreset}: ${rejectCustomReason.trim()}`
+        : rejectPreset
+    ).slice(0, 500);
 
     setProcessingAction(true);
     try {
-      await httpClient.patch(`/admin/products/${rejectModalProduct._id || rejectModalProduct.id}/moderation`, {
+      const targetId = getModerationItemId(rejectModalProduct);
+      await httpClient.patch(`/admin/products/${targetId}/moderation`, {
         action: 'REJECTED',
         reason: finalReason,
       });
@@ -481,15 +566,12 @@ export const ProductModerationPanel: React.FC = () => {
 
       setItems((prev) =>
         prev.map((p) =>
-          p._id === rejectModalProduct._id
+          getModerationItemId(p) === targetId
             ? { ...p, moderationStatus: 'REJECTED', moderationReason: finalReason, status: 'DRAFT' }
             : p
         )
       );
-      if (
-        activeProduct &&
-        (activeProduct._id === rejectModalProduct._id || activeProduct.id === rejectModalProduct.id)
-      ) {
+      if (activeProduct && getModerationItemId(activeProduct) === targetId) {
         setActiveProduct((prev) =>
           prev
             ? { ...prev, moderationStatus: 'REJECTED', moderationReason: finalReason, status: 'DRAFT' }
@@ -503,8 +585,7 @@ export const ProductModerationPanel: React.FC = () => {
         pendingAodai: rejectModalProduct.itemType === 'AODAI' ? Math.max(0, prev.pendingAodai - 1) : prev.pendingAodai,
         pendingPhotography: rejectModalProduct.itemType === 'PHOTOGRAPHY' ? Math.max(0, prev.pendingPhotography - 1) : prev.pendingPhotography,
       }));
-      setRejectModalProduct(null);
-      setRejectCustomReason('');
+      closeRejectModal();
       fetchProducts();
     } catch (err: any) {
       toast.error(err?.message || 'Lỗi khi từ chối');
@@ -526,10 +607,12 @@ export const ProductModerationPanel: React.FC = () => {
       finalReason = finalReason ? `${finalReason}. Ghi chú: ${revisionNotes.trim()}` : revisionNotes.trim();
     }
     if (!finalReason) finalReason = 'Vui lòng bổ sung thêm thông tin chi tiết về sản phẩm hoặc dịch vụ.';
+    finalReason = finalReason.slice(0, 500);
 
     setProcessingAction(true);
     try {
-      await httpClient.patch(`/admin/products/${revisionModalProduct._id || revisionModalProduct.id}/moderation`, {
+      const targetId = getModerationItemId(revisionModalProduct);
+      await httpClient.patch(`/admin/products/${targetId}/moderation`, {
         action: 'CHANGES_REQUESTED',
         reason: finalReason,
       });
@@ -537,15 +620,12 @@ export const ProductModerationPanel: React.FC = () => {
 
       setItems((prev) =>
         prev.map((p) =>
-          p._id === revisionModalProduct._id
+          getModerationItemId(p) === targetId
             ? { ...p, moderationStatus: 'CHANGES_REQUESTED', moderationReason: finalReason, status: 'DRAFT' }
             : p
         )
       );
-      if (
-        activeProduct &&
-        (activeProduct._id === revisionModalProduct._id || activeProduct.id === revisionModalProduct.id)
-      ) {
+      if (activeProduct && getModerationItemId(activeProduct) === targetId) {
         setActiveProduct((prev) =>
           prev
             ? { ...prev, moderationStatus: 'CHANGES_REQUESTED', moderationReason: finalReason, status: 'DRAFT' }
@@ -559,8 +639,7 @@ export const ProductModerationPanel: React.FC = () => {
         pendingAodai: revisionModalProduct.itemType === 'AODAI' ? Math.max(0, prev.pendingAodai - 1) : prev.pendingAodai,
         pendingPhotography: revisionModalProduct.itemType === 'PHOTOGRAPHY' ? Math.max(0, prev.pendingPhotography - 1) : prev.pendingPhotography,
       }));
-      setRevisionModalProduct(null);
-      setRevisionNotes('');
+      closeRevisionModal();
       fetchProducts();
     } catch (err: any) {
       toast.error(err?.message || 'Lỗi khi gửi yêu cầu bổ sung');
@@ -1424,7 +1503,11 @@ export const ProductModerationPanel: React.FC = () => {
                     className={`lume-product-dsubtab-btn ${detailSubtab === 'reputation' ? 'active' : ''}`}
                     onClick={() => setDetailSubtab('reputation')}
                   >
-                    Uy tín đối tác (4.9 ★)
+                    {(() => {
+                      const p: any = activeProduct.providerId || {};
+                      const r = Number(p?.rating?.averageRating ?? p?.rating ?? 0);
+                      return r > 0 ? `Uy tín đối tác (${r.toFixed(1)} ★)` : 'Uy tín đối tác';
+                    })()}
                   </button>
                 </div>
 
@@ -1434,27 +1517,58 @@ export const ProductModerationPanel: React.FC = () => {
                     {/* Partner Card */}
                     <div className="lume-product-partner-profile-card">
                       <div className="lume-product-partner-profile-left">
-                        <img
-                          src={
-                            activeProduct.providerId?.media?.avatarUrl ||
-                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'
+                        {(() => {
+                          const partnerAvatar = sanitizeRealAvatarUrl(
+                            activeProduct.providerId?.media?.logoUrl ||
+                              activeProduct.providerId?.media?.avatarUrl,
+                          );
+                          const avatarKey = `${activeProduct._id || activeProduct.id}-${partnerAvatar}`;
+                          if (partnerAvatar && !failedPartnerAvatars[avatarKey]) {
+                            return (
+                              <img
+                                src={partnerAvatar}
+                                alt={activeProduct.providerId?.businessName || 'Partner'}
+                                className="lume-product-partner-profile-avatar"
+                                onError={() =>
+                                  setFailedPartnerAvatars((prev) =>
+                                    prev[avatarKey] ? prev : { ...prev, [avatarKey]: true },
+                                  )
+                                }
+                              />
+                            );
                           }
-                          alt="Partner"
-                          className="lume-product-partner-profile-avatar"
-                        />
+                          return (
+                            <div
+                              className="lume-product-partner-profile-avatar"
+                              style={{ background: '#F3F4F6', borderColor: '#e2e8f0' }}
+                              aria-hidden="true"
+                            />
+                          );
+                        })()}
                         <div>
                           <div className="lume-product-partner-profile-name">
                             {activeProduct.providerId?.businessName || 'Đối tác TàGo'}
                           </div>
                           <div className="lume-product-partner-profile-code">
-                            Mã đối tác: {activeProduct.partnerCode} • ★ 4.9 uy tín
+                            Mã đối tác: {activeProduct.partnerCode || '—'}
+                            {(() => {
+                              const p: any = activeProduct.providerId || {};
+                              const r = Number(p?.rating?.averageRating ?? p?.rating ?? 0);
+                              return r > 0 ? ` • ★ ${r.toFixed(1)}` : ' • Chưa có đánh giá';
+                            })()}
                           </div>
                         </div>
                       </div>
 
-                      <span style={{ fontSize: 12, color: '#16a34a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <ShieldCheck size={14} /> Đã KYC
-                      </span>
+                      {(() => {
+                        const p: any = activeProduct.providerId || {};
+                        const isKyc = Boolean(p.isVerified || p.verificationStatus === 'APPROVED');
+                        return (
+                          <span style={{ fontSize: 12, color: isKyc ? '#16a34a' : '#64748b', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <ShieldCheck size={14} /> {isKyc ? 'Đã KYC' : 'Chưa xác minh KYC'}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     {/* Card: Nội dung gói dịch vụ / Quy cách đặc tính áo dài */}
@@ -1476,23 +1590,29 @@ export const ProductModerationPanel: React.FC = () => {
                           <div className="lume-product-inc-card">
                             <div className="lume-product-inc-icon"><Sparkles size={16} /></div>
                             <div className="lume-product-inc-card-content">
-                              <div className="lume-product-inc-title">{activeProduct.editedPhotosCount || 80}+ ảnh hoàn thiện</div>
-                              <div className="lume-product-inc-sub">Photoshop chuyên nghiệp</div>
+                              <div className="lume-product-inc-title">
+                                {activeProduct.editedPhotosCount ? `${activeProduct.editedPhotosCount}+ ảnh hoàn thiện` : 'Số ảnh theo mô tả gói'}
+                              </div>
+                              <div className="lume-product-inc-sub">Chỉnh sửa hậu kỳ</div>
                             </div>
                           </div>
 
                           <div className="lume-product-inc-card">
                             <div className="lume-product-inc-icon"><Clock size={16} /></div>
                             <div className="lume-product-inc-card-content">
-                              <div className="lume-product-inc-title">{activeProduct.durationHours || 2} giờ chụp hình</div>
-                              <div className="lume-product-inc-sub">Thời gian linh hoạt</div>
+                              <div className="lume-product-inc-title">
+                                {activeProduct.durationHours ? `${activeProduct.durationHours} giờ chụp hình` : 'Thời lượng theo gói'}
+                              </div>
+                              <div className="lume-product-inc-sub">Theo lịch hẹn</div>
                             </div>
                           </div>
 
                           <div className="lume-product-inc-card">
                             <div className="lume-product-inc-icon"><Calendar size={16} /></div>
                             <div className="lume-product-inc-card-content">
-                              <div className="lume-product-inc-title">Trả ảnh trong {activeProduct.deliveryDays || 3} ngày</div>
+                              <div className="lume-product-inc-title">
+                                {activeProduct.deliveryDays ? `Trả ảnh trong ${activeProduct.deliveryDays} ngày` : 'Thời hạn trả ảnh theo chính sách'}
+                              </div>
                               <div className="lume-product-inc-sub">Qua Google Drive / Cloud</div>
                             </div>
                           </div>
@@ -1500,8 +1620,8 @@ export const ProductModerationPanel: React.FC = () => {
                           <div className="lume-product-inc-card" style={{ gridColumn: '1 / -1' }}>
                             <div className="lume-product-inc-icon"><MapPin size={16} /></div>
                             <div className="lume-product-inc-card-content">
-                              <div className="lume-product-inc-title">Địa điểm chụp: {activeProduct.location || 'Studio & Ngoại cảnh nội thành Huế'}</div>
-                              <div className="lume-product-inc-sub">Hỗ trợ tạo dáng & stylist tận tình</div>
+                              <div className="lume-product-inc-title">Địa điểm chụp: {activeProduct.location || 'Chưa cập nhật địa điểm cố định'}</div>
+                              <div className="lume-product-inc-sub">Theo thông tin gói dịch vụ</div>
                             </div>
                           </div>
                         </div>
@@ -1669,7 +1789,7 @@ export const ProductModerationPanel: React.FC = () => {
                         <div className="lume-custom-tag-review-list">
                           {activeProduct.customTags!.map((tag) => {
                             const checked = approvedCustomTags.includes(tag.normalizedLabel);
-                            const locked = activeProduct.moderationStatus === 'APPROVED';
+                            const locked = activeProduct.moderationStatus !== 'PENDING_REVIEW';
                             return (
                               <label
                                 key={tag.normalizedLabel}
@@ -1788,33 +1908,43 @@ export const ProductModerationPanel: React.FC = () => {
                 )}
 
                 {/* Subtab 4: Uy tín đối tác */}
-                {detailSubtab === 'reputation' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
-                      <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: 32, fontWeight: 800, color: '#881337', lineHeight: 1 }}>4.9</div>
-                        <div style={{ display: 'flex', gap: 2, justifyContent: 'center', margin: '6px 0', color: '#f59e0b', fontSize: 16 }}>
-                          ★★★★★
+                {detailSubtab === 'reputation' && (() => {
+                  const p: any = activeProduct.providerId || {};
+                  const avg = Number(p?.rating?.averageRating ?? p?.rating ?? 0);
+                  const totalRev = Number(p?.rating?.totalReviews ?? p?.totalReviews ?? 0);
+                  const completion = p?.stats?.completionRate ?? p?.completionRate;
+                  const disputeRate = p?.stats?.disputeRate ?? p?.disputeRate;
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
+                        <div style={{ textAlign: 'center', minWidth: 92 }}>
+                          <div style={{ fontSize: 30, fontWeight: 800, color: '#881337', lineHeight: 1 }}>
+                            {totalRev > 0 || avg > 0 ? avg.toFixed(1) : '—'}
+                          </div>
+                          <span style={{ fontSize: 11, color: '#64748b', display: 'block', marginTop: 6 }}>
+                            {totalRev > 0 ? `${totalRev} đánh giá` : 'Chưa có đánh giá'}
+                          </span>
                         </div>
-                        <span style={{ fontSize: 11, color: '#64748b' }}>Đánh giá dịch vụ</span>
-                      </div>
-                      <div style={{ borderLeft: '1px solid #e2e8f0', paddingLeft: 20, flex: 1, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: '#475569' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Tỷ lệ hoàn thành đúng hẹn:</span>
-                          <strong style={{ color: '#059669' }}>99.2%</strong>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Tỷ lệ tranh chấp đơn hàng:</span>
-                          <strong style={{ color: '#059669' }}>0.3%</strong>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Thời gian phản hồi trung bình:</span>
-                          <strong style={{ color: '#0f172a' }}>Dưới 15 phút</strong>
+                        <div style={{ borderLeft: '1px solid #e2e8f0', paddingLeft: 20, flex: 1, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: '#475569' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>Tỷ lệ hoàn thành đơn:</span>
+                            <strong style={{ color: '#0f172a' }}>{typeof completion === 'number' ? `${completion}%` : 'Chưa có dữ liệu'}</strong>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>Tỷ lệ tranh chấp:</span>
+                            <strong style={{ color: '#0f172a' }}>{typeof disputeRate === 'number' ? `${disputeRate}%` : 'Chưa có dữ liệu'}</strong>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>Trạng thái xác minh KYC:</span>
+                            <strong style={{ color: p?.isVerified || p?.verificationStatus === 'APPROVED' ? '#059669' : '#64748b' }}>
+                              {p?.isVerified || p?.verificationStatus === 'APPROVED' ? 'Đã xác thực' : 'Chưa xác minh'}
+                            </strong>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
 
@@ -1825,18 +1955,24 @@ export const ProductModerationPanel: React.FC = () => {
                   Hồ sơ: <strong>{activeProduct.code}</strong>
                 </span>
                 <span>•</span>
-                <span style={{ color: '#059669', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
-                  <ShieldCheck size={15} /> Đối tác đã xác thực KYC
-                </span>
+                {(() => {
+                  const p: any = activeProduct.providerId || {};
+                  const isKyc = Boolean(p.isVerified || p.verificationStatus === 'APPROVED');
+                  return (
+                    <span style={{ color: isKyc ? '#059669' : '#64748b', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                      <ShieldCheck size={15} /> {isKyc ? 'Đối tác đã xác thực KYC' : 'Chưa xác minh KYC'}
+                    </span>
+                  );
+                })()}
               </div>
 
               <div className="lume-product-drawer-footer-actions">
-                {activeProduct.moderationStatus !== 'APPROVED' && (
+                {activeProduct.moderationStatus === 'PENDING_REVIEW' && (
                   <>
                     <button
                       type="button"
                       className="lume-product-btn-reject"
-                      onClick={() => setRejectModalProduct(activeProduct)}
+                      onClick={() => openRejectModal(activeProduct)}
                       disabled={processingAction}
                     >
                       <XCircle size={16} />
@@ -1846,7 +1982,7 @@ export const ProductModerationPanel: React.FC = () => {
                     <button
                       type="button"
                       className="lume-product-btn-revision"
-                      onClick={() => setRevisionModalProduct(activeProduct)}
+                      onClick={() => openRevisionModal(activeProduct)}
                       disabled={processingAction}
                     >
                       <AlertCircle size={16} />
@@ -1859,12 +1995,10 @@ export const ProductModerationPanel: React.FC = () => {
                   type="button"
                   className="lume-product-btn-approve"
                   onClick={() => handleApprove(activeProduct, approvedCustomTags)}
-                  disabled={processingAction || activeProduct.moderationStatus === 'APPROVED'}
+                  disabled={processingAction || activeProduct.moderationStatus !== 'PENDING_REVIEW'}
                 >
                   <CheckCircle size={16} />
-                  <span>
-                    {activeProduct.moderationStatus === 'APPROVED' ? 'Đã phê duyệt' : 'Phê duyệt sản phẩm'}
-                  </span>
+                  <span>{getApproveButtonLabel(activeProduct.moderationStatus)}</span>
                 </button>
               </div>
             </div>
@@ -1876,7 +2010,12 @@ export const ProductModerationPanel: React.FC = () => {
           MODAL 1: TỪ CHỐI SẢN PHẨM (REJECT MODAL)
           ========================================================================= */}
       {rejectModalProduct && (
-        <div className="lume-modal-backdrop" onClick={() => setRejectModalProduct(null)}>
+        <div
+          className="lume-modal-backdrop"
+          onClick={() => {
+            if (!processingAction) closeRejectModal();
+          }}
+        >
           <div className="lume-modal-box size-md" onClick={(e) => e.stopPropagation()}>
             <div className="lume-modal-header">
               <div className="lume-modal-header-left">
@@ -1893,7 +2032,8 @@ export const ProductModerationPanel: React.FC = () => {
               <button
                 type="button"
                 className="lume-modal-close-btn"
-                onClick={() => setRejectModalProduct(null)}
+                onClick={closeRejectModal}
+                disabled={processingAction}
               >
                 <X size={16} />
               </button>
@@ -1905,13 +2045,7 @@ export const ProductModerationPanel: React.FC = () => {
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {[
-                  'Hình ảnh mờ hoặc không đúng quy chuẩn nhận diện di sản',
-                  'Thông tin sản phẩm/dịch vụ không rõ ràng hoặc sai lệch danh mục',
-                  'Giá niêm yết hoặc mức cọc bất thường so với quy định thị trường',
-                  'Nghi vấn vi phạm bản quyền thương hiệu hoặc chính sách nền tảng',
-                  'Lý do khác',
-                ].map((reason) => (
+                {REJECT_PRESETS.map((reason) => (
                   <label
                     key={reason}
                     style={{
@@ -1946,6 +2080,7 @@ export const ProductModerationPanel: React.FC = () => {
                 </label>
                 <textarea
                   rows={3}
+                  maxLength={300}
                   value={rejectCustomReason}
                   onChange={(e) => setRejectCustomReason(e.target.value)}
                   placeholder="Nhập hướng dẫn cụ thể để đối tác nắm rõ và khắc phục nếu đăng lại..."
@@ -1969,7 +2104,7 @@ export const ProductModerationPanel: React.FC = () => {
               <button
                 type="button"
                 className="lume-btn-ghost"
-                onClick={() => setRejectModalProduct(null)}
+                onClick={closeRejectModal}
                 disabled={processingAction}
               >
                 Hủy
@@ -1984,7 +2119,8 @@ export const ProductModerationPanel: React.FC = () => {
                   padding: '8px 18px',
                   fontSize: '13px',
                   fontWeight: 600,
-                  cursor: 'pointer',
+                  cursor: processingAction ? 'not-allowed' : 'pointer',
+                  opacity: processingAction ? 0.55 : 1,
                 }}
                 onClick={handleSubmitReject}
                 disabled={processingAction}
@@ -2000,7 +2136,12 @@ export const ProductModerationPanel: React.FC = () => {
           MODAL 2: YÊU CẦU BỔ SUNG (REVISION MODAL)
           ========================================================================= */}
       {revisionModalProduct && (
-        <div className="lume-modal-backdrop" onClick={() => setRevisionModalProduct(null)}>
+        <div
+          className="lume-modal-backdrop"
+          onClick={() => {
+            if (!processingAction) closeRevisionModal();
+          }}
+        >
           <div className="lume-modal-box size-md" onClick={(e) => e.stopPropagation()}>
             <div className="lume-modal-header">
               <div className="lume-modal-header-left">
@@ -2017,7 +2158,8 @@ export const ProductModerationPanel: React.FC = () => {
               <button
                 type="button"
                 className="lume-modal-close-btn"
-                onClick={() => setRevisionModalProduct(null)}
+                onClick={closeRevisionModal}
+                disabled={processingAction}
               >
                 <X size={16} />
               </button>
@@ -2124,6 +2266,7 @@ export const ProductModerationPanel: React.FC = () => {
                 </label>
                 <textarea
                   rows={3}
+                  maxLength={300}
                   value={revisionNotes}
                   onChange={(e) => setRevisionNotes(e.target.value)}
                   placeholder="Nhập lời nhắn cụ thể để đối tác hoàn thiện hồ sơ..."
@@ -2147,7 +2290,7 @@ export const ProductModerationPanel: React.FC = () => {
               <button
                 type="button"
                 className="lume-btn-ghost"
-                onClick={() => setRevisionModalProduct(null)}
+                onClick={closeRevisionModal}
                 disabled={processingAction}
               >
                 Hủy
@@ -2162,7 +2305,8 @@ export const ProductModerationPanel: React.FC = () => {
                   padding: '8px 18px',
                   fontSize: '13px',
                   fontWeight: 600,
-                  cursor: 'pointer',
+                  cursor: processingAction ? 'not-allowed' : 'pointer',
+                  opacity: processingAction ? 0.55 : 1,
                 }}
                 onClick={handleSubmitRevision}
                 disabled={processingAction}

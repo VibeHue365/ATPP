@@ -13,6 +13,13 @@ import {
 import type { Order } from '../types';
 import { PHOTO_START_EARLY_MINUTES } from '../../constants';
 import { formatPhotoStartTime, getPhotoScheduleStartsAt } from '../orderHelpers';
+import {
+  canReportPhotoIncident,
+  canReportRentalIncident,
+  getReportablePhotoItems,
+  getReportableRentalItems,
+  type IncidentActionType,
+} from '../incidentEligibility';
 
 interface OrderActionDropdownProps {
   order: Order;
@@ -28,7 +35,7 @@ interface OrderActionDropdownProps {
   setIncidentDesc: (desc: string) => void;
   setIncidentPhotos: (photos: string[]) => void;
   setIncidentAmount: (amount: number) => void;
-  setIncidentActionType: (type: any) => void;
+  setIncidentActionType: (type: IncidentActionType) => void;
 }
 
 type OrderAction = {
@@ -215,7 +222,12 @@ export function OrderActionDropdown({
 
   const rawStat = (order.rawStatus || '') as string;
   const steps: OrderAction[] = nextStepsMap[rawStat] || [];
-  const canReport = ['CONFIRMED', 'PICKED_UP', 'RETURN_PENDING', 'RETURNED'].includes(rawStat);
+  const reportableRentalItems = getReportableRentalItems(order, { rawStatus: rawStat });
+  const reportablePhotoItems = getReportablePhotoItems(order, { rawStatus: rawStat });
+  const canReportRental =
+    (isComboOrder || !isPhotoOrder) && canReportRentalIncident(order, { rawStatus: rawStat });
+  const canReportPhoto =
+    (isComboOrder || isPhotoOrder) && canReportPhotoIncident(order, { rawStatus: rawStat });
   const pendingReschedule = order.items?.find((item: any) => item?.rescheduleRequest?.status === 'PENDING');
 
   // Auto-close menu if user scrolls or resizes window
@@ -453,14 +465,17 @@ export function OrderActionDropdown({
         })}
 
         {/* Incident Reports */}
-        {canReport && (
+        {(canReportRental || canReportPhoto) && (
           <>
-            {(isComboOrder || !isPhotoOrder) && (
+            {canReportRental && (
               <button
                 type="button"
                 onClick={() => {
                   setReportingOrder(order);
-                  const productItem = order.items?.find((i: any) => i.itemType === 'PRODUCT') || order.items?.[0];
+                  const productItem =
+                    reportableRentalItems[0] ||
+                    order.items?.find((i: any) => i.itemType === 'PRODUCT') ||
+                    order.items?.[0];
                   setSelectedItemId(productItem?._id || '');
                   setIncidentDesc('');
                   setIncidentPhotos([]);
@@ -487,12 +502,15 @@ export function OrderActionDropdown({
                 <Flag size={14} /> Báo cáo hỏng đồ (Áo dài)
               </button>
             )}
-            {(isComboOrder || isPhotoOrder) && (
+            {canReportPhoto && (
               <button
                 type="button"
                 onClick={() => {
                   setReportingOrder(order);
-                  const photoItem = order.items?.find((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE') || order.items?.[0];
+                  const photoItem =
+                    reportablePhotoItems[0] ||
+                    order.items?.find((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE') ||
+                    order.items?.[0];
                   setSelectedItemId(photoItem?._id || '');
                   setIncidentDesc('');
                   setIncidentPhotos([]);
@@ -513,7 +531,7 @@ export function OrderActionDropdown({
                   color: '#D97706',
                   fontWeight: 700,
                   textAlign: 'left',
-                  borderTop: steps.length > 0 || !isPhotoOrder ? '1px solid #F1F5F9' : 'none',
+                  borderTop: steps.length > 0 || canReportRental ? '1px solid #F1F5F9' : 'none',
                 }}
               >
                 <Flag size={14} /> Báo khách vắng mặt / sự cố

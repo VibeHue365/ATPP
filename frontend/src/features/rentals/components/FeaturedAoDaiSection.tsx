@@ -11,6 +11,7 @@ import { AoDaiCardSkeleton } from './AoDaiCardSkeleton';
 
 export const FeaturedAoDaiSection: React.FC = () => {
   const [items, setItems] = useState<AoDaiItem[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,11 +20,27 @@ export const FeaturedAoDaiSection: React.FC = () => {
     const fetchProducts = async () => {
       try {
         setLoading(true);
-        const data = await httpClient.get<ProductFromDb[]>('/products/featured?limit=8');
-        
-        if (active && Array.isArray(data)) {
-          const mappedItems: AoDaiItem[] = data.map(mapProductToAoDaiItem);
+        const [featuredRes, facetsRes] = await Promise.allSettled([
+          httpClient.get<ProductFromDb[]>('/products/featured?limit=8'),
+          httpClient.get<{ categoryCounts?: Array<{ categoryId: string; count: number }> }>('/products/facets'),
+        ]);
+
+        if (!active) return;
+
+        if (featuredRes.status === 'fulfilled' && Array.isArray(featuredRes.value)) {
+          const mappedItems: AoDaiItem[] = featuredRes.value.map(mapProductToAoDaiItem);
           setItems(mappedItems);
+        } else if (featuredRes.status === 'rejected') {
+          console.error('Lỗi khi lấy danh sách sản phẩm nổi bật:', featuredRes.reason);
+          setError('Hiện chưa thể tải danh sách sản phẩm nổi bật.');
+        }
+
+        if (facetsRes.status === 'fulfilled' && Array.isArray(facetsRes.value?.categoryCounts)) {
+          const total = facetsRes.value.categoryCounts.reduce(
+            (sum, entry) => sum + (entry?.count || 0),
+            0,
+          );
+          setTotalCount(total);
         }
       } catch (err: unknown) {
         console.error('Lỗi khi lấy danh sách sản phẩm nổi bật:', err);
@@ -55,7 +72,7 @@ export const FeaturedAoDaiSection: React.FC = () => {
             className="text-xs font-bold inline-flex items-center gap-1 hover:underline text-decoration-none"
             style={{ color: 'var(--landing-primary)' }}
           >
-            <span>Xem tất cả</span>
+            <span>{totalCount > items.length ? `Xem tất cả (${totalCount} mẫu)` : 'Xem tất cả'}</span>
             <ArrowRight size={14} />
           </Link>
         }

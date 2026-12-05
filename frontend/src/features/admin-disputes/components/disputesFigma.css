@@ -545,6 +545,11 @@
   color: #64748b;
 }
 
+.df-prio-done {
+  background: #ecfdf5;
+  color: #059669;
+}
+
 /* Pagination */
 .df-pagination-bar {
   display: flex;

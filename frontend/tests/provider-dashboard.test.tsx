@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mocks.navigate,
   useLocation: () => ({ pathname: '/provider', state: null }),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }));
 vi.mock('../src/features/auth/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user, isAuthenticated: mocks.authenticated, logout: mocks.logout }) }));
 vi.mock('../src/components/feedback/Toast', () => ({ useToast: () => mocks.toast }));

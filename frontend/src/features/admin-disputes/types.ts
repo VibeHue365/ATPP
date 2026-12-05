@@ -1,4 +1,5 @@
 export type DisputeDecision = 'SHOP_RIGHT' | 'CUSTOMER_RIGHT' | 'SPLIT';
+export type DisputePriorityLevel = 'HIGH' | 'MEDIUM' | 'LOW' | 'DONE';
 
 export interface Dispute {
   _id: string;
@@ -98,6 +99,9 @@ export interface Dispute {
   adminDecision?: any;
   createdAt?: string;
   isDirectDispute?: boolean;
+  priority?: DisputePriorityLevel;
+  priorityScore?: number;
+  priorityReasons?: string[];
 }
 
 export interface ResolvePayload {
