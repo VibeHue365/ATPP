@@ -29,8 +29,8 @@ export const AIFloatingWidget: React.FC = () => {
       aria-label="TàGo Stylist AI"
       style={{
         position: 'fixed',
-        bottom: isChatPage ? '80px' : '24px',
-        right: isChatPage ? '20px' : '24px',
+        bottom: isChatPage ? '96px' : '24px',
+        right: '24px',
         zIndex: 99999,
         display: 'flex',
         flexDirection: 'column',

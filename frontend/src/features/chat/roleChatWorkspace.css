@@ -13,21 +13,25 @@
 }
 
 .rcw-root.rcw-full {
-  height: calc(100dvh - 110px);
-  min-height: 540px;
+  height: auto;
+  min-height: 0;
   max-width: 1600px;
+  flex: 1;
   margin: 0 auto;
   gap: 12px;
   background: transparent;
   border: 0;
   border-radius: 0;
-  overflow: visible;
+  overflow: hidden;
   box-shadow: none;
 }
 
 .chat-page-shell {
   box-sizing: border-box;
-  padding: 10px 16px 12px;
+  height: calc(100dvh - 72px);
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -40,13 +44,14 @@
   gap: 6px;
   border: 1px solid #e7dfd4;
   border-radius: 9px;
-  padding: 7px 11px;
+  padding: 8px 11px;
   background: #fff;
   color: #4a3f35;
   font: inherit;
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .chat-page-back:hover {
@@ -65,8 +70,8 @@
 }
 
 .rcw-sidebar {
-  width: 340px;
-  min-width: 300px;
+  width: 320px;
+  min-width: 320px;
   background: #ffffff;
   border-right: 1px solid #ece5db;
   display: flex;
@@ -216,6 +221,7 @@
 
 .rcw-room-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 8px;
   display: flex;
@@ -451,6 +457,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .rcw-conv-user {
@@ -533,6 +540,7 @@
 
 .rcw-messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px;
   display: flex;
@@ -629,6 +637,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .rcw-quick-replies {
