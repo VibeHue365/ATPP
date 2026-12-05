@@ -1008,150 +1008,150 @@ export const ProviderDashboard: React.FC = () => {
 
         {/* CONTENT SWITCH PANEL */}
         <React.Suspense fallback={<DashboardTabLoader />}>
-        {(currentView === 'overview' || currentView === 'analytics') && (
-          <main style={{ flex: 1, padding: '32px' }}>
-            <ProviderOverviewPanel
+          {(currentView === 'overview' || currentView === 'analytics') && (
+            <main style={{ flex: 1, padding: '32px' }}>
+              <ProviderOverviewPanel
+                provider={provider}
+                orders={orders}
+                loadingOrders={loadingOrders}
+                analyticsData={analyticsData}
+                notifications={notifications}
+                chartTimeRange={chartTimeRange}
+                onPeriodChange={handlePeriodChange}
+                onNavigate={handleOverviewNavigate}
+              />
+            </main>
+          )}
+
+          {currentView === 'notifications' && (
+            <main style={{ flex: 1, padding: '24px 32px' }}>
+              <NotificationsPage
+                hideBreadcrumb
+                variant="provider"
+                onNotificationClick={handleProviderNotificationClick}
+              />
+            </main>
+          )}
+
+          {currentView === 'chat' && (
+            <main style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+              <ChatPage
+                key={`provider-chat-${supportChatRequest}`}
+                embedded
+                mode="provider"
+                initialRoomId={supportRoomId}
+                excludeProviderId={provider?._id}
+                onUnreadCountChange={setChatUnreadCount}
+              />
+            </main>
+          )}
+
+          {currentView === 'orders' && (
+            <OrdersPanel
+              {...{ toast, tabs, attentionTabs, setOrderTab, orderTab, hasAodaiCapability, hasPhotographyCapability, orders, filterBaseOrders: monthFilteredOrders, allTimeBaseOrders: roleFilteredOrders, setBookingTypeFilter, bookingTypeFilter, orderMonthFilter, setOrderMonthFilter, monthlyRevenue, loadingOrders, filteredOrders, setSelectedBookingId, setIsDetailModalOpen, setActionMenuId, actionMenuId, resolveRescheduleRequest, changeOrderStatus, setReportingOrder, setSelectedItemId, setIncidentDesc, setIncidentPhotos, setIncidentAmount, setIncidentActionType, activePage, setActivePage, fetchOrders }}
+              onOpenChat={() => setCurrentView('chat')}
+            />
+          )}
+          {currentView === 'contracts' && (
+            <main style={{ flex: 1, padding: '28px 32px' }}>
+              <ProviderContractsPanel />
+            </main>
+          )}
+          {currentView === 'collections' && (
+            <CollectionsPanel {...{ collectionTab, openAddModal, setCollectionTab, prodSearch, setProdSearch, setProdPage, prodSizeFilter, setProdSizeFilter, prodColorFilter, setProdColorFilter, prodSortBy, setProdSortBy, loadingProducts, products, openEditModal, handleDuplicateProduct, handleDeleteProduct, prodTotal, prodSummary, prodLimit, prodPage, renderInventoryView, categories, fetchProducts, inventorySummary, toast, provider }} />
+          )}
+
+          {currentView === 'profile' && (
+            <ServiceProfilePanel {...{ profileHasUnsavedChanges, isLoadingProvider, handleUpdateProfile, profileSection, setProfileSection, businessName, setBusinessName, phone, setPhone, city, setCity, baseLatitude, baseLongitude, addressLine, setAddressLine, setBaseLatitude, setBaseLongitude, hasPhotographyCapability, serviceRadiusKm, setServiceRadiusKm, hasAodaiCapability, useBusinessAddressForPickup, setUseBusinessAddressForPickup, turnaroundSlots, setTurnaroundSlots, pickupLatitude, pickupLongitude, pickupAddressLine, setPickupAddressLine, setPickupLatitude, setPickupLongitude, setCancellationRefundRules, cancellationRefundRules, cancellationAdditionalNotes, setCancellationAdditionalNotes, cancellationPolicySummary, isSavingProfile, coverUrl, setCoverUrl }} />
+          )}
+
+          {hasPhotographyCapability && currentView === 'photography-packages' && (
+            <PhotographyPackageManager enabled={hasPhotographyCapability} />
+          )}
+
+          {hasPhotographyCapability && currentView === 'staff' && (
+            <main style={{ flex: 1, padding: '28px 32px' }}>
+              <StaffManagementPanel toast={toast} />
+            </main>
+          )}
+
+          {hasPhotographyCapability && currentView === 'portfolio' && (
+            <PortfolioPanel {...{ setIsPortfolioFormOpen, isLoadingProvider, portfolioItems, hoveredItemId, setHoveredItemId, setPreviewPortfolioItem, setPreviewImageIndex, setEditingPortfolioItem, handleDeletePortfolioItem }} />
+          )}
+
+          {currentView === 'calendar' && (
+            <CalendarPanel {...{
+              isLoadingProvider, editingScheduleDay, hasAodaiCapability, hasPhotographyCapability,
+              setScheduleCapability, scheduleCapability, setSelectedScheduleDays, selectedScheduleDays,
+              toggleScheduleDay, setWorkingHourRanges, workingHourRanges, updateWorkingHourRange,
+              setEditingScheduleDay, handleSaveRecurringSchedules, blockedDate, setBlockedDate,
+              handleBlockDate, schedules, handleEditRecurringSchedule, handleUnblockDate,
+              activeSubNavTab, setActiveSubNavTab, calendarMonth, setCalendarMonth,
+              selectedDate, setSelectedDate, blockType, setBlockType, blockSlotStart,
+              setBlockSlotStart, blockSlotEnd, setBlockSlotEnd, blockReason, setBlockReason,
+              listTab, setListTab, orders,
+            }} />
+          )}
+
+          {currentView === 'vouchers' && (
+            <CombosPanel {...{
+              isLoadingProvider, hasAodaiCapability, openCampaignModal, activeCampaign,
+              handleDeactivateCampaign, submittingCampaign, handleAddVoucher,
+              handleCreateOrUpdateVoucher, handleEditVoucher, clearVoucherForm,
+              vCode, setVCode, vName, setVName, vDesc, setVDesc, vType, setVType, vValue, setVValue,
+              vMaxDiscount, setVMaxDiscount, vMinOrder, setVMinOrder, vUsageLimit, setVUsageLimit,
+              vUsageLimitPerUser, setVUsageLimitPerUser, vAudience, setVAudience,
+              vStartDate, setVStartDate, vEndDate, setVEndDate, editingVoucherId, setEditingVoucherId,
+              isVoucherModalOpen, setIsVoucherModalOpen, vouchers, handleToggleVoucherStatus, handleDeleteVoucher,
+              hasPhotographyCapability, handleCreateOrUpdateCombo, editingComboId, cName, setCName,
+              cDesc, setCDesc, cProductId, myProductsList, setIsAoDaiModalOpen, cPackageId,
+              photoPackages, setIsPackageModalOpen, cDiscount, setCDiscount, cPrice, setCPrice,
+              cValidFrom, setCValidFrom, cValidTo, setCValidTo, cMaxUsage, setCMaxUsage,
+              cShootPeopleCount, setCShootPeopleCount, inventorySummary, cAoDaiQuantity,
+              setCAoDaiQuantity, clearComboForm, isAoDaiModalOpen, aoDaiSearch, setAoDaiSearch,
+              setCProductId, isPackageModalOpen, packageSearch, setPackageSearch, setCPackageId,
+              combos, handleEditCombo, handleDeleteCombo
+            }} />
+          )}
+
+          {currentView === 'reviews' && (
+            <ReviewsPanel {...{ isLoadingProvider, reviewsData, handleReportReview, setReplyingReviewId, setReplyText }} />
+          )}
+
+          {currentView === 'trust' && (
+            <TrustPanel {...{ isLoadingProvider, searchCustId, setSearchCustId, handleSearchTrustScore, trustScoreResult, bookingsState, setRatingBooking }} />
+          )}
+
+          {currentView === 'payouts' && (
+            <PayoutsPanel
+              isLoadingProvider={isLoadingProvider}
+              isLoadingPayouts={isLoadingPayouts}
+              payoutsError={payoutsError}
+              payouts={payouts}
+              payoutSummary={payoutSummary}
+              payoutLifetimeSummary={payoutLifetimeSummary}
+              payoutPagination={payoutPagination}
+              payoutFilters={payoutFilters}
+              fetchPayouts={fetchPayouts}
+              setSelectedBookingId={setSelectedBookingId}
+              setIsDetailModalOpen={setIsDetailModalOpen}
+            />
+          )}
+
+          {/* ==================== ROLE MANAGEMENT VIEW ==================== */}
+          {currentView === 'role-management' && (
+            <RolesPanel
+              isLoadingProvider={isLoadingProvider}
+              hasAodaiCapability={hasAodaiCapability}
+              hasPhotographyCapability={hasPhotographyCapability}
+              navigate={navigate}
               provider={provider}
-              orders={orders}
-              loadingOrders={loadingOrders}
-              analyticsData={analyticsData}
-              notifications={notifications}
-              chartTimeRange={chartTimeRange}
-              onPeriodChange={handlePeriodChange}
-              onNavigate={handleOverviewNavigate}
+              userFullName={user?.fullName}
+              onRefreshProvider={() => fetchProviderData()}
+              onNavigateView={setCurrentView}
+              toast={toast}
             />
-          </main>
-        )}
-
-        {currentView === 'notifications' && (
-          <main style={{ flex: 1, padding: '24px 32px' }}>
-            <NotificationsPage
-              hideBreadcrumb
-              variant="provider"
-              onNotificationClick={handleProviderNotificationClick}
-            />
-          </main>
-        )}
-
-        {currentView === 'chat' && (
-          <main style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            <ChatPage
-              key={`provider-chat-${supportChatRequest}`}
-              embedded
-              mode="provider"
-              initialRoomId={supportRoomId}
-              excludeProviderId={provider?._id}
-              onUnreadCountChange={setChatUnreadCount}
-            />
-          </main>
-        )}
-
-        {currentView === 'orders' && (
-          <OrdersPanel
-            {...{ toast, tabs, attentionTabs, setOrderTab, orderTab, hasAodaiCapability, hasPhotographyCapability, orders, filterBaseOrders: monthFilteredOrders, allTimeBaseOrders: roleFilteredOrders, setBookingTypeFilter, bookingTypeFilter, orderMonthFilter, setOrderMonthFilter, monthlyRevenue, loadingOrders, filteredOrders, setSelectedBookingId, setIsDetailModalOpen, setActionMenuId, actionMenuId, resolveRescheduleRequest, changeOrderStatus, setReportingOrder, setSelectedItemId, setIncidentDesc, setIncidentPhotos, setIncidentAmount, setIncidentActionType, activePage, setActivePage, fetchOrders }}
-            onOpenChat={() => setCurrentView('chat')}
-          />
-        )}
-        {currentView === 'contracts' && (
-          <main style={{ flex: 1, padding: '28px 32px' }}>
-            <ProviderContractsPanel />
-          </main>
-        )}
-        {currentView === 'collections' && (
-          <CollectionsPanel {...{ collectionTab, openAddModal, setCollectionTab, prodSearch, setProdSearch, setProdPage, prodSizeFilter, setProdSizeFilter, prodColorFilter, setProdColorFilter, prodSortBy, setProdSortBy, loadingProducts, products, openEditModal, handleDuplicateProduct, handleDeleteProduct, prodTotal, prodSummary, prodLimit, prodPage, renderInventoryView, categories, fetchProducts, inventorySummary, toast, provider }} />
-        )}
-
-        {currentView === 'profile' && (
-          <ServiceProfilePanel {...{ profileHasUnsavedChanges, isLoadingProvider, handleUpdateProfile, profileSection, setProfileSection, businessName, setBusinessName, phone, setPhone, city, setCity, baseLatitude, baseLongitude, addressLine, setAddressLine, setBaseLatitude, setBaseLongitude, hasPhotographyCapability, serviceRadiusKm, setServiceRadiusKm, hasAodaiCapability, useBusinessAddressForPickup, setUseBusinessAddressForPickup, turnaroundSlots, setTurnaroundSlots, pickupLatitude, pickupLongitude, pickupAddressLine, setPickupAddressLine, setPickupLatitude, setPickupLongitude, setCancellationRefundRules, cancellationRefundRules, cancellationAdditionalNotes, setCancellationAdditionalNotes, cancellationPolicySummary, isSavingProfile, coverUrl, setCoverUrl }} />
-        )}
-
-        {hasPhotographyCapability && currentView === 'photography-packages' && (
-          <PhotographyPackageManager enabled={hasPhotographyCapability} />
-        )}
-
-        {hasPhotographyCapability && currentView === 'staff' && (
-          <main style={{ flex: 1, padding: '28px 32px' }}>
-            <StaffManagementPanel toast={toast} />
-          </main>
-        )}
-
-        {hasPhotographyCapability && currentView === 'portfolio' && (
-          <PortfolioPanel {...{ setIsPortfolioFormOpen, isLoadingProvider, portfolioItems, hoveredItemId, setHoveredItemId, setPreviewPortfolioItem, setPreviewImageIndex, setEditingPortfolioItem, handleDeletePortfolioItem }} />
-        )}
-
-        {currentView === 'calendar' && (
-          <CalendarPanel {...{
-            isLoadingProvider, editingScheduleDay, hasAodaiCapability, hasPhotographyCapability,
-            setScheduleCapability, scheduleCapability, setSelectedScheduleDays, selectedScheduleDays,
-            toggleScheduleDay, setWorkingHourRanges, workingHourRanges, updateWorkingHourRange,
-            setEditingScheduleDay, handleSaveRecurringSchedules, blockedDate, setBlockedDate,
-            handleBlockDate, schedules, handleEditRecurringSchedule, handleUnblockDate,
-            activeSubNavTab, setActiveSubNavTab, calendarMonth, setCalendarMonth,
-            selectedDate, setSelectedDate, blockType, setBlockType, blockSlotStart,
-            setBlockSlotStart, blockSlotEnd, setBlockSlotEnd, blockReason, setBlockReason,
-            listTab, setListTab, orders,
-          }} />
-        )}
-
-        {currentView === 'vouchers' && (
-          <CombosPanel {...{
-            isLoadingProvider, hasAodaiCapability, openCampaignModal, activeCampaign,
-            handleDeactivateCampaign, submittingCampaign, handleAddVoucher,
-            handleCreateOrUpdateVoucher, handleEditVoucher, clearVoucherForm,
-            vCode, setVCode, vName, setVName, vDesc, setVDesc, vType, setVType, vValue, setVValue,
-            vMaxDiscount, setVMaxDiscount, vMinOrder, setVMinOrder, vUsageLimit, setVUsageLimit,
-            vUsageLimitPerUser, setVUsageLimitPerUser, vAudience, setVAudience,
-            vStartDate, setVStartDate, vEndDate, setVEndDate, editingVoucherId, setEditingVoucherId,
-            isVoucherModalOpen, setIsVoucherModalOpen, vouchers, handleToggleVoucherStatus, handleDeleteVoucher,
-            hasPhotographyCapability, handleCreateOrUpdateCombo, editingComboId, cName, setCName,
-            cDesc, setCDesc, cProductId, myProductsList, setIsAoDaiModalOpen, cPackageId,
-            photoPackages, setIsPackageModalOpen, cDiscount, setCDiscount, cPrice, setCPrice,
-            cValidFrom, setCValidFrom, cValidTo, setCValidTo, cMaxUsage, setCMaxUsage,
-            cShootPeopleCount, setCShootPeopleCount, inventorySummary, cAoDaiQuantity,
-            setCAoDaiQuantity, clearComboForm, isAoDaiModalOpen, aoDaiSearch, setAoDaiSearch,
-            setCProductId, isPackageModalOpen, packageSearch, setPackageSearch, setCPackageId,
-            combos, handleEditCombo, handleDeleteCombo
-          }} />
-        )}
-
-        {currentView === 'reviews' && (
-          <ReviewsPanel {...{ isLoadingProvider, reviewsData, handleReportReview, setReplyingReviewId, setReplyText }} />
-        )}
-
-        {currentView === 'trust' && (
-          <TrustPanel {...{ isLoadingProvider, searchCustId, setSearchCustId, handleSearchTrustScore, trustScoreResult, bookingsState, setRatingBooking }} />
-        )}
-
-        {currentView === 'payouts' && (
-          <PayoutsPanel
-            isLoadingProvider={isLoadingProvider}
-            isLoadingPayouts={isLoadingPayouts}
-            payoutsError={payoutsError}
-            payouts={payouts}
-            payoutSummary={payoutSummary}
-            payoutLifetimeSummary={payoutLifetimeSummary}
-            payoutPagination={payoutPagination}
-            payoutFilters={payoutFilters}
-            fetchPayouts={fetchPayouts}
-            setSelectedBookingId={setSelectedBookingId}
-            setIsDetailModalOpen={setIsDetailModalOpen}
-          />
-        )}
-
-        {/* ==================== ROLE MANAGEMENT VIEW ==================== */}
-        {currentView === 'role-management' && (
-          <RolesPanel
-            isLoadingProvider={isLoadingProvider}
-            hasAodaiCapability={hasAodaiCapability}
-            hasPhotographyCapability={hasPhotographyCapability}
-            navigate={navigate}
-            provider={provider}
-            userFullName={user?.fullName}
-            onRefreshProvider={() => fetchProviderData()}
-            onNavigateView={setCurrentView}
-            toast={toast}
-          />
-        )}
+          )}
         </React.Suspense>
       </div>
 
