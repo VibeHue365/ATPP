@@ -201,6 +201,29 @@
   font-size: 14px;
 }
 
+.lume-support-chat-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--lume-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.lume-support-chat-btn:hover {
+  background: #731524;
+  transform: translateY(-1px);
+}
+
 /* ==========================================================================
    2. MAIN CONTENT & OVERVIEW SECTION
    ========================================================================== */

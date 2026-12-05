@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '../../config/routes';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import {
@@ -44,6 +45,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({
 
   const stateActiveRoomId =
     (location.state as { activeRoomId?: string } | null)?.activeRoomId ?? null;
+  const openSupportOnMount = Boolean(
+    (location.state as { openSupport?: boolean } | null)?.openSupport,
+  );
   const activeRoomId = initialRoomId ?? stateActiveRoomId;
 
   useEffect(() => {
@@ -61,14 +65,22 @@ export const ChatPage: React.FC<ChatPageProps> = ({
   }
 
   return (
-    <div
-      className={embedded ? 'chat-page-embedded' : undefined}
-      style={embedded ? undefined : { padding: '20px 24px 32px' }}
-    >
+    <div className={embedded ? 'chat-page-embedded' : 'chat-page-shell'}>
+      {!embedded && (
+        <button
+          type="button"
+          className="chat-page-back"
+          onClick={() => navigate(-1)}
+        >
+          <ArrowLeft size={16} />
+          <span>Quay lại</span>
+        </button>
+      )}
       <RoleChatWorkspace
         mode={resolvedMode}
         embedded={embedded}
         initialRoomId={activeRoomId}
+        openSupportOnMount={openSupportOnMount}
         excludeProviderId={excludeProviderId}
         onUnreadCountChange={onUnreadCountChange}
       />

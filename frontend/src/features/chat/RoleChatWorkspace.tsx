@@ -26,6 +26,7 @@ export interface RoleChatWorkspaceProps {
   mode: RoleChatMode;
   embedded?: boolean;
   initialRoomId?: string | null;
+  openSupportOnMount?: boolean;
   excludeProviderId?: string;
   studioOwnerUserId?: string | null;
   studioOwnerName?: string | null;
@@ -329,6 +330,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   mode,
   embedded = false,
   initialRoomId = null,
+  openSupportOnMount = false,
   excludeProviderId,
   studioOwnerUserId = null,
   studioOwnerName = null,
@@ -360,6 +362,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   const [openingSupportChat, setOpeningSupportChat] = useState(false);
 
   const messagesRequestIdRef = useRef(0);
+  const hasOpenedInitialSupportRef = useRef(false);
   const activeRoomRef = useRef<ChatRoom | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -661,6 +664,12 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
       setOpeningSupportChat(false);
     }
   };
+
+  useEffect(() => {
+    if (!openSupportOnMount || hasOpenedInitialSupportRef.current) return;
+    hasOpenedInitialSupportRef.current = true;
+    void handleOpenSupportChat();
+  }, [openSupportOnMount]);
 
   const activePartnerMeta = activeRoom
     ? resolveParticipantMeta(activeRoom.otherParticipant, mode)
