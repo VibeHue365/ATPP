@@ -2677,6 +2677,8 @@ export class AdminStatsService {
         PICKED_UP: 'Đang thuê',
         RETURN_PENDING: 'Chờ nhận trả đồ',
         RETURNED: 'Đã trả đồ · Chờ hoàn cọc',
+        OVERDUE: 'Quá hạn trả đồ',
+        LOST_ITEM: 'Mất đồ · Tịch thu cọc',
         IN_PROGRESS: 'Đang thực hiện buổi chụp',
         AWAITING_REVIEW: 'Đã giao ảnh · Chờ duyệt',
         COMBO_PHOTOS_APPROVED: 'Đã duyệt ảnh · Chờ trả đồ',

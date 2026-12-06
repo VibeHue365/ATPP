@@ -532,12 +532,60 @@ export class RentalOverdueDominoService {
       note: `Xác nhận mất trang phục (LOST_ITEM). Tịch thu toàn bộ ${depositAmount.toLocaleString('vi-VN')}đ tiền cọc chuyển vào ví Shop.`,
     });
 
-    // 2. Cập nhật trạng thái áo dài: Ẩn/tạm khóa khỏi kho thuê
+    // 2. Cập nhật trạng thái áo dài: Ngừng cho thuê (RETIRED) & giải phóng reservation/fulfillment
     try {
-      const inventoryItemModel = this.bookingModel.db.model('InventoryItem');
-      await inventoryItemModel.updateMany(
-        { bookingId: booking._id },
-        { $set: { status: RentalInventoryStatus.Lost } },
+      const reservationModel =
+        this.bookingModel.db.model('InventoryReservation');
+      const reservations = await reservationModel
+        .find({ bookingId: booking._id })
+        .select({ inventoryItemId: 1 })
+        .lean()
+        .exec();
+
+      const inventoryItemIds = [
+        ...new Set(
+          [
+            ...(reservations as any[]).map((r) =>
+              r?.inventoryItemId?.toString(),
+            ),
+            ...bookingItems.map((it: any) => it?.inventoryItemId?.toString()),
+          ].filter(Boolean),
+        ),
+      ].map((id) => new Types.ObjectId(id));
+
+      if (inventoryItemIds.length > 0) {
+        const inventoryItemModel = this.bookingModel.db.model('InventoryItem');
+        await inventoryItemModel.updateMany(
+          { _id: { $in: inventoryItemIds } },
+          {
+            $set: {
+              status: 'MAINTENANCE',
+              conditionStatus: 'RETIRED',
+              operationalAvailableFrom: null,
+              activeTurnaroundBookingItemId: null,
+              notes: `LOST_ITEM: Mất trang phục tại đơn #${booking.bookingCode}`,
+            },
+          },
+        );
+      }
+
+      await reservationModel.updateMany(
+        {
+          bookingId: booking._id,
+          status: { $in: ['PENDING', 'CONFIRMED', 'TEMP_RESERVED'] },
+        },
+        { $set: { status: 'COMPLETED' } },
+      );
+
+      await this.bookingItemModel.updateMany(
+        { bookingId: booking._id, itemType: BookingItemType.Product },
+        {
+          $set: {
+            'rentalFulfillment.status': RentalFulfillmentStatus.Completed,
+            'rentalFulfillment.inventoryStatus': RentalInventoryStatus.Lost,
+            'rentalFulfillment.completedAt': now,
+          },
+        },
       );
     } catch (e) {
       this.logger.warn('Cập nhật trạng thái kho sang LOST cảnh báo:', e);

@@ -360,6 +360,9 @@ export const BookingManagementPanel: React.FC = () => {
   const renderStatusBadge = (statusOrLabel: string) => {
     const group = getBookingStatusGroup(statusOrLabel);
     const label = getBookingStatusLabel(statusOrLabel);
+    if (label === 'Quá hạn trả đồ' || label === 'Mất đồ · Tịch thu cọc') {
+      return <span className="lume-status-pill cancelled">{label}</span>;
+    }
     switch (group) {
       case 'COMPLETED':
         return <span className="lume-status-pill completed">{label}</span>;
@@ -621,6 +624,7 @@ export const BookingManagementPanel: React.FC = () => {
                   <option value="Tất cả">Tất cả</option>
                   <option value="Sắp diễn ra">Đang thực hiện / Sắp diễn ra</option>
                   <option value="OVERDUE">Quá hạn</option>
+                  <option value="LOST_ITEM">Mất đồ</option>
                   <option value="Chờ xác nhận">Chờ thanh toán / Chờ duyệt</option>
                   <option value="Đã hoàn thành">Hoàn tất</option>
                   <option value="Đã hủy">Đã hủy / Hoàn tiền</option>
@@ -830,7 +834,7 @@ export const BookingManagementPanel: React.FC = () => {
                             {booking.isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
                           </span>
                         </td>
-                        <td>{renderStatusBadge(booking.statusLabel)}</td>
+                        <td>{renderStatusBadge(booking.status || booking.statusLabel)}</td>
                         <td>
                           {booking.issue !== '-' ? (
                             <span className="issue-tag-red">{booking.issue}</span>
@@ -1002,7 +1006,7 @@ export const BookingManagementPanel: React.FC = () => {
 
               <div className="lume-detail-code-row">
                 <span className="lume-detail-code">{activeBooking.bookingCode}</span>
-                {renderStatusBadge(activeBooking.statusLabel)}
+                {renderStatusBadge(activeBooking.status || activeBooking.statusLabel)}
               </div>
 
               <div className="lume-detail-time-sub">
@@ -1236,7 +1240,7 @@ export const BookingManagementPanel: React.FC = () => {
                   <div className="lume-detail-summary-grid">
                     <div className="lume-summary-item">
                       <label>Trạng thái booking</label>
-                      <span>{renderStatusBadge(activeBooking.statusLabel)}</span>
+                      <span>{renderStatusBadge(activeBooking.status || activeBooking.statusLabel)}</span>
                     </div>
                     <div className="lume-summary-item">
                       <label>Trạng thái thanh toán</label>
@@ -1445,7 +1449,7 @@ export const BookingManagementPanel: React.FC = () => {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Trạng thái:</span>
-                  {renderStatusBadge(detailModalBooking.statusLabel)}
+                  {renderStatusBadge(detailModalBooking.status || detailModalBooking.statusLabel)}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Thanh toán:</span>
