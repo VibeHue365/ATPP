@@ -15,6 +15,7 @@ import {
   resolveRentalItemStage,
 } from '@/utils/rentalState';
 import { formatDate } from '@/utils/booking';
+import { getOrderPhotoWorkflowState } from '@/utils/photoshootWorkflow';
 
 interface OrderCardProps {
   order: any;
@@ -250,6 +251,8 @@ export function OrderCard({
     }
 
     if (stage === 'IN_PROGRESS') {
+      const pw = getOrderPhotoWorkflowState(order);
+      const needsFinish = pw.needsFinishShoot;
       return (
         <View style={styles.twoBtnGrid}>
           <Pressable
@@ -259,11 +262,24 @@ export function OrderCard({
             <Text style={styles.secondaryBtnText}>Chi tiết</Text>
           </Pressable>
           <Pressable
-            style={({ pressed }) => [styles.primaryRoseBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              needsFinish ? styles.primaryEmeraldBtn : styles.primaryRoseBtn,
+              pressed && styles.pressed,
+            ]}
             onPress={() => onPressPrimaryAction(order)}
           >
-            <Ionicons name="cloud-upload-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.primaryRoseBtnText}>Bàn giao ảnh chụp</Text>
+            <Ionicons
+              name={needsFinish ? 'checkmark-done-circle-outline' : 'cloud-upload-outline'}
+              size={16}
+              color="#FFFFFF"
+            />
+            <Text style={styles.primaryRoseBtnText}>
+              {needsFinish
+                ? pw.executionMode === 'ASSIGNED_STAFF'
+                  ? 'Báo xong thay'
+                  : 'Kết thúc chụp'
+                : 'Bàn giao ảnh chụp'}
+            </Text>
           </Pressable>
         </View>
       );

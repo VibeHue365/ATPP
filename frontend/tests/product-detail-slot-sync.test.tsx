@@ -86,6 +86,28 @@ const mockProductData = {
   },
 };
 
+const defaultValidSlots = [
+  { start: '07:00', end: '09:00', label: '07:00 - 09:00', value: '07:00-09:00' },
+  { start: '09:00', end: '11:00', label: '09:00 - 11:00', value: '09:00-11:00' },
+  { start: '11:00', end: '13:00', label: '11:00 - 13:00', value: '11:00-13:00' },
+  { start: '13:00', end: '15:00', label: '13:00 - 15:00', value: '13:00-15:00' },
+  { start: '15:00', end: '17:00', label: '15:00 - 17:00', value: '15:00-17:00' },
+  { start: '17:00', end: '19:00', label: '17:00 - 19:00', value: '17:00-19:00' },
+];
+
+const defaultWeeklySchedule = Object.fromEntries(
+  [0, 1, 2, 3, 4, 5, 6].map((day) => [
+    day,
+    {
+      isOpen: true,
+      workingHours: [{ start: '07:00', end: '19:00' }],
+      validSlots: defaultValidSlots,
+      pickupTime: '07:00',
+      returnTime: '19:00',
+    },
+  ]),
+);
+
 const mockBusyData = {
   bookedDates: [],
   bookedSlots: [],
@@ -100,6 +122,7 @@ const mockBusyData = {
   hasSchedule: true,
   workingDays: [0, 1, 2, 3, 4, 5, 6],
   offDays: [],
+  weeklySchedule: defaultWeeklySchedule,
 };
 
 describe('ProductDetailPage Real Integration Test - Slot Display & Synchronization', () => {
@@ -318,6 +341,7 @@ describe('ProductDetailPage Real Integration Test - Slot Display & Synchronizati
           hasSchedule: true,
           workingDays: [0, 1, 2, 3, 4, 5, 6],
           offDays: [],
+          weeklySchedule: defaultWeeklySchedule,
         };
       }
       if (url.includes('/users/me')) {

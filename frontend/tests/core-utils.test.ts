@@ -132,11 +132,18 @@ describe('token storage', () => {
     expect(tokenStorage.hasPersistentSession()).toBe(true);
   });
 
-  it('stores temporary sessions in sessionStorage', () => {
+  it('stores temporary sessions in sessionStorage without wiping another tab persistent session', () => {
+    window.localStorage.setItem('accessToken', 'other-tab-access');
+    window.localStorage.setItem('refreshToken', 'other-tab-refresh');
     tokenStorage.saveTokens('access-session', 'refresh-session', false);
     expect(tokenStorage.getAccessToken()).toBe('access-session');
     expect(tokenStorage.getRefreshToken()).toBe('refresh-session');
+    expect(tokenStorage.hasTabSession()).toBe(true);
     expect(tokenStorage.hasPersistentSession()).toBe(false);
+    expect(window.localStorage.getItem('accessToken')).toBe('other-tab-access');
+    tokenStorage.clearActiveSession();
+    expect(window.sessionStorage.getItem('accessToken')).toBeNull();
+    expect(window.localStorage.getItem('accessToken')).toBe('other-tab-access');
   });
 
   it('replaces tokens in the existing storage mode', () => {

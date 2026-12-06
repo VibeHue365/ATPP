@@ -93,7 +93,7 @@ describe('Profile Personal Hub & MembershipTierCard', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('switches cleanly across all 4 personal sub-tabs in place without losing the header', async () => {
+  it('switches cleanly across all 3 personal sub-tabs in place without losing the header', async () => {
     const onOpenReview = vi.fn();
     const bookings = [
       {
@@ -141,27 +141,23 @@ describe('Profile Personal Hub & MembershipTierCard', () => {
       </MemoryRouter>,
     );
 
-    // 1. Default Info tab shows form + membership card
+    // 1. Default Info tab shows form + header
     expect(screen.getByText('Cập nhật thông tin cá nhân của bạn')).toBeTruthy();
-
-    // 2. Switch to Photoshoot History sub-tab
-    fireEvent.click(screen.getByRole('tab', { name: /Lịch sử đặt chụp/i }));
-    expect(screen.getByText('Gói Chụp Ảnh Hoàng Thành')).toBeTruthy();
-    // Header stays visible
     expect(screen.getByText('Ding Le')).toBeTruthy();
 
-    // 3. Switch to My Reviews sub-tab -> shows written review from GET /reviews/me & pending item
+    // 2. Switch to My Reviews sub-tab -> shows written review from GET /reviews/me & pending item
     fireEvent.click(screen.getByRole('tab', { name: /Đánh giá của tôi/i }));
     await waitFor(() => {
       expect(screen.getByText('Thợ chụp cực kỳ nhiệt tình và chỉnh ảnh đẹp.')).toBeTruthy();
     });
     expect(screen.getByText('Cảm ơn bạn đã tin tưởng studio!')).toBeTruthy();
+    expect(screen.getByText('Ding Le')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: /Chờ đánh giá/i }));
     fireEvent.click(screen.getByRole('button', { name: /Viết đánh giá/i }));
     expect(onOpenReview).toHaveBeenCalledTimes(1);
 
-    // 4. Switch to My Offers sub-tab -> shows voucher ticket
+    // 3. Switch to My Offers sub-tab -> shows voucher ticket
     fireEvent.click(screen.getByRole('tab', { name: /Ưu đãi của tôi/i }));
     expect(screen.getByText('SILVER10')).toBeTruthy();
     expect(screen.getByText('Giảm 10%')).toBeTruthy();

@@ -4,12 +4,14 @@ import {
   AlertTriangle,
   CheckCircle,
   Clock,
+  Eye,
   Shield,
   ShieldAlert,
   ShieldCheck,
   UserCheck,
   UserX,
 } from 'lucide-react';
+import './ProviderIdentityHandoverCard.css';
 import {
   formatIdentityRemaining,
   identityService,
@@ -375,151 +377,147 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
     }
   };
 
-  const renderBadgeIcon = () => {
+  const renderBadgeIcon = (size = 13) => {
     switch (badge.key) {
       case 'PURGED':
-        return <Shield size={13} color={badge.color} />;
+        return <Shield size={size} color={badge.color} />;
       case 'COUNTER_VERIFIED':
-        return <CheckCircle size={13} color={badge.color} />;
+        return <CheckCircle size={size} color={badge.color} />;
       case 'REUPLOAD_REQUIRED':
       case 'NEEDS_REVIEW':
-        return <AlertTriangle size={13} color={badge.color} />;
+        return <AlertTriangle size={size} color={badge.color} />;
       case 'AWAITING_COUNTER':
-        return <Clock size={13} color={badge.color} />;
+        return <Clock size={size} color={badge.color} />;
       default:
-        return <Shield size={13} color={badge.color} />;
+        return <Shield size={size} color={badge.color} />;
     }
   };
 
+  const cardTheme: React.CSSProperties = (() => {
+    if (isProxyRejected || badge.tone === 'red') {
+      return {
+        '--pihc-bg': 'linear-gradient(135deg, #FFFFFF 0%, #FFF5F5 100%)',
+        '--pihc-border': '#FCA5A5',
+        '--pihc-accent': '#DC2626',
+        '--pihc-icon-bg': '#FEE2E2',
+      } as React.CSSProperties;
+    }
+    if (badge.tone === 'orange') {
+      return {
+        '--pihc-bg': 'linear-gradient(135deg, #FFFFFF 0%, #FFF7ED 100%)',
+        '--pihc-border': '#FDBA74',
+        '--pihc-accent': '#EA580C',
+        '--pihc-icon-bg': '#FFEDD5',
+      } as React.CSSProperties;
+    }
+    if (badge.tone === 'green') {
+      return {
+        '--pihc-bg': 'linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%)',
+        '--pihc-border': '#86EFAC',
+        '--pihc-accent': '#15803D',
+        '--pihc-icon-bg': '#DCFCE7',
+      } as React.CSSProperties;
+    }
+    if (badge.tone === 'blue') {
+      return {
+        '--pihc-bg': 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%)',
+        '--pihc-border': '#93C5FD',
+        '--pihc-accent': '#2563EB',
+        '--pihc-icon-bg': '#DBEAFE',
+      } as React.CSSProperties;
+    }
+    if (badge.tone === 'amber') {
+      return {
+        '--pihc-bg': 'linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%)',
+        '--pihc-border': '#FCD34D',
+        '--pihc-accent': '#D97706',
+        '--pihc-icon-bg': '#FEF3C7',
+      } as React.CSSProperties;
+    }
+    return {
+      '--pihc-bg': '#F8FAFC',
+      '--pihc-border': '#CBD5E1',
+      '--pihc-accent': '#64748B',
+      '--pihc-icon-bg': '#E2E8F0',
+    } as React.CSSProperties;
+  })();
+
+  const hasAnyAction = st.hasIdentityCard || canVerifyCounter || isPrePickup;
+  const holderTitle =
+    !st.isPurged && st.fullName
+      ? st.fullName
+      : st.isPurged
+        ? 'Ảnh CCCD đã xóa theo chính sách'
+        : st.hasIdentityCard
+          ? 'Hồ sơ CCCD của khách hàng'
+          : 'Khách hàng chưa tải lên CCCD';
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
-      {/* Main honest status pill + compact actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+    <div className="pihc-card" style={cardTheme}>
+      {/* Tier 1: Prominent identity summary header + status badge */}
+      <div className="pihc-header">
+        <div className="pihc-identity-meta">
+          <span className="pihc-icon-box" aria-hidden="true">
+            {renderBadgeIcon(16)}
+          </span>
+          <div>
+            <div className="pihc-kicker">Đối chiếu CCCD tại quầy</div>
+            <div className="pihc-holder-row">
+              <span className="pihc-holder-name">{holderTitle}</span>
+              {!st.isPurged && st.maskedId && (
+                <span className="pihc-masked-id">{st.maskedId}</span>
+              )}
+            </div>
+          </div>
+        </div>
+
         <span
+          className="pihc-status-pill"
           style={{
             color: badge.color,
-            fontWeight: 600,
-            fontSize: '12px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
             background: badge.bg,
             border: `1px solid ${badge.border}`,
-            padding: '3px 9px',
-            borderRadius: '6px',
           }}
         >
-          {renderBadgeIcon()}
-          <span>
-            {badge.label}
-            {!st.isPurged && st.fullName ? ` • ${st.fullName}` : ''}
-            {st.maskedId ? ` (${st.maskedId})` : ''}
-          </span>
+          {renderBadgeIcon(13)}
+          <span>{badge.label}</span>
         </span>
-
-        {st.hasIdentityCard && (
-          <button
-            type="button"
-            onClick={onViewCccd}
-            style={{
-              background: '#FFF1F2',
-              border: '1px solid #FECDD3',
-              color: '#9F1239',
-              borderRadius: '6px',
-              padding: '4px 10px',
-              fontSize: '11.5px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-            title="Mở xem ảnh CCCD để đối chiếu trực tiếp tại quầy"
-          >
-            <ShieldCheck size={13} />
-            <span>Xem ảnh CCCD</span>
-          </button>
-        )}
-
-        {canVerifyCounter && (
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleVerifyCounter()}
-            style={{
-              background: '#15803D',
-              border: 'none',
-              color: '#FFFFFF',
-              borderRadius: '6px',
-              padding: '4px 11px',
-              fontSize: '11.5px',
-              fontWeight: 700,
-              cursor: submitting ? 'not-allowed' : 'pointer',
-              opacity: submitting ? 0.65 : 1,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-          >
-            <CheckCircle size={13} />
-            <span>Xác nhận đã đối chiếu bản gốc</span>
-          </button>
-        )}
-
-        {isPrePickup && (
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleOpenSupportRequest()}
-            style={{
-              background: '#FFFFFF',
-              border: '1px solid #CBD5E1',
-              color: '#334155',
-              borderRadius: '6px',
-              padding: '4px 10px',
-              fontSize: '11.5px',
-              fontWeight: 600,
-              cursor: submitting ? 'not-allowed' : 'pointer',
-              opacity: submitting ? 0.65 : 1,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-          >
-            <ShieldAlert size={13} />
-            <span>Yêu cầu CCCD / Nhận hộ</span>
-          </button>
-        )}
       </div>
 
-      {/* Inline OCR warnings right outside viewer */}
+      {/* Tier 2: Inline OCR warnings / receipts / proxy banners */}
       {!st.isPurged && st.hasIdentityCard && st.ocrWarnings.length > 0 && !st.isCounterVerified && (
         <div
           style={{
             background: '#FFF7ED',
             border: '1px solid #FDBA74',
-            borderRadius: '7px',
-            padding: '7px 10px',
-            fontSize: '11.5px',
+            borderRadius: '8px',
+            padding: '8px 11px',
+            fontSize: '12px',
             color: '#9A3412',
-            lineHeight: 1.45,
+            lineHeight: 1.5,
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '7px',
           }}
         >
-          <strong>Lưu ý khi đối chiếu bản gốc:</strong>{' '}
-          {st.ocrWarnings.map((w) => formatIdentityWarning(w)).join(' • ')}
+          <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <span>
+            <strong>Lưu ý khi đối chiếu bản gốc:</strong>{' '}
+            {st.ocrWarnings.map((w) => formatIdentityWarning(w)).join(' • ')}
+          </span>
         </div>
       )}
 
-      {/* Counter verification receipt */}
       {st.isCounterVerified && st.counterVerification && (
         <div
           style={{
-            background: '#F0FDF4',
-            border: '1px solid #BBF7D0',
-            borderRadius: '7px',
-            padding: '6px 10px',
-            fontSize: '11.5px',
+            background: '#ECFDF5',
+            border: '1px solid #86EFAC',
+            borderRadius: '8px',
+            padding: '8px 11px',
+            fontSize: '12px',
             color: '#166534',
+            lineHeight: 1.45,
           }}
         >
           ✓ Đã đối chiếu{' '}
@@ -540,15 +538,14 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
         </div>
       )}
 
-      {/* Pending re-upload request banner */}
       {st.isReuploadPending && (
         <div
           style={{
             background: '#FEF2F2',
             border: '1px solid #FCA5A5',
-            borderRadius: '7px',
-            padding: '7px 10px',
-            fontSize: '11.5px',
+            borderRadius: '8px',
+            padding: '8px 11px',
+            fontSize: '12px',
             color: '#991B1B',
             lineHeight: 1.45,
           }}
@@ -558,22 +555,21 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
         </div>
       )}
 
-      {/* Proxy authorization status banners */}
       {isProxyPending && st.pickupAuthorization && (
         <div
           style={{
             background: '#FFFBEB',
             border: '1px solid #FCD34D',
-            borderRadius: '7px',
-            padding: '7px 10px',
-            fontSize: '11.5px',
+            borderRadius: '8px',
+            padding: '8px 11px',
+            fontSize: '12px',
             color: '#92400E',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
+            gap: '7px',
           }}
         >
-          <Clock size={14} style={{ flexShrink: 0 }} />
+          <Clock size={15} style={{ flexShrink: 0 }} />
           <span>
             <strong>Chờ chính chủ duyệt nhận hộ:</strong>{' '}
             {st.pickupAuthorization.proxyFullName} ({st.pickupAuthorization.proxyPhone})
@@ -590,16 +586,16 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
           style={{
             background: '#ECFDF5',
             border: '1px solid #6EE7B7',
-            borderRadius: '7px',
-            padding: '7px 10px',
-            fontSize: '11.5px',
+            borderRadius: '8px',
+            padding: '8px 11px',
+            fontSize: '12px',
             color: '#065F46',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
+            gap: '7px',
           }}
         >
-          <UserCheck size={14} style={{ flexShrink: 0 }} />
+          <UserCheck size={15} style={{ flexShrink: 0 }} />
           <span>
             <strong>Chính chủ đã ủy quyền nhận hộ:</strong>{' '}
             {st.pickupAuthorization.proxyFullName} ({st.pickupAuthorization.proxyPhone})
@@ -618,8 +614,8 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
           style={{
             background: '#FEF2F2',
             border: '1.5px solid #EF4444',
-            borderRadius: '7px',
-            padding: '8px 10px',
+            borderRadius: '8px',
+            padding: '9px 11px',
             fontSize: '12px',
             color: '#991B1B',
             display: 'flex',
@@ -627,7 +623,7 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
             gap: '7px',
           }}
         >
-          <UserX size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
+          <UserX size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
           <span>
             <strong>CẢNH BÁO — Chính chủ TỪ CHỐI ủy quyền nhận hộ</strong> (
             {st.pickupAuthorization.proxyFullName || 'người tại quầy'}). Lý do:{' '}
@@ -637,18 +633,63 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
         </div>
       )}
 
-      {/* Zero-storage policy hint / retention metadata */}
+      {/* Tier 3: Dedicated prominent action bar */}
+      {hasAnyAction && (
+        <div className="pihc-actions-section">
+          {canVerifyCounter && (
+            <div className="pihc-step-hint">
+              <ShieldCheck size={14} color="#15803D" style={{ flexShrink: 0 }} />
+              <span>
+                Bước bắt buộc tại quầy: Xem ảnh CCCD để kiểm tra bản gốc, sau đó bấm{' '}
+                <strong>Xác nhận đã đối chiếu</strong> để mở khóa nhận áo cho khách.
+              </span>
+            </div>
+          )}
+
+          <div className="pihc-actions-row">
+            {canVerifyCounter && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleVerifyCounter()}
+                className="pihc-btn pihc-btn-primary"
+              >
+                <CheckCircle size={15} />
+                <span>Xác nhận đã đối chiếu bản gốc</span>
+              </button>
+            )}
+
+            {st.hasIdentityCard && (
+              <button
+                type="button"
+                onClick={onViewCccd}
+                className="pihc-btn pihc-btn-view"
+                title="Mở xem ảnh CCCD để đối chiếu trực tiếp tại quầy"
+              >
+                <Eye size={15} />
+                <span>Xem ảnh CCCD</span>
+              </button>
+            )}
+
+            {isPrePickup && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleOpenSupportRequest()}
+                className="pihc-btn pihc-btn-secondary"
+              >
+                <ShieldAlert size={15} color="#B45309" />
+                <span>Yêu cầu CCCD / Nhận hộ</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Tier 4: Zero-storage policy hint / retention metadata */}
       {st.hasIdentityCard || summary?.retention ? (
-        <div
-          style={{
-            fontSize: '11.5px',
-            color: '#64748B',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '8px',
-            alignItems: 'center',
-          }}
-        >
+        <div className="pihc-footer-note">
+          <Shield size={12} color="#64748B" style={{ flexShrink: 0 }} />
           <span>Chỉ xem trực tiếp để đối chiếu tại quầy</span>
           {summary?.retention?.status === 'LEGAL_HOLD' ? (
             <span style={{ color: '#B45309', fontWeight: 600 }}>
@@ -663,8 +704,11 @@ export const ProviderIdentityHandoverCard: React.FC<ProviderIdentityHandoverCard
           ) : null}
         </div>
       ) : (
-        <div style={{ fontSize: '11.5px', color: '#64748B' }}>
-          Khách hàng sẽ tự tải ảnh CCCD trên tài khoản của mình; cửa hàng chỉ cần đối chiếu bản gốc tại quầy.
+        <div className="pihc-footer-note">
+          <Shield size={12} color="#64748B" style={{ flexShrink: 0 }} />
+          <span>
+            Khách hàng sẽ tự tải ảnh CCCD trên tài khoản của mình; cửa hàng chỉ cần đối chiếu bản gốc tại quầy.
+          </span>
         </div>
       )}
     </div>

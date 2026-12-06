@@ -46,6 +46,7 @@ import {
   type ProviderOrderSortKey,
 } from '@/utils/providerOrderFilters';
 import { bookingStatus } from '@/utils/booking';
+import { getOrderPhotoWorkflowState } from '@/utils/photoshootWorkflow';
 
 import {
   OrderFilterTabs,
@@ -348,7 +349,9 @@ export default function ProviderOrdersScreen() {
 
     if (stage === 'PREPARING') {
       if (isPhotoOnly) {
-        void handleStatusChange(order, 'IN_PROGRESS', 'Bắt đầu buổi chụp');
+        setSelectedOrder(order);
+        setWorkflowItemId(null);
+        setWorkflowMode('START_PHOTOSHOOT');
       } else {
         void handleRentalAction(order, 'READY');
       }
@@ -371,9 +374,10 @@ export default function ProviderOrdersScreen() {
     }
 
     if (stage === 'IN_PROGRESS') {
+      const pw = getOrderPhotoWorkflowState(order);
       setSelectedOrder(order);
       setWorkflowItemId(null);
-      setWorkflowMode('DELIVER_PHOTOS');
+      setWorkflowMode(pw.needsFinishShoot ? 'FINISH_PHOTOSHOOT' : 'DELIVER_PHOTOS');
       return;
     }
 

@@ -256,7 +256,7 @@ describe('StaffPortalPage (Phase 3 Isolated Staff View)', () => {
     expect(bodyText).not.toContain('Tổng tiền');
 
     // Step 1: Check-in requires arrival photo (no note textarea)
-    fireEvent.click(screen.getByRole('button', { name: /Check-in bắt đầu chụp/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check-in tại điểm hẹn/i }));
     expect(screen.queryByPlaceholderText(/Ghi chú tại điểm hẹn/i)).toBeNull();
     const confirmCheckInBtn = screen.getByRole('button', {
       name: /Xác nhận Check-in/i,
@@ -404,7 +404,7 @@ describe('StaffPortalPage (Phase 3 Isolated Staff View)', () => {
     });
 
     expect(
-      screen.queryByRole('button', { name: /Check-in bắt đầu chụp/i }),
+      screen.queryByRole('button', { name: /Check-in tại điểm hẹn/i }),
     ).toBeNull();
 
     const bodyText = document.body.textContent || '';

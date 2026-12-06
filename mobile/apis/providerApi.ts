@@ -17,6 +17,9 @@ export interface BookingStatusExtraPayload {
   deliveredPhotos?: string[];
   deliveryDriveUrl?: string;
   assignedStaffId?: string;
+  checkInPhotoUrl?: string;
+  overrideStaffGate?: boolean;
+  overrideReason?: string;
 }
 
 export interface IncidentReportPayload {
@@ -358,10 +361,26 @@ export const providerApi = {
     ),
 
   /** Bắt đầu ca chụp ảnh (chuyển trạng thái booking sang IN_PROGRESS) */
-  startSession: (bookingId: string) =>
+  startSession: (bookingId: string, extra?: BookingStatusExtraPayload) =>
     httpClient.patch<never, any>(`/bookings/${bookingId}/status`, {
       status: 'IN_PROGRESS',
+      ...(extra ?? {}),
     }),
+
+  /** Kết thúc buổi chụp (OWNER_SELF hoặc Chủ Studio báo xong thay thợ khẩn cấp) */
+  finishPhotoshootSchedule: (
+    bookingId: string,
+    scheduleId: string,
+    payload?: {
+      note?: string;
+      overrideStaffGate?: boolean;
+      overrideReason?: string;
+    },
+  ) =>
+    httpClient.post<never, any>(
+      `/bookings/${bookingId}/schedules/${scheduleId}/finish-shoot`,
+      payload ?? {},
+    ),
 
   /** Bước 1 thuê đồ: Xác nhận đã soạn xong áo dài (PENDING -> READY_FOR_PICKUP / booking -> PICKUP_PENDING) */
   markRentalReady: (bookingId: string, itemId: string, note?: string) =>

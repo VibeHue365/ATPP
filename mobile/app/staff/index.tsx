@@ -24,6 +24,7 @@ import {
 } from '@/apis/staffPortalApi';
 import { Colors, FontFamily, Radius } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSocket } from '@/contexts/SocketContext';
 import { useToast } from '@/contexts/ToastContext';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { openExternalDirections } from '@/utils/geo';
@@ -85,6 +86,7 @@ function getOffsetIctDateKey(offsetDays = 0): string {
 
 export function StaffPortalScreen() {
   const { user, logout } = useAuth();
+  const { socket } = useSocket();
   const { show } = useToast();
 
   const [scope, setScope] = useState<ScopeKey>('upcoming');
@@ -143,6 +145,17 @@ export function StaffPortalScreen() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handleBookingUpdated = () => {
+      void loadData(true);
+    };
+    socket.on('booking_updated', handleBookingUpdated);
+    return () => {
+      socket.off('booking_updated', handleBookingUpdated);
+    };
+  }, [socket, loadData]);
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);

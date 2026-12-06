@@ -2019,6 +2019,10 @@ export class PaymentsService {
           { bookingId: updatedBooking._id },
         );
 
+        const realtimeRecipients = new Set<string>([
+          updatedBooking.customerId.toString(),
+        ]);
+
         if (updatedBooking.providerIds?.length) {
           const providers = await this.bookingModel.db
             .model('Provider')
@@ -2030,14 +2034,27 @@ export class PaymentsService {
             userId?: Types.ObjectId;
           }>) {
             if (!provider.userId) continue;
+            const providerUserId = provider.userId.toString();
+            realtimeRecipients.add(providerUserId);
             await this.notificationsService.createNotification(
-              provider.userId.toString(),
+              providerUserId,
               'Lịch đặt mới được thanh toán',
               `Đơn đặt lịch ${updatedBooking.bookingCode} đã được khách hàng thanh toán cọc thành công.`,
               NotificationType.Booking,
               { bookingId: updatedBooking._id },
             );
           }
+        }
+
+        if (typeof this.notificationsService?.emitBookingUpdate === 'function') {
+          this.notificationsService.emitBookingUpdate(
+            {
+              bookingId: updatedBooking._id.toString(),
+              bookingCode: updatedBooking.bookingCode,
+              status: canConfirm ? targetStatus : updatedBooking.status,
+            },
+            Array.from(realtimeRecipients),
+          );
         }
       }
     } catch (e) {

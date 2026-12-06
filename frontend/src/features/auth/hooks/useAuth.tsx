@@ -67,7 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const logoutLocal = () => {
-    tokenStorage.clearTokens();
+    tokenStorage.clearActiveSession();
     setUser(null);
     setPermissions([]);
     setIsAuthenticated(false);
@@ -94,9 +94,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       logoutLocal();
     };
 
+    // Sync React auth state when another tab logs in/out of the shared localStorage session
+    const handleStorageSync = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key !== null && event.key !== "accessToken") return;
+      if (tokenStorage.hasTabSession()) return;
+
+      const nextToken = tokenStorage.getAccessToken();
+      if (!nextToken) {
+        setUser(null);
+        setPermissions([]);
+        setIsAuthenticated(false);
+        return;
+      }
+
+      void fetchProfile().catch(() => {});
+    };
+
     window.addEventListener("auth-logout", handleGlobalLogout);
+    window.addEventListener("storage", handleStorageSync);
     return () => {
       window.removeEventListener("auth-logout", handleGlobalLogout);
+      window.removeEventListener("storage", handleStorageSync);
     };
   }, []);
 

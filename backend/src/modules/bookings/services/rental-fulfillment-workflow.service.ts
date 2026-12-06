@@ -48,6 +48,7 @@ import { IdentityAuditAction } from '../../identity/schemas/identity-audit-log.s
 import { IdentityPurpose } from '../../identity/schemas/identity-document.schema';
 import {
   assertRentalEvidenceUploadWindow,
+  isEarlyRentalPickupAllowed,
   RENTAL_EVIDENCE_DISPUTE_RETENTION_MS,
   RENTAL_EVIDENCE_RETENTION_MS,
   RENTAL_EVIDENCE_UNATTACHED_TTL_MS,
@@ -596,6 +597,7 @@ export class RentalFulfillmentWorkflowService {
       purpose: uploadPurpose,
       dueAt: uploadPurpose === 'PICKUP' ? access.pickupDueAt : access.returnDueAt,
       isAdmin: access.actor.role === 'ADMIN',
+      allowEarlyPickup: isEarlyRentalPickupAllowed(),
     });
     return { ...access, uploadPurpose };
   }

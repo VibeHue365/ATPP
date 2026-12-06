@@ -51,6 +51,7 @@ import {
   sortProviderTimelineItems,
   toVnDateKey,
 } from '@/utils/providerOrderFilters';
+import { getOrderPhotoWorkflowState } from '@/utils/photoshootWorkflow';
 import {
   OrderDetailModal,
   type ProviderRentalActionType,
@@ -889,17 +890,9 @@ export default function ProviderSchedulesScreen() {
 
     if (stage === 'PREPARING') {
       if (item.type === 'PHOTOSHOOT' && !display.isCombo) {
-        TagoAlert.alert(
-          'Bắt đầu ca chụp',
-          `Xác nhận bắt đầu buổi chụp cho khách ${item.customerName}?`,
-          [
-            { text: 'Đóng', style: 'cancel' },
-            {
-              text: 'Bắt đầu ngay',
-              onPress: () => void handleStatusUpdate(order, 'IN_PROGRESS', 'Bắt đầu ca chụp'),
-            },
-          ],
-        );
+        setSelectedOrder(order);
+        setWorkflowItemId(null);
+        setWorkflowMode('START_PHOTOSHOOT');
       } else {
         void handleRentalAction(order, 'READY', firstRental?._id);
       }
@@ -960,8 +953,14 @@ export default function ProviderSchedulesScreen() {
     }
 
     if (stage === 'IN_PROGRESS' || stage === 'AWAITING_REVIEW') {
+      const pw = getOrderPhotoWorkflowState(order);
+      setSelectedOrder(order);
       setWorkflowItemId(null);
-      setWorkflowMode('DELIVER_PHOTOS');
+      setWorkflowMode(
+        stage === 'IN_PROGRESS' && pw.needsFinishShoot
+          ? 'FINISH_PHOTOSHOOT'
+          : 'DELIVER_PHOTOS',
+      );
       return;
     }
 
@@ -1924,6 +1923,13 @@ export default function ProviderSchedulesScreen() {
             const st = resolveBookingDisplayState(target, 'provider').stage;
             if (st === 'DEPOSIT_PAID') {
               void handleStatusUpdate(target, 'CONFIRMED', 'Đã xác nhận nhận lịch chụp');
+              return;
+            }
+            if (getOrderPhotoWorkflowState(target).isPhotoOnly) {
+              setNavModalVisible(false);
+              setSelectedOrder(target);
+              setWorkflowItemId(null);
+              setWorkflowMode('START_PHOTOSHOOT');
               return;
             }
           }

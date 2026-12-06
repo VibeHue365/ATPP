@@ -77,6 +77,25 @@ export const AssignedStaffContactCard: React.FC<AssignedStaffContactCardProps> =
     resolveIdString(booking.providerIds?.[0]) ||
     null;
 
+  const studioPhone =
+    photoProviderObj?.contact?.phone ||
+    photoProviderObj?.phone ||
+    booking.providerPhone ||
+    null;
+
+  const resolvedStudioName =
+    studioName ||
+    photoProviderObj?.businessName ||
+    photoProviderObj?.name ||
+    'Chủ Studio';
+
+  const bookingStatusUpper = String(booking.status || '').toUpperCase();
+  const isOwnerSelf = Boolean(
+    !assignedStaffSnap?.name &&
+      photoshootSchedule?.executionMode === 'OWNER_SELF' &&
+      !['PENDING_PAYMENT', 'DEPOSIT_PAID'].includes(bookingStatusUpper),
+  );
+
   const handleOpenChat = async (targetId: string | null, kind: 'staff' | 'studio') => {
     if (!targetId) {
       toast.error('Chưa có thông tin tài khoản trò chuyện cho lựa chọn này.');
@@ -140,7 +159,26 @@ export const AssignedStaffContactCard: React.FC<AssignedStaffContactCardProps> =
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          {!assignedStaffSnap?.name && (
+          {!assignedStaffSnap?.name && isOwnerSelf && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                padding: '3px 10px',
+                borderRadius: '999px',
+                backgroundColor: '#FFF1F2',
+                color: '#8E1B2E',
+                border: '1px solid #FECDD3',
+              }}
+            >
+              <UserCheck size={12} />
+              Chủ Studio trực tiếp chụp
+            </span>
+          )}
+          {!assignedStaffSnap?.name && !isOwnerSelf && (
             <span
               style={{
                 display: 'inline-flex',
@@ -175,7 +213,7 @@ export const AssignedStaffContactCard: React.FC<AssignedStaffContactCardProps> =
               }}
             >
               <Clock size={12} />
-              Thợ đã check-in ({formatTimeShort(photoshootSchedule.checkedInAt)})
+              {isOwnerSelf ? 'Chủ Studio đã check-in' : 'Thợ đã check-in'} ({formatTimeShort(photoshootSchedule.checkedInAt)})
             </span>
           )}
           {photoshootSchedule?.checkInPhotoUrl && (
@@ -382,6 +420,108 @@ export const AssignedStaffContactCard: React.FC<AssignedStaffContactCardProps> =
                   {openingChatKey === 'studio' ? 'Đang mở...' : 'Chat với Studio'}
                 </span>
               </button>
+            )}
+          </div>
+        </div>
+      ) : isOwnerSelf ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '14px',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #F0DADC',
+            borderRadius: '12px',
+            padding: '13px 15px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '220px' }}>
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '999px',
+                backgroundColor: '#FFF1F2',
+                color: '#8E1B2E',
+                border: '1.5px solid #FECDD3',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: '16px',
+                flexShrink: 0,
+              }}
+            >
+              {resolvedStudioName.charAt(0).toUpperCase()}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#231F20' }}>
+                {resolvedStudioName}
+                <span style={{ fontWeight: 600, color: '#8E1B2E' }}> · Chủ Studio trực tiếp phụ trách</span>
+              </div>
+              <div style={{ fontSize: '12.5px', color: '#6B5E54', lineHeight: 1.45 }}>
+                {studioPhone ? (
+                  <>
+                    Hotline Studio: <strong style={{ color: '#231F20' }}>{studioPhone}</strong> •{' '}
+                  </>
+                ) : null}
+                Chủ Studio sẽ trực tiếp đồng hành và thực hiện buổi chụp cho bạn.
+              </div>
+              {photoshootSchedule?.staffFieldNote && (
+                <div style={{ fontSize: '12px', color: '#4A3F35', marginTop: '2px' }}>
+                  <strong>Ghi chú hiện trường:</strong> {photoshootSchedule.staffFieldNote}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {photoProviderId && (
+              <button
+                type="button"
+                disabled={openingChatKey === 'studio'}
+                onClick={() => void handleOpenChat(photoProviderId, 'studio')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: '#8E1B2E',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: '9px',
+                  padding: '9px 14px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  cursor: openingChatKey === 'studio' ? 'wait' : 'pointer',
+                  boxShadow: '0 2px 8px rgba(142, 27, 46, 0.2)',
+                }}
+              >
+                <MessageSquare size={14} />
+                <span>{openingChatKey === 'studio' ? 'Đang mở...' : 'Chat với Studio'}</span>
+              </button>
+            )}
+            {studioPhone && (
+              <a
+                href={`tel:${studioPhone}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: '#FFFFFF',
+                  color: '#3F362F',
+                  border: '1px solid #D8CAB9',
+                  borderRadius: '9px',
+                  padding: '9px 13px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                <Phone size={14} />
+                <span>Gọi Studio</span>
+              </a>
             )}
           </div>
         </div>

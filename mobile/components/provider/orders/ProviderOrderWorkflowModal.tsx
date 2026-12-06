@@ -21,12 +21,15 @@ import { FontFamily } from '@/constants/theme';
 import { prepareImageUploadPart } from '@/utils/imageUpload';
 import { getMediaUrl } from '@/utils/media';
 import { getItemSkuOrCode, getRentalItems, hasPickupEvidence } from '@/utils/rentalState';
+import { getOrderPhotoWorkflowState } from '@/utils/photoshootWorkflow';
 
 export type ProviderWorkflowMode =
   | 'HANDOVER'
   | 'DELIVER_PHOTOS'
   | 'REPORT_INCIDENT'
   | 'CANCEL_ORDER'
+  | 'START_PHOTOSHOOT'
+  | 'FINISH_PHOTOSHOOT'
   | null;
 
 interface UploadedPhotoEntry {
@@ -120,6 +123,7 @@ export function ProviderOrderWorkflowModal({
   const orderCode =
     order.bookingCode ||
     (order._id ? `#${order._id.slice(-6).toUpperCase()}` : '#BK');
+  const photoWorkflow = getOrderPhotoWorkflowState(order);
   const maxDeposit =
     order.pricingSummary?.depositTotal ||
     order.depositAmount ||
@@ -349,6 +353,86 @@ export function ProviderOrderWorkflowModal({
           'success',
         );
         onSuccess();
+      } else if (mode === 'START_PHOTOSHOOT') {
+        if (photoWorkflow.needsOwnerCheckIn) {
+          if (uploadedPhotos.length === 0) {
+            show('Vui lòng chụp hoặc chọn ảnh check-in tại điểm hẹn trước khi bắt đầu buổi chụp!', 'error');
+            setSubmitting(false);
+            return;
+          }
+          await providerApi.updateBookingStatus(order._id, 'IN_PROGRESS', {
+            checkInPhotoUrl: uploadedPhotos[0].value,
+            note: reasonText.trim() || 'Chủ Studio check-in & bắt đầu buổi chụp',
+          });
+          bumpBookingSync(order._id);
+          show('Đã check-in và bắt đầu buổi chụp thành công!', 'success');
+          onSuccess();
+        } else if (photoWorkflow.needsStaffCheckIn) {
+          if (uploadedPhotos.length === 0) {
+            show('Bắt đầu thay thợ khẩn cấp bắt buộc phải có ít nhất 1 ảnh hiện trường!', 'error');
+            setSubmitting(false);
+            return;
+          }
+          if (!reasonText.trim()) {
+            show('Vui lòng nhập lý do bắt đầu thay thợ (khẩn cấp)!', 'error');
+            setSubmitting(false);
+            return;
+          }
+          await providerApi.updateBookingStatus(order._id, 'IN_PROGRESS', {
+            checkInPhotoUrl: uploadedPhotos[0].value,
+            overrideStaffGate: true,
+            overrideReason: reasonText.trim(),
+            note: `Chủ Studio bắt đầu thay thợ (khẩn cấp): ${reasonText.trim()}`,
+          });
+          bumpBookingSync(order._id);
+          show('Đã xác nhận bắt đầu buổi chụp thay thợ (khẩn cấp)!', 'success');
+          onSuccess();
+        } else {
+          await providerApi.updateBookingStatus(order._id, 'IN_PROGRESS', {
+            note: reasonText.trim() || 'Xác nhận bắt đầu buổi chụp',
+          });
+          bumpBookingSync(order._id);
+          show('Đã xác nhận bắt đầu buổi chụp thành công!', 'success');
+          onSuccess();
+        }
+      } else if (mode === 'FINISH_PHOTOSHOOT') {
+        const targets = photoWorkflow.unfinishedSchedules;
+        if (targets.length === 0) {
+          show('Tất cả ca chụp của đơn này đã được đánh dấu hoàn tất.', 'info');
+          onSuccess();
+          return;
+        }
+        const isOverride = photoWorkflow.executionMode === 'ASSIGNED_STAFF';
+        if (isOverride && !reasonText.trim()) {
+          show('Vui lòng nhập lý do báo xong thay thợ (khẩn cấp)!', 'error');
+          setSubmitting(false);
+          return;
+        }
+        for (const sch of targets) {
+          const schId = sch?._id || sch?.id;
+          if (!schId) continue;
+          await providerApi.finishPhotoshootSchedule(
+            order._id,
+            String(schId),
+            isOverride
+              ? {
+                  overrideStaffGate: true,
+                  overrideReason: reasonText.trim(),
+                  note: reasonText.trim(),
+                }
+              : {
+                  note: reasonText.trim() || undefined,
+                },
+          );
+        }
+        bumpBookingSync(order._id);
+        show(
+          isOverride
+            ? 'Đã xác nhận hoàn tất buổi chụp thay thợ. Bạn có thể bàn giao ảnh ngay!'
+            : 'Đã kết thúc buổi chụp! Bạn có thể bàn giao ảnh cho khách ngay bây giờ.',
+          'success',
+        );
+        onSuccess();
       }
     } catch (err: any) {
       const msg =
@@ -388,7 +472,17 @@ export function ProviderOrderWorkflowModal({
                     ? 'Bàn giao sản phẩm buổi chụp'
                     : mode === 'REPORT_INCIDENT'
                       ? 'Báo cáo sự cố & Khấu trừ cọc'
-                      : 'Từ chối / Hủy đơn đặt'}
+                      : mode === 'START_PHOTOSHOOT'
+                        ? photoWorkflow.needsOwnerCheckIn
+                          ? 'Check-in & Bắt đầu buổi chụp'
+                          : photoWorkflow.needsStaffCheckIn
+                            ? 'Bắt đầu thay thợ (Khẩn cấp)'
+                            : 'Xác nhận & Bắt đầu buổi chụp'
+                        : mode === 'FINISH_PHOTOSHOOT'
+                          ? photoWorkflow.executionMode === 'ASSIGNED_STAFF'
+                            ? 'Báo hoàn tất thay thợ (Khẩn cấp)'
+                            : 'Kết thúc buổi chụp'
+                          : 'Từ chối / Hủy đơn đặt'}
               </Text>
             </View>
             <Pressable style={styles.closeBtn} onPress={onClose}>
@@ -666,6 +760,116 @@ export function ProviderOrderWorkflowModal({
               </>
             )}
 
+            {/* MODE 5: START_PHOTOSHOOT (OWNER_SELF check-in / ASSIGNED_STAFF confirm or emergency override) */}
+            {mode === 'START_PHOTOSHOOT' && (
+              <>
+                <View style={styles.infoBanner}>
+                  <Ionicons
+                    name={photoWorkflow.needsStaffCheckIn ? 'warning-outline' : 'camera-outline'}
+                    size={18}
+                    color={photoWorkflow.needsStaffCheckIn ? '#B45309' : '#BA0049'}
+                  />
+                  <Text style={styles.infoBannerText}>
+                    {photoWorkflow.needsOwnerCheckIn
+                      ? 'Chế độ Chủ Studio trực tiếp chụp: Vui lòng chụp hoặc tải lên 1 ảnh tại điểm hẹn để xác nhận check-in và bắt đầu buổi chụp.'
+                      : photoWorkflow.needsStaffCheckIn
+                        ? 'Thợ chụp phụ trách chưa gửi ảnh check-in. Chỉ dùng chế độ Bắt đầu thay (Khẩn cấp) khi thợ lỗi mạng/hỏng máy — bắt buộc kèm ảnh hiện trường và lý do.'
+                        : 'Thợ chụp phụ trách đã gửi ảnh check-in tại điểm hẹn. Bấm xác nhận để chính thức chuyển đơn sang Đang chụp.'}
+                  </Text>
+                </View>
+
+                {(photoWorkflow.needsOwnerCheckIn || photoWorkflow.needsStaffCheckIn) && (
+                  <View style={styles.uploadBox}>
+                    <Pressable
+                      style={[styles.quickRefBtn, { backgroundColor: '#FFF0F3' }]}
+                      onPress={() => void handleTakeCameraPhoto()}
+                      disabled={uploadingPhoto}
+                    >
+                      <Ionicons name="camera" size={16} color="#BA0049" />
+                      <Text style={[styles.quickRefBtnText, { color: '#BA0049' }]}>
+                        Chụp ảnh check-in bằng Camera
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.uploadDropzone}
+                      onPress={handlePickPhoto}
+                      disabled={uploadingPhoto}
+                    >
+                      {uploadingPhoto ? (
+                        <ActivityIndicator size="small" color="#BA0049" />
+                      ) : (
+                        <>
+                          <Ionicons name="images-outline" size={24} color="#BA0049" />
+                          <Text style={styles.uploadTitle}>
+                            Hoặc chọn ảnh check-in từ thư viện
+                          </Text>
+                        </>
+                      )}
+                    </Pressable>
+                  </View>
+                )}
+
+                <Text style={styles.fieldLabel}>
+                  {photoWorkflow.needsStaffCheckIn
+                    ? 'Lý do bắt đầu thay thợ khẩn cấp (Bắt buộc)'
+                    : 'Ghi chú tại điểm hẹn (tùy chọn)'}
+                </Text>
+                <TextInput
+                  style={[styles.input, { minHeight: 70, textAlignVertical: 'top', paddingTop: 10 }]}
+                  multiline
+                  value={reasonText}
+                  onChangeText={setReasonText}
+                  placeholder={
+                    photoWorkflow.needsStaffCheckIn
+                      ? 'VD: Thợ bị lỗi mạng không gửi ảnh được, Chủ Studio xác nhận thay...'
+                      : 'VD: Đã gặp khách tại cổng Đại Nội...'
+                  }
+                />
+              </>
+            )}
+
+            {/* MODE 6: FINISH_PHOTOSHOOT */}
+            {mode === 'FINISH_PHOTOSHOOT' && (
+              <>
+                <View style={styles.infoBanner}>
+                  <Ionicons
+                    name={
+                      photoWorkflow.executionMode === 'ASSIGNED_STAFF'
+                        ? 'warning-outline'
+                        : 'checkmark-circle-outline'
+                    }
+                    size={18}
+                    color={
+                      photoWorkflow.executionMode === 'ASSIGNED_STAFF' ? '#B45309' : '#047857'
+                    }
+                  />
+                  <Text style={styles.infoBannerText}>
+                    {photoWorkflow.executionMode === 'ASSIGNED_STAFF'
+                      ? 'Thợ chụp phụ trách chưa bấm Check-out xong chụp. Nếu bạn muốn báo xong thay (khẩn cấp) để mở bước bàn giao ảnh ngay, vui lòng ghi rõ lý do.'
+                      : 'Xác nhận buổi chụp đã hoàn tất để chuyển sang bước bàn giao ảnh kết quả cho khách hàng.'}
+                  </Text>
+                </View>
+
+                <Text style={styles.fieldLabel}>
+                  {photoWorkflow.executionMode === 'ASSIGNED_STAFF'
+                    ? 'Lý do báo hoàn tất thay thợ (Bắt buộc)'
+                    : 'Ghi chú kết thúc buổi chụp (tùy chọn)'}
+                </Text>
+                <TextInput
+                  style={[styles.input, { minHeight: 74, textAlignVertical: 'top', paddingTop: 10 }]}
+                  multiline
+                  value={reasonText}
+                  onChangeText={setReasonText}
+                  placeholder={
+                    photoWorkflow.executionMode === 'ASSIGNED_STAFF'
+                      ? 'VD: Thợ đã chụp xong và về studio nhưng máy hết pin chưa bấm check-out...'
+                      : 'VD: Đã chụp đủ các góc tại Đại Nội, khách hài lòng...'
+                  }
+                />
+              </>
+            )}
+
             {/* Preview Uploaded Photos */}
             {uploadedPhotos.length > 0 && (
               <View style={styles.previewSection}>
@@ -723,7 +927,17 @@ export function ProviderOrderWorkflowModal({
                       ? 'Gửi ảnh cho khách'
                       : mode === 'REPORT_INCIDENT'
                         ? 'Gửi báo cáo sự cố'
-                        : 'Xác nhận Hủy đơn'}
+                        : mode === 'START_PHOTOSHOOT'
+                          ? photoWorkflow.needsOwnerCheckIn
+                            ? 'Check-in & Bắt đầu'
+                            : photoWorkflow.needsStaffCheckIn
+                              ? 'Bắt đầu thay (Khẩn cấp)'
+                              : 'Xác nhận bắt đầu'
+                          : mode === 'FINISH_PHOTOSHOOT'
+                            ? photoWorkflow.executionMode === 'ASSIGNED_STAFF'
+                              ? 'Báo xong thay (Khẩn cấp)'
+                              : 'Xác nhận kết thúc chụp'
+                            : 'Xác nhận Hủy đơn'}
                 </Text>
               )}
             </Pressable>

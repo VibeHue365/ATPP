@@ -92,7 +92,13 @@ export function OrderActionDropdown({
           )
         )
       : null;
-  const isPhotoStartLocked = Boolean(photoCanStartAt && Date.now() < photoCanStartAt.getTime());
+  const isPhotoStartWindowEnforced =
+    import.meta.env.VITE_PHOTO_CHECKIN_WINDOW_ENFORCED === 'true';
+  const isPhotoStartLocked = Boolean(
+    isPhotoStartWindowEnforced &&
+      photoCanStartAt &&
+      Date.now() < photoCanStartAt.getTime()
+  );
 
   const primaryPhotoSchedule = photoSchedules[0] || null;
   const primaryPhotoMode = resolveScheduleExecutionMode(primaryPhotoSchedule);

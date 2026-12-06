@@ -458,12 +458,32 @@ export class RefundWorkflowService {
         },
         session ? { new: true, session } : { new: true },
       );
+      const bookingDoc = await Promise.resolve(
+        this.bookingModel.findOne(
+          { _id: refund.bookingId },
+          {
+            'paymentSummary.totalPaid': 1,
+            'paymentSummary.totalRefunded': 1,
+          },
+          session ? { session } : undefined,
+        ),
+      ).catch(() => null);
+      const totalPaid = Number(bookingDoc?.paymentSummary?.totalPaid ?? 0);
+      const prevRefunded = Number(
+        bookingDoc?.paymentSummary?.totalRefunded ?? 0,
+      );
+      const isFullyRefunded = totalPaid <= 0 || prevRefunded + amount >= totalPaid;
+      const bookingUpdate: Record<string, any> = {
+        $inc: { 'paymentSummary.totalRefunded': amount },
+      };
+      if (isFullyRefunded) {
+        bookingUpdate.$set = {
+          'paymentSummary.paymentStatus': BookingPaymentStatus.Refunded,
+        };
+      }
       await this.bookingModel.updateOne(
         { _id: refund.bookingId },
-        {
-          $inc: { 'paymentSummary.totalRefunded': amount },
-          $set: { 'paymentSummary.paymentStatus': BookingPaymentStatus.Refunded },
-        },
+        bookingUpdate,
         session ? { session } : undefined,
       );
       await this.applySettlementImpact(refund, amount, session);

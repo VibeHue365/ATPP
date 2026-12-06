@@ -27,6 +27,7 @@ import {
   resolveBookingDisplayState,
 } from '@/utils/rentalState';
 import { getProviderOrderPriority } from '@/utils/providerOrderFilters';
+import { getOrderPhotoWorkflowState } from '@/utils/photoshootWorkflow';
 import type {
   ProviderProfile,
   ProviderOverviewResponse,
@@ -312,6 +313,13 @@ export default function ProviderDashboardScreen() {
         );
         return;
       }
+      if (getOrderPhotoWorkflowState(matched).isPhotoOnly) {
+        setNavModalVisible(false);
+        setSelectedOrder(matched);
+        setWorkflowItemId(null);
+        setWorkflowMode('START_PHOTOSHOOT');
+        return;
+      }
     }
 
     TagoAlert.alert(
@@ -508,18 +516,9 @@ export default function ProviderDashboardScreen() {
 
     if (stage === 'PREPARING') {
       if (isPhotoOnly) {
-        TagoAlert.alert(
-          'Bắt đầu buổi chụp',
-          'Xác nhận bắt đầu ca chụp ảnh cho khách hàng?',
-          [
-            { text: 'Hủy', style: 'cancel' },
-            {
-              text: 'Bắt đầu ngay',
-              onPress: () =>
-                void handleStatusChange(order, 'IN_PROGRESS', 'Bắt đầu buổi chụp'),
-            },
-          ],
-        );
+        setSelectedOrder(order);
+        setWorkflowItemId(null);
+        setWorkflowMode('START_PHOTOSHOOT');
       } else {
         void handleRentalAction(order, 'READY');
       }
@@ -541,8 +540,10 @@ export default function ProviderDashboardScreen() {
     }
 
     if (stage === 'IN_PROGRESS') {
+      const pw = getOrderPhotoWorkflowState(order);
+      setSelectedOrder(order);
       setWorkflowItemId(null);
-      setWorkflowMode('DELIVER_PHOTOS');
+      setWorkflowMode(pw.needsFinishShoot ? 'FINISH_PHOTOSHOOT' : 'DELIVER_PHOTOS');
       return;
     }
 

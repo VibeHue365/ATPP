@@ -40,6 +40,8 @@ import { IdentityCardSecureViewer } from '@/components/identity/IdentityCardSecu
 import { OrderStaffAssignmentSection } from '@/components/provider/orders/OrderStaffAssignmentSection';
 import { ProviderOverdueSection } from '@/components/provider/orders/ProviderOverdueSection';
 import { isBookingOverdue } from '@/utils/rentalState';
+import { getOrderPhotoWorkflowState } from '@/utils/photoshootWorkflow';
+import type { ProviderWorkflowMode } from '@/components/provider/orders/ProviderOrderWorkflowModal';
 
 export type ProviderRentalActionType =
   | 'READY'
@@ -62,7 +64,7 @@ interface OrderDetailModalProps {
   onRefundEscrow?: (order: any) => void;
   onOpenWorkflowModal?: (
     order: any,
-    mode: 'HANDOVER' | 'DELIVER_PHOTOS' | 'REPORT_INCIDENT' | 'CANCEL_ORDER',
+    mode: Exclude<ProviderWorkflowMode, null>,
     targetItemId?: string,
   ) => void;
   onOpenChat?: (bookingId: string) => void;
@@ -816,6 +818,9 @@ export function OrderDetailModal({
                   onPress={() => {
                     if (!isPhotoshootOnly && onRentalAction) {
                       onRentalAction(order, 'READY', targetRentalItemId);
+                    } else if (isPhotoshootOnly && onOpenWorkflowModal) {
+                      onClose();
+                      onOpenWorkflowModal(order, 'START_PHOTOSHOOT');
                     } else {
                       onAction(order, 'IN_PROGRESS');
                     }
@@ -823,12 +828,18 @@ export function OrderDetailModal({
                   disabled={actionLoading}
                 >
                   <Ionicons
-                    name={isPhotoshootOnly ? 'play-circle-outline' : 'shirt-outline'}
+                    name={isPhotoshootOnly ? 'camera-outline' : 'shirt-outline'}
                     size={18}
                     color="#FFFFFF"
                   />
                   <Text style={styles.primaryBtnText}>
-                    {isPhotoshootOnly ? 'Bắt đầu buổi chụp' : 'Sẵn sàng giao đồ'}
+                    {(() => {
+                      if (!isPhotoshootOnly) return 'Sẵn sàng giao đồ';
+                      const pw = getOrderPhotoWorkflowState(order);
+                      if (pw.needsOwnerCheckIn) return 'Check-in & Bắt đầu chụp';
+                      if (pw.needsStaffCheckIn) return 'Bắt đầu thay (Khẩn cấp)';
+                      return 'Xác nhận bắt đầu chụp';
+                    })()}
                   </Text>
                 </Pressable>
               </View>
@@ -886,28 +897,57 @@ export function OrderDetailModal({
                 </View>
               ))}
 
-            {stage === 'IN_PROGRESS' && (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryBtnFull,
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => {
-                  if (onOpenWorkflowModal) {
-                    onClose();
-                    onOpenWorkflowModal(order, 'DELIVER_PHOTOS');
-                  } else {
-                    onAction(order, 'AWAITING_REVIEW');
-                  }
-                }}
-                disabled={actionLoading}
-              >
-                <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
-                <Text style={styles.primaryBtnText}>
-                  Bàn giao ảnh chụp (Link Drive / Ảnh)
-                </Text>
-              </Pressable>
-            )}
+            {stage === 'IN_PROGRESS' && (() => {
+              const pw = getOrderPhotoWorkflowState(order);
+              if (pw.needsFinishShoot && onOpenWorkflowModal) {
+                return (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.primaryBtnFull,
+                      {
+                        backgroundColor:
+                          pw.executionMode === 'ASSIGNED_STAFF' ? '#B45309' : '#047857',
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      onClose();
+                      onOpenWorkflowModal(order, 'FINISH_PHOTOSHOOT');
+                    }}
+                    disabled={actionLoading}
+                  >
+                    <Ionicons name="checkmark-done-circle-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.primaryBtnText}>
+                      {pw.executionMode === 'ASSIGNED_STAFF'
+                        ? 'Chờ thợ Check-out / Báo xong thay'
+                        : 'Kết thúc buổi chụp'}
+                    </Text>
+                  </Pressable>
+                );
+              }
+              return (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primaryBtnFull,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={() => {
+                    if (onOpenWorkflowModal) {
+                      onClose();
+                      onOpenWorkflowModal(order, 'DELIVER_PHOTOS');
+                    } else {
+                      onAction(order, 'AWAITING_REVIEW');
+                    }
+                  }}
+                  disabled={actionLoading}
+                >
+                  <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.primaryBtnText}>
+                    Bàn giao ảnh chụp (Link Drive / Ảnh)
+                  </Text>
+                </Pressable>
+              );
+            })()}
 
             {stage === 'CUSTOMER_RETURN_REQUESTED' && (
               <View style={styles.actionBtnGrid}>

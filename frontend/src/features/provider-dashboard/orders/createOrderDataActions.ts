@@ -245,7 +245,14 @@ export function createOrderDataActions({ setLoadingOrders, setOrders, actionMenu
         return changed ? mapped : prevOrders;
       });
     } catch (err: any) {
-      if (!silent) toast.error('Không thể tải danh sách đơn hàng');
+      const status = err?.status ?? err?.response?.status;
+      if (status === 403) {
+        toast.error(
+          'Phiên đăng nhập vừa thay đổi hoặc tài khoản không có quyền Đối tác. Vui lòng đăng nhập lại bằng tài khoản Nhà cung cấp.',
+        );
+      } else if (!silent) {
+        toast.error('Không thể tải danh sách đơn hàng');
+      }
     } finally {
       if (!silent) setLoadingOrders(false);
     }

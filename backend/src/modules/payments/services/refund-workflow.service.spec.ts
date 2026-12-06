@@ -211,4 +211,81 @@ describe('RefundWorkflowService financial safety', () => {
       undefined,
     );
   });
+
+  it('does not overwrite booking paymentStatus to REFUNDED on a partial refund', async () => {
+    const paymentId = new Types.ObjectId();
+    const bookingModel = {
+      findOne: jest.fn().mockResolvedValue({
+        paymentSummary: { totalPaid: 540000, totalRefunded: 0 },
+      }),
+      updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+    };
+    const paymentModel = {
+      find: jest.fn(),
+      updateOne: jest.fn(),
+      findOneAndUpdate: jest.fn().mockResolvedValue({ _id: paymentId }),
+      create: jest.fn().mockResolvedValue({}),
+    };
+    const refundModel = {
+      findOne: jest.fn(),
+      create: jest.fn(),
+      findOneAndUpdate: jest
+        .fn()
+        .mockResolvedValue({ _id: new Types.ObjectId(), status: RefundStatus.Completed }),
+    };
+    const { service } = createService({ bookingModel, paymentModel, refundModel });
+
+    await (service as any).complete({
+      _id: new Types.ObjectId(),
+      bookingId: new Types.ObjectId(bookingId),
+      approvedAmount: 140000,
+      allocations: [{ paymentId, amount: 140000 }],
+    });
+
+    expect(bookingModel.updateOne).toHaveBeenCalledWith(
+      { _id: expect.any(Types.ObjectId) },
+      { $inc: { 'paymentSummary.totalRefunded': 140000 } },
+      undefined,
+    );
+  });
+
+  it('marks booking paymentStatus as REFUNDED when cumulative refunds cover totalPaid', async () => {
+    const paymentId = new Types.ObjectId();
+    const bookingModel = {
+      findOne: jest.fn().mockResolvedValue({
+        paymentSummary: { totalPaid: 540000, totalRefunded: 400000 },
+      }),
+      updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+    };
+    const paymentModel = {
+      find: jest.fn(),
+      updateOne: jest.fn(),
+      findOneAndUpdate: jest.fn().mockResolvedValue({ _id: paymentId }),
+      create: jest.fn().mockResolvedValue({}),
+    };
+    const refundModel = {
+      findOne: jest.fn(),
+      create: jest.fn(),
+      findOneAndUpdate: jest
+        .fn()
+        .mockResolvedValue({ _id: new Types.ObjectId(), status: RefundStatus.Completed }),
+    };
+    const { service } = createService({ bookingModel, paymentModel, refundModel });
+
+    await (service as any).complete({
+      _id: new Types.ObjectId(),
+      bookingId: new Types.ObjectId(bookingId),
+      approvedAmount: 140000,
+      allocations: [{ paymentId, amount: 140000 }],
+    });
+
+    expect(bookingModel.updateOne).toHaveBeenCalledWith(
+      { _id: expect.any(Types.ObjectId) },
+      {
+        $inc: { 'paymentSummary.totalRefunded': 140000 },
+        $set: { 'paymentSummary.paymentStatus': 'REFUNDED' },
+      },
+      undefined,
+    );
+  });
 });

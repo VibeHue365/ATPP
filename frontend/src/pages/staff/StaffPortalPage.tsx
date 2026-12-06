@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useToast } from '../../components/feedback/Toast';
+import { useSocket } from '../../context/SocketContext';
 import { ROUTES } from '../../config/routes';
 import { chatService } from '../../services/chatService';
 import { RoleChatWorkspace } from '../../features/chat/RoleChatWorkspace';
@@ -107,6 +108,7 @@ const formatCheckInDistanceLabel = (meters?: number | null) => {
 
 export const StaffPortalPage: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
+  const { socket } = useSocket();
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -330,9 +332,9 @@ export const StaffPortalPage: React.FC = () => {
   }, [user, isAuthenticated, navigate, toast]);
 
   const loadData = useCallback(
-    async (selectedScope: ScopeOption = scope) => {
+    async (selectedScope: ScopeOption = scope, silent = false) => {
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         const [profileRes, schedulesRes] = await Promise.all([
           staffPortalApi.getProfile(),
           staffPortalApi.getMySchedules({ scope: selectedScope }),
@@ -342,9 +344,11 @@ export const StaffPortalPage: React.FC = () => {
           Array.isArray(schedulesRes?.items) ? schedulesRes.items : [],
         );
       } catch (err: any) {
-        toast.error(err?.message || 'Không thể tải lịch chụp của bạn.');
+        if (!silent) {
+          toast.error(err?.message || 'Không thể tải lịch chụp của bạn.');
+        }
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     },
     [scope, toast],
@@ -356,6 +360,19 @@ export const StaffPortalPage: React.FC = () => {
       void loadData(scope);
     }
   }, [scope, user]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const roles = (user?.roles || []).map((r) => String(r).toUpperCase());
+    if (!roles.includes('STAFF')) return;
+    const handleBookingUpdated = () => {
+      void loadData(scope, true);
+    };
+    socket.on('booking_updated', handleBookingUpdated);
+    return () => {
+      socket.off('booking_updated', handleBookingUpdated);
+    };
+  }, [socket, user, scope, loadData]);
 
   const handleOpenChatWithCustomer = async (item: StaffScheduleItem) => {
     if (!item.customer?.userId) {

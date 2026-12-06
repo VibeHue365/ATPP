@@ -343,9 +343,18 @@ export const ProfileBookingDetailModal: React.FC<ProfileBookingDetailModalProps>
                 <span>Thợ chụp phụ trách</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {!assignedStaffSnap &&
+                  photoshootSchedule.executionMode === 'OWNER_SELF' &&
+                  !['PENDING_PAYMENT', 'DEPOSIT_PAID'].includes(String(booking.status || '').toUpperCase()) && (
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#FFF1F2', color: '#8E1B2E', border: '1px solid #FECDD3' }}>
+                      Chủ Studio trực tiếp chụp
+                    </span>
+                  )}
                 {photoshootSchedule.checkedInAt && (
                   <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#FFFBEB', color: '#B45309' }}>
-                    Thợ đã check-in
+                    {!assignedStaffSnap && photoshootSchedule.executionMode === 'OWNER_SELF'
+                      ? 'Chủ Studio đã check-in'
+                      : 'Thợ đã check-in'}
                   </span>
                 )}
                 {photoshootSchedule.shootFinishedAt && (
@@ -412,6 +421,24 @@ export const ProfileBookingDetailModal: React.FC<ProfileBookingDetailModalProps>
                     </button>
                   )}
                 </div>
+              </div>
+            ) : photoshootSchedule.executionMode === 'OWNER_SELF' &&
+              !['PENDING_PAYMENT', 'DEPOSIT_PAID'].includes(String(booking.status || '').toUpperCase()) ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', fontSize: '12.5px', color: '#4A3F35' }}>
+                <span>
+                  <strong style={{ color: '#231F20' }}>Chủ Studio trực tiếp phụ trách</strong> buổi chụp này cho bạn.
+                </span>
+                {photoProviderId && (
+                  <button
+                    type="button"
+                    disabled={openingChatKey === 'studio'}
+                    onClick={() => handleOpenChatTarget(photoProviderId, 'studio')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#8E1B2E', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '7px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    <MessageSquare size={13} />
+                    <span>Chat với Studio</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', fontSize: '12.5px', color: '#6B5E54' }}>

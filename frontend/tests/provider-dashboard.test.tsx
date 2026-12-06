@@ -191,16 +191,32 @@ describe('Provider dashboard behavior', () => {
           .toEqual({ status: 'CONFIRMED' });
       });
 
-      it('keeps an early photography start disabled before the 30-minute window', async () => {
+      it('keeps an early photography start disabled before the 30-minute window when enforced', async () => {
+        vi.stubEnv('VITE_PHOTO_CHECKIN_WINDOW_ENFORCED', 'true');
+        try {
+          mocks.responses['/bookings/provider'] = [{ ...structuredClone(sampleBooking), status: 'CONFIRMED' }];
+          const view = render(<Dashboard />);
+          await settle();
+          fireEvent.click(within(view.container.querySelector('aside')!).getByRole('button', { name: 'Đơn hàng', exact: true }));
+          await settle();
+          fireEvent.click(view.getByTitle('Thao tác khác'));
+          const start = view.getByRole('button', { name: /Có thể bắt đầu từ/ }) as HTMLButtonElement;
+          expect(start.disabled).toBe(true);
+          expect(mocks.requests.some(r => r.method === 'PATCH')).toBe(false);
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      });
+
+      it('allows early photography start by default when strict check-in window is not enforced', async () => {
         mocks.responses['/bookings/provider'] = [{ ...structuredClone(sampleBooking), status: 'CONFIRMED' }];
         const view = render(<Dashboard />);
         await settle();
         fireEvent.click(within(view.container.querySelector('aside')!).getByRole('button', { name: 'Đơn hàng', exact: true }));
         await settle();
         fireEvent.click(view.getByTitle('Thao tác khác'));
-        const start = view.getByRole('button', { name: /Có thể bắt đầu từ/ }) as HTMLButtonElement;
-        expect(start.disabled).toBe(true);
-        expect(mocks.requests.some(r => r.method === 'PATCH')).toBe(false);
+        const start = view.getByRole('button', { name: /Check-in & Bắt đầu buổi chụp/ }) as HTMLButtonElement;
+        expect(start.disabled).toBe(false);
       });
 
       async function openProductWizard() {
