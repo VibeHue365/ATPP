@@ -253,4 +253,41 @@ describe("product-specific recommendation UI", () => {
     );
     expect(screen.queryByRole("button", { name: "Chọn size M" })).toBeNull();
   });
+  it("supports switching size breakdown pills, visual fit bars, and chart tab", async () => {
+    vi.mocked(sizeRecommendationApi.chart).mockResolvedValue({
+      status: "READY",
+      sizeChart: {
+        ...chart,
+        rows: [
+          { size: "S", chest: { min: 82, max: 85 } },
+          { size: "M", chest: { min: 86, max: 89 } },
+        ],
+      },
+    });
+    vi.mocked(sizeRecommendationApi.recommend).mockResolvedValue({
+      ...result,
+      evaluations: [
+        {
+          size: "S",
+          outcome: "REJECTED",
+          reasons: ["Vòng ngực 87 ngoài khoảng 82..85"],
+          missing: [],
+          violations: [],
+          referenceOutliers: [],
+        },
+        ...result.evaluations,
+      ],
+    });
+    view(true);
+    expect(await screen.findByDisplayValue("87")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Gợi ý size theo bảng của mẫu áo" }),
+    );
+    expect(await screen.findByText("Đạt chuẩn")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Size S/ }));
+    expect(screen.getByText(/Lớn hơn 2 cm/)).toBeTruthy();
+    expect(screen.getByText("Vòng ngực 87 ngoài khoảng 82..85")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Bảng size mẫu áo/ }));
+    expect(screen.getByText("82–85")).toBeTruthy();
+  });
 });

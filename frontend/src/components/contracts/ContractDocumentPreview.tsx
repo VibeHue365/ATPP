@@ -116,15 +116,26 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
     const pricing = snapshotData.pricing || {};
     const summary = pricing.bookingSummary || {};
     const policies = snapshotData.policies || {};
+    // Older records marked every shared ao-dai/photoshoot checkout as COMBO.
+    // A customer-facing contract may use that word only when it carries an
+    // explicit promotion id, never merely because the checkout has two services.
+    const storedScope = policies.contractScope;
+    const isPromotionCombo = Boolean(snapshotData.comboPromotionId);
     const contractScope: string =
-      policies.contractScope ||
+      storedScope === 'COMBO' && !isPromotionCombo
+        ? 'MIXED_SERVICE'
+        : storedScope ||
       (snapshotData.bookingType === 'PHOTOGRAPHY'
         ? 'PHOTOGRAPHY'
-        : snapshotData.bookingType === 'COMBO'
+        : snapshotData.bookingType === 'COMBO' && isPromotionCombo
           ? 'COMBO'
+          : snapshotData.bookingType === 'COMBO'
+            ? 'MIXED_SERVICE'
           : 'AO_DAI_RENTAL');
     const isPhotoOnly = contractScope === 'PHOTOGRAPHY';
     const isCombo = contractScope === 'COMBO';
+    const isMixedService = contractScope === 'MIXED_SERVICE';
+    const hasPhotographyService = isPhotoOnly || isCombo || isMixedService;
     const photographyPolicy = policies.photographyPolicy;
     const garmentCare = policies.providerGarmentCare;
     const lateReturn = policies.providerLateReturn;
@@ -197,6 +208,8 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
               ? 'HỢP ĐỒNG ĐIỆN TỬ DỊCH VỤ CHỤP ẢNH NGHỆ THUẬT'
               : isCombo
                 ? 'HỢP ĐỒNG ĐIỆN TỬ COMBO THUÊ ÁO DÀI & CHỤP ẢNH'
+                : isMixedService
+                  ? 'HỢP ĐỒNG ĐIỆN TỬ THUÊ ÁO DÀI & DỊCH VỤ CHỤP ẢNH'
                 : 'HỢP ĐỒNG ĐIỆN TỬ THUÊ TRANG PHỤC ÁO DÀI'}
           </h2>
 
@@ -237,7 +250,7 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
                 <span>
                   {isPhotoOnly
                     ? 'BÊN CUNG CẤP DỊCH VỤ (BÊN A)'
-                    : isCombo
+                    : isCombo || isMixedService
                       ? 'BÊN CUNG CẤP (BÊN A)'
                       : 'BÊN CHO THUÊ (BÊN A)'}
                 </span>
@@ -260,7 +273,7 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
                 <span>
                   {isPhotoOnly
                     ? 'BÊN SỬ DỤNG DỊCH VỤ (BÊN B)'
-                    : isCombo
+                    : isCombo || isMixedService
                       ? 'BÊN ĐẶT DỊCH VỤ (BÊN B)'
                       : 'BÊN THUÊ (BÊN B)'}
                 </span>
@@ -367,6 +380,8 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
                     ? 'Giá trị gói chụp ảnh:'
                     : isCombo
                       ? 'Tổng giá trị dịch vụ Combo:'
+                      : isMixedService
+                        ? 'Tổng giá trị đơn dịch vụ:'
                       : 'Tiền thuê trang phục:'}
                 </span>
                 <span className="vh-fin-val">{formatVnd(rentalTotal)}</span>
@@ -397,13 +412,15 @@ export const ContractDocumentPreview: React.FC<ContractDocumentPreviewProps> = (
               ? 'IV. ĐIỀU KHOẢN VÀ ĐIỀU KIỆN DỊCH VỤ CHỤP ẢNH'
               : isCombo
                 ? 'IV. ĐIỀU KHOẢN DỊCH VỤ COMBO THUÊ ÁO DÀI & CHỤP ẢNH'
+                : isMixedService
+                  ? 'IV. ĐIỀU KHOẢN THUÊ ÁO DÀI & DỊCH VỤ CHỤP ẢNH'
                 : 'IV. ĐIỀU KHOẢN VÀ ĐIỀU KIỆN THUÊ TRANG PHỤC'}
             {policies.providerPolicyVersion ? ` (THEO CHÍNH SÁCH SHOP ĐÃ PHÊ DUYỆT V${policies.providerPolicyVersion})` : ''}
           </div>
           <div className="vh-doc-articles">
-            {(isPhotoOnly || isCombo) && (
+            {hasPhotographyService && (
               <div className="vh-article-block">
-                <h5>{isCombo ? 'ĐIỀU KHOẢN DỊCH VỤ CHỤP ẢNH NGHỆ THUẬT' : 'ĐIỀU 1: QUY ĐỊNH DỊCH VỤ CHỤP ẢNH & BÀN GIAO SẢN PHẨM'}</h5>
+                <h5>{isCombo || isMixedService ? 'ĐIỀU KHOẢN DỊCH VỤ CHỤP ẢNH NGHỆ THUẬT' : 'ĐIỀU 1: QUY ĐỊNH DỊCH VỤ CHỤP ẢNH & BÀN GIAO SẢN PHẨM'}</h5>
                 <ul>
                   <li>
                     <strong>Thời gian &amp; địa điểm thực hiện:</strong> Bên A có trách nhiệm bố trí thợ chụp và thiết bị đúng khung giờ, ngày chụp và địa điểm đã ghi nhận tại Phần II.

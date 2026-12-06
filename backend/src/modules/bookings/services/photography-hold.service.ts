@@ -471,27 +471,9 @@ export class PhotographyHoldService {
       dto.comboPromotionId && Types.ObjectId.isValid(dto.comboPromotionId)
         ? new Types.ObjectId(dto.comboPromotionId)
         : null;
-    if (!resolvedComboPromotionId && aodaiReservations[0]?.product?._id) {
-      try {
-        const matchedCombo = (await this.bookingModel.db
-          .model('ComboPromotion')
-          .findOne({
-            providerId: photographyPackage.providerId,
-            productId: aodaiReservations[0].product._id,
-            photographyPackageId: photographyPackage._id,
-          })
-          .sort({ status: 1, createdAt: -1 })
-          .select('_id')
-          .session(session)
-          .lean()
-          .exec()) as { _id?: Types.ObjectId } | null;
-        if (matchedCombo?._id) {
-          resolvedComboPromotionId = matchedCombo._id;
-        }
-      } catch (e) {
-        console.warn('Failed to resolve ComboPromotion ID:', e);
-      }
-    }
+    // A shared checkout for an ao dai and a photoshoot is not automatically a
+    // commercial Combo. Only the cart's explicit comboPromotionId may create
+    // that relationship (and its discount/labeling side effects).
 
     const booking = new this.bookingModel({
       bookingCode: this.createBookingCode(),
@@ -697,20 +679,12 @@ export class PhotographyHoldService {
     }
 
     // Increment usedCount on ComboPromotion
-    const firstProductRes = aodaiReservations[0];
-    if (resolvedComboPromotionId || firstProductRes?.product?._id) {
+    if (resolvedComboPromotionId) {
       try {
         await this.bookingModel.db
           .model('ComboPromotion')
           .updateOne(
-            resolvedComboPromotionId
-              ? { _id: resolvedComboPromotionId }
-              : {
-                  providerId: photographyPackage.providerId,
-                  productId: firstProductRes.product._id,
-                  photographyPackageId: photographyPackage._id,
-                  status: 'ACTIVE',
-                },
+            { _id: resolvedComboPromotionId },
             { $inc: { usedCount: 1 } },
           )
           .session(session)

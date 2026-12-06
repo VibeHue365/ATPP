@@ -8,6 +8,7 @@ export interface BookingSource {
   _id: Types.ObjectId;
   bookingCode: string;
   bookingType: 'AODAI_RENTAL' | 'COMBO' | 'PHOTOGRAPHY';
+  comboPromotionId?: Types.ObjectId | null;
   status: string;
   contractFlowVersion?: 2 | null;
   customerId: Types.ObjectId;

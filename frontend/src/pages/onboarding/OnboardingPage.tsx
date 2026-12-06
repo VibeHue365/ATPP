@@ -106,10 +106,15 @@ export const OnboardingPage: React.FC = () => {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
+  const [profileReloadKey, setProfileReloadKey] = useState(0);
 
   // Nếu người dùng đã có sở thích -> nạp lại để CHỈNH SỬA (không bắt làm lại từ đầu)
   useEffect(() => {
     let active = true;
+    setIsProfileLoading(true);
+    setProfileLoadError(null);
     httpClient.get<CurrentUserResponse>('/users/me').then((me) => {
       if (!active) return;
       const p = me?.preferences;
@@ -141,9 +146,13 @@ export const OnboardingPage: React.FC = () => {
           String(value).toLowerCase() as OccasionPreference,
         ),
       });
-    }).catch(() => { /* khách mới / lỗi mạng -> để trống như cũ */ });
+    }).catch(() => {
+      if (active) setProfileLoadError('Không tải được hồ sơ đã lưu. Dữ liệu chưa bị xóa; hãy tải lại trước khi chỉnh sửa.');
+    }).finally(() => {
+      if (active) setIsProfileLoading(false);
+    });
     return () => { active = false; };
-  }, []);
+  }, [profileReloadKey]);
 
   const canProceed =
     (step === 1 && step1.styles.length > 0) ||
@@ -151,6 +160,10 @@ export const OnboardingPage: React.FC = () => {
     (step === 3 && step3.purposes.length > 0);
 
   const savePreferences = async (isSkipped = false) => {
+    if (isProfileLoading || profileLoadError) {
+      setErrorMsg('Cần tải xong hồ sơ đã lưu trước khi cập nhật để tránh ghi đè số đo.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -318,6 +331,13 @@ export const OnboardingPage: React.FC = () => {
           {/* Step 2 */}
           {step === 2 && (
             <div>
+              {isProfileLoading && <p style={{ padding: '10px 12px', borderRadius: '8px', background: '#FFF7ED', color: '#7C2D12', fontSize: '13px' }}>Đang tải số đo đã lưu từ hồ sơ…</p>}
+              {profileLoadError && (
+                <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', color: '#991B1B', fontSize: '13px', marginBottom: '14px' }}>
+                  <div>{profileLoadError}</div>
+                  <button type="button" onClick={() => setProfileReloadKey((key) => key + 1)} style={{ marginTop: '8px', border: 0, padding: 0, background: 'transparent', color: '#8E1B2E', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Tải lại số đo hồ sơ</button>
+                </div>
+              )}
               <h2 style={{ fontFamily: 'var(--font-header)', fontSize: '32px', fontWeight: 700, color: 'var(--color-text-primary)', margin: '0 0 32px 0' }}>Chọn tone màu sắc ưa thích</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '40px' }}>
                 {[

@@ -111,6 +111,13 @@ interface ProductPageResponse {
   };
 }
 
+interface AoDaiCatalogStats {
+  productCount: number;
+  storeCount: number;
+  averageRating: number | null;
+  ratedProductCount: number;
+}
+
 interface AodaiCategoryOption {
   id: string;
   name: string;
@@ -156,9 +163,27 @@ export const AoDaiListingPage: React.FC = () => {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState<number>(0);
   const [totalCount, setTotalCount] = useState<number>(0);
+  const [catalogStats, setCatalogStats] = useState<AoDaiCatalogStats | null>(null);
   const [serverTotalPages, setServerTotalPages] = useState<number>(1);
   const [personalizedTotalCandidates, setPersonalizedTotalCandidates] = useState<number | null>(null);
   const [aodaiCategories, setAodaiCategories] = useState<AodaiCategoryOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    httpClient
+      .get<AoDaiCatalogStats>('/products/aodai-stats')
+      .then((data) => {
+        if (active) setCatalogStats(data);
+      })
+      .catch(() => {
+        // The product list remains usable when an older API is deployed. Do
+        // not synthesize marketplace figures from only the visible page.
+        if (active) setCatalogStats(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -555,11 +580,6 @@ export const AoDaiListingPage: React.FC = () => {
 
   // 1. Dynamic statistics computed directly from live product data
   const stats = useMemo(() => {
-    const pageCount = products.length;
-    const storeIds = new Set<string>();
-    let totalRatingPoints = 0;
-    let ratedProductsCount = 0;
-
     let female = 0;
     let male = 0;
     let couple = 0;
@@ -567,14 +587,6 @@ export const AoDaiListingPage: React.FC = () => {
     let wedding = 0;
 
     for (const p of products) {
-      const pId = typeof p.providerId === "object" && p.providerId ? p.providerId._id : p.providerId;
-      if (pId) storeIds.add(String(pId));
-
-      if (p.rating?.averageRating) {
-        totalRatingPoints += p.rating.averageRating;
-        ratedProductsCount++;
-      }
-
       const name = (p.name || "").toLowerCase();
       if (name.includes("nam")) {
         male++;
@@ -592,19 +604,14 @@ export const AoDaiListingPage: React.FC = () => {
       }
     }
 
-    const avg = ratedProductsCount > 0 ? (totalRatingPoints / ratedProductsCount).toFixed(1) : "";
-
     return {
-      totalCount,
-      storesCount: storeIds.size || (pageCount > 0 ? 1 : 0),
-      avgRating: avg,
       female,
       male,
       couple,
       yearbook,
       wedding,
     };
-  }, [products, totalCount]);
+  }, [products]);
 
 
   // 3. Featured campaign for the promo strip — chỉ chiến dịch giảm giá; phụ thu hiện trên thẻ sản phẩm.
@@ -1269,9 +1276,9 @@ export const AoDaiListingPage: React.FC = () => {
           title="Thuê áo dài tại miền Trung"
           description="Chọn mẫu, size, hình thức thuê và thời gian nhận trả phù hợp."
           stats={[
-            { value: stats.totalCount > 0 ? `${stats.totalCount}` : '0', label: 'Mẫu áo dài' },
-            { value: stats.storesCount > 0 ? `${stats.storesCount}` : '0', label: 'Cửa hàng', href: '/stores' },
-            { value: stats.avgRating ? `${stats.avgRating}★` : 'Mới', label: 'Đánh giá TB' },
+            { value: catalogStats ? `${catalogStats.productCount}` : '—', label: 'Mẫu áo dài' },
+            { value: catalogStats ? `${catalogStats.storeCount}` : '—', label: 'Cửa hàng', href: '/stores' },
+            { value: catalogStats?.averageRating != null ? `${catalogStats.averageRating.toFixed(1)}★` : 'Chưa có', label: 'Đánh giá TB' },
           ]}
         />
 
