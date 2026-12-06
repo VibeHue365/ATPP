@@ -60,17 +60,18 @@ import {
 } from '../products/schemas/inventory-item.schema';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { listOverdueRentalBookingIds, type RentalOverdueSort } from '../bookings/services/rental-overdue-query';
-import {
-  Settlement,
-  SettlementDocument,
-} from '../settlements/schemas/settlement.schema';
-import { SettlementStatus } from '../settlements/constants/settlement-status.enum';
 import { PolicyResolverService } from '../system-policies/services/policy-resolver.service';
 import {
   DEFAULT_POLICY_VALUES,
   type CommissionPolicyValue,
 } from '../system-policies/services/default-policy-values';
 import { PolicyCode } from '../system-policies/constants/policy-code.enum';
+import { PhotographyPackage, PhotographyPackageDocument, PackageStatus } from '../products/schemas/photography-package.schema';
+import {
+  RefundRequest,
+  RefundRequestDocument,
+  RefundStatus,
+} from '../payments/schemas/refund-request.schema';
 
 @Injectable()
 export class AdminStatsService {
@@ -107,10 +108,13 @@ export class AdminStatsService {
     private readonly inventoryItemModel: Model<InventoryItemDocument>,
     private readonly analyticsService: AnalyticsService,
     @Optional()
-    @InjectModel(Settlement.name)
-    private readonly settlementModel?: Model<SettlementDocument>,
+    @InjectModel(RefundRequest.name)
+    private readonly refundRequestModel?: Model<RefundRequestDocument>,
     @Optional()
     private readonly policyResolverService?: PolicyResolverService,
+    @Optional()
+    @InjectModel(PhotographyPackage.name)
+    private readonly photographyPackageModel?: Model<PhotographyPackageDocument>,
   ) {}
 
   async getAdminStats(period = 'month', selectedMonth?: string) {
@@ -157,113 +161,12 @@ export class AdminStatsService {
     totalRevenueFallback: number,
   ): Promise<number> {
     const policy = await this.resolveCommissionPolicySafe();
+    const revenue = Math.max(0, Number(totalRevenueFallback) || 0);
 
-    if (!this.settlementModel) {
-      return Math.round(totalRevenueFallback * policy.defaultCommissionRate);
-    }
-
-    const [settledAgg, settledBookingIds] = await Promise.all([
-      this.settlementModel
-        .aggregate<{ total: number }>([
-          { $match: { status: { $ne: SettlementStatus.Cancelled } } },
-          { $group: { _id: null, total: { $sum: '$commissionAmount' } } },
-        ])
-        .catch(() => []),
-      this.settlementModel
-        .distinct('bookingId', { status: { $ne: SettlementStatus.Cancelled } })
-        .catch(() => []),
-    ]);
-
-    const settledCommission = settledAgg[0]?.total ?? 0;
-
-    // Ước tính cho các đơn đã thanh toán nhưng chưa tạo Settlement (loại trừ tiền cọc & KM của shop)
-    const unsettledBookings = await this.bookingModel
-      .find({
-        _id: { $nin: settledBookingIds },
-        status: { $ne: BookingStatus.Cancelled },
-        'paymentSummary.paymentStatus': {
-          $in: ['PAID', 'PARTIAL_PAID', 'SUCCESS'],
-        },
-      } as any)
-      .select('bookingType providerIds pricingSummary voucherSnapshot')
-      .lean()
-      .catch(() => []);
-
-    const unsettledIds = (unsettledBookings as any[]).map((b) => b._id);
-    const unsettledItems =
-      unsettledIds.length > 0 && typeof this.bookingItemModel?.find === 'function'
-        ? await this.bookingItemModel
-            .find({ bookingId: { $in: unsettledIds } } as any)
-            .select(
-              'bookingId providerId itemType unitPrice quantity comboDiscountAmount shopVoucherDiscountAmount',
-            )
-            .lean()
-            .catch(() => [])
-        : [];
-
-    const itemsByBooking = new Map<string, any[]>();
-    for (const item of unsettledItems as any[]) {
-      const bKey = String(item.bookingId);
-      const list = itemsByBooking.get(bKey) || [];
-      list.push(item);
-      itemsByBooking.set(bKey, list);
-    }
-
-    let estimatedCommission = 0;
-    for (const booking of unsettledBookings as any[]) {
-      const bItems = itemsByBooking.get(String(booking._id)) || [];
-      const isCombo =
-        String(booking?.bookingType || '').toUpperCase() === 'COMBO';
-      const providerCount = Array.isArray(booking?.providerIds)
-        ? new Set(booking.providerIds.map((id: any) => String(id))).size
-        : 1;
-      const rate = isCombo
-        ? providerCount <= 1
-          ? policy.sameProviderComboCommissionRate
-          : policy.crossProviderComboCommissionRate
-        : policy.defaultCommissionRate;
-
-      if (bItems.length > 0) {
-        const baseByProvider = new Map<string, number>();
-        for (const item of bItems) {
-          const pKey = String(item.providerId);
-          const serviceAmt = Number(item.unitPrice || 0) * (item.quantity || 1);
-          const providerDiscount =
-            Number(item.comboDiscountAmount || 0) +
-            Number(item.shopVoucherDiscountAmount || 0);
-          const itemBase = Math.max(0, serviceAmt - providerDiscount);
-          baseByProvider.set(pKey, (baseByProvider.get(pKey) || 0) + itemBase);
-        }
-        for (const base of baseByProvider.values()) {
-          if (base <= 0) continue;
-          estimatedCommission += Math.max(
-            Math.round(base * rate),
-            policy.minCommissionAmount ?? 0,
-          );
-        }
-        continue;
-      }
-
-      const subTotal = Number(booking?.pricingSummary?.subTotal ?? 0);
-      const comboDiscount = Number(
-        booking?.pricingSummary?.comboDiscountTotal ?? 0,
-      );
-      const shopVoucherDiscount = booking?.voucherSnapshot?.providerId
-        ? Number(booking?.pricingSummary?.voucherDiscountTotal ?? 0)
-        : 0;
-      const commissionBase = Math.max(
-        0,
-        subTotal - comboDiscount - shopVoucherDiscount,
-      );
-      if (commissionBase <= 0) continue;
-
-      estimatedCommission += Math.max(
-        Math.round(commissionBase * rate),
-        policy.minCommissionAmount ?? 0,
-      );
-    }
-
-    return settledCommission + estimatedCommission;
+    // The three revenue cards must use one common base. Mixing PayOS GMV with
+    // settlement commission (which excludes deposits and provider discounts)
+    // produced misleading effective rates such as 7.3% for a 10% policy.
+    return Math.round(revenue * policy.defaultCommissionRate);
   }
 
   private async computeAdminStats(period = 'month', selectedMonth?: string) {
@@ -1332,10 +1235,12 @@ export class AdminStatsService {
       this.comboPromotionModel.countDocuments({
         status: ComboPromotionStatus.PendingReview,
       }),
-      this.paymentModel.countDocuments({
-        purpose: PaymentPurpose.DepositRefund,
-        status: { $in: [PaymentStatus.Pending, PaymentStatus.Processing] },
-      }),
+      this.refundRequestModel
+        ? this.refundRequestModel.countDocuments({ status: RefundStatus.Pending })
+        : this.paymentModel.countDocuments({
+            purpose: PaymentPurpose.DepositRefund,
+            status: { $in: [PaymentStatus.Pending, PaymentStatus.Processing] },
+          }),
       this.disputeModel.countDocuments({
         status: { $in: [DisputeStatus.Open, DisputeStatus.UnderReview] },
       }),
@@ -3913,7 +3818,7 @@ export class AdminStatsService {
 
   /** VS-113: active rental shops and active product listings. */
   async getShopsOverview() {
-    const [totalShops, totalProducts] = await Promise.all([
+    const [totalShops, totalProducts, totalPackages] = await Promise.all([
       this.providerModel.countDocuments({
         status: ProviderStatus.Active,
         capabilities: ProviderCapability.AoDaiRental,
@@ -3922,12 +3827,18 @@ export class AdminStatsService {
         status: 'ACTIVE',
         moderationStatus: ProductModerationStatus.Approved,
       } as any),
+      this.photographyPackageModel
+        ? this.photographyPackageModel.countDocuments({
+            status: PackageStatus.Active,
+            moderationStatus: ProductModerationStatus.Approved,
+          })
+        : Promise.resolve(0),
     ]);
     return {
       totalShops,
       totalProducts,
       activeShops: totalShops,
-      listedProducts: totalProducts,
+      listedProducts: totalProducts + totalPackages,
     };
   }
 

@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { AdminStatsService } from './admin-stats.service';
+import { RefundStatus } from '../payments/schemas/refund-request.schema';
 
 describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
   let service: AdminStatsService;
@@ -79,6 +80,28 @@ describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
       inventoryItemModel,
       analyticsService,
     );
+  });
+
+  it('counts pending refund requests from the same source as refund management', async () => {
+    bookingModel.countDocuments.mockResolvedValue(0);
+    providerVerificationModel.countDocuments.mockResolvedValue(0);
+    comboPromotionModel.countDocuments.mockResolvedValue(0);
+    disputeModel.countDocuments.mockResolvedValue(0);
+    jest
+      .spyOn(service as any, 'countPendingProductsAndPackages')
+      .mockResolvedValue(0);
+
+    const refundRequestModel = {
+      countDocuments: jest.fn().mockResolvedValue(1),
+    };
+    (service as any).refundRequestModel = refundRequestModel;
+
+    const result = await (service as any).getPendingTasks();
+
+    expect(refundRequestModel.countDocuments).toHaveBeenCalledWith({
+      status: RefundStatus.Pending,
+    });
+    expect(result.counts.pendingRefunds).toBe(1);
   });
 
   describe('VS-103: UC-K04 Rental Bookings & Revenue Analytics Dashboard', () => {
@@ -451,12 +474,18 @@ describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
     it('returns active rental shops and active product counts', async () => {
       providerModel.countDocuments.mockResolvedValue(30);
       productModel.countDocuments.mockResolvedValue(450);
+      const photographyPackageModel = { countDocuments: jest.fn().mockResolvedValue(9) };
+      (service as any).photographyPackageModel = photographyPackageModel;
 
       await expect(service.getShopsOverview()).resolves.toEqual({
         totalShops: 30,
         totalProducts: 450,
         activeShops: 30,
-        listedProducts: 450,
+        listedProducts: 459,
+      });
+      expect(photographyPackageModel.countDocuments).toHaveBeenCalledWith({
+        status: 'ACTIVE',
+        moderationStatus: 'APPROVED',
       });
     });
   });

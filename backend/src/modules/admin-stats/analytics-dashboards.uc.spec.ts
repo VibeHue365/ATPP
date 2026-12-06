@@ -686,7 +686,35 @@ describe('UC-71 Revenue Analysis (DatTT)', () => {
     const stats = await service.getAdminStats('month');
 
     expect(stats.revenue).toMatchObject({ total: 1000000, commission: 100000 });
-    expect(stats.kpis.gmv.value).toBe(1000000);
+  });
+
+  it('UT-71 UTCID03b keeps overview totals independent of the selected chart period', async () => {
+    const { service } = createAdminStats({
+      revenue: [{ total: 191208702 }],
+      chartPoints: [
+        { bookings: 12, gmv: 7000000, rawGmv: 7000000 },
+        { bookings: 15, gmv: 10193187, rawGmv: 10193187 },
+      ],
+    });
+
+    const stats = await service.getAdminStats('day', '2026-12');
+
+    expect(stats.bookings.total).toBe(30);
+    expect(stats.revenue.total).toBe(191208702);
+    expect(stats.kpis.totalBookings.value).toBe(30);
+    expect(stats.kpis.gmv.value).toBe(191208702);
+  });
+
+  it('UT-71 UTCID03a calculates commission from the same GMV shown on the dashboard', async () => {
+    const { service } = createAdminStats({ revenue: [{ total: 191208702 }] });
+
+    const stats = await service.getAdminStats('month');
+
+    expect(stats.revenue).toMatchObject({
+      total: 191208702,
+      commission: 19120870,
+    });
+    expect(stats.revenue.total - stats.revenue.commission).toBe(172087832);
   });
 
   it('UT-71 UTCID04 reports zero revenue when there is no successful payment', async () => {

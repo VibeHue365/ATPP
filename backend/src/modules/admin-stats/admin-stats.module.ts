@@ -32,11 +32,12 @@ import {
   InventoryItem,
   InventoryItemSchema,
 } from '../products/schemas/inventory-item.schema';
-import {
-  Settlement,
-  SettlementSchema,
-} from '../settlements/schemas/settlement.schema';
 import { SystemPoliciesModule } from '../system-policies/system-policies.module';
+import { PhotographyPackage, PhotographyPackageSchema } from '../products/schemas/photography-package.schema';
+import {
+  RefundRequest,
+  RefundRequestSchema,
+} from '../payments/schemas/refund-request.schema';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { SystemPoliciesModule } from '../system-policies/system-policies.module'
       { name: User.name, schema: UserSchema },
       { name: Provider.name, schema: ProviderSchema },
       { name: Product.name, schema: ProductSchema },
+      { name: PhotographyPackage.name, schema: PhotographyPackageSchema },
       { name: Booking.name, schema: BookingSchema },
       { name: BookingItem.name, schema: BookingItemSchema },
       { name: Payment.name, schema: PaymentSchema },
@@ -53,7 +55,7 @@ import { SystemPoliciesModule } from '../system-policies/system-policies.module'
       { name: Review.name, schema: ReviewSchema },
       { name: ComboPromotion.name, schema: ComboPromotionSchema },
       { name: InventoryItem.name, schema: InventoryItemSchema },
-      { name: Settlement.name, schema: SettlementSchema },
+      { name: RefundRequest.name, schema: RefundRequestSchema },
     ]),
     AnalyticsModule,
     AiModule,
