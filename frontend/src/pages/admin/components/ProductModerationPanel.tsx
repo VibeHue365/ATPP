@@ -703,7 +703,7 @@ export const ProductModerationPanel: React.FC = () => {
             </div>
           </div>
           <div className="lume-mod-metric-trend up">
-            <span>{metrics.trends?.approved || 'Đang hoạt động'}</span>
+            <span>Đã qua kiểm duyệt</span>
           </div>
         </div>
 

@@ -1,14 +1,10 @@
 import React, { useMemo } from 'react';
 import {
-  AlertTriangle,
   Box,
   Camera,
   Calendar,
-  CalendarRange,
   DollarSign,
-  FileCheck,
   RefreshCw,
-  RotateCcw,
   Store,
 } from 'lucide-react';
 import { useAdminOverviewData } from '../hooks/useAdminOverviewData';
@@ -59,19 +55,6 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
     return new Intl.NumberFormat('vi-VN').format(val);
   };
 
-  const dateRangeLabel = useMemo(() => {
-    const [yearValue, monthValue] = selectedMonth.split('-').map(Number);
-    if (!yearValue || !monthValue) return '';
-
-    if (period === 'month') {
-      return `01/01/${yearValue} - 31/12/${yearValue}`;
-    }
-
-    const month = String(monthValue).padStart(2, '0');
-    const lastDay = new Date(yearValue, monthValue, 0).getDate();
-    return `01/${month}/${yearValue} - ${lastDay}/${month}/${yearValue}`;
-  }, [period, selectedMonth]);
-
   return (
     <section className="lume-overview-container">
       {/* Top Header & Range Bar inside Overview */}
@@ -91,11 +74,6 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
         </div>
 
         <div className="lume-overview-header__actions">
-          <div className="lume-daterange-picker" title="Khoảng thời gian thống kê">
-            <CalendarRange size={15} color="#4A121A" />
-            <span>{dateRangeLabel}</span>
-          </div>
-
           <button
             type="button"
             className={`lume-refresh-btn ${isLoading ? 'is-loading' : ''}`}
@@ -124,16 +102,14 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
         </div>
       )}
 
-      {/* 9 compact KPI cards */}
+      {/* Overview KPI cards */}
       {data && (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
             {/* 1. Tổng booking */}
             <OverviewKpiCard
               label="Tổng booking"
               value={formatNumber(data.kpis.totalBookings.value)}
-              growth={data.kpis.totalBookings.growth}
-              growthType="up-green"
               icon={Calendar}
               iconBg="#EFF6FF"
               iconColor="#2563EB"
@@ -145,8 +121,6 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
               label="Tổng GMV hệ thống"
               value={formatCompactCurrency(data.kpis.gmv.value)}
               valueTitle={formatCurrency(data.kpis.gmv.value)}
-              growth={data.kpis.gmv.growth}
-              growthType="up-green"
               icon={DollarSign}
               iconBg="#FFFBEB"
               iconColor="#D97706"
@@ -157,65 +131,15 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
             <OverviewKpiCard
               label="Đối tác hoạt động"
               value={formatNumber(data.kpis.activePartners.value)}
-              growth={data.kpis.activePartners.growth}
-              growthType="up-green"
               icon={Store}
               iconBg="#ECFDF5"
               iconColor="#059669"
               onClick={() => onNavigateTab?.('providers')}
-            />
-
-            {/* 4. Chờ phê duyệt */}
-            <OverviewKpiCard
-              label="Chờ phê duyệt"
-              value={formatNumber(data.kpis.pendingApprovals.total)}
-              growth={data.kpis.pendingApprovals.growth}
-              growthType="up-red"
-              // No month-over-month figure exists for a queue (the API always sent 0): show what it is instead.
-              hideGrowth
-              growthDesc="đang chờ Admin xử lý"
-              breakdown={`${data.kpis.pendingApprovals.partners} hồ sơ đối tác · ${data.kpis.pendingApprovals.products} sản phẩm · ${data.kpis.pendingApprovals.combos} dịch vụ`}
-              icon={FileCheck}
-              iconBg="#FEF2F2"
-              iconColor="#DC2626"
-              onClick={() => onNavigateTab?.('verifications')}
-            />
-
-            {/* 5. Hoàn tiền chờ xử lý */}
-            <OverviewKpiCard
-              label="Hoàn tiền chờ xử lý"
-              value={formatNumber(data.kpis.pendingRefunds.value)}
-              growth={data.kpis.pendingRefunds.growth}
-              growthType="up-green"
-              hideGrowth
-              growthDesc="yêu cầu hoàn tiền đang chờ"
-              icon={RotateCcw}
-              iconBg="#FEF2F2"
-              iconColor="#DC2626"
-              onClick={() => onNavigateTab?.('refunds')}
-            />
-
-            {/* 6. Tranh chấp đang mở */}
-            <OverviewKpiCard
-              label="Tranh chấp đang mở"
-              value={formatNumber(data.kpis.openDisputes.value)}
-              growth={data.kpis.openDisputes.growth}
-              growthType="up-red"
-              hideGrowth
-              growthDesc="tranh chấp chưa giải quyết"
-              icon={AlertTriangle}
-              iconBg="#FEF2F2"
-              iconColor="#DC2626"
-              onClick={() => onNavigateTab?.('disputes')}
             />
 
             <OverviewKpiCard
               label="Cửa hàng hoạt động"
               value={formatNumber(data.shopsOverview.activeShops)}
-              growth={0}
-              growthType="up-green"
-              growthDesc="Shop cho thuê áo dài"
-              hideGrowth
               icon={Store}
               iconBg="#ECFDF5"
               iconColor="#059669"
@@ -223,12 +147,8 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
             />
 
             <OverviewKpiCard
-              label="Sản phẩm đang đăng"
+              label="Sản phẩm & dịch vụ đang đăng"
               value={formatNumber(data.shopsOverview.listedProducts)}
-              growth={0}
-              growthType="up-green"
-              growthDesc="Sản phẩm active"
-              hideGrowth
               icon={Box}
               iconBg="#EFF6FF"
               iconColor="#2563EB"
@@ -238,10 +158,6 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({ onNavigateTab }) =
             <OverviewKpiCard
               label="Photographer hoạt động"
               value={formatNumber(data.photographersOverview.totalPhotographers)}
-              growth={0}
-              growthType="up-green"
-              growthDesc={`${formatNumber(data.photographersOverview.completedShoots)} buổi chụp hoàn thành`}
-              hideGrowth
               icon={Camera}
               iconBg="#F5F3FF"
               iconColor="#7C3AED"
