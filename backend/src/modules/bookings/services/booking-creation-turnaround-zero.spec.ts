@@ -339,9 +339,17 @@ describe('BookingCreation & Overlap Filter: turnaroundSlots = 0 vs 1 & Boundary 
         })),
       };
 
+      const defaultOpenSchedules = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
+        providerId,
+        capability: 'AODAI_RENTAL',
+        scheduleType: 'RECURRING',
+        dayOfWeek,
+        workingHours: [{ start: '07:00', end: '21:00' }],
+      }));
+
       const mockScheduleModel: any = {
         find: jest.fn().mockReturnValue({
-          session: jest.fn().mockResolvedValue([]),
+          session: jest.fn().mockResolvedValue(defaultOpenSchedules),
         }),
       };
 

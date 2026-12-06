@@ -27,6 +27,21 @@ export interface BookingPriceBreakdownItem {
   amount: number;
   scheduleId?: Types.ObjectId | null;
 }
+export interface RentalScheduleSnapshot {
+  capability: 'AODAI_RENTAL';
+  rentalType: 'DAILY' | 'HOURLY';
+  startDateKey: string;
+  endDateKey: string;
+  pickupTime: string;
+  returnTime: string;
+  pickupAt: Date;
+  returnAt: Date;
+  timeSlot?: string | null;
+  workingHoursByDate?: Record<string, Array<{ start: string; end: string }>>;
+  turnaroundSlotsSnapshot?: number;
+  capturedAt: Date;
+}
+
 export enum BookingItemType {
   Product = 'PRODUCT',
   PhotographyPackage = 'PHOTOGRAPHY_PACKAGE',
@@ -128,6 +143,10 @@ export class BookingItem {
   /** Immutable, per physical rental unit fulfillment state. */
   @Prop({ type: Object, default: null })
   rentalFulfillment?: RentalFulfillment | null;
+
+  /** Immutable snapshot of shop schedule / pickup-return timestamps captured at booking creation. */
+  @Prop({ type: Object, default: null })
+  scheduleSnapshot?: RentalScheduleSnapshot | null;
 
   /** Snapshot indicating upfront slot leases were required and created at checkout */
   @Prop({ type: Boolean, default: false })

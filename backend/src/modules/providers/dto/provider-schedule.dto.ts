@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsNotEmpty,
   IsNumber,
+  IsInt,
   IsOptional,
   IsString,
   Max,
@@ -43,6 +44,27 @@ export class BulkRecurringScheduleDto {
   @IsOptional()
   @IsEnum(ScheduleCapability)
   capability?: ScheduleCapability;
+
+  @IsOptional()
+  @IsBoolean()
+  replaceUnselected?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(30)
+  @Max(360)
+  hourlySlotDurationMinutes?: number;
+}
+
+export class CloseRecurringScheduleDto {
+  @IsNumber()
+  @Min(0)
+  @Max(6)
+  dayOfWeek: number;
+
+  @IsOptional()
+  @IsEnum(ScheduleCapability)
+  capability?: ScheduleCapability | null;
 }
 
 export class SpecificDateScheduleDto {

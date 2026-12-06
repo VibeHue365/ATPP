@@ -124,6 +124,17 @@ import {
   getProviderAvailabilityVersion,
 } from './provider-availability-version';
 import { IdentityService } from '../../identity/services/identity.service';
+import {
+  AodaiScheduleResolverService,
+  enumerateVnDateKeys,
+  parseClockToMinutes,
+  ResolvedDaySchedule,
+  ResolvedProviderSchedule,
+  resolveAodaiScheduleFromRecords,
+  toScheduleDateKey,
+  validateRentalAgainstSchedule,
+  ValidTimeSlot,
+} from '../../products/services/aodai-schedule-resolver.service';
 
 // ─── DTOs (dùng chung với controller) ────────────────────────────────────────
 
@@ -207,15 +218,10 @@ export class BookingsService implements OnApplicationBootstrap {
   private readonly productBusyCache = new Map<
     string,
     {
-      value: {
-        bookedDates: string[];
-        bookedSlots: { date: string; timeSlot: string }[];
-        variantBookedDates?: Record<string, string[]>;
-        workingDays?: number[];
-        offDays?: string[];
-        hasSchedule?: boolean;
-      };
+      value: any;
       expiresAt: number;
+      providerId?: string;
+      providerVersion?: number;
     }
   >();
   private readonly providerBusyCache = new Map<
@@ -305,62 +311,63 @@ export class BookingsService implements OnApplicationBootstrap {
     private readonly contractAmendmentService?: ContractAmendmentService,
     @Optional()
     private readonly identityService?: IdentityService,
+    @Optional()
+    private readonly scheduleResolver?: AodaiScheduleResolverService,
   ) {}
+
+  private async resolveAodaiProviderSchedule(
+    providerId: Types.ObjectId,
+    session?: any,
+  ): Promise<ResolvedProviderSchedule | null> {
+    if (this.scheduleResolver) {
+      return this.scheduleResolver.resolveForProvider(providerId, session);
+    }
+    if (this.providerScheduleModel) {
+      const query = this.providerScheduleModel.find({
+        providerId,
+        $or: [
+          { capability: null },
+          { capability: ScheduleCapability.AodaiRental },
+        ],
+      });
+      const sessionQuery =
+        session && typeof query.session === 'function'
+          ? query.session(session) || query
+          : query;
+      const leanOrQuery =
+        sessionQuery && typeof sessionQuery.lean === 'function'
+          ? sessionQuery.lean()
+          : sessionQuery;
+      const schedules =
+        leanOrQuery && typeof leanOrQuery.exec === 'function'
+          ? await leanOrQuery.exec()
+          : await leanOrQuery;
+      return resolveAodaiScheduleFromRecords(schedules || []);
+    }
+    const schedColl = this.bookingModel?.db?.collection?.('provider_schedules');
+    if (schedColl && typeof schedColl.find === 'function') {
+      const scheds = await schedColl
+        .find({
+          providerId: new Types.ObjectId(providerId.toString()),
+          $or: [{ capability: null }, { capability: 'AODAI_RENTAL' }],
+        })
+        .toArray();
+      return resolveAodaiScheduleFromRecords(scheds || []);
+    }
+    return null;
+  }
 
   private async getProviderScheduleConfig(
     providerId: Types.ObjectId,
     session?: any,
   ): Promise<ShopScheduleConfig | undefined> {
-    if (!this.providerScheduleModel) return undefined;
     try {
-      const schedules = await this.providerScheduleModel
-        .find({
-          providerId,
-          $or: [
-            { capability: null },
-            { capability: ScheduleCapability.AodaiRental },
-          ],
-        })
-        .session(session || null)
-        .lean()
-        .exec();
-
-      if (!schedules || schedules.length === 0) return undefined;
-
-      const recurringSchedules = schedules.filter(
-        (s) =>
-          s.scheduleType === ScheduleType.Recurring &&
-          typeof s.dayOfWeek === 'number',
+      const resolved = await this.resolveAodaiProviderSchedule(
+        providerId,
+        session,
       );
-      let weeklyOffDays: number[] | undefined = undefined;
-      if (recurringSchedules.length > 0) {
-        const workingDays = new Set(
-          recurringSchedules.map((s) => s.dayOfWeek as number),
-        );
-        weeklyOffDays = [0, 1, 2, 3, 4, 5, 6].filter(
-          (d) => !workingDays.has(d),
-        );
-      }
-
-      const offDays: string[] = [];
-      for (const s of schedules) {
-        if (
-          s.scheduleType === ScheduleType.SpecificDate &&
-          Array.isArray(s.offDays)
-        ) {
-          for (const d of s.offDays) {
-            const dateStr = new Date(d).toLocaleDateString('en-CA', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-            });
-            offDays.push(dateStr);
-          }
-        }
-      }
-
-      return {
-        weeklyOffDays,
-        offDays: offDays.length > 0 ? offDays : undefined,
-      };
+      if (!resolved || !resolved.hasSchedule) return undefined;
+      return resolved.toShopScheduleConfig();
     } catch {
       return undefined;
     }
@@ -900,6 +907,11 @@ export class BookingsService implements OnApplicationBootstrap {
     const today = new Date().toISOString().slice(0, 10);
     if (item.itemType === BookingItemType.Product) {
       const isHourly = (item as any).rentalType === 'HOURLY';
+      const resolvedSchedule = item.providerId
+        ? await this.resolveAodaiProviderSchedule(
+            new Types.ObjectId(item.providerId.toString()),
+          )
+        : null;
       if (isHourly) {
         const targetDate =
           dto.newShootDate ||
@@ -921,12 +933,38 @@ export class BookingsService implements OnApplicationBootstrap {
             'Ngày thuê mới không thể nằm trong quá khứ.',
           );
         }
+        if (this.timeSlotEngine) {
+          this.timeSlotEngine.parseAndValidateTimeSlot(targetSlot);
+        }
+        if (resolvedSchedule) {
+          const [sStr, eStr] = targetSlot.split('-').map((s) => s.trim());
+          const check = validateRentalAgainstSchedule(resolvedSchedule, {
+            rentalType: 'HOURLY',
+            fromDateKey: toScheduleDateKey(targetDate),
+            toDateKey: toScheduleDateKey(targetDate),
+            startTime: sStr,
+            endTime: eStr,
+          });
+          if (!check.valid) {
+            throw new BadRequestException(check.message);
+          }
+        }
       } else {
         if (!dto.newRentalFrom || !dto.newRentalTo) {
           throw new BadRequestException('Yêu cầu ngày nhận và ngày trả mới.');
         }
         if (dto.newRentalFrom < today || dto.newRentalTo < dto.newRentalFrom) {
           throw new BadRequestException('Khoảng ngày thuê mới không hợp lệ.');
+        }
+        if (resolvedSchedule) {
+          const check = validateRentalAgainstSchedule(resolvedSchedule, {
+            rentalType: 'DAILY',
+            fromDateKey: toScheduleDateKey(dto.newRentalFrom),
+            toDateKey: toScheduleDateKey(dto.newRentalTo),
+          });
+          if (!check.valid) {
+            throw new BadRequestException(check.message);
+          }
         }
       }
     } else if (
@@ -1283,8 +1321,29 @@ export class BookingsService implements OnApplicationBootstrap {
         const provider = await this.providerModel
           .findById(bookingItem.providerId)
           .lean();
+        const resolvedSchedule = bookingItem.providerId
+          ? await this.resolveAodaiProviderSchedule(
+              new Types.ObjectId(bookingItem.providerId.toString()),
+            )
+          : null;
+        const [newStartStr, newEndStr] = newTimeSlot
+          .split('-')
+          .map((s) => s.trim());
+        if (resolvedSchedule) {
+          const check = validateRentalAgainstSchedule(resolvedSchedule, {
+            rentalType: 'HOURLY',
+            fromDateKey: newDateStr,
+            toDateKey: newDateStr,
+            startTime: newStartStr,
+            endTime: newEndStr,
+          });
+          if (!check.valid) {
+            throw new BadRequestException(check.message);
+          }
+        }
         const useSlotLeases = !!(
-          (bookingItem as any).slotLeaseRequired || provider?.useSlotLeases
+          ((bookingItem as any).slotLeaseRequired || provider?.useSlotLeases) &&
+          /^(07|09|11|13|15|17|19):00-(09|11|13|15|17|19|21):00$/.test(newTimeSlot.replace(/\s/g, ''))
         );
 
         if (useSlotLeases) {
@@ -1598,6 +1657,42 @@ export class BookingsService implements OnApplicationBootstrap {
           );
         }
 
+        const fromDateKey = toScheduleDateKey(dto.newRentalFrom);
+        const toDateKey = toScheduleDateKey(dto.newRentalTo);
+        const resolvedSchedule = bookingItem.providerId
+          ? await this.resolveAodaiProviderSchedule(
+              new Types.ObjectId(bookingItem.providerId.toString()),
+            )
+          : null;
+        let dailyPickupTime = '07:00';
+        let dailyReturnTime = '21:00';
+        if (resolvedSchedule) {
+          const check = validateRentalAgainstSchedule(resolvedSchedule, {
+            rentalType: 'DAILY',
+            fromDateKey,
+            toDateKey,
+          });
+          if (!check.valid) {
+            throw new BadRequestException(check.message);
+          }
+          dailyPickupTime = check.startDay.pickupTime || '07:00';
+          dailyReturnTime = check.endDay.returnTime || '21:00';
+        }
+        const openMin = parseClockToMinutes(dailyPickupTime) ?? 420;
+        const closeMin = parseClockToMinutes(dailyReturnTime) ?? 1260;
+        const [fy, fm, fd] = fromDateKey.split('-').map(Number);
+        const [ty, tm, td] = toDateKey.split('-').map(Number);
+        const dailyRentalFrom = new Date(
+          Date.UTC(fy, fm - 1, fd, Math.floor(openMin / 60) - 7, openMin % 60, 0, 0),
+        );
+        const dailyRentalTo = new Date(
+          Date.UTC(ty, tm - 1, td, Math.floor(closeMin / 60) - 7, closeMin % 60, 0, 0),
+        );
+        const turnaroundDayUtc = new Date(Date.UTC(ty, tm - 1, td + 1));
+        const dailyTurnaroundTo = new Date(
+          `${turnaroundDayUtc.toISOString().slice(0, 10)}T23:59:59.999+07:00`,
+        );
+
         // Check for conflicts on the inventory reservation
         const existingReservation =
           await this.inventoryReservationModel.findOne({
@@ -1612,12 +1707,6 @@ export class BookingsService implements OnApplicationBootstrap {
           });
 
         if (existingReservation) {
-          // Check if any OTHER reservation conflicts with new dates for same inventory item
-          const newFrom = new Date(dto.newRentalFrom);
-          newFrom.setHours(0, 0, 0, 0);
-          const newTo = new Date(dto.newRentalTo);
-          newTo.setHours(23, 59, 59, 999);
-
           const conflict = await this.inventoryReservationModel.findOne({
             inventoryItemId: (existingReservation as any).inventoryItemId,
             _id: { $ne: (existingReservation as any)._id },
@@ -1628,7 +1717,10 @@ export class BookingsService implements OnApplicationBootstrap {
               ],
             },
             $or: [
-              { reservedFrom: { $lte: newTo }, reservedTo: { $gte: newFrom } },
+              {
+                reservedFrom: { $lte: dailyTurnaroundTo },
+                reservedTo: { $gte: dailyRentalFrom },
+              },
             ],
           });
 
@@ -1641,18 +1733,32 @@ export class BookingsService implements OnApplicationBootstrap {
           // Update the reservation dates
           await this.inventoryReservationModel.updateOne(
             { _id: (existingReservation as any)._id },
-            { reservedFrom: newFrom, reservedTo: newTo },
+            { reservedFrom: dailyRentalFrom, reservedTo: dailyTurnaroundTo },
           );
         }
 
-        // Update booking item dates
+        // Update booking item dates & scheduleSnapshot
         await this.bookingItemModel.updateOne(
           { _id: new Types.ObjectId(dto.itemId) },
           {
-            rentalFrom: new Date(dto.newRentalFrom),
-            rentalTo: new Date(dto.newRentalTo),
-            startDate: dto.newRentalFrom,
-            endDate: dto.newRentalTo,
+            rentalFrom: dailyRentalFrom,
+            rentalTo: dailyRentalTo,
+            startDate: fromDateKey,
+            endDate: toDateKey,
+            'rentalFulfillment.pickupDueAt': dailyRentalFrom,
+            'rentalFulfillment.returnDueAt': dailyRentalTo,
+            scheduleSnapshot: {
+              capability: 'AODAI_RENTAL',
+              rentalType: 'DAILY',
+              startDateKey: fromDateKey,
+              endDateKey: toDateKey,
+              pickupTime: dailyPickupTime,
+              returnTime: dailyReturnTime,
+              pickupAt: dailyRentalFrom,
+              returnAt: dailyRentalTo,
+              timeSlot: null,
+              capturedAt: new Date(),
+            },
           },
         );
 
@@ -1909,7 +2015,13 @@ export class BookingsService implements OnApplicationBootstrap {
         ? new Date(shootDate)
         : new Date(pickupDueAt);
     if (rentalType === 'DAILY') {
-      returnDueAt.setHours(23, 59, 59, 999);
+      const isMidnight =
+        returnDueAt.getUTCHours() === 0 &&
+        returnDueAt.getUTCMinutes() === 0 &&
+        returnDueAt.getUTCSeconds() === 0;
+      if (isMidnight) {
+        returnDueAt.setHours(21, 0, 0, 0);
+      }
     } else if (shootTimeSlot?.includes('-')) {
       const endTime = shootTimeSlot.split('-')[1]?.trim();
       const [hours, minutes] = (endTime || '').split(':').map(Number);
@@ -5777,17 +5889,25 @@ export class BookingsService implements OnApplicationBootstrap {
       this.productBusyCacheService.invalidate(productId);
     }
     if (productId) {
+      let norm = productId.toString();
       try {
-        this.productBusyCache.delete(new Types.ObjectId(productId).toString());
-      } catch {
-        this.productBusyCache.delete(productId.toString());
+        norm = new Types.ObjectId(productId).toString();
+      } catch {}
+      for (const key of this.productBusyCache.keys()) {
+        if (key === norm || key.startsWith(`${norm}:`)) {
+          this.productBusyCache.delete(key);
+        }
       }
     } else {
       this.productBusyCache.clear();
     }
   }
 
-  async getBusySchedulesForProduct(productId: string): Promise<{
+  async getBusySchedulesForProduct(
+    productId: string,
+    from?: string,
+    to?: string,
+  ): Promise<{
     bookedDates: string[];
     bookedSlots: { date: string; timeSlot: string }[];
     variantBookedDates?: Record<string, string[]>;
@@ -5804,6 +5924,19 @@ export class BookingsService implements OnApplicationBootstrap {
     workingDays?: number[];
     offDays?: string[];
     hasSchedule?: boolean;
+    slotDurationHours?: number;
+    weeklySchedule?: Record<
+      number,
+      {
+        isOpen: boolean;
+        workingHours: Array<{ start: string; end: string }>;
+        validSlots: ValidTimeSlot[];
+        pickupTime: string | null;
+        returnTime: string | null;
+      }
+    >;
+    specificDateSchedules?: Record<string, ResolvedDaySchedule>;
+    daySchedules?: Record<string, ResolvedDaySchedule>;
   }> {
     const idStr =
       typeof productId === 'string'
@@ -5817,11 +5950,120 @@ export class BookingsService implements OnApplicationBootstrap {
       throw new BadRequestException('ID sản phẩm không hợp lệ');
     }
 
-    const cacheKey = new Types.ObjectId(idStr).toString();
-    const cached = this.productBusyCacheService
+    const baseKey = new Types.ObjectId(idStr).toString();
+    const cacheKey = from || to ? `${baseKey}:${from || ''}:${to || ''}` : baseKey;
+    let cached = this.productBusyCacheService
       ? this.productBusyCacheService.get(cacheKey)
-      : this.productBusyCache.get(cacheKey)?.value;
+      : undefined;
+    if (!cached && !this.productBusyCacheService) {
+      const entry = this.productBusyCache.get(cacheKey);
+      if (entry) {
+        const versionValid =
+          !entry.providerId ||
+          entry.providerVersion ===
+            getProviderAvailabilityVersion(entry.providerId);
+        if (entry.expiresAt > Date.now() && versionValid) {
+          cached = entry.value;
+        } else {
+          this.productBusyCache.delete(cacheKey);
+        }
+      }
+    }
     if (cached) return cached;
+
+    let turnaroundSlotsCount = 1;
+    let providerIdStr: string | undefined = undefined;
+    let resolvedSchedule: ResolvedProviderSchedule | null = null;
+    let providerScheduleConfig: any = undefined;
+
+    try {
+      const product = await this.productModel
+        .findById(productId)
+        .select('providerId');
+      if (product && product.providerId) {
+        providerIdStr = product.providerId.toString();
+        const providerObjId = new Types.ObjectId(providerIdStr);
+        const provColl = this.bookingModel?.db?.collection('providers');
+        if (provColl) {
+          const prov = await provColl.findOne(
+            { _id: providerObjId },
+            { projection: { 'rentalSettings.turnaroundSlots': 1 } },
+          );
+          if (prov?.rentalSettings?.turnaroundSlots !== undefined) {
+            turnaroundSlotsCount = Number(prov.rentalSettings.turnaroundSlots);
+          }
+        }
+        resolvedSchedule = await this.resolveAodaiProviderSchedule(providerObjId);
+        if (resolvedSchedule && resolvedSchedule.hasSchedule) {
+          providerScheduleConfig = resolvedSchedule.toShopScheduleConfig();
+        }
+      }
+    } catch (_) {}
+
+    const buildSchedulePayload = () => {
+      if (!resolvedSchedule) return {};
+      if (!resolvedSchedule.hasSchedule) {
+        return {
+          hasSchedule: false,
+          slotDurationHours: 2,
+          workingDays: [],
+          offDays: [],
+          weeklySchedule: {},
+          specificDateSchedules: {},
+          daySchedules: {},
+        };
+      }
+
+      const todayVn = toScheduleDateKey(new Date());
+      const parsedFrom =
+        from && /^\d{4}-\d{2}-\d{2}$/.test(from.trim()) ? from.trim() : todayVn;
+      let parsedTo =
+        to && /^\d{4}-\d{2}-\d{2}$/.test(to.trim()) ? to.trim() : '';
+      if (!parsedTo || parsedTo < parsedFrom) {
+        const [y, m, d] = parsedFrom.split('-').map(Number);
+        const horizonDate = new Date(Date.UTC(y, m - 1, d + 90));
+        parsedTo = horizonDate.toISOString().slice(0, 10);
+      }
+
+      const dateKeys = enumerateVnDateKeys(parsedFrom, parsedTo).slice(0, 120);
+      const daySchedules: Record<string, ResolvedDaySchedule> = {};
+      for (const dk of dateKeys) {
+        daySchedules[dk] = resolvedSchedule.getDaySchedule(dk);
+      }
+
+      const weeklySchedule: Record<
+        number,
+        {
+          isOpen: boolean;
+          workingHours: Array<{ start: string; end: string }>;
+          validSlots: ValidTimeSlot[];
+          pickupTime: string | null;
+          returnTime: string | null;
+        }
+      > = {};
+      for (let dow = 0; dow <= 6; dow++) {
+        const hours = resolvedSchedule.weeklyWorkingHours[dow] || [];
+        weeklySchedule[dow] = {
+          isOpen: hours.length > 0,
+          workingHours: hours,
+          validSlots: resolvedSchedule.weeklyValidSlots[dow] || [],
+          pickupTime: hours.length > 0 ? hours[0].start : null,
+          returnTime: hours.length > 0 ? hours[hours.length - 1].end : null,
+        };
+      }
+
+      return {
+        hasSchedule: true,
+        slotDurationHours: 2,
+        workingDays: resolvedSchedule.workingDays,
+        offDays: resolvedSchedule.offDays,
+        weeklySchedule,
+        specificDateSchedules: resolvedSchedule.specificDateSchedules,
+        daySchedules,
+      };
+    };
+
+    const schedulePayload = buildSchedulePayload();
 
     const inventoryItems = await this.inventoryItemModel
       .find({
@@ -5864,13 +6106,18 @@ export class BookingsService implements OnApplicationBootstrap {
         variantBookedDates: {},
         variantUnavailableDates,
         variantBookedSlots: {},
+        ...schedulePayload,
       };
       if (this.productBusyCacheService) {
-        this.productBusyCacheService.set(cacheKey, value);
+        this.productBusyCacheService.set(cacheKey, value, 10_000, providerIdStr);
       } else {
         this.productBusyCache.set(cacheKey, {
           value,
           expiresAt: Date.now() + 10_000,
+          providerId: providerIdStr,
+          providerVersion: providerIdStr
+            ? getProviderAvailabilityVersion(providerIdStr)
+            : undefined,
         });
       }
       return value;
@@ -5949,78 +6196,6 @@ export class BookingsService implements OnApplicationBootstrap {
       6: '17:00-19:00',
       7: '19:00-21:00',
     };
-
-    let turnaroundSlotsCount = 1;
-    let providerScheduleConfig: any = undefined;
-    let workingDays: number[] = [];
-    const offDays: string[] = [];
-    let hasSchedule = false;
-
-    try {
-      const product = await this.productModel
-        .findById(productId)
-        .select('providerId');
-      if (product && product.providerId) {
-        const provColl = this.bookingModel?.db?.collection('providers');
-        if (provColl) {
-          const prov = await provColl.findOne(
-            { _id: new Types.ObjectId(product.providerId.toString()) },
-            { projection: { 'rentalSettings.turnaroundSlots': 1 } },
-          );
-          if (prov?.rentalSettings?.turnaroundSlots !== undefined) {
-            turnaroundSlotsCount = Number(prov.rentalSettings.turnaroundSlots);
-          }
-        }
-        const schedColl =
-          this.bookingModel?.db?.collection('provider_schedules');
-        if (schedColl) {
-          const scheds = await schedColl
-            .find({
-              providerId: new Types.ObjectId(product.providerId.toString()),
-              $or: [{ capability: null }, { capability: 'AODAI_RENTAL' }],
-            })
-            .toArray();
-
-          if (scheds && scheds.length > 0) {
-            hasSchedule = true;
-            const recurringSchedules = scheds.filter(
-              (s: any) =>
-                s.scheduleType === 'RECURRING' &&
-                typeof s.dayOfWeek === 'number',
-            );
-            let weeklyOffDays: number[] | undefined = undefined;
-            if (recurringSchedules.length > 0) {
-              const workingSet = new Set(
-                recurringSchedules.map((s: any) => s.dayOfWeek as number),
-              );
-              workingDays = Array.from(workingSet);
-              weeklyOffDays = [0, 1, 2, 3, 4, 5, 6].filter(
-                (d) => !workingSet.has(d),
-              );
-            }
-
-            for (const s of scheds) {
-              if (
-                s.scheduleType === 'SPECIFIC_DATE' &&
-                Array.isArray(s.offDays)
-              ) {
-                for (const d of s.offDays) {
-                  const dateStr = new Date(d).toLocaleDateString('en-CA', {
-                    timeZone: 'Asia/Ho_Chi_Minh',
-                  });
-                  offDays.push(dateStr);
-                }
-              }
-            }
-
-            providerScheduleConfig = {
-              weeklyOffDays,
-              offDays: offDays.length > 0 ? offDays : undefined,
-            };
-          }
-        }
-      }
-    } catch (_) {}
 
     const dailyBookings = new Map<string, Map<string, Set<string>>>();
     // A slot lease also blocks a daily rental for that date (checkout applies
@@ -6287,16 +6462,18 @@ export class BookingsService implements OnApplicationBootstrap {
       variantBookedDates,
       variantUnavailableDates,
       variantBookedSlots,
-      workingDays: hasSchedule ? workingDays : undefined,
-      offDays: hasSchedule ? offDays : undefined,
-      hasSchedule,
+      ...schedulePayload,
     };
     if (this.productBusyCacheService) {
-      this.productBusyCacheService.set(cacheKey, value);
+      this.productBusyCacheService.set(cacheKey, value, 10_000, providerIdStr);
     } else {
       this.productBusyCache.set(cacheKey, {
         value,
         expiresAt: Date.now() + 10_000,
+        providerId: providerIdStr,
+        providerVersion: providerIdStr
+          ? getProviderAvailabilityVersion(providerIdStr)
+          : undefined,
       });
     }
     return value;

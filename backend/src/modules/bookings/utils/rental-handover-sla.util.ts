@@ -53,6 +53,9 @@ function isMidnightTimestamp(d: Date): boolean {
 
 export function resolveRentalItemPickupTime(item: any): Date | null {
   if (!item) return null;
+  const snapshotPickup = toValidDate(item.scheduleSnapshot?.pickupAt);
+  if (snapshotPickup) return snapshotPickup;
+
   const rentalType = String(item.rentalType || '').toUpperCase();
 
   if (rentalType === 'HOURLY') {
@@ -92,6 +95,9 @@ export function resolveRentalItemPickupTime(item: any): Date | null {
 
 export function resolveRentalItemReturnTime(item: any): Date | null {
   if (!item) return null;
+  const snapshotReturn = toValidDate(item.scheduleSnapshot?.returnAt);
+  if (snapshotReturn) return snapshotReturn;
+
   const rentalType = String(item.rentalType || '').toUpperCase();
 
   if (rentalType === 'HOURLY') {

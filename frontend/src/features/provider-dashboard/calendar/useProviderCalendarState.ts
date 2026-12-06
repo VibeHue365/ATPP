@@ -27,6 +27,8 @@ export function useProviderCalendarState() {
   const [blockSlotEnd, setBlockSlotEnd] = useState('12:00');
   const [blockReason, setBlockReason] = useState('');
   const [listTab, setListTab] = useState<'working' | 'blocked'>('working');
+  const [replaceUnselectedDays, setReplaceUnselectedDays] = useState<boolean>(true);
+  const [hourlySlotDurationMinutes, setHourlySlotDurationMinutes] = useState<number>(120);
 
   return {
     schedules, setSchedules,
@@ -43,5 +45,7 @@ export function useProviderCalendarState() {
     blockSlotEnd, setBlockSlotEnd,
     blockReason, setBlockReason,
     listTab, setListTab,
+    replaceUnselectedDays, setReplaceUnselectedDays,
+    hourlySlotDurationMinutes, setHourlySlotDurationMinutes,
   };
 }

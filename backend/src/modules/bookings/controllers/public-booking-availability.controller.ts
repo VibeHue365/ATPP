@@ -14,8 +14,12 @@ export class PublicBookingAvailabilityController {
   getProductBusyDates(
     @Param('productId', new ParseObjectIdPipe('ID sản phẩm không hợp lệ'))
     productId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
-    return this.bookingsService.getBusySchedulesForProduct(productId);
+    return from || to
+      ? this.bookingsService.getBusySchedulesForProduct(productId, from, to)
+      : this.bookingsService.getBusySchedulesForProduct(productId);
   }
 
   @Get('busy-dates/provider/:providerId')

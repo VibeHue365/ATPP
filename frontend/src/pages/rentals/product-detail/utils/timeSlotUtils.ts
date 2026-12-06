@@ -1,59 +1,24 @@
-import type { ProductSlot } from '../types';
+import type {
+  DayScheduleInfo,
+  ProductSlot,
+  ProviderScheduleInfo,
+} from '../types';
 
-export const timeSlots = [
-  '07:00',
-  '07:30',
-  '08:00',
-  '08:30',
-  '09:00',
-  '09:30',
-  '10:00',
-  '10:30',
-  '11:00',
-  '11:30',
-  '12:00',
-  '12:30',
-  '13:00',
-  '13:30',
-  '14:00',
-  '14:30',
-  '15:00',
-  '15:30',
-  '16:00',
-  '16:30',
-  '17:00',
-  '17:30',
-  '18:00',
-  '18:30',
-  '19:00',
-  '19:30',
-  '20:00',
-  '20:30',
-  '21:00',
-];
-
-export const productSlots: ProductSlot[] = [
-  { start: '07:00', end: '09:00', label: '07:00 - 09:00' },
-  { start: '09:00', end: '11:00', label: '09:00 - 11:00' },
-  { start: '11:00', end: '13:00', label: '11:00 - 13:00' },
-  { start: '13:00', end: '15:00', label: '13:00 - 15:00' },
-  { start: '15:00', end: '17:00', label: '15:00 - 17:00' },
-  { start: '17:00', end: '19:00', label: '17:00 - 19:00' },
-  { start: '19:00', end: '21:00', label: '19:00 - 21:00' },
-];
+export const parseClockMinutes = (t: string): number => {
+  const [h, m] = String(t || '').trim().split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return NaN;
+  return h * 60 + m;
+};
 
 export const isTimeSlotOverlap = (slot1: string, slot2: string): boolean => {
-  const parseTime = (t: string) => {
-    const [h, m] = t.split(':').map(Number);
-    return h * 60 + m;
-  };
   const [start1Str, end1Str] = slot1.split('-').map((s) => s.trim());
   const [start2Str, end2Str] = slot2.split('-').map((s) => s.trim());
   if (!start1Str || !end1Str || !start2Str || !end2Str) return false;
-  const s1 = parseTime(start1Str);
-  const e1 = parseTime(end1Str);
-  const s2 = parseTime(start2Str);
-  const e2 = parseTime(end2Str);
+  const s1 = parseClockMinutes(start1Str);
+  const e1 = parseClockMinutes(end1Str);
+  const s2 = parseClockMinutes(start2Str);
+  const e2 = parseClockMinutes(end2Str);
+  if ([s1, e1, s2, e2].some((v) => Number.isNaN(v))) return false;
   return s1 < e2 && s2 < e1;
 };
 
@@ -74,8 +39,116 @@ export const getDayDuration = (startDate?: string, endDate?: string): number => 
 };
 
 export const getHourDuration = (startTime: string, endTime: string): number => {
-  const startIndex = timeSlots.indexOf(startTime);
-  const endIndex = timeSlots.indexOf(endTime);
-  if (startIndex === -1 || endIndex === -1) return 2;
-  return (endIndex - startIndex) * 0.5;
+  const s = parseClockMinutes(startTime);
+  const e = parseClockMinutes(endTime);
+  if (Number.isNaN(s) || Number.isNaN(e) || e <= s) return 2;
+  return (e - s) / 60;
+};
+
+export const areContiguousSlots = (
+  slots: ProductSlot[],
+  startIdx: number,
+  endIdx: number,
+): boolean => {
+  if (startIdx < 0 || endIdx < startIdx || endIdx >= slots.length) return false;
+  for (let idx = startIdx; idx < endIdx; idx++) {
+    if (slots[idx].end !== slots[idx + 1].start) {
+      return false;
+    }
+  }
+  return true;
+};
+
+export const buildScheduleInfoFromBusyResponse = (
+  busyData: {
+    hasSchedule?: boolean;
+    slotDurationHours?: number;
+    workingDays?: number[];
+    offDays?: string[];
+    weeklySchedule?: ProviderScheduleInfo['weeklySchedule'];
+    specificDateSchedules?: ProviderScheduleInfo['specificDateSchedules'];
+    daySchedules?: ProviderScheduleInfo['daySchedules'];
+  } | null | undefined,
+  prev?: ProviderScheduleInfo | null,
+): ProviderScheduleInfo | null => {
+  if (!busyData || busyData.hasSchedule === undefined) return prev ?? null;
+  return {
+    hasSchedule: busyData.hasSchedule,
+    slotDurationHours: busyData.slotDurationHours ?? prev?.slotDurationHours,
+    workingDays: busyData.workingDays || [],
+    offDays: busyData.offDays || [],
+    weeklySchedule: busyData.weeklySchedule ?? prev?.weeklySchedule,
+    specificDateSchedules: {
+      ...(prev?.specificDateSchedules || {}),
+      ...(busyData.specificDateSchedules || {}),
+    },
+    daySchedules: {
+      ...(prev?.daySchedules || {}),
+      ...(busyData.daySchedules || {}),
+    },
+  };
+};
+
+export const getDayScheduleFromApi = (
+  scheduleInfo: ProviderScheduleInfo | null | undefined,
+  dateStr: string,
+): DayScheduleInfo => {
+  if (!dateStr || !scheduleInfo || !scheduleInfo.hasSchedule) {
+    return {
+      date: dateStr,
+      isOpen: false,
+      isOffDay: false,
+      workingHours: [],
+      validSlots: [],
+      pickupTime: null,
+      returnTime: null,
+    };
+  }
+
+  if (scheduleInfo.daySchedules?.[dateStr]) {
+    return scheduleInfo.daySchedules[dateStr];
+  }
+
+  if (scheduleInfo.specificDateSchedules?.[dateStr]) {
+    return scheduleInfo.specificDateSchedules[dateStr];
+  }
+
+  if (scheduleInfo.offDays?.includes(dateStr)) {
+    return {
+      date: dateStr,
+      isOpen: false,
+      isOffDay: true,
+      workingHours: [],
+      validSlots: [],
+      pickupTime: null,
+      returnTime: null,
+    };
+  }
+
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const weekday = new Date(y, m - 1, d).getDay();
+  const weekly = scheduleInfo.weeklySchedule?.[weekday];
+  if (weekly) {
+    return {
+      date: dateStr,
+      dayOfWeek: weekday,
+      isOpen: weekly.isOpen,
+      isOffDay: false,
+      workingHours: weekly.workingHours || [],
+      validSlots: weekly.validSlots || [],
+      pickupTime: weekly.pickupTime ?? null,
+      returnTime: weekly.returnTime ?? null,
+    };
+  }
+
+  return {
+    date: dateStr,
+    dayOfWeek: weekday,
+    isOpen: false,
+    isOffDay: false,
+    workingHours: [],
+    validSlots: [],
+    pickupTime: null,
+    returnTime: null,
+  };
 };

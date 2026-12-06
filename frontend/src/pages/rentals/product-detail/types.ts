@@ -46,9 +46,34 @@ export interface ProductDetail {
 export type RentalMode = 'DAILY' | 'HOURLY';
 
 export interface ProductSlot {
+  slotIndex?: number;
   start: string;
   end: string;
   label: string;
+}
+
+export interface WorkingHourRange {
+  start: string;
+  end: string;
+}
+
+export interface DayScheduleInfo {
+  date: string;
+  dayOfWeek?: number;
+  isOpen: boolean;
+  isOffDay: boolean;
+  workingHours: WorkingHourRange[];
+  validSlots: ProductSlot[];
+  pickupTime: string | null;
+  returnTime: string | null;
+}
+
+export interface WeeklyScheduleEntry {
+  isOpen: boolean;
+  workingHours: WorkingHourRange[];
+  validSlots: ProductSlot[];
+  pickupTime: string | null;
+  returnTime: string | null;
 }
 
 export interface CalendarDay {
@@ -61,8 +86,12 @@ export interface CalendarDay {
 
 export interface ProviderScheduleInfo {
   hasSchedule: boolean;
+  slotDurationHours?: number;
   workingDays: number[];
   offDays: string[];
+  weeklySchedule?: Record<number, WeeklyScheduleEntry>;
+  specificDateSchedules?: Record<string, DayScheduleInfo>;
+  daySchedules?: Record<string, DayScheduleInfo>;
 }
 
 export interface ReviewStatus {

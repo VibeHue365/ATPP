@@ -80,11 +80,18 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
       findById: jest.fn(),
     };
 
+    const defaultOpenSchedules = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
+      capability: ScheduleCapability.AodaiRental,
+      scheduleType: ScheduleType.Recurring,
+      dayOfWeek,
+      workingHours: [{ start: '07:00', end: '21:00' }],
+    }));
+
     mockProviderScheduleModel = {
       find: jest.fn().mockReturnValue({
         session: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue([]),
+            exec: jest.fn().mockResolvedValue(defaultOpenSchedules),
           }),
         }),
       }),

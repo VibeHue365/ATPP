@@ -4,6 +4,13 @@ import type { CartItem } from '../../context/CartContext';
 import { httpClient } from '../../services/httpClient';
 import { formatSingleDate } from '../../utils/dateHelper';
 import { normalizeCol } from '../../pages/rentals/product-detail/utils/colorUtils';
+import type { ProviderScheduleInfo } from '../../pages/rentals/product-detail/types';
+import {
+  isTimeSlotOverlap,
+  areContiguousSlots,
+  buildScheduleInfoFromBusyResponse,
+  getDayScheduleFromApi,
+} from '../../pages/rentals/product-detail/utils/timeSlotUtils';
 
 interface CartItemCalendarEditorProps {
   item: CartItem;
@@ -19,31 +26,6 @@ interface CartItemCalendarEditorProps {
     info: (msg: string) => void;
   };
 }
-
-const productSlots = [
-  { start: '07:00', end: '09:00', label: '07:00 - 09:00' },
-  { start: '09:00', end: '11:00', label: '09:00 - 11:00' },
-  { start: '11:00', end: '13:00', label: '11:00 - 13:00' },
-  { start: '13:00', end: '15:00', label: '13:00 - 15:00' },
-  { start: '15:00', end: '17:00', label: '15:00 - 17:00' },
-  { start: '17:00', end: '19:00', label: '17:00 - 19:00' },
-  { start: '19:00', end: '21:00', label: '19:00 - 21:00' },
-];
-
-const isTimeSlotOverlap = (slot1: string, slot2: string) => {
-  const parseTime = (t: string) => {
-    const [h, m] = t.split(':').map(Number);
-    return h * 60 + m;
-  };
-  const [start1Str, end1Str] = slot1.split('-').map(s => s.trim());
-  const [start2Str, end2Str] = slot2.split('-').map(s => s.trim());
-  if (!start1Str || !end1Str || !start2Str || !end2Str) return false;
-  const s1 = parseTime(start1Str);
-  const e1 = parseTime(end1Str);
-  const s2 = parseTime(start2Str);
-  const e2 = parseTime(end2Str);
-  return s1 < e2 && s2 < e1;
-};
 
 export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
   item,
@@ -61,6 +43,7 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
   const [variantBookedSlots, setVariantBookedSlots] = useState<
     Record<string, Array<{ date: string; timeSlot: string; purpose?: 'RENTAL' | 'TURNAROUND' }>>
   >({});
+  const [providerScheduleInfo, setProviderScheduleInfo] = useState<ProviderScheduleInfo | null>(null);
 
   const editingItemType = item.rentalType || 'DAILY';
 
@@ -75,6 +58,8 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
         setBusyDates(res.bookedDates || []);
         setBusySlots(res.bookedSlots || []);
         setVariantBookedSlots(res.variantBookedSlots || {});
+        const built = buildScheduleInfoFromBusyResponse(res);
+        if (built) setProviderScheduleInfo(built);
       })
       .catch(err => {
         if (err.name !== 'AbortError') {
@@ -150,19 +135,33 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
     
     for (let i = 1; i <= daysInMonth; i++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
-      const dayOfWeek = new Date(dateStr).getDay();
-      
+      const [yNum, mNum, dNum] = dateStr.split('-').map(Number);
+      const dayOfWeek = new Date(yNum, mNum - 1, dNum).getDay();
+
       let isAvailable = !effectiveBusyDates.includes(dateStr) && dateStr >= todayStr;
-      if (editingItemType === 'HOURLY' && dateStr === todayStr) {
+      const daySchedule = providerScheduleInfo
+        ? getDayScheduleFromApi(providerScheduleInfo, dateStr)
+        : null;
+
+      if (providerScheduleInfo) {
+        if (!providerScheduleInfo.hasSchedule || !daySchedule?.isOpen) {
+          isAvailable = false;
+        } else if (editingItemType === 'HOURLY' && daySchedule.validSlots.length === 0) {
+          isAvailable = false;
+        }
+      }
+
+      if (isAvailable && editingItemType === 'HOURLY' && dateStr === todayStr) {
         const currentHour = today.getHours();
         const currentMinute = today.getMinutes();
-        const hasTimeSlotsLeft = productSlots.some(block => {
+        const slotsForDay = daySchedule ? daySchedule.validSlots : [];
+        const hasTimeSlotsLeft = slotsForDay.some(block => {
           const [h, m] = block.start.split(':').map(Number);
           return h > currentHour || (h === currentHour && m > currentMinute);
         });
         isAvailable = isAvailable && hasTimeSlotsLeft;
       }
-      
+
       days.push({
         day: i,
         dateStr,
@@ -172,14 +171,26 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
       });
     }
     return days;
-  }, [calendarDate, effectiveBusyDates, editingItemType]);
+  }, [calendarDate, effectiveBusyDates, editingItemType, providerScheduleInfo]);
+
+  const isDateUnavailableForDaily = (dateStr: string) => {
+    if (effectiveBusyDates.includes(dateStr)) return true;
+    if (providerScheduleInfo) {
+      if (!providerScheduleInfo.hasSchedule) return true;
+      if (!getDayScheduleFromApi(providerScheduleInfo, dateStr).isOpen) return true;
+    }
+    return false;
+  };
 
   const handleCalendarDayClick = (dateStr: string) => {
+    const clickedDay = calendarDays.find(d => d.dateStr === dateStr);
+    if (!clickedDay || !clickedDay.isAvailable) return;
+
     if (editingItemType === 'HOURLY') {
       updateCartItemDates(item.id, dateStr, dateStr);
     } else {
-      if (effectiveBusyDates.includes(dateStr)) {
-        toast.error('Ngày này đã bị đặt lịch!');
+      if (isDateUnavailableForDaily(dateStr)) {
+        toast.error('Ngày này không khả dụng hoặc shop nghỉ!');
         return;
       }
       const currentFrom = item.rentalFrom || item.startDate || '';
@@ -198,14 +209,14 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
           let blockedDate = '';
           while (cursor <= end) {
             const current = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
-            if (effectiveBusyDates.includes(current)) {
+            if (isDateUnavailableForDaily(current)) {
               blockedDate = current;
               break;
             }
             cursor.setDate(cursor.getDate() + 1);
           }
           if (blockedDate) {
-            toast.error(`Khoảng thời gian chọn có ngày đã bị đặt (${blockedDate}).`);
+            toast.error(`Khoảng thời gian chọn có ngày không khả dụng (${blockedDate}).`);
             return;
           }
           updateCartItemDates(item.id, currentFrom, dateStr);
@@ -241,21 +252,29 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
     return Array.from(new Set(filtered));
   }, [item.rentalFrom, item.startDate, item.size, item.color, busySlots, variantBookedSlots]);
 
+  const selectedDateStr = item.rentalFrom || item.startDate || '';
+  const slotsForSelectedDate = useMemo(() => {
+    if (!selectedDateStr) return [];
+    const daySchedule = getDayScheduleFromApi(providerScheduleInfo, selectedDateStr);
+    return daySchedule.isOpen ? daySchedule.validSlots : [];
+  }, [providerScheduleInfo, selectedDateStr]);
+
   const startSlotIndex = useMemo(() => {
-    const startTime = item.startTime || '07:00';
-    return productSlots.findIndex(s => s.start === startTime);
-  }, [item.startTime]);
+    const startTime = item.startTime || '';
+    return slotsForSelectedDate.findIndex(s => s.start === startTime);
+  }, [slotsForSelectedDate, item.startTime]);
 
   const endSlotIndex = useMemo(() => {
-    const endTime = item.endTime || '09:00';
-    return productSlots.findIndex(s => s.end === endTime);
-  }, [item.endTime]);
+    const endTime = item.endTime || '';
+    return slotsForSelectedDate.findIndex(s => s.end === endTime);
+  }, [slotsForSelectedDate, item.endTime]);
 
   const handleSlotClick = (i: number) => {
-    const block = productSlots[i];
+    const block = slotsForSelectedDate[i];
+    if (!block) return;
     const singleDate = item.rentalFrom || item.startDate || '';
-    
-    const isBusy = bookedSlotsOnSelectedDate.some(bookedSlot => 
+
+    const isBusy = bookedSlotsOnSelectedDate.some(bookedSlot =>
       isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot)
     );
     const today = new Date();
@@ -264,19 +283,24 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
       const [sh, sm] = block.start.split(':').map(Number);
       return sh < today.getHours() || (sh === today.getHours() && sm <= today.getMinutes());
     })();
-    
+
     if (isBusy || isPast) return;
 
-    const currentStartTime = item.startTime || '07:00';
-    const currentStartIdx = productSlots.findIndex(s => s.start === currentStartTime);
+    const currentStartTime = item.startTime || '';
+    const currentStartIdx = slotsForSelectedDate.findIndex(s => s.start === currentStartTime);
 
     if (currentStartIdx === -1 || currentStartIdx !== endSlotIndex || i < currentStartIdx) {
       updateCartItemTimeSlot(item.id, `${block.start}-${block.end}`);
     } else {
+      if (!areContiguousSlots(slotsForSelectedDate, currentStartIdx, i)) {
+        toast.error('Không thể chọn khung giờ xuyên qua giờ nghỉ của cửa hàng!');
+        updateCartItemTimeSlot(item.id, `${block.start}-${block.end}`);
+        return;
+      }
       let hasBusyOrPastInRange = false;
       for (let idx = currentStartIdx; idx <= i; idx++) {
-        const checkBlock = productSlots[idx];
-        const checkBusy = bookedSlotsOnSelectedDate.some(bookedSlot => 
+        const checkBlock = slotsForSelectedDate[idx];
+        const checkBusy = bookedSlotsOnSelectedDate.some(bookedSlot =>
           isTimeSlotOverlap(`${checkBlock.start}-${checkBlock.end}`, bookedSlot)
         );
         const checkPast = singleDate === todayStr && (() => {
@@ -293,49 +317,62 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
         toast.error('Khoảng thời gian chọn chứa khung giờ đã bận hoặc đã qua!');
         updateCartItemTimeSlot(item.id, `${block.start}-${block.end}`);
       } else {
-        const targetStartTime = productSlots[currentStartIdx].start;
-        const targetEndTime = productSlots[i].end;
+        const targetStartTime = slotsForSelectedDate[currentStartIdx].start;
+        const targetEndTime = slotsForSelectedDate[i].end;
         updateCartItemTimeSlot(item.id, `${targetStartTime}-${targetEndTime}`);
       }
     }
   };
 
-  // Reset and auto-select first available slot when date changes
+  // Reset and auto-select first available slot when date or schedule changes
   useEffect(() => {
     if (editingItemType !== 'HOURLY') return;
     const singleDate = item.rentalFrom || item.startDate || '';
     if (!singleDate) return;
-    
+
     const today = new Date();
     const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    
-    const currentStartTime = item.startTime || '07:00';
-    const currentEndTime = item.endTime || '09:00';
-    const isCurrentBusy = bookedSlotsOnSelectedDate.some(bookedSlot => 
-      isTimeSlotOverlap(`${currentStartTime}-${currentEndTime}`, bookedSlot)
-    );
-    const isCurrentPast = singleDate === todayStr && (() => {
-      const [sh, sm] = currentStartTime.split(':').map(Number);
-      return sh < today.getHours() || (sh === today.getHours() && sm <= today.getMinutes());
-    })();
 
-    if (isCurrentBusy || isCurrentPast) {
-      const firstAvailableIndex = productSlots.findIndex((block) => {
-        const isBusy = bookedSlotsOnSelectedDate.some(bookedSlot => 
-          isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot)
-        );
-        const isPast = singleDate === todayStr && (() => {
-          const [sh, sm] = block.start.split(':').map(Number);
-          return sh < today.getHours() || (sh === today.getHours() && sm <= today.getMinutes());
-        })();
-        return !isBusy && !isPast;
-      });
+    const isSlotAvailable = (block: { start: string; end: string }) => {
+      const isBusy = bookedSlotsOnSelectedDate.some(bookedSlot =>
+        isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot)
+      );
+      const isPast = singleDate === todayStr && (() => {
+        const [sh, sm] = block.start.split(':').map(Number);
+        return sh < today.getHours() || (sh === today.getHours() && sm <= today.getMinutes());
+      })();
+      return !isBusy && !isPast;
+    };
 
-      if (firstAvailableIndex !== -1) {
-        updateCartItemTimeSlot(item.id, `${productSlots[firstAvailableIndex].start}-${productSlots[firstAvailableIndex].end}`);
+    const currentStartTime = item.startTime || '';
+    const currentEndTime = item.endTime || '';
+    const curStartIdx = slotsForSelectedDate.findIndex(s => s.start === currentStartTime);
+    const curEndIdx = slotsForSelectedDate.findIndex(s => s.end === currentEndTime);
+
+    let isCurrentValid =
+      curStartIdx !== -1 &&
+      curEndIdx !== -1 &&
+      curStartIdx <= curEndIdx &&
+      areContiguousSlots(slotsForSelectedDate, curStartIdx, curEndIdx);
+
+    if (isCurrentValid) {
+      for (let idx = curStartIdx; idx <= curEndIdx; idx++) {
+        if (!isSlotAvailable(slotsForSelectedDate[idx])) {
+          isCurrentValid = false;
+          break;
+        }
       }
     }
-  }, [item.rentalFrom, item.startDate, bookedSlotsOnSelectedDate, editingItemType]);
+
+    if (!isCurrentValid) {
+      const firstAvailableIndex = slotsForSelectedDate.findIndex(isSlotAvailable);
+      if (firstAvailableIndex !== -1) {
+        updateCartItemTimeSlot(item.id, `${slotsForSelectedDate[firstAvailableIndex].start}-${slotsForSelectedDate[firstAvailableIndex].end}`);
+      } else if (currentStartTime || currentEndTime) {
+        updateCartItemTimeSlot(item.id, '');
+      }
+    }
+  }, [item.rentalFrom, item.startDate, bookedSlotsOnSelectedDate, editingItemType, slotsForSelectedDate]);
 
   const dbProd = useMemo(() => {
     return realProductList.find(p => p._id === item.productId || p._id === item.id);
@@ -515,10 +552,15 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
             {editingItemType === 'HOURLY' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: '#8C827A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>CHỌN GIỜ THUÊ (MỖI Ô 2 TIẾNG)</span>
+                {slotsForSelectedDate.length === 0 ? (
+                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: '#FAF8F5', border: '1px dashed #D7CCC8', fontSize: '12px', color: '#8C827A', textAlign: 'center' }}>
+                    Không có khung giờ khả dụng theo lịch cửa hàng.
+                  </div>
+                ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
-                  {productSlots.map((block, idx) => {
+                  {slotsForSelectedDate.map((block, idx) => {
                     const singleDate = item.rentalFrom || item.startDate || '';
-                    const isBusy = bookedSlotsOnSelectedDate.some(bookedSlot => 
+                    const isBusy = bookedSlotsOnSelectedDate.some(bookedSlot =>
                       isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot)
                     );
                     const today = new Date();
@@ -528,7 +570,7 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
                       return sh < today.getHours() || (sh === today.getHours() && sm <= today.getMinutes());
                     })();
 
-                    const isSelected = idx >= startSlotIndex && idx <= endSlotIndex;
+                    const isSelected = startSlotIndex !== -1 && endSlotIndex !== -1 && idx >= startSlotIndex && idx <= endSlotIndex;
 
                     return (
                       <button
@@ -570,6 +612,7 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
                     );
                   })}
                 </div>
+                )}
               </div>
             ) : (
               <div style={{
@@ -584,8 +627,20 @@ export const CartItemCalendarEditor: React.FC<CartItemCalendarEditorProps> = ({
                 <div style={{ fontWeight: 700, color: '#8E1B2E', marginBottom: '4px' }}>Thời gian chọn thuê:</div>
                 {item.rentalFrom && item.rentalTo ? (
                   <>
-                    <div>Từ ngày: <strong>{formatSingleDate(item.rentalFrom)}</strong></div>
-                    <div>Đến ngày: <strong>{formatSingleDate(item.rentalTo)}</strong></div>
+                    <div>
+                      Từ ngày: <strong>{formatSingleDate(item.rentalFrom)}</strong>
+                      {(() => {
+                        const pickupTime = getDayScheduleFromApi(providerScheduleInfo, item.rentalFrom!).pickupTime;
+                        return pickupTime ? ` (nhận từ ${pickupTime})` : '';
+                      })()}
+                    </div>
+                    <div>
+                      Đến ngày: <strong>{formatSingleDate(item.rentalTo)}</strong>
+                      {(() => {
+                        const returnTime = getDayScheduleFromApi(providerScheduleInfo, item.rentalTo!).returnTime;
+                        return returnTime ? ` (trả trước ${returnTime})` : '';
+                      })()}
+                    </div>
                     <div style={{ marginTop: '6px', fontSize: '11px', fontStyle: 'italic', color: '#8C7355' }}>
                       * Click chọn Ngày nhận đầu tiên, sau đó click Ngày trả.
                     </div>

@@ -2,6 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from '../../../../components/common/Modal';
 import { httpClient } from '../../../../services/httpClient';
 import { useToast } from '../../../../components/feedback/Toast';
+import type { ProviderScheduleInfo } from '../../../../pages/rentals/product-detail/types';
+import {
+  buildScheduleInfoFromBusyResponse,
+  getDayScheduleFromApi,
+} from '../../../../pages/rentals/product-detail/utils/timeSlotUtils';
 
 interface ProfileRescheduleModalProps {
   booking: any;
@@ -56,6 +61,7 @@ export const ProfileRescheduleModal: React.FC<ProfileRescheduleModalProps> = ({
   });
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
+  const [productScheduleInfo, setProductScheduleInfo] = useState<ProviderScheduleInfo | null>(null);
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,15 +72,94 @@ export const ProfileRescheduleModal: React.FC<ProfileRescheduleModalProps> = ({
     return Number.isFinite(duration) && duration > 0 ? duration / 60_000 : 120;
   }, [isHourlyProduct, item]);
 
-  const hourlySlots = useMemo(() => {
-    const slots: string[] = [];
-    for (let startMinutes = 7 * 60; startMinutes + hourlyDurationMinutes <= 21 * 60; startMinutes += 120) {
-      const endMinutes = startMinutes + hourlyDurationMinutes;
-      const toClock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-      slots.push(`${toClock(startMinutes)}-${toClock(endMinutes)}`);
+  // Load Ao Dai product schedule for HOURLY or DAILY product reschedule
+  useEffect(() => {
+    if (!isProduct) {
+      setProductScheduleInfo(null);
+      return;
     }
-    return slots;
-  }, [hourlyDurationMinutes]);
+
+    const productId = item?.productId?._id || item?.productId;
+    if (!productId) {
+      setProductScheduleInfo(null);
+      return;
+    }
+
+    const from = isHourlyProduct ? rescheduleShootDate : rescheduleFrom;
+    const to = isHourlyProduct ? rescheduleShootDate : (rescheduleTo || rescheduleFrom);
+    if (!from) {
+      setProductScheduleInfo(null);
+      if (isHourlyProduct) setAvailableSlots([]);
+      return;
+    }
+
+    let isCurrent = true;
+    setIsLoadingSlots(true);
+    setSlotsError(null);
+
+    const query = to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : `?from=${encodeURIComponent(from)}`;
+    httpClient
+      .get<any>(`/api/bookings/busy-dates/product/${productId}${query}`)
+      .then((res) => {
+        if (!isCurrent) return;
+        const built = buildScheduleInfoFromBusyResponse(res);
+        setProductScheduleInfo(built);
+
+        if (isHourlyProduct) {
+          if (!built || !built.hasSchedule) {
+            setAvailableSlots([]);
+            return;
+          }
+          const daySchedule = getDayScheduleFromApi(built, from);
+          if (!daySchedule.isOpen || daySchedule.validSlots.length === 0) {
+            setAvailableSlots([]);
+            return;
+          }
+
+          const neededBlocks = Math.max(1, Math.round(hourlyDurationMinutes / 120));
+          const slots: string[] = [];
+          const baseSlots = daySchedule.validSlots;
+          for (let i = 0; i + neededBlocks - 1 < baseSlots.length; i++) {
+            let contiguous = true;
+            for (let j = i; j < i + neededBlocks - 1; j++) {
+              if (baseSlots[j].end !== baseSlots[j + 1].start) {
+                contiguous = false;
+                break;
+              }
+            }
+            if (contiguous) {
+              slots.push(`${baseSlots[i].start}-${baseSlots[i + neededBlocks - 1].end}`);
+            }
+          }
+          setAvailableSlots(slots);
+          if (rescheduleTimeSlot && !slots.includes(rescheduleTimeSlot)) {
+            setRescheduleTimeSlot('');
+          }
+        }
+      })
+      .catch(() => {
+        if (!isCurrent) return;
+        if (isHourlyProduct) {
+          setAvailableSlots([]);
+          setSlotsError('Không thể tải khung giờ làm việc của cửa hàng.');
+        }
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoadingSlots(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [
+    isProduct,
+    isHourlyProduct,
+    item,
+    rescheduleShootDate,
+    rescheduleFrom,
+    rescheduleTo,
+    hourlyDurationMinutes,
+  ]);
 
   const durationMinutes = useMemo(() => {
     const pkgDuration = Number(
@@ -208,31 +293,49 @@ export const ProfileRescheduleModal: React.FC<ProfileRescheduleModalProps> = ({
         </div>
 
         {isProduct && !isHourlyProduct ? (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#574D4F', marginBottom: '6px' }}>
-                NGÀY NHẬN MỚI
-              </label>
-              <input
-                type="date"
-                min={new Date().toISOString().split('T')[0]}
-                value={rescheduleFrom}
-                onChange={(e) => setRescheduleFrom(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #DED7CB', fontSize: '13px', boxSizing: 'border-box' }}
-              />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#574D4F', marginBottom: '6px' }}>
+                  NGÀY NHẬN MỚI
+                </label>
+                <input
+                  type="date"
+                  min={new Date().toISOString().split('T')[0]}
+                  value={rescheduleFrom}
+                  onChange={(e) => setRescheduleFrom(e.target.value)}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #DED7CB', fontSize: '13px', boxSizing: 'border-box' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#574D4F', marginBottom: '6px' }}>
+                  NGÀY TRẢ MỚI
+                </label>
+                <input
+                  type="date"
+                  min={rescheduleFrom || new Date().toISOString().split('T')[0]}
+                  value={rescheduleTo}
+                  onChange={(e) => setRescheduleTo(e.target.value)}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #DED7CB', fontSize: '13px', boxSizing: 'border-box' }}
+                />
+              </div>
             </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#574D4F', marginBottom: '6px' }}>
-                NGÀY TRẢ MỚI
-              </label>
-              <input
-                type="date"
-                min={rescheduleFrom || new Date().toISOString().split('T')[0]}
-                value={rescheduleTo}
-                onChange={(e) => setRescheduleTo(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #DED7CB', fontSize: '13px', boxSizing: 'border-box' }}
-              />
-            </div>
+            {productScheduleInfo && rescheduleFrom && (() => {
+              const pickupDay = getDayScheduleFromApi(productScheduleInfo, rescheduleFrom);
+              const returnDay = rescheduleTo ? getDayScheduleFromApi(productScheduleInfo, rescheduleTo) : pickupDay;
+              if (!productScheduleInfo.hasSchedule || !pickupDay.isOpen || !returnDay.isOpen) {
+                return (
+                  <p style={{ margin: 0, fontSize: '12px', color: '#DC2626', fontWeight: 600 }}>
+                    Cửa hàng đóng cửa hoặc nghỉ vào ngày bạn chọn. Vui lòng chọn ngày khác.
+                  </p>
+                );
+              }
+              return (
+                <p style={{ margin: 0, fontSize: '12px', color: '#8C6D1F', fontWeight: 600 }}>
+                  ⏰ Giờ nhận đồ: từ {pickupDay.pickupTime} | Giờ trả đồ: trước {returnDay.returnTime} (theo lịch mở/đóng cửa của shop).
+                </p>
+              );
+            })()}
           </div>
         ) : isHourlyProduct ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -252,13 +355,29 @@ export const ProfileRescheduleModal: React.FC<ProfileRescheduleModalProps> = ({
               <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#574D4F', marginBottom: '6px' }}>
                 KHUNG GIỜ THUÊ MỚI
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '8px' }}>
-                {hourlySlots.map((slot) => {
-                  const selected = rescheduleTimeSlot === slot;
-                  return <button key={slot} type="button" onClick={() => setRescheduleTimeSlot(slot)} style={{ padding: '8px', borderRadius: '8px', border: selected ? '1.5px solid #8E1B2E' : '1px solid #DED7CB', background: selected ? '#8E1B2E' : '#fff', color: selected ? '#fff' : '#231F20', fontWeight: 700, cursor: 'pointer' }}>{slot.replace('-', ' - ')}</button>;
-                })}
-              </div>
-              <p style={{ margin: '8px 0 0', fontSize: '11.5px', color: '#6B7280' }}>Khung giờ được kiểm tra lại theo đúng chiếc áo bạn đã đặt khi shop duyệt.</p>
+              {!rescheduleShootDate ? (
+                <p style={{ fontSize: '12px', color: '#8C827A', margin: 0, fontStyle: 'italic' }}>
+                  Vui lòng chọn ngày thuê mới ở trên trước.
+                </p>
+              ) : isLoadingSlots ? (
+                <p style={{ fontSize: '12px', color: '#2563EB', margin: 0 }}>
+                  Đang tải khung giờ làm việc của cửa hàng...
+                </p>
+              ) : slotsError ? (
+                <p style={{ fontSize: '12px', color: '#DC2626', margin: 0 }}>{slotsError}</p>
+              ) : availableSlots.length === 0 ? (
+                <p style={{ fontSize: '12px', color: '#DC2626', margin: 0 }}>
+                  Cửa hàng nghỉ hoặc không có khung giờ phù hợp vào ngày này.
+                </p>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '8px' }}>
+                  {availableSlots.map((slot) => {
+                    const selected = rescheduleTimeSlot === slot;
+                    return <button key={slot} type="button" onClick={() => setRescheduleTimeSlot(slot)} style={{ padding: '8px', borderRadius: '8px', border: selected ? '1.5px solid #8E1B2E' : '1px solid #DED7CB', background: selected ? '#8E1B2E' : '#fff', color: selected ? '#fff' : '#231F20', fontWeight: 700, cursor: 'pointer' }}>{slot.replace('-', ' - ')}</button>;
+                  })}
+                </div>
+              )}
+              <p style={{ margin: '8px 0 0', fontSize: '11.5px', color: '#6B7280' }}>Khung giờ được kiểm tra lại theo lịch làm việc của shop và đúng chiếc áo bạn đã đặt khi shop duyệt.</p>
             </div>
           </div>
         ) : (

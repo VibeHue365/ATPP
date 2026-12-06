@@ -6,8 +6,14 @@ import {
   MapPin,
   Shield,
 } from 'lucide-react';
-import type { CalendarDay, ProductDetail, RentalMode } from '../types';
-import { productSlots, formatSingleDate } from '../utils/timeSlotUtils';
+import type {
+  CalendarDay,
+  ProductDetail,
+  ProductSlot,
+  ProviderScheduleInfo,
+  RentalMode,
+} from '../types';
+import { formatSingleDate, getDayScheduleFromApi } from '../utils/timeSlotUtils';
 import { translateColorHex } from '../utils/colorUtils';
 
 interface ProductVariantsBookingProps {
@@ -28,6 +34,8 @@ interface ProductVariantsBookingProps {
   singleDate: string;
   startTime: string;
   endTime: string;
+  availableTimeSlots: ProductSlot[];
+  providerScheduleInfo: ProviderScheduleInfo | null;
   onSelectSlot: (index: number) => void;
   bookedSlotsOnSelectedDate: string[];
   isTimeSlotOverlap: (slot1: string, slot2: string) => boolean;
@@ -59,6 +67,8 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
   singleDate,
   startTime,
   endTime,
+  availableTimeSlots,
+  providerScheduleInfo,
   onSelectSlot,
   bookedSlotsOnSelectedDate,
   isTimeSlotOverlap,
@@ -373,50 +383,70 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
                       CHỌN GIỜ THUÊ (MỖI Ô 2 TIẾNG)
                     </h3>
                     <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-primary-dark)' }}>
-                      {startTime} - {endTime}
+                      {startTime && endTime ? `${startTime} - ${endTime}` : 'Không có khung giờ trống'}
                     </span>
                   </div>
-                  <div className="vh-pd-slots-grid">
-                    {productSlots.map((block, idx) => {
-                      const isBusy = bookedSlotsOnSelectedDate.some((bookedSlot) =>
-                        isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot),
-                      );
-                      const today = new Date();
-                      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-                      const isPast =
-                        singleDate === todayStr &&
-                        (() => {
-                          const [sh, sm] = block.start.split(':').map(Number);
-                          return (
-                            sh < today.getHours() ||
-                            (sh === today.getHours() && sm <= today.getMinutes())
-                          );
-                        })();
+                  {availableTimeSlots.length === 0 ? (
+                    <div
+                      style={{
+                        padding: '14px 12px',
+                        borderRadius: '8px',
+                        background: '#FAF6F2',
+                        border: '1px dashed #D7CCC8',
+                        color: 'var(--color-text-secondary)',
+                        fontSize: '12.5px',
+                        textAlign: 'center',
+                      }}
+                    >
+                      Cửa hàng không có khung giờ làm việc phù hợp trong ngày đã chọn.
+                    </div>
+                  ) : (
+                    <div className="vh-pd-slots-grid">
+                      {availableTimeSlots.map((block, idx) => {
+                        const isBusy = bookedSlotsOnSelectedDate.some((bookedSlot) =>
+                          isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot),
+                        );
+                        const today = new Date();
+                        const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                        const isPast =
+                          singleDate === todayStr &&
+                          (() => {
+                            const [sh, sm] = block.start.split(':').map(Number);
+                            return (
+                              sh < today.getHours() ||
+                              (sh === today.getHours() && sm <= today.getMinutes())
+                            );
+                          })();
 
-                      const isSelected = idx >= startSlotIndex && idx <= endSlotIndex;
+                        const isSelected =
+                          startSlotIndex !== -1 &&
+                          endSlotIndex !== -1 &&
+                          idx >= startSlotIndex &&
+                          idx <= endSlotIndex;
 
-                      return (
-                        <button
-                          key={block.label}
-                          type="button"
-                          disabled={isBusy || isPast}
-                          onClick={() => onSelectSlot(idx)}
-                          className={`vh-pd-slot-btn ${isSelected ? 'selected' : ''}`}
-                        >
-                          <span>{block.label}</span>
-                          <span style={{ fontSize: '9px', fontWeight: 600, opacity: 0.85 }}>
-                            {isBusy
-                              ? 'Đã bận'
-                              : isPast
-                                ? 'Đã qua'
-                                : isSelected
-                                  ? 'Đã chọn'
-                                  : 'Trống'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                        return (
+                          <button
+                            key={block.label}
+                            type="button"
+                            disabled={isBusy || isPast}
+                            onClick={() => onSelectSlot(idx)}
+                            className={`vh-pd-slot-btn ${isSelected ? 'selected' : ''}`}
+                          >
+                            <span>{block.label}</span>
+                            <span style={{ fontSize: '9px', fontWeight: 600, opacity: 0.85 }}>
+                              {isBusy
+                                ? 'Đã bận'
+                                : isPast
+                                  ? 'Đã qua'
+                                  : isSelected
+                                    ? 'Đã chọn'
+                                    : 'Trống'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   <span
                     style={{
                       fontSize: '10px',
@@ -500,19 +530,35 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
                   >
                     * Chọn Ngày nhận và Ngày trả trực tiếp trên lịch.
                   </span>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontStyle: 'italic',
-                      color: '#8C6D1F',
-                      marginTop: '4px',
-                      lineHeight: 1.4,
-                      display: 'block',
-                      fontWeight: 600,
-                    }}
-                  >
-                    ⏰ Giờ lấy đồ: từ 1h sáng | Giờ trả đồ: trước 11h đêm.
-                  </span>
+                  {(() => {
+                    const pickupSchedule = startDate
+                      ? getDayScheduleFromApi(providerScheduleInfo, startDate)
+                      : null;
+                    const returnSchedule = endDate
+                      ? getDayScheduleFromApi(providerScheduleInfo, endDate)
+                      : startDate
+                        ? pickupSchedule
+                        : null;
+                    const pickupTimeLabel = pickupSchedule?.pickupTime;
+                    const returnTimeLabel = returnSchedule?.returnTime;
+                    return (
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontStyle: 'italic',
+                          color: '#8C6D1F',
+                          marginTop: '4px',
+                          lineHeight: 1.4,
+                          display: 'block',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {pickupTimeLabel && returnTimeLabel
+                          ? `⏰ Giờ nhận đồ: từ ${pickupTimeLabel} | Giờ trả đồ: trước ${returnTimeLabel} (theo giờ mở/đóng cửa của shop).`
+                          : '⏰ Giờ nhận & trả đồ áp dụng theo giờ mở/đóng cửa của cửa hàng.'}
+                      </span>
+                    );
+                  })()}
                 </div>
               )}
             </div>

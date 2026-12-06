@@ -35,6 +35,10 @@ import {
   ShopScheduleConfig,
   TimeSlotEngineService,
 } from './time-slot-engine.service';
+import {
+  AodaiScheduleResolverService,
+  resolveAodaiScheduleFromRecords,
+} from '../../products/services/aodai-schedule-resolver.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/schemas/notification.schema';
 import { RentalOverdueDominoService } from './rental-overdue-domino.service';
@@ -95,13 +99,19 @@ export class RentalFulfillmentWorkflowService {
     private readonly identityService?: IdentityService,
     @Optional()
     private readonly identityAudit?: IdentityAuditService,
+    @Optional()
+    private readonly scheduleResolver?: AodaiScheduleResolverService,
   ) {}
 
   private async getProviderScheduleConfig(
     providerId: Types.ObjectId,
   ): Promise<ShopScheduleConfig | undefined> {
-    if (!this.providerScheduleModel) return undefined;
     try {
+      if (this.scheduleResolver) {
+        const resolved = await this.scheduleResolver.resolveForProvider(providerId);
+        return resolved.hasSchedule ? resolved.toShopScheduleConfig() : undefined;
+      }
+      if (!this.providerScheduleModel) return undefined;
       const schedules = await this.providerScheduleModel
         .find({
           providerId,
@@ -113,42 +123,8 @@ export class RentalFulfillmentWorkflowService {
         .lean()
         .exec();
 
-      if (!schedules || schedules.length === 0) return undefined;
-
-      const recurringSchedules = schedules.filter(
-        (s) =>
-          s.scheduleType === ScheduleType.Recurring &&
-          typeof s.dayOfWeek === 'number',
-      );
-      let weeklyOffDays: number[] | undefined = undefined;
-      if (recurringSchedules.length > 0) {
-        const workingDays = new Set(
-          recurringSchedules.map((s) => s.dayOfWeek as number),
-        );
-        weeklyOffDays = [0, 1, 2, 3, 4, 5, 6].filter(
-          (d) => !workingDays.has(d),
-        );
-      }
-
-      const offDays: string[] = [];
-      for (const s of schedules) {
-        if (
-          s.scheduleType === ScheduleType.SpecificDate &&
-          Array.isArray(s.offDays)
-        ) {
-          for (const d of s.offDays) {
-            const dateStr = new Date(d).toLocaleDateString('en-CA', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-            });
-            offDays.push(dateStr);
-          }
-        }
-      }
-
-      return {
-        weeklyOffDays,
-        offDays: offDays.length > 0 ? offDays : undefined,
-      };
+      const resolved = resolveAodaiScheduleFromRecords(schedules || []);
+      return resolved.hasSchedule ? resolved.toShopScheduleConfig() : undefined;
     } catch {
       return undefined;
     }

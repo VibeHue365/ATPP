@@ -16,6 +16,9 @@ type Dependencies = Pick<ReturnType<typeof useProviderCalendarState>,
   | 'blockSlotEnd'
   | 'blockReason'
   | 'setBlockReason'
+  | 'editingScheduleDay'
+  | 'replaceUnselectedDays'
+  | 'hourlySlotDurationMinutes'
 > &
 {
   hasPhotographyCapability?: boolean;
@@ -28,6 +31,7 @@ type Dependencies = Pick<ReturnType<typeof useProviderCalendarState>,
 export function createCalendarActions({
   setSelectedScheduleDays, setWorkingHourRanges, selectedScheduleDays, toast, workingHourRanges,
   scheduleCapability, hasPhotographyCapability, hasAodaiCapability, setEditingScheduleDay,
+  editingScheduleDay, replaceUnselectedDays, hourlySlotDurationMinutes,
   fetchProviderData, blockedDate, setBlockedDate,
   blockType, blockSlotStart, blockSlotEnd, blockReason, setBlockReason,
 }: Dependencies) {
@@ -75,22 +79,58 @@ export function createCalendarActions({
       return;
     }
 
+    const shouldReplaceUnselected = editingScheduleDay === null && replaceUnselectedDays;
     try {
       await providerApi.saveRecurringSchedules({
         dayOfWeeks: selectedScheduleDays,
         workingHours: sortedRanges,
         capability: effectiveCapability as any,
+        replaceUnselected: shouldReplaceUnselected,
+        hourlySlotDurationMinutes,
       });
+      const unselectedSuffix = shouldReplaceUnselected
+        ? ' (các ngày không chọn đã chuyển sang Nghỉ)'
+        : '';
       const successMsg = isPurePhoto
-        ? `Đã lưu ca chụp cho ${selectedScheduleDays.length} ngày làm việc.`
+        ? `Đã lưu ca chụp cho ${selectedScheduleDays.length} ngày làm việc${unselectedSuffix}.`
         : isPureAodai
-        ? `Đã lưu giờ mở cửa cho ${selectedScheduleDays.length} ngày hoạt động.`
-        : `Đã lưu lịch cho ${selectedScheduleDays.length} ngày làm việc.`;
+        ? `Đã lưu giờ mở cửa cho ${selectedScheduleDays.length} ngày hoạt động${unselectedSuffix}.`
+        : `Đã lưu lịch cho ${selectedScheduleDays.length} ngày làm việc${unselectedSuffix}.`;
       toast.success(successMsg);
       setEditingScheduleDay(null);
-      fetchProviderData();
+      await fetchProviderData();
     } catch (err: any) {
       toast.error(err.message || 'Lưu lịch làm việc thất bại.');
+    }
+  };
+
+  const handleCloseRecurringDay = async (dayOfWeek: number) => {
+    const dayLabel = dayOfWeek === 0 ? 'Chủ nhật' : `Thứ ${dayOfWeek + 1}`;
+    try {
+      await providerApi.closeRecurringDay({
+        dayOfWeek,
+        capability: effectiveCapability as any,
+      });
+      toast.success(`Đã chuyển ${dayLabel} sang trạng thái Nghỉ.`);
+      setSelectedScheduleDays((current) => current.filter((d) => d !== dayOfWeek));
+      if (editingScheduleDay === dayOfWeek) {
+        setEditingScheduleDay(null);
+      }
+      await fetchProviderData();
+    } catch (err: any) {
+      toast.error(err.message || `Không thể đặt nghỉ cho ${dayLabel}.`);
+    }
+  };
+
+  const handleOpenRecurringDay = (dayOfWeek: number) => {
+    setSelectedScheduleDays([dayOfWeek]);
+    if (workingHourRanges.length === 0) {
+      setWorkingHourRanges([{ start: '08:00', end: '17:00' }]);
+    }
+    setEditingScheduleDay(dayOfWeek);
+    const elem = document.getElementById('section-recurring');
+    if (elem) {
+      elem.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -166,6 +206,8 @@ export function createCalendarActions({
     toggleScheduleDay,
     updateWorkingHourRange,
     handleSaveRecurringSchedules,
+    handleCloseRecurringDay,
+    handleOpenRecurringDay,
     handleBlockDate,
     handleEditRecurringSchedule,
     handleUnblockDate,

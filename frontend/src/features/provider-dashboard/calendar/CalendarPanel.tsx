@@ -88,6 +88,10 @@ type CalendarPanelProps = Pick<ReturnType<typeof useProviderSessionState>,
     | 'setBlockReason'
     | 'listTab'
     | 'setListTab'
+    | 'replaceUnselectedDays'
+    | 'setReplaceUnselectedDays'
+    | 'hourlySlotDurationMinutes'
+    | 'setHourlySlotDurationMinutes'
   > &
 {
   hasAodaiCapability?: boolean;
@@ -95,6 +99,8 @@ type CalendarPanelProps = Pick<ReturnType<typeof useProviderSessionState>,
   toggleScheduleDay: (day: number) => void;
   updateWorkingHourRange: (index: number, field: "end" | "start", value: string) => void;
   handleSaveRecurringSchedules: () => Promise<void>;
+  handleCloseRecurringDay?: (dayOfWeek: number) => Promise<void>;
+  handleOpenRecurringDay?: (dayOfWeek: number) => void;
   handleBlockDate: () => Promise<void>;
   handleEditRecurringSchedule: (schedule: any) => void;
   handleUnblockDate?: (dateStr: string) => Promise<void>;
@@ -116,6 +122,8 @@ export function CalendarPanel({
   updateWorkingHourRange,
   setEditingScheduleDay,
   handleSaveRecurringSchedules,
+  handleCloseRecurringDay,
+  handleOpenRecurringDay,
   blockedDate,
   setBlockedDate,
   handleBlockDate,
@@ -138,6 +146,10 @@ export function CalendarPanel({
   setBlockReason,
   listTab,
   setListTab,
+  replaceUnselectedDays,
+  setReplaceUnselectedDays,
+  hourlySlotDurationMinutes,
+  setHourlySlotDurationMinutes,
   orders = [],
 }: CalendarPanelProps) {
   const isPurePhoto = Boolean(hasPhotographyCapability && !hasAodaiCapability);
@@ -259,8 +271,31 @@ export function CalendarPanel({
 
   const allCalendarCells = [...prevMonthDays, ...currentMonthDays, ...nextMonthDays];
 
-  // Helper maps for schedules
-  const recurringSchedules = schedules.filter((s) => s.scheduleType === 'RECURRING');
+  // Helper maps for schedules (scoped to the active service capability)
+  const effectiveCapability = isPurePhoto
+    ? 'PHOTOGRAPHY'
+    : isPureAodai
+    ? 'AODAI_RENTAL'
+    : scheduleCapability;
+  const rawRecurringSchedules = schedules.filter((s) => s.scheduleType === 'RECURRING');
+  const resolveRecurringForDay = (dayIdx: number) => {
+    const candidates = rawRecurringSchedules.filter((s) => Number(s.dayOfWeek) === dayIdx);
+    if (candidates.length === 0) return null;
+    const picked =
+      effectiveCapability !== null
+        ? candidates.find((s) => (s.capability ?? null) === effectiveCapability) ||
+          candidates.find((s) => s.capability === null || s.capability === undefined) ||
+          null
+        : candidates.find((s) => s.capability === null || s.capability === undefined) ||
+          candidates[0];
+    if (!picked || !Array.isArray(picked.workingHours) || picked.workingHours.length === 0) {
+      return null;
+    }
+    return picked;
+  };
+  const recurringSchedules = [0, 1, 2, 3, 4, 5, 6]
+    .map((d) => resolveRecurringForDay(d))
+    .filter((s): s is any => Boolean(s));
   const recurringDaysSet = new Set(recurringSchedules.map((s) => Number(s.dayOfWeek)));
 
   const blockedDatesMap = new Map<string, any>();
@@ -1445,8 +1480,41 @@ export function CalendarPanel({
                   <span>+ Thêm ca làm việc mới</span>
                 </button>
 
-                {/* Footer Buttons */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '24px' }}>
+                {hasAodaiCapability && (
+                  <label style={{ display: 'block', marginTop: 16, fontSize: 13, fontWeight: 600, color: '#4B5563' }}>
+                    Thời lượng một lượt thuê
+                    <select value={hourlySlotDurationMinutes} onChange={(e) => setHourlySlotDurationMinutes(Number(e.target.value))} style={{ display: 'block', marginTop: 6, width: 220, padding: '8px 10px', borderRadius: 8, border: '1px solid #d1d5db' }}>
+                      <option value={30}>30 phút</option><option value={60}>1 giờ</option><option value={90}>1 giờ 30 phút</option><option value={120}>2 giờ</option><option value={180}>3 giờ</option>
+                    </select>
+                    <small style={{ display: 'block', marginTop: 5, fontWeight: 400 }}>Khách chọn các mốc liên tiếp trong mỗi ca; phần thời gian lẻ cuối ca vẫn được hiển thị.</small>
+                  </label>
+                )}
+
+                {/* Sync toggle + Footer Buttons */}
+                {editingScheduleDay === null && (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginTop: '18px',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      color: '#4B5563',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={replaceUnselectedDays}
+                      onChange={(e) => setReplaceUnselectedDays(e.target.checked)}
+                      style={{ accentColor: '#4A0E17', width: '15px', height: '15px', cursor: 'pointer' }}
+                    />
+                    <span>Đặt nghỉ (đóng) các thứ không được chọn khi lưu</span>
+                  </label>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: editingScheduleDay === null ? '14px' : '24px' }}>
                   {editingScheduleDay !== null && (
                     <button
                       type="button"
@@ -1529,14 +1597,25 @@ export function CalendarPanel({
 
                       if (!daySchedule) {
                         return (
-                          <div key={dayIdx} className="cal-configured-item" style={{ opacity: 0.6 }}>
+                          <div key={dayIdx} className="cal-configured-item" style={{ opacity: 0.72 }}>
                             <div>
                               <div className="cal-item-day-title">{dayName}</div>
                               <div className="cal-item-hours">
                                 {isPureAodai ? 'Nghỉ (Đóng cửa tiệm)' : 'Nghỉ (Không làm việc)'}
                               </div>
                             </div>
-                            <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600 }}>Đóng</span>
+                            {handleOpenRecurringDay ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenRecurringDay(dayIdx)}
+                                className="cal-btn-edit-item"
+                              >
+                                <Plus size={13} />
+                                <span>Mở lịch</span>
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600 }}>Đóng</span>
+                            )}
                           </div>
                         );
                       }
@@ -1561,14 +1640,28 @@ export function CalendarPanel({
                               {daySchedule.workingHours?.map((w: any) => `${w.start} - ${w.end}`).join(', ') || 'Chưa có ca'}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onEditRecurring(daySchedule)}
-                            className="cal-btn-edit-item"
-                          >
-                            <Pencil size={13} />
-                            <span>Sửa</span>
-                          </button>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={() => onEditRecurring(daySchedule)}
+                              className="cal-btn-edit-item"
+                            >
+                              <Pencil size={13} />
+                              <span>Sửa</span>
+                            </button>
+                            {handleCloseRecurringDay && (
+                              <button
+                                type="button"
+                                onClick={() => handleCloseRecurringDay(dayIdx)}
+                                className="cal-btn-edit-item"
+                                style={{ color: '#B91C1C', borderColor: '#FECACA', background: '#FEF2F2' }}
+                                title="Chuyển thứ này sang Nghỉ"
+                              >
+                                <CalendarOff size={13} />
+                                <span>Nghỉ</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })
@@ -1830,14 +1923,27 @@ export function CalendarPanel({
                             {daySchedule.workingHours?.map((w: any) => `${w.start} - ${w.end}`).join(', ') || 'Chưa có ca'}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onEditRecurring(daySchedule)}
-                          className="cal-btn-edit-item"
-                        >
-                          <Pencil size={13} />
-                          <span>Chỉnh sửa ca</span>
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => onEditRecurring(daySchedule)}
+                            className="cal-btn-edit-item"
+                          >
+                            <Pencil size={13} />
+                            <span>Chỉnh sửa ca</span>
+                          </button>
+                          {handleCloseRecurringDay && (
+                            <button
+                              type="button"
+                              onClick={() => handleCloseRecurringDay(dayIdx)}
+                              className="cal-btn-edit-item"
+                              style={{ color: '#B91C1C', borderColor: '#FECACA', background: '#FEF2F2' }}
+                            >
+                              <CalendarOff size={13} />
+                              <span>Nghỉ</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })

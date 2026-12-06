@@ -71,6 +71,10 @@ export class ProviderSchedule {
   })
   workingHours: TimeSlotRange[];
 
+  /** Duration of a customer-selectable hourly rental slot, in minutes. */
+  @Prop({ type: Number, default: 120, min: 30, max: 360 })
+  hourlySlotDurationMinutes?: number;
+
   @Prop({ type: [Date], default: [] })
   offDays: Date[];
 
