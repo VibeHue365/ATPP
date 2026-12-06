@@ -370,9 +370,10 @@ export function PartnerManagementPanel() {
 
       // Capability
       if (capabilityFilter !== 'ALL') {
-        const hasCap = partner.capabilities.some((c) =>
-          c.toUpperCase().includes(capabilityFilter.toUpperCase())
-        );
+        const hasCap = capabilityFilter === 'COMBO'
+          ? partner.capabilities.some((c) => c.toUpperCase() === 'AODAI_RENTAL') &&
+            partner.capabilities.some((c) => c.toUpperCase() === 'PHOTOGRAPHY')
+          : partner.capabilities.some((c) => c.toUpperCase().includes(capabilityFilter.toUpperCase()));
         if (!hasCap) return false;
       }
 
@@ -778,9 +779,8 @@ export function PartnerManagementPanel() {
                   >
                     <option value="ALL">Tất cả dịch vụ</option>
                     <option value="RENTAL">Thuê áo dài</option>
-                    <option value="PHOTOGRAPHER">Nhiếp ảnh gia</option>
-                    <option value="COMBO">Gói Combo</option>
-                    <option value="MAKEUP">Trang điểm</option>
+                    <option value="PHOTOGRAPHY">Nhiếp ảnh gia</option>
+                    <option value="COMBO">Combo</option>
                   </select>
                 </div>
 
