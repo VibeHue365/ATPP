@@ -4862,7 +4862,7 @@ function OrderDetailDrawerContent({
               </>
             )}
 
-            {false && ['PICKED_UP', 'RETURN_PENDING', 'OVERDUE'].includes(rawStatus) && (
+            {['PICKED_UP', 'RETURN_PENDING', 'OVERDUE'].includes(rawStatus) && (
               <button
                 type="button"
                 onClick={() => void handleSimulateOverdue(order._id)}
