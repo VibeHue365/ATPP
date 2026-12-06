@@ -781,7 +781,7 @@ export const BookingManagementPanel: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  bookings.map((booking) => {
+                  bookings.map((booking, idx) => {
                     const isSelectedRow = activeBooking?.id === booking.id && isDetailOpen;
                     const isChecked = selectedIds.has(booking.id);
                     return (
@@ -853,7 +853,15 @@ export const BookingManagementPanel: React.FC = () => {
                             </button>
 
                             {openActionMenuId === booking.id && (
-                              <div className="lume-action-menu-dropdown" onClick={(e) => e.stopPropagation()}>
+                              <div
+                                className="lume-action-menu-dropdown"
+                                style={
+                                  idx >= bookings.length - 2
+                                    ? { bottom: '100%', top: 'auto', marginBottom: 4, marginTop: 0 }
+                                    : undefined
+                                }
+                                onClick={(e) => e.stopPropagation()}
+                              >
                                 <button
                                   type="button"
                                   className="lume-action-menu-item"

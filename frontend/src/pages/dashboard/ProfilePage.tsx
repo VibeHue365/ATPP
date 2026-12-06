@@ -1257,6 +1257,10 @@ export const ProfilePage: React.FC = () => {
             setIsContractModalOpen(false);
             setPendingContractBookingId(null);
           }}
+          onDeclinedCancel={() => {
+            fetchBookings();
+            handleCloseDetailModal();
+          }}
           onAllAccepted={() => {
             const bId = pendingContractBookingId;
             setIsContractModalOpen(false);

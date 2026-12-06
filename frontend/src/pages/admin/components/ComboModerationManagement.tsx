@@ -1044,12 +1044,13 @@ export const ComboModerationManagement: React.FC = () => {
                                 style={{
                                   position: 'absolute',
                                   right: 0,
-                                  top: '100%',
-                                  marginTop: 4,
+                                  ...(idx >= combos.length - 2
+                                    ? { bottom: '100%', marginBottom: 4 }
+                                    : { top: '100%', marginTop: 4 }),
                                   background: '#ffffff',
                                   border: '1px solid #e2e8f0',
                                   borderRadius: 8,
-                                  boxShadow: '0 8px 20px rgba(0,0,0,0.1)',
+                                  boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
                                   width: 170,
                                   zIndex: 50,
                                   overflow: 'hidden',

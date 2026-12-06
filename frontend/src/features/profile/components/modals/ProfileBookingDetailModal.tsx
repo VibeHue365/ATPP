@@ -30,7 +30,7 @@ interface ProfileBookingDetailModalProps {
   onClose: () => void;
   onOpenReschedule: (item: any) => void;
   onOpenCancel: (booking: any) => void;
-  onContinuePayment: (bookingId: string) => void;
+  onContinuePayment: (bookingId: string) => void | Promise<void>;
   onOpenReview: (item: any) => void;
   bookingIncident?: any;
   onIncidentResponse?: (agree: boolean) => void;
@@ -54,6 +54,7 @@ export const ProfileBookingDetailModal: React.FC<ProfileBookingDetailModalProps>
   const toast = useToast();
   const navigate = useNavigate();
   const [openingChatKey, setOpeningChatKey] = useState<'staff' | 'studio' | null>(null);
+  const [isContinuingPayment, setIsContinuingPayment] = useState(false);
   if (!booking) return null;
 
   const formatDate = (dateString?: string | null) => {
@@ -714,7 +715,15 @@ export const ProfileBookingDetailModal: React.FC<ProfileBookingDetailModalProps>
 
           {booking.status === 'PENDING_PAYMENT' && (
             <button
-              onClick={() => onContinuePayment(booking._id)}
+              type="button"
+              disabled={isContinuingPayment}
+              onClick={() => {
+                if (isContinuingPayment) return;
+                setIsContinuingPayment(true);
+                void Promise.resolve(onContinuePayment(booking._id)).finally(() => {
+                  setIsContinuingPayment(false);
+                });
+              }}
               style={{
                 padding: '8px 20px',
                 borderRadius: '8px',
@@ -723,10 +732,12 @@ export const ProfileBookingDetailModal: React.FC<ProfileBookingDetailModalProps>
                 backgroundColor: '#8E1B2E',
                 color: 'white',
                 border: 'none',
-                cursor: 'pointer'
+                cursor: isContinuingPayment ? 'not-allowed' : 'pointer',
+                opacity: isContinuingPayment ? 0.55 : 1,
+                transition: 'opacity 0.15s ease',
               }}
             >
-              Tiếp tục thanh toán
+              {isContinuingPayment ? 'Đang chuyển thanh toán...' : 'Tiếp tục thanh toán'}
             </button>
           )}
 

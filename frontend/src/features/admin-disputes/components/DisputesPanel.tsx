@@ -1851,32 +1851,49 @@ export function DisputesPanel() {
               )}
 
               {/* TAB 3: ĐỐI THOẠI */}
-              {dockSubTab === 'DIALOGUE' && (
+              {dockSubTab === 'DIALOGUE' && (() => {
+                const openedById = (selected.openedBy as any)?._id?.toString?.() || (selected.openedBy as any)?.toString?.();
+                const reportedById = (selected.reportedBy as any)?._id?.toString?.() || (selected.reportedBy as any)?.toString?.();
+                const isCustomerOpenedDirect =
+                  selected.actionType === 'REJECT_HANDOVER' ||
+                  selected.actionType === 'CUSTOMER_DISPUTE' ||
+                  selected.actionType === 'PHOTOGRAPHY_DISPUTE' ||
+                  (Boolean((selected as any).isDirectDispute) &&
+                    (!openedById || !reportedById || openedById !== reportedById));
+                const customerMsgPhotos =
+                  selected.customerEvidencePhotos && selected.customerEvidencePhotos.length > 0
+                    ? selected.customerEvidencePhotos
+                    : isCustomerOpenedDirect
+                      ? selected.evidencePhotos || []
+                      : [];
+                return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div className="df-dialogue-thread">
-                    {/* Shop Statement */}
-                    <div className="df-dialogue-item is-partner">
-                      <div className="df-msg-avatar-fallback" style={{ background: '#7c3aed' }}>
-                        ĐT
-                      </div>
-                      <div className="df-dialogue-bubble df-bubble-partner">
-                        <div className="df-bubble-meta">
-                          <span>{getProviderName(selected)} (Đối tác)</span>
-                          <span style={{ color: '#a855f7' }}>{formatRelativeTime(selected)}</span>
+                    {/* Shop Statement (chỉ hiển thị khi Đối tác là bên gửi báo cáo sự cố) */}
+                    {!isCustomerOpenedDirect && (
+                      <div className="df-dialogue-item is-partner">
+                        <div className="df-msg-avatar-fallback" style={{ background: '#7c3aed' }}>
+                          ĐT
                         </div>
-                        <div>
-                          <strong>Báo cáo sự cố:</strong> {selected.description || 'Ghi nhận lỗi sau khi kiểm tra hiện vật trả lại.'}
-                        </div>
-                        <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#6d28d9' }}>
-                          Yêu cầu bồi thường: <strong>{formatCurrency(selected.requestedAmount)}</strong> • Phương án: <strong>{selected.actionType || 'CLEANING'}</strong>
-                        </div>
-                        {selected.evidencePhotos && selected.evidencePhotos.length > 0 && (
-                          <div style={{ marginTop: '8px', fontSize: '11px', color: '#64748b' }}>
-                            Đã đính kèm {selected.evidencePhotos.length} ảnh bằng chứng hư hại.
+                        <div className="df-dialogue-bubble df-bubble-partner">
+                          <div className="df-bubble-meta">
+                            <span>{getProviderName(selected)} (Đối tác)</span>
+                            <span style={{ color: '#a855f7' }}>{formatRelativeTime(selected)}</span>
                           </div>
-                        )}
+                          <div>
+                            <strong>Báo cáo sự cố:</strong> {selected.description || 'Ghi nhận lỗi sau khi kiểm tra hiện vật trả lại.'}
+                          </div>
+                          <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#6d28d9' }}>
+                            Yêu cầu bồi thường: <strong>{formatCurrency(selected.requestedAmount)}</strong> • Phương án: <strong>{selected.actionType || 'CLEANING'}</strong>
+                          </div>
+                          {selected.evidencePhotos && selected.evidencePhotos.length > 0 && (
+                            <div style={{ marginTop: '8px', fontSize: '11px', color: '#64748b' }}>
+                              Đã đính kèm {selected.evidencePhotos.length} ảnh bằng chứng hư hại.
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Customer Statement */}
                     <div className="df-dialogue-item">
@@ -1889,12 +1906,12 @@ export function DisputesPanel() {
                           <span style={{ color: '#94a3b8' }}>{formatRelativeTime(selected)}</span>
                         </div>
                         <div>
-                          <strong>Ý kiến của khách hàng:</strong>{' '}
-                          {selected.customerReason || 'Khách hàng không đồng ý với yêu cầu đền bù của Shop và đề nghị Ban Quản trị TàGo phân định công tâm.'}
+                          <strong>{isCustomerOpenedDirect ? 'Khiếu nại của khách hàng:' : 'Ý kiến của khách hàng:'}</strong>{' '}
+                          {selected.customerReason || (isCustomerOpenedDirect ? selected.description : '') || 'Khách hàng không đồng ý với yêu cầu đền bù của Shop và đề nghị Ban Quản trị TàGo phân định công tâm.'}
                         </div>
-                        {selected.customerEvidencePhotos && selected.customerEvidencePhotos.length > 0 && (
+                        {customerMsgPhotos.length > 0 && (
                           <div style={{ marginTop: '8px', fontSize: '11px', color: '#9f1239' }}>
-                            Đã đính kèm {selected.customerEvidencePhotos.length} ảnh đối chứng từ khách hàng.
+                            Đã đính kèm {customerMsgPhotos.length} ảnh đối chứng từ khách hàng.
                           </div>
                         )}
                       </div>
@@ -1957,7 +1974,8 @@ export function DisputesPanel() {
                     </button>
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {/* TAB 4: NHẬT KÝ */}
               {dockSubTab === 'LOG' && (

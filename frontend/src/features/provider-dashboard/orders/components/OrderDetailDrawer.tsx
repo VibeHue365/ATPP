@@ -144,6 +144,7 @@ function OrderDetailDrawerContent({
   const [locallySubmittedPickupIds, setLocallySubmittedPickupIds] = useState<Set<string>>(new Set());
   const [locallyReturnedIds, setLocallyReturnedIds] = useState<Set<string>>(new Set());
   const [locallySettledIds, setLocallySettledIds] = useState<Set<string>>(new Set());
+  const [locallyCleanedIds, setLocallyCleanedIds] = useState<Set<string>>(new Set());
   const [identityCardInfo, setIdentityCardInfo] = useState<
     (Partial<IdentityDocumentSummary> & Record<string, any>) | null
   >(null);
@@ -439,12 +440,12 @@ function OrderDetailDrawerContent({
 
   const isSingleCleaning =
     ['RETURNED', 'COMPLETED'].includes(singleFulfillmentStatus) &&
+    !locallyCleanedIds.has(singleRentalItem?._id) &&
     (singleRf?.inventoryStatus === 'CLEANING' ||
       singleRentalItem?.inventoryItem?.status === 'CLEANING' ||
       (singleFulfillmentStatus === 'RETURNED' && isSingleSettledLocally)) &&
     !hasIncidentPending &&
     !hasDispute &&
-    !isOrderCompleted &&
     !isCancelled;
 
   const isCustomerReturnPending =
@@ -1488,14 +1489,35 @@ function OrderDetailDrawerContent({
         `/api/bookings/${order._id}/items/${targetItem._id}/rental/cleaning-completed`,
         { note: 'Hoàn tất giặt ủi sớm từ thanh tác vụ nhanh' }
       );
+      setLocallyCleanedIds((prev) => new Set(prev).add(targetItem._id));
+      if (onSelectOrderRef.current) {
+        onSelectOrderRef.current({
+          ...order,
+          items: (order.items || []).map((item: any) =>
+            item._id === targetItem._id
+              ? {
+                  ...item,
+                  rentalFulfillment: {
+                    ...item.rentalFulfillment,
+                    inventoryStatus: 'AVAILABLE',
+                  },
+                  inventoryItem: item.inventoryItem
+                    ? { ...item.inventoryItem, status: 'AVAILABLE' }
+                    : item.inventoryItem,
+                }
+              : item,
+          ),
+        });
+      }
       toast.success('Đã hoàn tất giặt ủi sớm, trang phục đã sẵn sàng cho lượt thuê tiếp theo!');
       if (fetchOrders) {
         await fetchOrders(true, true);
       }
       try {
         const fresh = await httpClient.get<any>('/api/bookings/' + order._id);
-        if (fresh && onSelectOrderRef.current) {
-          onSelectOrderRef.current(fresh);
+        const freshBooking = fresh?.booking || fresh;
+        if (freshBooking && Array.isArray(freshBooking.items) && onSelectOrderRef.current) {
+          onSelectOrderRef.current(freshBooking);
         }
       } catch (e) {
         console.warn('Failed to refetch fresh booking:', e);
@@ -2646,7 +2668,7 @@ function OrderDetailDrawerContent({
                 )}
 
                 {/* Single Rental Cleaning In Progress Alert */}
-                {isSingleRentalItem && isSingleCleaning && !isOrderCompleted && (
+                {isSingleRentalItem && isSingleCleaning && (
                   <div
                     style={{
                       backgroundColor: '#F0FDF4',
@@ -2813,9 +2835,9 @@ function OrderDetailDrawerContent({
                           type="button"
                           onClick={() => void handleOpenCustomerReviews()}
                           style={{
-                            background: '#FAF7F2',
-                            border: '1px solid #DED7CB',
-                            color: '#4A3F35',
+                            background: '#FFFFFF',
+                            border: '1px solid #D97706',
+                            color: '#92400E',
                             borderRadius: '8px',
                             padding: '6px 12px',
                             fontSize: '12px',
@@ -2826,7 +2848,7 @@ function OrderDetailDrawerContent({
                             gap: '6px',
                           }}
                         >
-                          <Star size={13} color="#D97706" fill="#D97706" />
+                          <Star size={14} color="#D97706" fill="#D97706" />
                           <span>Xem đánh giá khách hàng</span>
                         </button>
                       </div>
@@ -4468,7 +4490,7 @@ function OrderDetailDrawerContent({
               </span>
             )}
 
-            {isSingleRentalItem && isSingleCleaning && !isOrderCompleted && (
+            {isSingleRentalItem && isSingleCleaning && (
               <button
                 type="button"
                 className="p-drawer-primary-btn"
