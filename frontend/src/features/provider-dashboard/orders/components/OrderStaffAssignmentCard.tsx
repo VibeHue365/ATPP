@@ -1,25 +1,35 @@
 import React, { useState } from 'react';
+import Swal from 'sweetalert2';
 import {
+  AlertTriangle,
   Camera,
   CheckCircle2,
   Eye,
+  MapPin,
   MessageSquare,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   UserCheck,
   X,
 } from 'lucide-react';
 import { httpClient } from '../../../../services/httpClient';
+import { API_BASE_URL } from '../../../../config/env';
 import {
   staffApi,
   type ScheduleAvailableStaffItem,
   type StaffChatSupervisionResponse,
 } from '../../staff/staffApi';
+import {
+  formatCheckInDistance,
+  resolveScheduleExecutionMode,
+} from '../utils/photoshootHelpers';
 
 interface OrderStaffAssignmentCardProps {
   orderId: string;
   bookingStatus: string;
   schedule: any;
+  sessionLabel?: string;
   toast: any;
   onOrderRefreshed?: (freshOrder: any) => void;
   fetchOrders?: (silent?: boolean, force?: boolean) => Promise<void>;
@@ -44,6 +54,7 @@ export const OrderStaffAssignmentCard: React.FC<
   orderId,
   bookingStatus,
   schedule,
+  sessionLabel,
   toast,
   onOrderRefreshed,
   fetchOrders,
@@ -53,9 +64,12 @@ export const OrderStaffAssignmentCard: React.FC<
   const [availableStaff, setAvailableStaff] = useState<
     ScheduleAvailableStaffItem[]
   >([]);
+  const [ownerSelfAvailable, setOwnerSelfAvailable] = useState(true);
+  const [ownerSelfConflictReason, setOwnerSelfConflictReason] = useState<string | null>(null);
   const [selectedStaffId, setSelectedStaffId] = useState<string>('');
   const [reassignReason, setReassignReason] = useState('');
   const [savingAssign, setSavingAssign] = useState(false);
+  const [rejectingCheckIn, setRejectingCheckIn] = useState(false);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [loadingChat, setLoadingChat] = useState(false);
@@ -75,10 +89,20 @@ export const OrderStaffAssignmentCard: React.FC<
     'PARTIALLY_REFUNDED',
   ].includes((bookingStatus || '').toUpperCase());
   const assignedSnap = schedule.assignedStaffSnapshot;
+  const execMode = resolveScheduleExecutionMode(schedule);
+  const distInfo = formatCheckInDistance(schedule.checkInDistanceMeters);
+  const resolvedCheckInPhoto = schedule.checkInPhotoUrl
+    ? schedule.checkInPhotoUrl.startsWith('http')
+      ? schedule.checkInPhotoUrl
+      : `${API_BASE_URL}${schedule.checkInPhotoUrl}`
+    : null;
 
   const openPicker = async () => {
     setIsPickerOpen(true);
-    setSelectedStaffId(schedule.assignedStaffId?.toString?.() || '');
+    setSelectedStaffId(
+      schedule.assignedStaffId?.toString?.() ||
+        (schedule.executionMode === 'OWNER_SELF' ? '__OWNER_SELF__' : ''),
+    );
     setReassignReason('');
     try {
       setLoadingStaff(true);
@@ -87,6 +111,8 @@ export const OrderStaffAssignmentCard: React.FC<
         schedule._id,
       );
       setAvailableStaff(res.staff || []);
+      setOwnerSelfAvailable(res.ownerSelfAvailable !== false);
+      setOwnerSelfConflictReason(res.ownerSelfConflictReason ?? null);
     } catch (err: any) {
       toast?.error?.(
         err?.message || 'Không thể tải danh sách thợ chụp cho lịch này.',
@@ -100,26 +126,71 @@ export const OrderStaffAssignmentCard: React.FC<
   const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStaffId) {
-      toast?.error?.('Vui lòng chọn một thợ chụp.');
+      toast?.error?.('Vui lòng chọn thợ chụp hoặc chế độ Chủ Studio tự chụp.');
       return;
     }
     try {
       setSavingAssign(true);
-      await staffApi.assignStaffToSchedule(orderId, schedule._id, {
-        staffId: selectedStaffId,
-        ...(reassignReason.trim() ? { reason: reassignReason.trim() } : {}),
-      });
-      toast?.success?.('Đã cập nhật phân công thợ chụp.');
+      if (selectedStaffId === '__OWNER_SELF__') {
+        await staffApi.assignOwnerSelfToSchedule(orderId, schedule._id, {
+          ...(reassignReason.trim() ? { reason: reassignReason.trim() } : {}),
+        });
+        toast?.success?.('Đã cập nhật: Chủ Studio trực tiếp phụ trách ca chụp.');
+      } else {
+        await staffApi.assignStaffToSchedule(orderId, schedule._id, {
+          staffId: selectedStaffId,
+          ...(reassignReason.trim() ? { reason: reassignReason.trim() } : {}),
+        });
+        toast?.success?.('Đã cập nhật phân công thợ chụp.');
+      }
       setIsPickerOpen(false);
       const fresh = await httpClient.get<any>(`/api/bookings/${orderId}`);
       if (fresh) {
         onOrderRefreshed?.(fresh);
       }
-      await fetchOrders?.(true);
+      await fetchOrders?.(true, true);
     } catch (err: any) {
       toast?.error?.(err?.message || 'Không thể phân công thợ chụp.');
     } finally {
       setSavingAssign(false);
+    }
+  };
+
+  const handleRejectCheckIn = async () => {
+    const result = await Swal.fire({
+      title: 'Yêu cầu thợ check-in lại',
+      html: `<p style="font-size:13px;color:#475569;margin:0;text-align:left;line-height:1.5;">Ảnh check-in hiện tại sẽ được thu hồi và mở khóa lại nút Check-in để thợ chụp lại đúng tại điểm hẹn.</p>`,
+      input: 'textarea',
+      inputLabel: 'Lý do yêu cầu check-in lại (bắt buộc)',
+      inputPlaceholder: 'VD: Ảnh không rõ bối cảnh điểm hẹn / sai vị trí...',
+      showCancelButton: true,
+      confirmButtonColor: '#D97706',
+      cancelButtonColor: '#9CA3AF',
+      confirmButtonText: 'Gửi yêu cầu check-in lại',
+      cancelButtonText: 'Hủy',
+      inputValidator: (value) => {
+        if (!value || !value.trim()) {
+          return 'Vui lòng nhập lý do để thợ biết cần chụp lại gì.';
+        }
+        return null;
+      },
+    });
+    if (!result.isConfirmed || !result.value) return;
+    try {
+      setRejectingCheckIn(true);
+      await staffApi.rejectScheduleCheckIn(orderId, schedule._id, {
+        reason: String(result.value).trim(),
+      });
+      toast?.success?.('Đã yêu cầu thợ chụp check-in lại tại điểm hẹn.');
+      const fresh = await httpClient.get<any>(`/api/bookings/${orderId}`);
+      if (fresh) {
+        onOrderRefreshed?.(fresh);
+      }
+      await fetchOrders?.(true, true);
+    } catch (err: any) {
+      toast?.error?.(err?.message || 'Không thể gửi yêu cầu check-in lại.');
+    } finally {
+      setRejectingCheckIn(false);
     }
   };
 
@@ -174,7 +245,9 @@ export const OrderStaffAssignmentCard: React.FC<
           }}
         >
           <Camera size={16} />
-          <span>Điều phối Thợ chụp phụ trách</span>
+          <span>
+            Điều phối Thợ chụp phụ trách{sessionLabel ? ` · ${sessionLabel}` : ''}
+          </span>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -197,7 +270,37 @@ export const OrderStaffAssignmentCard: React.FC<
               }}
             >
               <RefreshCw size={12} />
-              <span>{assignedSnap ? 'Đổi thợ chụp' : 'Chọn thợ chụp'}</span>
+              <span>
+                {assignedSnap
+                  ? 'Đổi thợ / Chế độ'
+                  : execMode === 'OWNER_SELF'
+                    ? 'Đổi / Giao cho thợ'
+                    : 'Chọn thợ chụp'}
+              </span>
+            </button>
+          )}
+
+          {schedule.checkedInAt && !isTerminal && execMode === 'ASSIGNED_STAFF' && (
+            <button
+              type="button"
+              disabled={rejectingCheckIn}
+              onClick={() => void handleRejectCheckIn()}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: '#FFFBEB',
+                color: '#B45309',
+                border: '1px solid #FDE68A',
+                borderRadius: '8px',
+                padding: '6px 11px',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: rejectingCheckIn ? 'not-allowed' : 'pointer',
+              }}
+            >
+              <RotateCcw size={12} />
+              <span>{rejectingCheckIn ? 'Đang gửi...' : 'Yêu cầu check-in lại'}</span>
             </button>
           )}
 
@@ -268,6 +371,176 @@ export const OrderStaffAssignmentCard: React.FC<
                   SĐT: {assignedSnap.phone}
                 </div>
               )}
+              {execMode === 'OWNER_SELF' && (
+                <div style={{ fontSize: '11px', color: '#B45309', fontWeight: 650, marginTop: '2px' }}>
+                  Chưa có TK Cổng Thợ · Studio xác nhận thay khi chụp
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+            {!schedule.checkedInAt && execMode === 'ASSIGNED_STAFF' && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: '#EFF6FF',
+                  color: '#1D4ED8',
+                  padding: '3px 9px',
+                  borderRadius: '999px',
+                }}
+              >
+                Chờ thợ check-in ảnh
+              </span>
+            )}
+            {schedule.checkedInAt && !schedule.shootStartedAt && bookingStatus === 'CONFIRMED' && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: '#ECFDF5',
+                  color: '#047857',
+                  border: '1px solid #A7F3D0',
+                  padding: '3px 9px',
+                  borderRadius: '999px',
+                }}
+              >
+                ✓ Đã check-in · Chờ Studio bắt đầu
+              </span>
+            )}
+            {schedule.checkedInAt && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: '#FFFBEB',
+                  color: '#B45309',
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                }}
+              >
+                Check-in: {formatTime(schedule.checkedInAt)}
+              </span>
+            )}
+            {distInfo && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: distInfo.isFar ? '#FEF2F2' : '#ECFDF5',
+                  color: distInfo.isFar ? '#B91C1C' : '#047857',
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                }}
+              >
+                <MapPin size={11} />
+                <span>{distInfo.text}</span>
+              </span>
+            )}
+            {resolvedCheckInPhoto && (
+              <a
+                href={resolvedCheckInPhoto}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: '#FFFFFF',
+                  color: '#8E1B2E',
+                  border: '1px solid #F0DADC',
+                  padding: '2px 8px 2px 3px',
+                  borderRadius: '999px',
+                  textDecoration: 'none',
+                }}
+              >
+                <img
+                  src={resolvedCheckInPhoto}
+                  alt="Ảnh check-in"
+                  style={{
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '999px',
+                    objectFit: 'cover',
+                  }}
+                />
+                <span>Ảnh check-in</span>
+              </a>
+            )}
+            {schedule.checkInOverride && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: '#FEF3C7',
+                  color: '#92400E',
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                }}
+              >
+                Studio check-in thay
+              </span>
+            )}
+            {schedule.shootFinishedAt && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: '#ECFDF5',
+                  color: '#047857',
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                }}
+              >
+                Check-out: {formatTime(schedule.shootFinishedAt)}
+              </span>
+            )}
+          </div>
+        </div>
+      ) : execMode === 'OWNER_SELF' && (bookingStatus || '').toUpperCase() !== 'DEPOSIT_PAID' ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+            background: '#FFFFFF',
+            borderRadius: '10px',
+            padding: '10px 12px',
+            border: '1px solid #DBEAFE',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '999px',
+                background: '#EFF6FF',
+                color: '#1D4ED8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: '13px',
+              }}
+            >
+              C
+            </div>
+            <div>
+              <div style={{ fontSize: '13.5px', fontWeight: 750, color: '#1E3A8A' }}>
+                Chủ Studio trực tiếp chụp ca này
+              </div>
+              <div style={{ fontSize: '12px', color: '#475569' }}>
+                Chế độ tự thực hiện — Chủ Studio check-in ảnh &amp; bắt đầu buổi chụp
+              </div>
             </div>
           </div>
 
@@ -286,9 +559,27 @@ export const OrderStaffAssignmentCard: React.FC<
                 Check-in: {formatTime(schedule.checkedInAt)}
               </span>
             )}
-            {schedule.checkInPhotoUrl && (
+            {distInfo && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  background: distInfo.isFar ? '#FEF2F2' : '#ECFDF5',
+                  color: distInfo.isFar ? '#B91C1C' : '#047857',
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                }}
+              >
+                <MapPin size={11} />
+                <span>{distInfo.text}</span>
+              </span>
+            )}
+            {resolvedCheckInPhoto && (
               <a
-                href={schedule.checkInPhotoUrl}
+                href={resolvedCheckInPhoto}
                 target="_blank"
                 rel="noreferrer"
                 style={{
@@ -306,7 +597,7 @@ export const OrderStaffAssignmentCard: React.FC<
                 }}
               >
                 <img
-                  src={schedule.checkInPhotoUrl}
+                  src={resolvedCheckInPhoto}
                   alt="Ảnh check-in"
                   style={{
                     width: '18px',
@@ -329,7 +620,7 @@ export const OrderStaffAssignmentCard: React.FC<
                   borderRadius: '999px',
                 }}
               >
-                Check-out: {formatTime(schedule.shootFinishedAt)}
+                Kết thúc: {formatTime(schedule.shootFinishedAt)}
               </span>
             )}
           </div>
@@ -346,7 +637,37 @@ export const OrderStaffAssignmentCard: React.FC<
           }}
         >
           Chưa phân công thợ cụ thể cho lịch chụp này. Bấm{' '}
-          <strong>Chọn thợ chụp</strong> để chỉ định thợ phù hợp.
+          <strong>Chọn thợ chụp</strong> để chỉ định thợ (hoặc chọn Chủ Studio tự chụp).
+        </div>
+      )}
+
+      {schedule.checkInRejectedReason && !schedule.checkedInAt && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '12px',
+            color: '#9A3412',
+            background: '#FFF7ED',
+            border: '1px solid #FED7AA',
+            padding: '7px 10px',
+            borderRadius: '8px',
+          }}
+        >
+          <AlertTriangle size={14} />
+          <span>
+            <strong>Đã yêu cầu thợ check-in lại:</strong> {schedule.checkInRejectedReason}
+          </span>
+        </div>
+      )}
+
+      {(schedule.checkInOverrideReason || schedule.finishOverrideReason) && (
+        <div style={{ fontSize: '12px', color: '#92400E' }}>
+          <strong>Ghi chú xác nhận thay:</strong>{' '}
+          {[schedule.checkInOverrideReason, schedule.finishOverrideReason]
+            .filter(Boolean)
+            .join(' · ')}
         </div>
       )}
 
@@ -393,10 +714,6 @@ export const OrderStaffAssignmentCard: React.FC<
             <div style={{ fontSize: '12.5px', color: '#7D736B' }}>
               Đang kiểm tra lịch rảnh/bận từng thợ...
             </div>
-          ) : availableStaff.length === 0 ? (
-            <div style={{ fontSize: '12.5px', color: '#7D736B' }}>
-              Studio chưa khai báo thợ chụp nào ở mục Quản lý Thợ chụp.
-            </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {availableStaff.map((st) => {
@@ -435,6 +752,11 @@ export const OrderStaffAssignmentCard: React.FC<
                         <div style={{ fontSize: '11.5px', color: '#6B5E54' }}>
                           {st.phone}
                         </div>
+                        {st.hasLinkedAccount === false && (
+                          <div style={{ fontSize: '11px', color: '#B45309', fontWeight: 600 }}>
+                            Chưa có TK Cổng Thợ · Studio xác nhận thay
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -468,6 +790,68 @@ export const OrderStaffAssignmentCard: React.FC<
                   </label>
                 );
               })}
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border:
+                    selectedStaffId === '__OWNER_SELF__'
+                      ? '1.5px solid #8E1B2E'
+                      : '1px solid #DBEAFE',
+                  background: !ownerSelfAvailable ? '#F9FAFB' : '#F8FAFF',
+                  opacity: !ownerSelfAvailable ? 0.65 : 1,
+                  cursor: !ownerSelfAvailable ? 'not-allowed' : 'pointer',
+                  fontSize: '12.5px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input
+                    type="radio"
+                    name={`assign-staff-${schedule._id}`}
+                    checked={selectedStaffId === '__OWNER_SELF__'}
+                    disabled={!ownerSelfAvailable}
+                    onChange={() => setSelectedStaffId('__OWNER_SELF__')}
+                  />
+                  <div>
+                    <strong>Chủ Studio trực tiếp chụp ca này</strong>
+                    <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                      Tự check-in ảnh &amp; thực hiện buổi chụp
+                    </div>
+                  </div>
+                </div>
+                {ownerSelfAvailable ? (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#1D4ED8',
+                      background: '#EFF6FF',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                    }}
+                  >
+                    Chủ chụp
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#B91C1C',
+                      background: '#FEF2F2',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                    }}
+                  >
+                    {ownerSelfConflictReason || 'Trùng lịch'}
+                  </span>
+                )}
+              </label>
             </div>
           )}
 

@@ -28,6 +28,10 @@ import { ProviderScheduleLock } from '../schemas/provider-schedule-lock.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/schemas/notification.schema';
 import { bumpProviderAvailabilityVersion } from './provider-availability-version';
+import {
+  BookingScheduleExecutionMode,
+  resolveScheduleExecutionMode,
+} from '../utils/photoshoot-workflow.util';
 
 const BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 const MAX_TRANSACTION_RETRIES = 3;
@@ -61,6 +65,7 @@ export interface OccupancyRecord {
   startMin: number;
   endMin: number;
   assignedStaffId: string | null;
+  executionMode?: string | null;
 }
 
 export interface SessionEvaluationResult {
@@ -242,7 +247,7 @@ export class StaffAvailabilityService {
     const v2Query = this.bookingScheduleModel
       .find(v2Filter)
       .select(
-        '_id bookingId bookingItemId startsAt endsAt scheduledDate timeSlot providerLocalDate assignedStaffId',
+        '_id bookingId bookingItemId startsAt endsAt scheduledDate timeSlot providerLocalDate assignedStaffId executionMode',
       );
     if (session) v2Query.session(session);
 
@@ -311,6 +316,7 @@ export class StaffAvailabilityService {
         startMin,
         endMin,
         assignedStaffId: sch.assignedStaffId?.toString() ?? null,
+        executionMode: sch.executionMode ?? null,
       });
     }
 
@@ -1127,6 +1133,8 @@ export class StaffAvailabilityService {
         phone: st.phone,
         avatarUrl: st.avatarUrl ?? null,
         specialty: st.specialty ?? null,
+        linkedUserId: st.linkedUserId?.toString?.() ?? null,
+        hasLinkedAccount: Boolean(st.linkedUserId),
         isCurrentlyAssigned: currentStaffIdStr === id,
         isCurrentAssigned: currentStaffIdStr === id,
         available,
@@ -1135,11 +1143,23 @@ export class StaffAvailabilityService {
       };
     });
 
+    const ownerSelfConflict = occupancies.some(
+      (o) =>
+        o.startMin < endMin &&
+        startMin < o.endMin &&
+        o.executionMode === BookingScheduleExecutionMode.OwnerSelf,
+    );
+
     return {
       scheduleId: schedule._id.toString(),
       dateKey,
       timeSlot: resolvedTimeSlot,
       currentAssignedStaffId: currentStaffIdStr,
+      currentExecutionMode: resolveScheduleExecutionMode(schedule),
+      ownerSelfAvailable: !ownerSelfConflict,
+      ownerSelfConflictReason: ownerSelfConflict
+        ? 'Chủ Studio đang có lịch tự chụp khác trùng khung giờ này'
+        : null,
       activeStaffCount: ctx.activeStaffCount,
       staff,
     };
@@ -1357,16 +1377,38 @@ export class StaffAvailabilityService {
       const prevSnapshot = schedule.assignedStaffSnapshot ?? null;
       const prevStaffName = prevSnapshot?.name ?? null;
       const prevLinkedUserId = prevSnapshot?.linkedUserId ?? null;
+      const prevStaffIdStr = schedule.assignedStaffId?.toString?.() ?? null;
+      const wasCheckedIn = Boolean(schedule.checkedInAt);
+      const staffChanged = prevStaffIdStr !== newStaffIdStr;
 
       schedule.assignedStaffId = newStaffId;
       schedule.assignedStaffSnapshot = decision?.assignedStaffSnapshot ?? null;
+      schedule.executionMode = decision?.assignedStaffSnapshot?.linkedUserId
+        ? BookingScheduleExecutionMode.AssignedStaff
+        : BookingScheduleExecutionMode.OwnerSelf;
+      if (wasCheckedIn && staffChanged) {
+        schedule.checkedInAt = null;
+        schedule.checkInPhotoUrl = null;
+        schedule.checkedInByUserId = null;
+        schedule.checkedInByRole = null;
+        schedule.checkInGeo = null;
+        schedule.checkInDistanceMeters = null;
+        schedule.checkInRejectedAt = null;
+        schedule.checkInRejectedReason = null;
+        schedule.checkInOverride = false;
+        schedule.checkInOverrideReason = null;
+      }
       await schedule.save({ session });
 
       const newStaffName =
         decision?.assignedStaffSnapshot?.name ?? 'Thợ phụ trách mới';
+      const resetNote =
+        wasCheckedIn && staffChanged
+          ? ' Ảnh check-in cũ đã được đặt lại do đổi thợ.'
+          : '';
       const timelineNote = prevStaffName
-        ? `Studio đổi thợ chụp từ ${prevStaffName} sang ${newStaffName}${reason?.trim() ? ` (${reason.trim()})` : ''}.`
-        : `Studio phân công thợ chụp phụ trách: ${newStaffName}${reason?.trim() ? ` (${reason.trim()})` : ''}.`;
+        ? `Studio đổi thợ chụp từ ${prevStaffName} sang ${newStaffName}${reason?.trim() ? ` (${reason.trim()})` : ''}.${resetNote}`
+        : `Studio phân công thợ chụp phụ trách: ${newStaffName}${reason?.trim() ? ` (${reason.trim()})` : ''}.${resetNote}`;
 
       await this.bookingModel.updateOne(
         { _id: bookingId },
@@ -1393,6 +1435,18 @@ export class StaffAvailabilityService {
     });
 
     bumpProviderAvailabilityVersion(updatedResult.providerIdStr);
+
+    let ownerUserId: string | null = null;
+    try {
+      const provDoc = await this.providerModel
+        .findById(updatedResult.providerIdStr)
+        ?.select?.('userId')
+        ?.lean?.()
+        ?.exec?.();
+      ownerUserId = (provDoc as any)?.userId?.toString?.() ?? null;
+    } catch {
+      ownerUserId = null;
+    }
 
     // Notify Customer & involved Staff (best effort outside lock/transaction)
     try {
@@ -1438,6 +1492,293 @@ export class StaffAvailabilityService {
           `Đơn ${updatedResult.booking.bookingCode} đã được Studio điều phối lại cho thợ khác.`,
           NotificationType.Booking,
           { bookingId: updatedResult.booking._id },
+        );
+      }
+
+      if (
+        typeof (this.notificationsService as any)?.emitBookingUpdate ===
+        'function'
+      ) {
+        (this.notificationsService as any).emitBookingUpdate(
+          {
+            bookingId: updatedResult.booking._id.toString(),
+            bookingCode: updatedResult.booking.bookingCode,
+            status: updatedResult.booking.status,
+          },
+          [
+            custId,
+            ownerUserId,
+            newLinkedUserId ?? null,
+            updatedResult.prevLinkedUserId ?? null,
+          ].filter(Boolean) as string[],
+        );
+      }
+    } catch {
+      // ignore notification failure
+    }
+
+    return updatedResult.schedule;
+  }
+
+  async assignOwnerSelfToBooking(
+    bookingIdStr: string,
+    actorUserId: string,
+    actorRoles?: string[],
+    reason?: string,
+  ) {
+    if (!Types.ObjectId.isValid(bookingIdStr)) {
+      throw new BadRequestException('Mã đơn không hợp lệ.');
+    }
+
+    const schedules = await this.bookingScheduleModel
+      .find({
+        bookingId: new Types.ObjectId(bookingIdStr),
+        scheduleType: BookingScheduleType.Photoshoot,
+        status: {
+          $in: [
+            BookingScheduleStatus.Confirmed,
+            BookingScheduleStatus.Held,
+            BookingScheduleStatus.Scheduled,
+          ],
+        },
+      })
+      .select('_id')
+      .lean()
+      .exec();
+
+    if (!schedules.length) {
+      throw new NotFoundException(
+        'Đơn hàng không có lịch chụp đang hoạt động để điều phối.',
+      );
+    }
+
+    const results = [];
+    for (const sch of schedules) {
+      const updated = await this.assignOwnerSelfToSchedule(
+        bookingIdStr,
+        sch._id.toString(),
+        actorUserId,
+        actorRoles,
+        reason,
+      );
+      results.push(updated);
+    }
+    return results[0];
+  }
+
+  async assignOwnerSelfToSchedule(
+    bookingIdStr: string,
+    scheduleIdStr: string,
+    actorUserId: string,
+    actorRoles?: string[],
+    reason?: string,
+  ) {
+    if (
+      !Types.ObjectId.isValid(bookingIdStr) ||
+      !Types.ObjectId.isValid(scheduleIdStr)
+    ) {
+      throw new BadRequestException('ID không hợp lệ.');
+    }
+
+    const bookingId = new Types.ObjectId(bookingIdStr);
+    const scheduleId = new Types.ObjectId(scheduleIdStr);
+
+    const lockedStatuses: BookingStatus[] = [
+      BookingStatus.InProgress,
+      BookingStatus.AwaitingReview,
+      BookingStatus.ComboPhotosApproved,
+      BookingStatus.Completed,
+      BookingStatus.Cancelled,
+      BookingStatus.Returned,
+      BookingStatus.Refunded,
+      BookingStatus.PartiallyRefunded,
+    ];
+
+    const updatedResult = await this.withTransactionRetry(async (session) => {
+      const booking = await this.bookingModel
+        .findById(bookingId)
+        .session(session)
+        .exec();
+      if (!booking) throw new NotFoundException('Không tìm thấy đơn hàng.');
+      if (lockedStatuses.includes(booking.status)) {
+        throw new BadRequestException(
+          `Không thể đổi chế độ thực hiện khi đơn đã ở trạng thái ${booking.status}.`,
+        );
+      }
+
+      const schedule = await this.bookingScheduleModel
+        .findOne({
+          _id: scheduleId,
+          bookingId,
+          scheduleType: BookingScheduleType.Photoshoot,
+        })
+        .session(session)
+        .exec();
+      if (!schedule || !schedule.providerId) {
+        throw new NotFoundException('Không tìm thấy lịch chụp phù hợp.');
+      }
+
+      await this.assertCanManageProvider(
+        schedule.providerId,
+        actorUserId,
+        actorRoles,
+        session,
+      );
+
+      const dateKey =
+        schedule.providerLocalDate ||
+        (schedule.startsAt
+          ? toIctDateKey(new Date(schedule.startsAt))
+          : schedule.scheduledDate
+            ? toIctDateKey(new Date(schedule.scheduledDate))
+            : null);
+
+      if (!dateKey) {
+        throw new BadRequestException('Lịch chụp thiếu thông tin ngày thực hiện.');
+      }
+
+      await this.acquireScheduleLock(schedule.providerId, dateKey, session);
+
+      let startMin = 0;
+      let endMin = 24 * 60;
+      if (schedule.startsAt && schedule.endsAt) {
+        startMin = toIctMinutes(new Date(schedule.startsAt));
+        const rawEnd = toIctMinutes(new Date(schedule.endsAt));
+        endMin =
+          rawEnd === 0 &&
+          new Date(schedule.endsAt).getTime() >
+            new Date(schedule.startsAt).getTime()
+            ? 24 * 60
+            : rawEnd;
+      } else if (schedule.timeSlot) {
+        const parsed = parseTimeRangeToMinutes(schedule.timeSlot);
+        if (parsed) {
+          startMin = parsed.startMin;
+          endMin = parsed.endMin;
+        }
+      }
+
+      const occupancies = await this.loadActiveOccupancies(
+        schedule.providerId,
+        [dateKey],
+        session,
+        { excludeScheduleId: schedule._id },
+      );
+      const ownerConflict = occupancies.some(
+        (o) =>
+          o.startMin < endMin &&
+          startMin < o.endMin &&
+          o.executionMode === BookingScheduleExecutionMode.OwnerSelf,
+      );
+      if (ownerConflict) {
+        throw new ConflictException(
+          'Chủ Studio đã có lịch tự chụp khác trùng khung giờ này.',
+        );
+      }
+
+      const prevSnapshot = schedule.assignedStaffSnapshot ?? null;
+      const prevStaffName = prevSnapshot?.name ?? null;
+      const prevLinkedUserId = prevSnapshot?.linkedUserId ?? null;
+      const wasStaffCheckedIn =
+        Boolean(schedule.checkedInAt) && schedule.checkedInByRole === 'STAFF';
+
+      schedule.assignedStaffId = null;
+      schedule.assignedStaffSnapshot = null;
+      schedule.executionMode = BookingScheduleExecutionMode.OwnerSelf;
+      if (wasStaffCheckedIn) {
+        schedule.checkedInAt = null;
+        schedule.checkInPhotoUrl = null;
+        schedule.checkedInByUserId = null;
+        schedule.checkedInByRole = null;
+        schedule.checkInGeo = null;
+        schedule.checkInDistanceMeters = null;
+        schedule.checkInRejectedAt = null;
+        schedule.checkInRejectedReason = null;
+        schedule.checkInOverride = false;
+        schedule.checkInOverrideReason = null;
+      }
+      await schedule.save({ session });
+
+      const reasonSuffix = reason?.trim() ? ` (${reason.trim()})` : '';
+      const timelineNote = prevStaffName
+        ? `Chủ Studio trực tiếp phụ trách ca chụp (thay cho thợ ${prevStaffName})${reasonSuffix}.`
+        : `Chủ Studio trực tiếp phụ trách ca chụp${reasonSuffix}.`;
+
+      await this.bookingModel.updateOne(
+        { _id: bookingId },
+        {
+          $push: {
+            statusTimeline: {
+              status: booking.status,
+              changedAt: new Date(),
+              note: timelineNote,
+            },
+          },
+        },
+        { session },
+      );
+
+      return {
+        booking,
+        schedule: schedule.toObject(),
+        providerIdStr: schedule.providerId.toString(),
+        prevStaffName,
+        prevLinkedUserId,
+      };
+    });
+
+    bumpProviderAvailabilityVersion(updatedResult.providerIdStr);
+
+    let ownerUserId: string | null = null;
+    try {
+      const provDoc = await this.providerModel
+        .findById(updatedResult.providerIdStr)
+        ?.select?.('userId')
+        ?.lean?.()
+        ?.exec?.();
+      ownerUserId = (provDoc as any)?.userId?.toString?.() ?? null;
+    } catch {
+      ownerUserId = null;
+    }
+
+    try {
+      const custIdRaw =
+        (updatedResult.booking.customerId as any)?._id ||
+        updatedResult.booking.customerId;
+      const custId = custIdRaw?.toString?.();
+      if (custId && updatedResult.prevStaffName) {
+        await this.notificationsService.createNotification(
+          custId,
+          'Chủ Studio trực tiếp phụ trách buổi chụp',
+          `Đơn ${updatedResult.booking.bookingCode} sẽ do Chủ Studio trực tiếp phụ trách chụp ảnh.`,
+          NotificationType.Booking,
+          { bookingId: updatedResult.booking._id },
+        );
+      }
+
+      if (updatedResult.prevLinkedUserId) {
+        await this.notificationsService.createNotification(
+          updatedResult.prevLinkedUserId,
+          'Điều chuyển lịch chụp',
+          `Đơn ${updatedResult.booking.bookingCode} đã được Chủ Studio chuyển sang trực tiếp phụ trách.`,
+          NotificationType.Booking,
+          { bookingId: updatedResult.booking._id },
+        );
+      }
+
+      if (
+        typeof (this.notificationsService as any)?.emitBookingUpdate ===
+        'function'
+      ) {
+        (this.notificationsService as any).emitBookingUpdate(
+          {
+            bookingId: updatedResult.booking._id.toString(),
+            bookingCode: updatedResult.booking.bookingCode,
+            status: updatedResult.booking.status,
+          },
+          [custId, ownerUserId, updatedResult.prevLinkedUserId ?? null].filter(
+            Boolean,
+          ) as string[],
         );
       }
     } catch {

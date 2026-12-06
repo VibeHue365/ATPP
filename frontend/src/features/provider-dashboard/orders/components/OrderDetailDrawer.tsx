@@ -31,6 +31,13 @@ import {
 } from 'lucide-react';
 import type { Order } from '../types';
 import { computeCustomerTier, mergeFreshProviderOrder } from '../utils/customerTier';
+import {
+  formatCheckInDistance,
+  getActivePhotoshootSchedules,
+  getPrimaryPhotoshootSchedule,
+  resolveOrderShootLocation,
+  resolveScheduleExecutionMode,
+} from '../utils/photoshootHelpers';
 import { getMediaUrl } from '../../../../shared/media/mediaUrl';
 import { RentalEvidenceImage } from '../../../rentals/components/RentalEvidenceImage';
 import { OrderStaffAssignmentCard } from './OrderStaffAssignmentCard';
@@ -292,7 +299,7 @@ function OrderDetailDrawerContent({
       .get<any>('/api/bookings/' + order._id)
       .then((fresh) => {
         if (isSubscribed && fresh && onSelectOrderRef.current) {
-          onSelectOrderRef.current(fresh);
+          onSelectOrderRef.current(mergeFreshProviderOrder(order, fresh));
         }
       })
       .catch((err) => {
@@ -361,8 +368,17 @@ function OrderDetailDrawerContent({
   const rentalTo = getRentalTo(primaryRentalItem);
   const rf = primaryItem?.rentalFulfillment;
   const photoItem = order.items?.find((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE' || i.photographyPackageId);
-  const photoSchedule = (order.schedules || []).find((s: any) => s.scheduleType === 'PHOTOSHOOT');
+  const activePhotoSchedulesList = getActivePhotoshootSchedules(order.schedules);
+  const photoSchedule = getPrimaryPhotoshootSchedule(order.schedules);
   const shootDate = photoItem?.shootDate || photoSchedule?.startsAt || photoSchedule?.scheduledDate;
+  const resolvedShootLocation = resolveOrderShootLocation(order) || order.shootLocation || '';
+  const allActivePhotosCheckedIn =
+    activePhotoSchedulesList.length === 0 ||
+    activePhotoSchedulesList.every((s: any) => Boolean(s?.checkedInAt && s?.checkInPhotoUrl));
+  const allActivePhotosFinished =
+    activePhotoSchedulesList.length === 0 ||
+    activePhotoSchedulesList.every((s: any) => Boolean(s?.shootFinishedAt));
+  const primaryPhotoMode = resolveScheduleExecutionMode(photoSchedule);
 
   // Single rental item detection for streamlined bottom bar actions
   const rentalItems = useMemo(() => {
@@ -1681,6 +1697,8 @@ function OrderDetailDrawerContent({
       badgeText: string;
       badgeColor: string;
       badgeBg: string;
+      checkInPhotoUrl?: string | null;
+      metaBadges?: Array<{ label: string; color: string; bg: string }>;
     }> = [];
 
     const orderTimeStr = formatMilestoneDateTime(order.rawOrderDate || order.createdAt, order.orderDate || 'Khi tạo đơn');
@@ -1747,27 +1765,111 @@ function OrderDetailDrawerContent({
 
     if (isPhoto || isCombo) {
       // 4. Mốc: Buổi chụp ảnh ngoại cảnh / studio (Check-in buổi chụp)
-      const isShootDone = ['AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED', 'RETURN_PENDING', 'RETURNED', 'COMPLETED'].includes(rawStatus) || Boolean(order.deliveredPhotos);
-      const isShooting = rawStatus === 'IN_PROGRESS';
-      const shootTimeStr = shootDate
-        ? `${formatMilestoneDateTime(shootDate)}${photoItem?.shootTimeSlot ? ` • ${photoItem.shootTimeSlot}` : ''}`
-        : 'Theo khung giờ hẹn';
-      const shootLocationStr = photoItem?.shootLocation || photoSchedule?.locationAddress || order.pickupLocation || 'Địa điểm hẹn tại Huế';
+      const schedulesToShow = activePhotoSchedulesList.length > 0 ? activePhotoSchedulesList : [photoSchedule].filter(Boolean);
+      const shootLocationStr = resolvedShootLocation || order.pickupLocation || 'Theo thỏa thuận với khách';
 
-      list.push({
-        time: shootTimeStr,
-        title: `Buổi chụp ảnh: ${photoItem?.name || photoItem?.photographyPackageId?.name || order.productName || 'Chụp ảnh ngoại cảnh Cố Đô'}`,
-        desc: `Địa điểm: ${shootLocationStr}. ${isShootDone ? 'Buổi chụp ảnh đã hoàn tất thành công.' : (isShooting ? 'Nhiếp ảnh gia đang trong quá trình thực hiện buổi chụp.' : 'Nhiếp ảnh gia có mặt đúng giờ hẹn và chuẩn bị thiết bị.')}`,
-        icon: Camera,
-        color: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#64748B'),
-        bg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F8FAFC'),
-        badgeText: isShootDone ? '✓ Đã chụp xong' : (isShooting ? '● Đang chụp' : 'Chờ thực hiện'),
-        badgeColor: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#64748B'),
-        badgeBg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F1F5F9'),
-      });
+      if (schedulesToShow.length === 0) {
+        const isShootDone = ['AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED', 'RETURN_PENDING', 'RETURNED', 'COMPLETED'].includes(rawStatus) || Boolean(order.deliveredPhotos);
+        const isShooting = rawStatus === 'IN_PROGRESS';
+        const shootTimeStr = shootDate
+          ? `${formatMilestoneDateTime(shootDate)}${photoItem?.shootTimeSlot ? ` • ${photoItem.shootTimeSlot}` : ''}`
+          : 'Theo khung giờ hẹn';
+        list.push({
+          time: shootTimeStr,
+          title: `Buổi chụp ảnh: ${photoItem?.name || photoItem?.photographyPackageId?.name || order.productName || 'Chụp ảnh ngoại cảnh Cố Đô'}`,
+          desc: `Địa điểm: ${shootLocationStr}. ${isShootDone ? 'Buổi chụp ảnh đã hoàn tất thành công.' : (isShooting ? 'Nhiếp ảnh gia đang trong quá trình thực hiện buổi chụp.' : 'Nhiếp ảnh gia có mặt đúng giờ hẹn và chuẩn bị thiết bị.')}`,
+          icon: Camera,
+          color: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#64748B'),
+          bg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F8FAFC'),
+          badgeText: isShootDone ? '✓ Đã chụp xong' : (isShooting ? '● Đang chụp' : 'Chờ thực hiện'),
+          badgeColor: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#64748B'),
+          badgeBg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F1F5F9'),
+        });
+      } else {
+        schedulesToShow.forEach((sch: any, sIdx: number) => {
+          const isShootDone = Boolean(sch?.shootFinishedAt) || ['AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED', 'RETURN_PENDING', 'RETURNED', 'COMPLETED'].includes(rawStatus) || Boolean(order.deliveredPhotos);
+          const isShooting = rawStatus === 'IN_PROGRESS' && !sch?.shootFinishedAt;
+          const isCheckedInOnly = Boolean(sch?.checkedInAt) && !isShooting && !isShootDone;
+          const schMode = resolveScheduleExecutionMode(sch);
+          const schDate = sch?.startsAt || sch?.scheduledDate || shootDate;
+          const schLocation = sch?.locationAddress || sch?.locationSnapshot?.address || shootLocationStr;
+          const distBadge = formatCheckInDistance(sch?.checkInDistanceMeters);
+          const checkInPhotoFull = sch?.checkInPhotoUrl
+            ? (sch.checkInPhotoUrl.startsWith('http') ? sch.checkInPhotoUrl : `${API_BASE_URL}${sch.checkInPhotoUrl}`)
+            : null;
+          const metaBadges: Array<{ label: string; color: string; bg: string }> = [
+            {
+              label: schMode === 'OWNER_SELF' ? 'Chủ Studio tự chụp' : `Thợ: ${sch?.assignedStaffSnapshot?.name || 'Đã phân công'}`,
+              color: schMode === 'OWNER_SELF' ? '#1D4ED8' : '#8E1B2E',
+              bg: schMode === 'OWNER_SELF' ? '#EFF6FF' : '#FFF1F2',
+            },
+          ];
+          if (sch?.checkedInAt) {
+            metaBadges.push({
+              label: `Check-in: ${formatMilestoneDateTime(sch.checkedInAt)}`,
+              color: '#B45309',
+              bg: '#FFFBEB',
+            });
+          }
+          if (distBadge) {
+            metaBadges.push({
+              label: distBadge.text,
+              color: distBadge.isFar ? '#B91C1C' : '#047857',
+              bg: distBadge.isFar ? '#FEF2F2' : '#ECFDF5',
+            });
+          }
+          if (sch?.shootStartedAt) {
+            metaBadges.push({
+              label: `Bắt đầu: ${formatMilestoneDateTime(sch.shootStartedAt)}`,
+              color: '#0369A1',
+              bg: '#F0F9FF',
+            });
+          }
+          if (sch?.shootFinishedAt) {
+            metaBadges.push({
+              label: `Check-out: ${formatMilestoneDateTime(sch.shootFinishedAt)}`,
+              color: '#047857',
+              bg: '#ECFDF5',
+            });
+          }
+          if (sch?.checkInOverride || sch?.finishOverride) {
+            metaBadges.push({
+              label: 'Studio xác nhận thay (Khẩn cấp)',
+              color: '#92400E',
+              bg: '#FEF3C7',
+            });
+          }
+          const sessionTitleSuffix = schedulesToShow.length > 1 ? ` (Buổi ${sIdx + 1})` : '';
+          const statusDesc = isShootDone
+            ? `Buổi chụp đã hoàn tất${sch?.shootFinishedAt ? ` lúc ${formatMilestoneDateTime(sch.shootFinishedAt)}` : ''}.${sch?.staffFieldNote ? ` Ghi chú hiện trường: "${sch.staffFieldNote}".` : ''}`
+            : isShooting
+              ? `Đang thực hiện buổi chụp${sch?.checkedInAt ? ` (check-in lúc ${formatMilestoneDateTime(sch.checkedInAt)})` : ''}.`
+              : isCheckedInOnly
+                ? `Đã gửi ảnh check-in tại điểm hẹn lúc ${formatMilestoneDateTime(sch.checkedInAt)} — chờ Chủ Studio xác nhận bắt đầu buổi chụp.`
+                : sch?.checkInRejectedReason
+                  ? `Đã yêu cầu thợ check-in lại: "${sch.checkInRejectedReason}".`
+                  : 'Chờ đến giờ hẹn & check-in ảnh xác nhận tại điểm chụp.';
+
+          list.push({
+            time: schDate
+              ? `${formatMilestoneDateTime(schDate)}${sch?.timeSlot ? ` • ${sch.timeSlot}` : ''}`
+              : 'Theo khung giờ hẹn',
+            title: `Buổi chụp ảnh${sessionTitleSuffix}: ${photoItem?.name || photoItem?.photographyPackageId?.name || order.productName || 'Chụp ảnh ngoại cảnh'}`,
+            desc: `Địa điểm: ${schLocation}. ${statusDesc}`,
+            icon: Camera,
+            color: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : (isCheckedInOnly ? '#D97706' : '#64748B')),
+            bg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : (isCheckedInOnly ? '#FFFBEB' : '#F8FAFC')),
+            badgeText: isShootDone ? '✓ Đã chụp xong' : (isShooting ? '● Đang chụp' : (isCheckedInOnly ? '● Đã check-in' : 'Chờ thực hiện')),
+            badgeColor: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : (isCheckedInOnly ? '#B45309' : '#64748B')),
+            badgeBg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : (isCheckedInOnly ? '#FFFBEB' : '#F1F5F9')),
+            checkInPhotoUrl: checkInPhotoFull,
+            metaBadges,
+          });
+        });
+      }
 
       // 5. Mốc: Bàn giao bộ ảnh gốc
-      const isDelivered = Boolean(order.deliveredPhotos) || isShootDone;
+      const isDelivered = Boolean(order.deliveredPhotos?.length || order.deliveryDriveUrl) || ['AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED', 'RETURN_PENDING', 'RETURNED', 'COMPLETED'].includes(rawStatus);
       list.push({
         time: isDelivered ? 'Đã bàn giao ảnh gốc' : 'Dự kiến sau 24h - 48h từ buổi chụp',
         title: 'Bàn giao bộ ảnh gốc cho khách chọn',
@@ -1839,7 +1941,7 @@ function OrderDetailDrawerContent({
     });
 
     return list;
-  }, [order, rawStatus, isAoDai, isPhoto, isCombo, isOrderCompleted, primaryItem, rf, photoItem, photoSchedule, shootDate]);
+  }, [order, rawStatus, isAoDai, isPhoto, isCombo, isOrderCompleted, primaryItem, rf, photoItem, photoSchedule, activePhotoSchedulesList, resolvedShootLocation, shootDate]);
 
   return (
     <div className="p-drawer-backdrop" onClick={onClose}>
@@ -2011,8 +2113,12 @@ function OrderDetailDrawerContent({
               </div>
             )}
             <div className="p-dh-item">
-              <span className="label">Địa chỉ:</span>
-              <span className="val">{order.pickupLocation || 'Tại cửa hàng'}</span>
+              <span className="label">{isPhoto ? 'Điểm chụp:' : 'Địa chỉ:'}</span>
+              <span className="val">
+                {isPhoto
+                  ? resolvedShootLocation || 'Theo thỏa thuận với khách'
+                  : order.pickupLocation || 'Tại cửa hàng'}
+              </span>
             </div>
             <div className="p-dh-item">
               <span className="label">Thời hạn:</span>
@@ -2104,16 +2210,24 @@ function OrderDetailDrawerContent({
                 </div>
 
                 {/* Staff Assignment & Read-Only Chat Supervision */}
-                {photoSchedule && (
+                {activePhotoSchedulesList.map((sch: any, sIdx: number) => (
                   <OrderStaffAssignmentCard
+                    key={sch._id || sIdx}
                     orderId={order._id}
                     bookingStatus={rawStatus}
-                    schedule={photoSchedule}
+                    schedule={sch}
+                    sessionLabel={
+                      activePhotoSchedulesList.length > 1
+                        ? `Buổi ${sIdx + 1}`
+                        : undefined
+                    }
                     toast={toast}
-                    onOrderRefreshed={onSelectOrder}
+                    onOrderRefreshed={(fresh) =>
+                      onSelectOrder(mergeFreshProviderOrder(order, fresh))
+                    }
                     fetchOrders={fetchOrders}
                   />
-                )}
+                ))}
 
                 {/* Cancellation Detail Box */}
                 {isCancelled && (
@@ -2652,8 +2766,20 @@ function OrderDetailDrawerContent({
                       </span>
                     </div>
                     <div className="p-info-item">
-                      <span className="info-label">Địa điểm chụp &amp; Giao nhận</span>
-                      <span className="info-val">{order.pickupLocation || 'Tại cửa hàng nhà cung cấp'}</span>
+                      <span className="info-label">
+                        {isPhoto
+                          ? 'Địa điểm chụp'
+                          : isCombo
+                            ? 'Địa điểm chụp & Giao nhận'
+                            : 'Địa điểm giao nhận áo'}
+                      </span>
+                      <span className="info-val">
+                        {isPhoto
+                          ? resolvedShootLocation || 'Theo thỏa thuận với khách'
+                          : isCombo && resolvedShootLocation
+                            ? `Điểm chụp: ${resolvedShootLocation} · Giao nhận áo: ${order.pickupLocation || 'Tại cửa hàng đối tác'}`
+                            : order.pickupLocation || 'Tại cửa hàng nhà cung cấp'}
+                      </span>
                     </div>
                     {showCccdHandoverSection && (
                       <div className="p-info-item" style={{ gridColumn: '1 / -1' }}>
@@ -3738,6 +3864,57 @@ function OrderDetailDrawerContent({
                         <div className="p-milestone-time">{milestone.time}</div>
                         <div className="p-milestone-title">{milestone.title}</div>
                         <div className="p-milestone-desc">{milestone.desc}</div>
+                        {(milestone.metaBadges?.length || milestone.checkInPhotoUrl) && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '8px' }}>
+                            {milestone.metaBadges?.map((b, bIdx) => (
+                              <span
+                                key={bIdx}
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  color: b.color,
+                                  backgroundColor: b.bg,
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                }}
+                              >
+                                {b.label}
+                              </span>
+                            ))}
+                            {milestone.checkInPhotoUrl && (
+                              <a
+                                href={milestone.checkInPhotoUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  color: '#8E1B2E',
+                                  backgroundColor: '#FFF1F2',
+                                  border: '1px solid #FECDD3',
+                                  padding: '2px 8px 2px 3px',
+                                  borderRadius: '999px',
+                                  textDecoration: 'none',
+                                }}
+                              >
+                                <img
+                                  src={milestone.checkInPhotoUrl}
+                                  alt="Ảnh check-in"
+                                  style={{
+                                    width: '20px',
+                                    height: '20px',
+                                    borderRadius: '999px',
+                                    objectFit: 'cover',
+                                  }}
+                                />
+                                <span>Xem ảnh check-in</span>
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <span
@@ -4339,26 +4516,105 @@ function OrderDetailDrawerContent({
             )}
 
             {rawStatus === 'CONFIRMED' && isPhoto && (
-              <button
-                type="button"
-                className="p-drawer-primary-btn"
-                onClick={() => changeOrderStatus(order._id, 'SESSION_START')}
-              >
-                <Play size={14} />
-                <span>Bắt đầu buổi chụp</span>
-              </button>
+              <>
+                {primaryPhotoMode === 'OWNER_SELF' ? (
+                  <button
+                    type="button"
+                    className="p-drawer-primary-btn"
+                    onClick={() => changeOrderStatus(order._id, 'SESSION_START')}
+                  >
+                    <Camera size={14} />
+                    <span>Check-in &amp; Bắt đầu buổi chụp</span>
+                  </button>
+                ) : allActivePhotosCheckedIn ? (
+                  <button
+                    type="button"
+                    className="p-drawer-primary-btn"
+                    onClick={() => changeOrderStatus(order._id, 'SESSION_START')}
+                  >
+                    <Play size={14} />
+                    <span>Xác nhận &amp; Bắt đầu buổi chụp</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="p-drawer-primary-btn"
+                      disabled
+                      style={{ opacity: 0.58, cursor: 'not-allowed' }}
+                      title="Thợ chụp phụ trách cần chụp ảnh check-in tại điểm hẹn trước khi bắt đầu."
+                    >
+                      <Clock size={14} />
+                      <span>Chờ thợ check-in ảnh...</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="p-card-edit-btn"
+                      style={{ padding: '8px 12px', fontSize: '12.5px' }}
+                      onClick={() => changeOrderStatus(order._id, 'SESSION_START_OVERRIDE')}
+                      title="Dùng trong trường hợp khẩn cấp khi thợ lỗi mạng/hỏng máy"
+                    >
+                      <span>Bắt đầu thay (Khẩn cấp)</span>
+                    </button>
+                  </>
+                )}
+              </>
             )}
 
             {(rawStatus === 'IN_PROGRESS' || (!rawStatus && isCombo)) && (
               <>
-                <button
-                  type="button"
-                  className="p-drawer-primary-btn"
-                  onClick={() => changeOrderStatus(order._id, 'AWAITING_REVIEW')}
-                >
-                  <Camera size={14} />
-                  <span>Hoàn tất buổi chụp / Bàn giao ảnh</span>
-                </button>
+                {isPhoto && !allActivePhotosFinished ? (
+                  primaryPhotoMode === 'OWNER_SELF' ? (
+                    <button
+                      type="button"
+                      className="p-drawer-primary-btn"
+                      style={{ backgroundColor: '#047857' }}
+                      onClick={() => changeOrderStatus(order._id, 'FINISH_SHOOT')}
+                    >
+                      <CheckCircle size={14} />
+                      <span>Kết thúc buổi chụp</span>
+                    </button>
+                  ) : (
+                    <>
+                      <span
+                        style={{
+                          fontSize: '12.5px',
+                          fontWeight: 650,
+                          color: '#B45309',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          backgroundColor: '#FFFBEB',
+                          padding: '7px 14px',
+                          borderRadius: '8px',
+                          border: '1px solid #FDE68A',
+                        }}
+                      >
+                        <Clock size={14} />
+                        <span>Chờ thợ Check-out xong chụp</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="p-card-edit-btn"
+                        style={{ padding: '8px 12px', fontSize: '12.5px' }}
+                        onClick={() => changeOrderStatus(order._id, 'FINISH_SHOOT_OVERRIDE')}
+                      >
+                        <span>Báo xong thay (Khẩn cấp)</span>
+                      </button>
+                    </>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className="p-drawer-primary-btn"
+                    onClick={() => changeOrderStatus(order._id, 'AWAITING_REVIEW')}
+                  >
+                    <Camera size={14} />
+                    <span>
+                      {isPhoto ? 'Bàn giao ảnh cho khách' : 'Hoàn tất buổi chụp / Bàn giao ảnh'}
+                    </span>
+                  </button>
+                )}
                 {isCombo && (
                   <button
                     type="button"

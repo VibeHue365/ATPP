@@ -13,7 +13,11 @@ import {
   ProviderStaffDocument,
   ProviderStaffStatus,
 } from '../../providers/schemas/provider-staff.schema';
-import { Booking, BookingStatus } from '../schemas/booking.schema';
+import {
+  Booking,
+  BookingStatus,
+  BookingType,
+} from '../schemas/booking.schema';
 import { BookingItem, BookingItemType } from '../schemas/booking-item.schema';
 import {
   BookingSchedule,
@@ -23,6 +27,12 @@ import {
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/schemas/notification.schema';
 import { bumpProviderAvailabilityVersion } from './provider-availability-version';
+import {
+  assertWithinStartWindowIfEnforced,
+  computeHaversineMeters,
+  isValidCheckInPhotoUrl,
+  resolveScheduleExecutionMode,
+} from '../utils/photoshoot-workflow.util';
 import {
   CreateStaffBlockedSlotDto,
   StaffCheckInDto,
@@ -305,7 +315,7 @@ export class StaffSchedulesService {
             ],
           },
         })
-        .select('_id bookingCode status customerId customerNote notes')
+        .select('_id bookingCode bookingType status customerId customerNote notes')
         .populate('customerId', 'profile.fullName profile.avatarUrl auth.phone')
         .lean()
         .exec(),
@@ -373,18 +383,34 @@ export class StaffSchedulesService {
               : null
           : null;
 
+      const isCombo = booking.bookingType === BookingType.Combo;
       const canFinishShoot =
         !sch.shootFinishedAt &&
         !BLOCKED_STAFF_FINISH_STATUSES.includes(booking.status) &&
-        (Boolean(sch.checkedInAt) ||
-          booking.status === BookingStatus.InProgress);
+        (isCombo
+          ? Boolean(sch.checkedInAt) ||
+            booking.status === BookingStatus.InProgress
+          : Boolean(sch.checkedInAt) &&
+            booking.status === BookingStatus.InProgress);
+
+      const awaitingProviderStart =
+        !isCombo &&
+        Boolean(sch.checkedInAt) &&
+        !sch.shootFinishedAt &&
+        booking.status !== BookingStatus.InProgress;
+
+      const finishBlockedReason = awaitingProviderStart
+        ? 'Đã gửi ảnh check-in · Chờ Chủ Studio xác nhận bắt đầu buổi chụp.'
+        : null;
 
       items.push({
         scheduleId: sch._id.toString(),
         bookingId: booking._id.toString(),
         bookingCode: booking.bookingCode,
+        bookingType: booking.bookingType ?? null,
         bookingStatus: booking.status,
         scheduleStatus: sch.status,
+        executionMode: resolveScheduleExecutionMode(sch),
         providerLocalDate: dateKey || null,
         startsAt: sch.startsAt ? new Date(sch.startsAt).toISOString() : null,
         endsAt: sch.endsAt ? new Date(sch.endsAt).toISOString() : null,
@@ -407,6 +433,15 @@ export class StaffSchedulesService {
           ? new Date(sch.checkedInAt).toISOString()
           : null,
         checkInPhotoUrl: sch.checkInPhotoUrl ?? null,
+        checkInGeo: sch.checkInGeo ?? null,
+        checkInDistanceMeters: sch.checkInDistanceMeters ?? null,
+        checkInRejectedAt: sch.checkInRejectedAt
+          ? new Date(sch.checkInRejectedAt).toISOString()
+          : null,
+        checkInRejectedReason: sch.checkInRejectedReason ?? null,
+        shootStartedAt: sch.shootStartedAt
+          ? new Date(sch.shootStartedAt).toISOString()
+          : null,
         shootFinishedAt: sch.shootFinishedAt
           ? new Date(sch.shootFinishedAt).toISOString()
           : null,
@@ -414,6 +449,8 @@ export class StaffSchedulesService {
         canCheckIn,
         checkInBlockedReason,
         canFinishShoot,
+        awaitingProviderStart,
+        finishBlockedReason,
       });
     }
 
@@ -507,41 +544,101 @@ export class StaffSchedulesService {
         'Vui lòng chụp ảnh xác nhận đã đến điểm hẹn trước khi check-in.',
       );
     }
+    if (!isValidCheckInPhotoUrl(cleanPhotoUrl)) {
+      throw new BadRequestException(
+        'Đường dẫn ảnh xác nhận check-in không hợp lệ.',
+      );
+    }
 
     const now = new Date();
+    assertWithinStartWindowIfEnforced(schedule.startsAt, now);
+
     const cleanNote = dto.note?.trim() || null;
     schedule.checkedInAt = now;
     schedule.checkInPhotoUrl = cleanPhotoUrl;
+    schedule.checkedInByUserId = new Types.ObjectId(userIdStr);
+    schedule.checkedInByRole = 'STAFF';
+    schedule.checkInRejectedAt = null;
+    schedule.checkInRejectedReason = null;
+    schedule.checkInOverride = false;
+    schedule.checkInOverrideReason = null;
+
+    if (
+      typeof dto.latitude === 'number' &&
+      Number.isFinite(dto.latitude) &&
+      typeof dto.longitude === 'number' &&
+      Number.isFinite(dto.longitude)
+    ) {
+      schedule.checkInGeo = {
+        type: 'Point',
+        coordinates: [dto.longitude, dto.latitude],
+      };
+      const targetCoords = schedule.locationSnapshot?.geo?.coordinates;
+      if (
+        Array.isArray(targetCoords) &&
+        targetCoords.length === 2 &&
+        Number.isFinite(Number(targetCoords[0])) &&
+        Number.isFinite(Number(targetCoords[1]))
+      ) {
+        schedule.checkInDistanceMeters = computeHaversineMeters(
+          dto.latitude,
+          dto.longitude,
+          Number(targetCoords[1]),
+          Number(targetCoords[0]),
+        );
+      } else {
+        schedule.checkInDistanceMeters = null;
+      }
+    }
+
     if (cleanNote) {
       schedule.staffFieldNote = cleanNote;
     }
     await schedule.save();
 
-    if (booking.status !== BookingStatus.InProgress) {
-      booking.status = BookingStatus.InProgress;
+    const isCombo = booking.bookingType === BookingType.Combo;
+    if (isCombo) {
+      if (booking.status !== BookingStatus.InProgress) {
+        booking.status = BookingStatus.InProgress;
+        booking.statusTimeline = [
+          ...(booking.statusTimeline ?? []),
+          {
+            status: BookingStatus.InProgress,
+            changedAt: now,
+            changedBy: new Types.ObjectId(userIdStr),
+            note: cleanNote
+              ? `Thợ chụp ${staff.name} đã check-in xác nhận có mặt kèm ảnh: ${cleanNote}`
+              : `Thợ chụp ${staff.name} đã chụp ảnh check-in xác nhận có mặt tại điểm hẹn.`,
+          },
+        ];
+        await booking.save();
+      }
+    } else {
       booking.statusTimeline = [
         ...(booking.statusTimeline ?? []),
         {
-          status: BookingStatus.InProgress,
+          status: booking.status,
           changedAt: now,
           changedBy: new Types.ObjectId(userIdStr),
           note: cleanNote
-            ? `Thợ chụp ${staff.name} đã check-in xác nhận có mặt kèm ảnh: ${cleanNote}`
-            : `Thợ chụp ${staff.name} đã chụp ảnh check-in xác nhận có mặt tại điểm hẹn.`,
+            ? `Thợ chụp ${staff.name} đã chụp ảnh check-in xác nhận có mặt tại điểm hẹn (chờ Chủ Studio xác nhận bắt đầu buổi chụp): ${cleanNote}`
+            : `Thợ chụp ${staff.name} đã chụp ảnh check-in xác nhận có mặt tại điểm hẹn — chờ Chủ Studio xác nhận bắt đầu buổi chụp.`,
         },
       ];
       await booking.save();
     }
 
+    const custId =
+      (booking.customerId as any)?._id?.toString?.() ??
+      booking.customerId?.toString?.();
     try {
-      const custId =
-        (booking.customerId as any)?._id?.toString?.() ??
-        booking.customerId?.toString?.();
       if (custId) {
         await this.notificationsService.createNotification(
           custId,
           'Thợ chụp đã check-in tại điểm hẹn',
-          `Thợ chụp ${staff.name} đã gửi ảnh xác nhận có mặt và bắt đầu buổi chụp cho đơn ${booking.bookingCode}.`,
+          isCombo
+            ? `Thợ chụp ${staff.name} đã gửi ảnh xác nhận có mặt và bắt đầu buổi chụp cho đơn ${booking.bookingCode}.`
+            : `Thợ chụp ${staff.name} đã chụp ảnh check-in tại điểm hẹn đơn ${booking.bookingCode}. Chờ Studio xác nhận bắt đầu buổi chụp.`,
           NotificationType.Booking,
           {
             bookingId: booking._id,
@@ -553,14 +650,33 @@ export class StaffSchedulesService {
       if (studio?.userId) {
         await this.notificationsService.createNotification(
           studio.userId.toString(),
-          'Nhân sự đã check-in buổi chụp',
-          `Thợ ${staff.name} đã gửi ảnh check-in xác nhận có mặt đơn ${booking.bookingCode}.`,
+          isCombo
+            ? 'Nhân sự đã check-in buổi chụp'
+            : 'Thợ chụp đã check-in · Chờ bắt đầu buổi chụp',
+          isCombo
+            ? `Thợ ${staff.name} đã gửi ảnh check-in xác nhận có mặt đơn ${booking.bookingCode}.`
+            : `Thợ ${staff.name} đã chụp ảnh check-in đơn ${booking.bookingCode}. Vui lòng kiểm tra ảnh và bấm "Xác nhận & Bắt đầu buổi chụp".`,
           NotificationType.Booking,
           {
             bookingId: booking._id,
             scheduleId: schedule._id,
             checkInPhotoUrl: cleanPhotoUrl,
           },
+        );
+      }
+      if (
+        typeof (this.notificationsService as any)?.emitBookingUpdate ===
+        'function'
+      ) {
+        (this.notificationsService as any).emitBookingUpdate(
+          {
+            bookingId: booking._id.toString(),
+            bookingCode: booking.bookingCode,
+            status: booking.status,
+          },
+          [custId, studio?.userId?.toString?.() ?? null, userIdStr].filter(
+            Boolean,
+          ) as string[],
         );
       }
     } catch {
@@ -572,8 +688,13 @@ export class StaffSchedulesService {
       bookingId: booking._id.toString(),
       bookingCode: booking.bookingCode,
       bookingStatus: booking.status,
+      executionMode: resolveScheduleExecutionMode(schedule),
+      awaitingProviderStart:
+        !isCombo && booking.status !== BookingStatus.InProgress,
       checkedInAt: schedule.checkedInAt.toISOString(),
       checkInPhotoUrl: schedule.checkInPhotoUrl ?? null,
+      checkInGeo: schedule.checkInGeo ?? null,
+      checkInDistanceMeters: schedule.checkInDistanceMeters ?? null,
       staffFieldNote: schedule.staffFieldNote ?? null,
     };
   }
@@ -622,18 +743,35 @@ export class StaffSchedulesService {
       );
     }
 
-    if (
-      !schedule.checkedInAt &&
-      booking.status !== BookingStatus.InProgress
-    ) {
-      throw new BadRequestException(
-        'Vui lòng check-in bắt đầu buổi chụp trước khi kết thúc ca chụp.',
-      );
+    const isCombo = booking.bookingType === BookingType.Combo;
+    if (isCombo) {
+      if (
+        !schedule.checkedInAt &&
+        booking.status !== BookingStatus.InProgress
+      ) {
+        throw new BadRequestException(
+          'Vui lòng check-in bắt đầu buổi chụp trước khi kết thúc ca chụp.',
+        );
+      }
+    } else {
+      if (!schedule.checkedInAt) {
+        throw new BadRequestException(
+          'Vui lòng check-in kèm ảnh tại điểm hẹn trước khi kết thúc ca chụp.',
+        );
+      }
+      if (booking.status !== BookingStatus.InProgress) {
+        throw new BadRequestException(
+          'Chờ Chủ Studio xác nhận bắt đầu buổi chụp trước khi báo hoàn tất ca chụp.',
+        );
+      }
     }
 
     const now = new Date();
     const cleanNote = dto.note?.trim() || null;
     schedule.shootFinishedAt = now;
+    schedule.shootFinishedByUserId = new Types.ObjectId(userIdStr);
+    schedule.shootFinishedByRole = 'STAFF';
+    schedule.status = BookingScheduleStatus.Completed;
     if (cleanNote) {
       schedule.staffFieldNote = schedule.staffFieldNote
         ? `${schedule.staffFieldNote} | Kết thúc: ${cleanNote}`
@@ -654,6 +792,9 @@ export class StaffSchedulesService {
     ];
     await booking.save();
 
+    const custId =
+      (booking.customerId as any)?._id?.toString?.() ??
+      booking.customerId?.toString?.();
     try {
       if (studio?.userId) {
         await this.notificationsService.createNotification(
@@ -664,9 +805,6 @@ export class StaffSchedulesService {
           { bookingId: booking._id, scheduleId: schedule._id },
         );
       }
-      const custId =
-        (booking.customerId as any)?._id?.toString?.() ??
-        booking.customerId?.toString?.();
       if (custId) {
         await this.notificationsService.createNotification(
           custId,
@@ -674,6 +812,21 @@ export class StaffSchedulesService {
           `Thợ chụp ${staff.name} đã hoàn thành buổi chụp đơn ${booking.bookingCode}. Studio sẽ hậu kỳ và gửi ảnh cho bạn.`,
           NotificationType.Booking,
           { bookingId: booking._id, scheduleId: schedule._id },
+        );
+      }
+      if (
+        typeof (this.notificationsService as any)?.emitBookingUpdate ===
+        'function'
+      ) {
+        (this.notificationsService as any).emitBookingUpdate(
+          {
+            bookingId: booking._id.toString(),
+            bookingCode: booking.bookingCode,
+            status: booking.status,
+          },
+          [custId, studio?.userId?.toString?.() ?? null, userIdStr].filter(
+            Boolean,
+          ) as string[],
         );
       }
     } catch {

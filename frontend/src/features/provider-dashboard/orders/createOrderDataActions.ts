@@ -4,6 +4,10 @@ import { formatLocationAddress } from '../../../utils/addressFormat';
 import { getBookingStatusLabel } from '../../../utils/bookingStatus';
 import type { Order } from '../types';
 import type { useProviderOrderState } from './useProviderOrderState';
+import {
+  buildScheduleSyncSignature,
+  resolveOrderShootLocation,
+} from './utils/photoshootHelpers';
 
 type Dependencies = Pick<ReturnType<typeof useProviderOrderState>,
   'setLoadingOrders' | 'setOrders' | 'actionMenuId'
@@ -20,8 +24,12 @@ export function createOrderDataActions({ setLoadingOrders, setOrders, actionMenu
       const bRes: any = await bookingsApi.list();
       const mapped: Order[] = (Array.isArray(bRes) ? bRes : []).map((b: any) => {
         const cust = b.customerId;
-        const custName = cust?.profile?.fullName || cust?.email?.split('@')[0] || 'Khách hàng';
-        const custEmail = cust?.email || '';
+        const custName =
+          cust?.profile?.fullName ||
+          cust?.auth?.email?.split('@')[0] ||
+          cust?.email?.split('@')[0] ||
+          'Khách hàng';
+        const custEmail = cust?.auth?.email || cust?.email || '';
         const initials = custName.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
 
         const items = b.items || [];
@@ -126,7 +134,7 @@ export function createOrderDataActions({ setLoadingOrders, setOrders, actionMenu
                 : '',
           customerName: custName,
           customerEmail: custEmail,
-          customerPhone: cust?.phone || cust?.profile?.phoneNumber || b.contactPhone || b.customerPhone || '',
+          customerPhone: cust?.auth?.phone || cust?.phone || cust?.profile?.phoneNumber || b.contactPhone || b.customerPhone || '',
           customerAvatar: cust?.avatar || cust?.profile?.avatar || '',
           customerInitials: initials,
           productName,
@@ -142,13 +150,25 @@ export function createOrderDataActions({ setLoadingOrders, setOrders, actionMenu
           rawStatus: b.status,
           bookingType: b.bookingType,
           photosApproved: Boolean(b.photosApproved),
+          shootLocation: resolveOrderShootLocation(b),
           pickupLocation: (() => {
+            const shootLoc = resolveOrderShootLocation(b);
+            if (b.bookingType === 'PHOTOGRAPHY') {
+              return shootLoc || 'Theo thỏa thuận với khách';
+            }
             const snapshotLoc = Array.isArray(b.items)
               ? b.items
                   .map((it: any) => formatLocationAddress(it?.pickupReturnLocationSnapshot))
                   .find((addr: string) => Boolean(addr))
               : '';
-            const provObj = (typeof b.provider === 'object' && b.provider) || (typeof b.providerId === 'object' && b.providerId) || null;
+            const populatedProviderFromIds = Array.isArray(b.providerIds)
+              ? b.providerIds.find((p: any) => p && typeof p === 'object' && (p.address || p.rentalSettings))
+              : null;
+            const provObj =
+              (typeof b.provider === 'object' && b.provider) ||
+              (typeof b.providerId === 'object' && b.providerId) ||
+              populatedProviderFromIds ||
+              null;
             const customPickup =
               provObj?.rentalSettings?.useBusinessAddressForPickup === false
                 ? provObj?.rentalSettings?.pickupLocation
@@ -185,6 +205,10 @@ export function createOrderDataActions({ setLoadingOrders, setOrders, actionMenu
           if (prev[i].rawStatus !== next[i].rawStatus) return true;
           if (prev[i].status !== next[i].status) return true;
           if (prev[i].photosApproved !== next[i].photosApproved) return true;
+          if (prev[i].pickupLocation !== next[i].pickupLocation) return true;
+          if (prev[i].shootLocation !== next[i].shootLocation) return true;
+          if (prev[i].customerPhone !== next[i].customerPhone) return true;
+          if (prev[i].customerEmail !== next[i].customerEmail) return true;
           if ((prev[i] as any)?.incident?.status !== (next[i] as any)?.incident?.status) return true;
           if (prev[i].overdueTracking?.minutesOverdue !== next[i].overdueTracking?.minutesOverdue) return true;
           if (prev[i].overdueTracking?.calculatedLateFee !== next[i].overdueTracking?.calculatedLateFee) return true;
@@ -208,12 +232,8 @@ export function createOrderDataActions({ setLoadingOrders, setOrders, actionMenu
             ].join(':'))
             .join('|');
           if (previousRentalState !== nextRentalState) return true;
-          const previousScheduleState = (prev[i].schedules || [])
-            .map((schedule) => `${schedule._id || ''}:${schedule.status || ''}:${schedule.startsAt || schedule.scheduledDate || ''}`)
-            .join('|');
-          const nextScheduleState = (next[i].schedules || [])
-            .map((schedule) => `${schedule._id || ''}:${schedule.status || ''}:${schedule.startsAt || schedule.scheduledDate || ''}`)
-            .join('|');
+          const previousScheduleState = buildScheduleSyncSignature(prev[i].schedules);
+          const nextScheduleState = buildScheduleSyncSignature(next[i].schedules);
           if (previousScheduleState !== nextScheduleState) return true;
         }
         return false;

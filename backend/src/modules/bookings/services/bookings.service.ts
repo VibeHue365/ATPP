@@ -124,6 +124,14 @@ import {
   getProviderAvailabilityVersion,
 } from './provider-availability-version';
 import { IdentityService } from '../../identity/services/identity.service';
+import {
+  BookingScheduleExecutionMode,
+  assertWithinStartWindowIfEnforced,
+  computeHaversineMeters,
+  isValidCheckInPhotoUrl,
+  isValidDeliveryUrl,
+  resolveScheduleExecutionMode,
+} from '../utils/photoshoot-workflow.util';
 
 // ─── DTOs (dùng chung với controller) ────────────────────────────────────────
 
@@ -3481,6 +3489,7 @@ export class BookingsService implements OnApplicationBootstrap {
         'customerId',
         'profile.fullName profile.avatarUrl auth.phone auth.email',
       )
+      .populate('providerIds', 'businessName address rentalSettings')
       .sort({ createdAt: -1 })
       .lean()
       .exec();
@@ -3644,7 +3653,10 @@ export class BookingsService implements OnApplicationBootstrap {
               matchedSchedule.scheduledDate,
             shootTimeSlot: slot || null,
             shootLocation:
-              item.shootLocation || matchedSchedule.locationAddress,
+              item.shootLocation ||
+              matchedSchedule.locationAddress ||
+              matchedSchedule.locationSnapshot?.address ||
+              null,
           };
         }
       }
@@ -3905,7 +3917,10 @@ export class BookingsService implements OnApplicationBootstrap {
               matchedSchedule.scheduledDate,
             shootTimeSlot: slot,
             shootLocation:
-              item.shootLocation || matchedSchedule.locationAddress,
+              item.shootLocation ||
+              matchedSchedule.locationAddress ||
+              matchedSchedule.locationSnapshot?.address ||
+              null,
           };
         }
       }
@@ -4242,6 +4257,14 @@ export class BookingsService implements OnApplicationBootstrap {
     evidencePhotos?: string[],
     isInternalSync = false,
     assignedStaffId?: string,
+    photoshootOptions?: {
+      executionMode?: 'OWNER_SELF' | 'ASSIGNED_STAFF';
+      checkInPhotoUrl?: string;
+      latitude?: number;
+      longitude?: number;
+      overrideStaffGate?: boolean;
+      overrideReason?: string;
+    },
   ): Promise<BookingDocument> {
     const booking = await this.bookingModel.findById(bookingIdStr);
     if (!booking) throw new NotFoundException('Không tìm thấy đơn hàng');
@@ -4324,8 +4347,12 @@ export class BookingsService implements OnApplicationBootstrap {
       );
     }
 
-    if (newStatus === 'SESSION_START' || newStatus === 'SESSION_COMPLETE') {
+    if (newStatus === 'SESSION_START') {
       newStatus = BookingStatus.InProgress;
+    } else if (newStatus === 'SESSION_COMPLETE') {
+      throw new BadRequestException(
+        'Vui lòng sử dụng thao tác Kết thúc buổi chụp (finish-shoot) hoặc Bàn giao ảnh (AWAITING_REVIEW).',
+      );
     }
 
     const currentStatus = booking.status;
@@ -4455,6 +4482,27 @@ export class BookingsService implements OnApplicationBootstrap {
       );
     }
 
+    if (!isInternalSync && booking.bookingType === BookingType.Photography) {
+      if (
+        currentStatus === BookingStatus.DepositPaid &&
+        [BookingStatus.InProgress, BookingStatus.AwaitingReview].includes(
+          nextStatus,
+        )
+      ) {
+        throw new BadRequestException(
+          'Cần duyệt xác nhận lịch chụp (CONFIRMED) trước khi bắt đầu hoặc bàn giao ảnh.',
+        );
+      }
+      if (
+        currentStatus === BookingStatus.Confirmed &&
+        nextStatus === BookingStatus.AwaitingReview
+      ) {
+        throw new BadRequestException(
+          'Cần check-in và bắt đầu buổi chụp (IN_PROGRESS) trước khi bàn giao ảnh.',
+        );
+      }
+    }
+
     const isAdmin = roles?.includes('ADMIN') || roles?.includes('admin');
     if (
       !isInternalSync &&
@@ -4501,7 +4549,26 @@ export class BookingsService implements OnApplicationBootstrap {
         .exec();
 
       if (activePhotoSchedules.length > 0) {
-        if (assignedStaffId) {
+        if (
+          photoshootOptions?.executionMode ===
+          BookingScheduleExecutionMode.OwnerSelf
+        ) {
+          await this.staffAvailabilityService.assignOwnerSelfToBooking(
+            bookingIdStr,
+            userId || 'provider',
+            roles,
+            'Chủ Studio trực tiếp phụ trách khi xác nhận lịch chụp',
+          );
+          staffAssignedDuringConfirm = true;
+          const refreshedBooking = await this.bookingModel
+            .findById(booking._id)
+            .select('statusTimeline')
+            .lean()
+            .exec();
+          if (refreshedBooking?.statusTimeline) {
+            booking.statusTimeline = refreshedBooking.statusTimeline as any;
+          }
+        } else if (assignedStaffId) {
           await this.staffAvailabilityService.assignStaffToBooking(
             bookingIdStr,
             assignedStaffId,
@@ -4533,13 +4600,158 @@ export class BookingsService implements OnApplicationBootstrap {
                 );
               if (ctx.activeStaffCount > 0) {
                 throw new BadRequestException(
-                  'Vui lòng chọn thợ chụp phụ trách đang rảnh trước khi chấp nhận lịch chụp.',
+                  'Vui lòng chọn thợ chụp phụ trách đang rảnh (hoặc chọn Chủ Studio trực tiếp chụp) trước khi chấp nhận lịch chụp.',
                 );
               }
+            }
+            if (typeof this.bookingScheduleModel.updateMany === 'function') {
+              await this.bookingScheduleModel.updateMany(
+                { _id: { $in: unassignedSchedules.map((s: any) => s._id) } },
+                {
+                  $set: {
+                    executionMode: BookingScheduleExecutionMode.OwnerSelf,
+                  },
+                },
+              );
             }
           } else {
             preAssignedPhotoSchedules = activePhotoSchedules;
           }
+        }
+      }
+    }
+
+    const extraPhotoStakeholderIds: string[] = [];
+    const assignedStaffNotifyTargets: Array<{
+      userId: string;
+      scheduleId: any;
+    }> = [];
+    let pendingPhotoStartSchedules: any[] = [];
+    let pendingPhotoDeliverySchedules: any[] = [];
+    let photoTransitionTimelineNote: string | null = null;
+    const nowForPhoto = new Date();
+
+    if (
+      !isInternalSync &&
+      booking.bookingType === BookingType.Photography &&
+      nextStatus === BookingStatus.InProgress
+    ) {
+      pendingPhotoStartSchedules = await this.bookingScheduleModel
+        .find({
+          bookingId: booking._id,
+          scheduleType: BookingScheduleType.Photoshoot,
+          status: {
+            $in: [
+              BookingScheduleStatus.Confirmed,
+              BookingScheduleStatus.Held,
+              BookingScheduleStatus.Scheduled,
+            ],
+          },
+        })
+        .exec();
+
+      for (const sch of pendingPhotoStartSchedules) {
+        assertWithinStartWindowIfEnforced(sch.startsAt, nowForPhoto);
+        const mode = resolveScheduleExecutionMode(sch);
+        if (mode === BookingScheduleExecutionMode.OwnerSelf) {
+          if (!sch.checkedInAt || !sch.checkInPhotoUrl) {
+            const cleanUrl = photoshootOptions?.checkInPhotoUrl?.trim() || '';
+            if (!isValidCheckInPhotoUrl(cleanUrl)) {
+              throw new BadRequestException(
+                'Vui lòng chụp hoặc tải ảnh xác nhận đã đến điểm hẹn trước khi bắt đầu buổi chụp.',
+              );
+            }
+          }
+        } else {
+          if (!sch.checkedInAt || !sch.checkInPhotoUrl) {
+            if (photoshootOptions?.overrideStaffGate) {
+              const reason = photoshootOptions.overrideReason?.trim() || '';
+              const cleanUrl = photoshootOptions.checkInPhotoUrl?.trim() || '';
+              if (!reason || !isValidCheckInPhotoUrl(cleanUrl)) {
+                throw new BadRequestException(
+                  'Xác nhận thay thợ khẩn cấp bắt buộc có ảnh bằng chứng và lý do.',
+                );
+              }
+              photoTransitionTimelineNote = `Chủ Studio xác nhận check-in & bắt đầu buổi chụp thay thợ (khẩn cấp): ${reason}`;
+            } else {
+              throw new BadRequestException(
+                'Chưa thể bắt đầu buổi chụp vì thợ chụp phụ trách chưa chụp ảnh check-in xác nhận tại điểm hẹn.',
+              );
+            }
+          }
+          const linkedUserId = (sch as any)?.assignedStaffSnapshot
+            ?.linkedUserId;
+          if (linkedUserId) {
+            extraPhotoStakeholderIds.push(String(linkedUserId));
+            assignedStaffNotifyTargets.push({
+              userId: String(linkedUserId),
+              scheduleId: sch._id,
+            });
+          }
+        }
+      }
+    }
+
+    if (
+      !isInternalSync &&
+      booking.bookingType === BookingType.Photography &&
+      nextStatus === BookingStatus.AwaitingReview
+    ) {
+      const hasValidPhotos =
+        Array.isArray(deliveredPhotos) &&
+        deliveredPhotos.length > 0 &&
+        deliveredPhotos.every((u) => isValidCheckInPhotoUrl(u));
+      const trimmedDrive = deliveryDriveUrl?.trim() || '';
+      const hasValidDrive =
+        Boolean(trimmedDrive) && isValidDeliveryUrl(trimmedDrive);
+      if (!hasValidPhotos && !hasValidDrive) {
+        throw new BadRequestException(
+          'Vui lòng cung cấp link kho ảnh (http/https) hoặc ít nhất 1 ảnh kết quả trước khi bàn giao.',
+        );
+      }
+
+      pendingPhotoDeliverySchedules = await this.bookingScheduleModel
+        .find({
+          bookingId: booking._id,
+          scheduleType: BookingScheduleType.Photoshoot,
+          status: {
+            $in: [
+              BookingScheduleStatus.Confirmed,
+              BookingScheduleStatus.Held,
+              BookingScheduleStatus.Scheduled,
+              BookingScheduleStatus.Completed,
+            ],
+          },
+        })
+        .exec();
+
+      const missingFinish = pendingPhotoDeliverySchedules.filter(
+        (sch) => !sch.shootFinishedAt,
+      );
+      if (missingFinish.length > 0) {
+        if (
+          photoshootOptions?.overrideStaffGate &&
+          photoshootOptions?.overrideReason?.trim()
+        ) {
+          photoTransitionTimelineNote = `Chủ Studio xác nhận hoàn tất thay trước khi bàn giao ảnh: ${photoshootOptions.overrideReason.trim()}`;
+        } else {
+          const hasAssignedMissing = missingFinish.some(
+            (sch) =>
+              resolveScheduleExecutionMode(sch) ===
+              BookingScheduleExecutionMode.AssignedStaff,
+          );
+          throw new BadRequestException(
+            hasAssignedMissing
+              ? 'Chưa thể bàn giao ảnh vì thợ chụp chưa bấm Check-out báo hoàn tất buổi chụp.'
+              : 'Vui lòng bấm "Kết thúc buổi chụp" trước khi bàn giao ảnh cho khách.',
+          );
+        }
+      }
+
+      for (const sch of pendingPhotoDeliverySchedules) {
+        const linkedUserId = (sch as any)?.assignedStaffSnapshot?.linkedUserId;
+        if (linkedUserId) {
+          extraPhotoStakeholderIds.push(String(linkedUserId));
         }
       }
     }
@@ -4721,7 +4933,10 @@ export class BookingsService implements OnApplicationBootstrap {
     booking.statusTimeline.push({
       status: newStatus as BookingStatus,
       changedAt: new Date(),
-      note: note || `Cập nhật trạng thái bởi ${userId || 'hệ thống'}`,
+      note:
+        photoTransitionTimelineNote ||
+        note ||
+        `Cập nhật trạng thái bởi ${userId || 'hệ thống'}`,
     });
 
     const isMultiCollectionTransition =
@@ -4742,6 +4957,89 @@ export class BookingsService implements OnApplicationBootstrap {
 
     try {
       await booking.save(session ? { session } : undefined);
+
+      if (pendingPhotoStartSchedules.length > 0) {
+        const actorObjId =
+          userId && Types.ObjectId.isValid(userId)
+            ? new Types.ObjectId(userId)
+            : null;
+        for (const sch of pendingPhotoStartSchedules) {
+          const mode = resolveScheduleExecutionMode(sch);
+          if (!sch.checkedInAt || !sch.checkInPhotoUrl) {
+            sch.checkedInAt = nowForPhoto;
+            sch.checkInPhotoUrl =
+              photoshootOptions?.checkInPhotoUrl?.trim() || null;
+            sch.checkedInByUserId = actorObjId;
+            sch.checkedInByRole = isAdmin ? 'ADMIN' : 'PROVIDER';
+            sch.checkInRejectedAt = null;
+            sch.checkInRejectedReason = null;
+            if (mode === BookingScheduleExecutionMode.AssignedStaff) {
+              sch.checkInOverride = true;
+              sch.checkInOverrideReason =
+                photoshootOptions?.overrideReason?.trim() || null;
+            }
+            if (
+              typeof photoshootOptions?.latitude === 'number' &&
+              Number.isFinite(photoshootOptions.latitude) &&
+              typeof photoshootOptions?.longitude === 'number' &&
+              Number.isFinite(photoshootOptions.longitude)
+            ) {
+              sch.checkInGeo = {
+                type: 'Point',
+                coordinates: [
+                  photoshootOptions.longitude,
+                  photoshootOptions.latitude,
+                ],
+              };
+              const targetCoords = sch.locationSnapshot?.geo?.coordinates;
+              if (
+                Array.isArray(targetCoords) &&
+                targetCoords.length === 2 &&
+                Number.isFinite(Number(targetCoords[0])) &&
+                Number.isFinite(Number(targetCoords[1]))
+              ) {
+                sch.checkInDistanceMeters = computeHaversineMeters(
+                  photoshootOptions.latitude,
+                  photoshootOptions.longitude,
+                  Number(targetCoords[1]),
+                  Number(targetCoords[0]),
+                );
+              } else {
+                sch.checkInDistanceMeters = null;
+              }
+            }
+          }
+          sch.shootStartedAt = nowForPhoto;
+          sch.shootStartedByUserId = actorObjId;
+          await sch.save();
+        }
+      }
+
+      if (pendingPhotoDeliverySchedules.length > 0) {
+        const actorObjId =
+          userId && Types.ObjectId.isValid(userId)
+            ? new Types.ObjectId(userId)
+            : null;
+        const overrideReason = photoshootOptions?.overrideReason?.trim() || null;
+        for (const sch of pendingPhotoDeliverySchedules) {
+          let dirty = false;
+          if (!sch.shootFinishedAt) {
+            sch.shootFinishedAt = nowForPhoto;
+            sch.shootFinishedByUserId = actorObjId;
+            sch.shootFinishedByRole = isAdmin ? 'ADMIN' : 'PROVIDER';
+            sch.finishOverride = Boolean(photoshootOptions?.overrideStaffGate);
+            sch.finishOverrideReason = overrideReason;
+            dirty = true;
+          }
+          if (sch.status !== BookingScheduleStatus.Completed) {
+            sch.status = BookingScheduleStatus.Completed;
+            dirty = true;
+          }
+          if (dirty) {
+            await sch.save();
+          }
+        }
+      }
 
       let nextFulfillmentStatus: string | null = null;
       if (nextStatus === BookingStatus.PickupPending)
@@ -4964,7 +5262,10 @@ export class BookingsService implements OnApplicationBootstrap {
 
     // Emit real-time update to customer + provider so both sides refresh without page reload
     try {
-      const recipientIds = await this.getBookingStakeholderUserIds(booking);
+      const baseRecipients = await this.getBookingStakeholderUserIds(booking);
+      const recipientIds = [
+        ...new Set([...baseRecipients, ...extraPhotoStakeholderIds]),
+      ];
       this.notificationsService.emitBookingUpdate(
         {
           bookingId: booking._id.toString(),
@@ -4978,6 +5279,25 @@ export class BookingsService implements OnApplicationBootstrap {
       );
     } catch (e) {
       console.warn('Failed to emit booking_updated WebSocket event:', e);
+    }
+
+    if (assignedStaffNotifyTargets.length > 0) {
+      try {
+        const notifiedStaff = new Set<string>();
+        for (const target of assignedStaffNotifyTargets) {
+          if (notifiedStaff.has(target.userId)) continue;
+          notifiedStaff.add(target.userId);
+          await this.notificationsService.createNotification(
+            target.userId,
+            'Chủ Studio đã xác nhận bắt đầu buổi chụp',
+            `Đơn ${booking.bookingCode} đã chuyển sang Đang chụp. Sau khi chụp xong, hãy bấm "Check-out · Báo đã chụp xong".`,
+            NotificationType.Booking,
+            { bookingId: booking._id, scheduleId: target.scheduleId },
+          );
+        }
+      } catch (e) {
+        console.error('Failed to notify assigned staff on IN_PROGRESS:', e);
+      }
     }
 
     // Auto trigger settlement if completed / returned
@@ -5087,6 +5407,307 @@ export class BookingsService implements OnApplicationBootstrap {
       actorRoles,
       reason,
     );
+  }
+
+  async assignOwnerSelfToSchedule(
+    bookingIdStr: string,
+    scheduleIdStr: string,
+    actorUserId: string,
+    actorRoles?: string[],
+    reason?: string,
+  ) {
+    if (!this.staffAvailabilityService) {
+      throw new NotFoundException('Dịch vụ điều phối thợ chụp chưa được bật.');
+    }
+    return this.staffAvailabilityService.assignOwnerSelfToSchedule(
+      bookingIdStr,
+      scheduleIdStr,
+      actorUserId,
+      actorRoles,
+      reason,
+    );
+  }
+
+  private async verifyProviderCanManageBookingSchedule(
+    bookingIdStr: string,
+    scheduleIdStr: string,
+    actorUserId: string,
+    actorRoles?: string[],
+  ) {
+    if (
+      !Types.ObjectId.isValid(bookingIdStr) ||
+      !Types.ObjectId.isValid(scheduleIdStr)
+    ) {
+      throw new BadRequestException('Mã đơn hoặc mã lịch chụp không hợp lệ.');
+    }
+    const booking = await this.bookingModel.findById(bookingIdStr).exec();
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy đơn hàng.');
+    }
+
+    const isAdmin =
+      actorRoles?.includes('ADMIN') || actorRoles?.includes('admin');
+    if (!isAdmin) {
+      if (!Types.ObjectId.isValid(actorUserId)) {
+        throw new ForbiddenException('Không có quyền thao tác lịch chụp này.');
+      }
+      const userProviders = await this.providerModel
+        .find({ userId: new Types.ObjectId(actorUserId) })
+        .select('_id')
+        .lean()
+        .exec();
+      const ownedIds = new Set(userProviders.map((p: any) => p._id.toString()));
+      const ownsBooking = (booking.providerIds || []).some((pid: any) =>
+        ownedIds.has((pid?._id || pid).toString()),
+      );
+      if (!ownsBooking) {
+        throw new ForbiddenException(
+          'Bạn không có quyền thao tác lịch chụp của Studio khác.',
+        );
+      }
+    }
+
+    const schedule = await this.bookingScheduleModel
+      .findOne({
+        _id: new Types.ObjectId(scheduleIdStr),
+        bookingId: booking._id,
+        scheduleType: BookingScheduleType.Photoshoot,
+      })
+      .exec();
+    if (!schedule) {
+      throw new NotFoundException('Không tìm thấy lịch chụp phù hợp.');
+    }
+    return { booking, schedule, isAdmin: Boolean(isAdmin) };
+  }
+
+  async rejectScheduleCheckIn(
+    bookingIdStr: string,
+    scheduleIdStr: string,
+    reason: string,
+    actorUserId: string,
+    actorRoles?: string[],
+  ) {
+    const cleanReason = reason?.trim() || '';
+    if (!cleanReason) {
+      throw new BadRequestException(
+        'Vui lòng nhập lý do yêu cầu thợ check-in lại.',
+      );
+    }
+
+    const { booking, schedule } =
+      await this.verifyProviderCanManageBookingSchedule(
+        bookingIdStr,
+        scheduleIdStr,
+        actorUserId,
+        actorRoles,
+      );
+
+    if (
+      [
+        BookingStatus.InProgress,
+        BookingStatus.AwaitingReview,
+        BookingStatus.ComboPhotosApproved,
+        BookingStatus.Completed,
+        BookingStatus.Cancelled,
+        BookingStatus.Refunded,
+        BookingStatus.PartiallyRefunded,
+      ].includes(booking.status)
+    ) {
+      throw new BadRequestException(
+        `Không thể yêu cầu check-in lại khi đơn hàng đang ở trạng thái ${booking.status}.`,
+      );
+    }
+
+    if (!schedule.checkedInAt) {
+      throw new BadRequestException(
+        'Lịch chụp này chưa có ảnh check-in để từ chối.',
+      );
+    }
+
+    const now = new Date();
+    const oldPhotoUrl = schedule.checkInPhotoUrl;
+    schedule.checkedInAt = null;
+    schedule.checkInPhotoUrl = null;
+    schedule.checkedInByUserId = null;
+    schedule.checkedInByRole = null;
+    schedule.checkInGeo = null;
+    schedule.checkInDistanceMeters = null;
+    schedule.checkInOverride = false;
+    schedule.checkInOverrideReason = null;
+    schedule.checkInRejectedAt = now;
+    schedule.checkInRejectedReason = cleanReason;
+    await schedule.save();
+
+    booking.statusTimeline.push({
+      status: booking.status,
+      changedAt: now,
+      note: `Studio yêu cầu thợ chụp check-in lại (${cleanReason})${oldPhotoUrl ? ` [Ảnh cũ: ${oldPhotoUrl}]` : ''}.`,
+    });
+    await booking.save();
+
+    const linkedUserId = (schedule as any)?.assignedStaffSnapshot?.linkedUserId;
+    const custId = this.getCustomerIdStr(booking);
+    try {
+      if (linkedUserId) {
+        await this.notificationsService.createNotification(
+          String(linkedUserId),
+          'Studio yêu cầu check-in lại tại điểm hẹn',
+          `Ảnh check-in đơn ${booking.bookingCode} chưa đạt yêu cầu: "${cleanReason}". Vui lòng chụp lại ảnh xác nhận tại điểm hẹn.`,
+          NotificationType.Booking,
+          { bookingId: booking._id, scheduleId: schedule._id },
+        );
+      }
+      if (custId) {
+        await this.notificationsService.createNotification(
+          custId,
+          'Cập nhật check-in buổi chụp',
+          `Studio đã yêu cầu thợ chụp check-in lại tại điểm hẹn cho đơn ${booking.bookingCode}.`,
+          NotificationType.Booking,
+          { bookingId: booking._id, scheduleId: schedule._id },
+        );
+      }
+      const baseRecipients = await this.getBookingStakeholderUserIds(booking);
+      const recipients = [
+        ...new Set(
+          [...baseRecipients, linkedUserId ? String(linkedUserId) : null].filter(
+            Boolean,
+          ) as string[],
+        ),
+      ];
+      this.notificationsService.emitBookingUpdate(
+        {
+          bookingId: booking._id.toString(),
+          bookingCode: booking.bookingCode,
+          status: booking.status,
+        },
+        recipients,
+      );
+    } catch (e) {
+      console.warn('Failed to notify/emit on rejectScheduleCheckIn:', e);
+    }
+
+    return schedule.toObject ? schedule.toObject() : schedule;
+  }
+
+  async finishScheduleShootAsProvider(
+    bookingIdStr: string,
+    scheduleIdStr: string,
+    actorUserId: string,
+    actorRoles?: string[],
+    opts?: { note?: string; overrideReason?: string },
+  ) {
+    const { booking, schedule, isAdmin } =
+      await this.verifyProviderCanManageBookingSchedule(
+        bookingIdStr,
+        scheduleIdStr,
+        actorUserId,
+        actorRoles,
+      );
+
+    if (booking.status !== BookingStatus.InProgress) {
+      throw new BadRequestException(
+        'Chỉ có thể kết thúc buổi chụp khi đơn hàng đang ở trạng thái Đang chụp (IN_PROGRESS).',
+      );
+    }
+    if (schedule.shootFinishedAt) {
+      throw new BadRequestException(
+        'Lịch chụp này đã được đánh dấu hoàn thành trước đó.',
+      );
+    }
+    if (!schedule.checkedInAt) {
+      throw new BadRequestException(
+        'Lịch chụp chưa có check-in bắt đầu buổi chụp.',
+      );
+    }
+
+    const mode = resolveScheduleExecutionMode(schedule);
+    const cleanOverrideReason = opts?.overrideReason?.trim() || '';
+    if (mode === BookingScheduleExecutionMode.AssignedStaff) {
+      if (!cleanOverrideReason) {
+        throw new BadRequestException(
+          'Ca chụp này do thợ phụ trách. Để kết thúc thay thợ, vui lòng nhập lý do xác nhận thay.',
+        );
+      }
+    }
+
+    const now = new Date();
+    const cleanNote = opts?.note?.trim() || null;
+    const actorObjId =
+      actorUserId && Types.ObjectId.isValid(actorUserId)
+        ? new Types.ObjectId(actorUserId)
+        : null;
+
+    schedule.shootFinishedAt = now;
+    schedule.shootFinishedByUserId = actorObjId;
+    schedule.shootFinishedByRole = isAdmin ? 'ADMIN' : 'PROVIDER';
+    schedule.status = BookingScheduleStatus.Completed;
+    if (mode === BookingScheduleExecutionMode.AssignedStaff) {
+      schedule.finishOverride = true;
+      schedule.finishOverrideReason = cleanOverrideReason;
+    }
+    if (cleanNote) {
+      schedule.staffFieldNote = schedule.staffFieldNote
+        ? `${schedule.staffFieldNote} | Kết thúc: ${cleanNote}`
+        : cleanNote;
+    }
+    await schedule.save();
+
+    const timelineNote =
+      mode === BookingScheduleExecutionMode.AssignedStaff
+        ? `Chủ Studio xác nhận hoàn thành buổi chụp thay thợ: ${cleanOverrideReason}${cleanNote ? ` (${cleanNote})` : ''}.`
+        : cleanNote
+          ? `Chủ Studio đã hoàn thành buổi chụp: ${cleanNote}`
+          : 'Chủ Studio đã hoàn thành buổi chụp. Chuẩn bị hậu kỳ & bàn giao ảnh.';
+
+    booking.statusTimeline.push({
+      status: booking.status,
+      changedAt: now,
+      note: timelineNote,
+    });
+    await booking.save();
+
+    const linkedUserId = (schedule as any)?.assignedStaffSnapshot?.linkedUserId;
+    const custId = this.getCustomerIdStr(booking);
+    try {
+      if (custId) {
+        await this.notificationsService.createNotification(
+          custId,
+          'Buổi chụp đã hoàn thành',
+          `Buổi chụp đơn ${booking.bookingCode} đã hoàn tất. Studio sẽ tiến hành hậu kỳ và gửi ảnh cho bạn.`,
+          NotificationType.Booking,
+          { bookingId: booking._id, scheduleId: schedule._id },
+        );
+      }
+      if (linkedUserId) {
+        await this.notificationsService.createNotification(
+          String(linkedUserId),
+          'Chủ Studio đã đóng ca chụp',
+          `Ca chụp đơn ${booking.bookingCode} đã được Chủ Studio đánh dấu hoàn thành.`,
+          NotificationType.Booking,
+          { bookingId: booking._id, scheduleId: schedule._id },
+        );
+      }
+      const baseRecipients = await this.getBookingStakeholderUserIds(booking);
+      const recipients = [
+        ...new Set(
+          [...baseRecipients, linkedUserId ? String(linkedUserId) : null].filter(
+            Boolean,
+          ) as string[],
+        ),
+      ];
+      this.notificationsService.emitBookingUpdate(
+        {
+          bookingId: booking._id.toString(),
+          bookingCode: booking.bookingCode,
+          status: booking.status,
+        },
+        recipients,
+      );
+    } catch (e) {
+      console.warn('Failed to notify/emit on finishScheduleShootAsProvider:', e);
+    }
+
+    return schedule.toObject ? schedule.toObject() : schedule;
   }
 
   async customerRefundUnpreparedRental(

@@ -1,3 +1,5 @@
+import { getBookingStatusLabel } from '../../../../utils/bookingStatus';
+
 export interface CustomerTierResult {
   label: string;
   orderCount: number;
@@ -141,13 +143,22 @@ export function mergeFreshProviderOrder<T extends Record<string, any>>(
     '';
   const freshAvatar =
     fresh.customerAvatar || cust?.profile?.avatar || cust?.avatar || '';
+  const nextRawStatus = fresh.rawStatus || fresh.status || prev.rawStatus;
 
   return {
     ...prev,
     ...fresh,
     id: prev.id || (fresh.bookingCode ? `#${fresh.bookingCode}` : `#${String(fresh._id || prev._id || '').slice(-6).toUpperCase()}`),
-    rawStatus: fresh.rawStatus || fresh.status || prev.rawStatus,
-    status: prev.status,
+    rawStatus: nextRawStatus,
+    status:
+      fresh.rawStatus || fresh.status
+        ? getBookingStatusLabel(nextRawStatus, {
+            hasPendingIncident:
+              (fresh.incident ?? prev.incident)?.status === 'PENDING_CUSTOMER',
+            uppercase: true,
+          })
+        : prev.status,
+    shootLocation: fresh.shootLocation || prev.shootLocation,
     customerName: freshName || prev.customerName,
     customerEmail: freshEmail || prev.customerEmail,
     customerPhone: freshPhone || prev.customerPhone,

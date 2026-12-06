@@ -969,4 +969,145 @@ describe('StaffAvailabilityService (Phase 1 Core)', () => {
     );
     expect(oneMore.valid).toBe(true);
   });
+
+  it('switches schedule to OWNER_SELF, resets stale staff check-in, and rejects overlapping OWNER_SELF slot', async () => {
+    const bookingId = new Types.ObjectId();
+    const customerId = new Types.ObjectId();
+    const schId = new Types.ObjectId();
+    const prevStaffId = new Types.ObjectId();
+
+    const { service, scheduleDoc, notificationsService } = buildFixture({
+      singleBooking: {
+        _id: bookingId,
+        bookingCode: 'BK-SELF-01',
+        customerId,
+        status: BookingStatus.Confirmed,
+      },
+      singleSchedule: {
+        _id: schId,
+        bookingId,
+        providerId,
+        scheduleType: BookingScheduleType.Photoshoot,
+        providerLocalDate: '2026-12-12',
+        startsAt: new Date('2026-12-12T08:00:00+07:00'),
+        endsAt: new Date('2026-12-12T10:00:00+07:00'),
+        assignedStaffId: prevStaffId,
+        assignedStaffSnapshot: {
+          staffId: prevStaffId.toString(),
+          name: 'Minh Tuấn',
+          linkedUserId: 'u-staff-1',
+        },
+        executionMode: 'ASSIGNED_STAFF',
+        checkedInAt: new Date('2026-12-12T07:55:00+07:00'),
+        checkInPhotoUrl: 'https://cdn.test/staff-checkins/old.jpg',
+        checkedInByRole: 'STAFF',
+        status: BookingScheduleStatus.Confirmed,
+      },
+      v2Schedules: [],
+    });
+
+    const updated = await service.assignOwnerSelfToSchedule(
+      bookingId.toString(),
+      schId.toString(),
+      ownerUserId.toString(),
+      ['PROVIDER'],
+      'Chủ Studio tự chụp hỗ trợ',
+    );
+    expect(updated.executionMode).toBe('OWNER_SELF');
+    expect(scheduleDoc?.assignedStaffId).toBeNull();
+    expect(scheduleDoc?.assignedStaffSnapshot).toBeNull();
+    expect(scheduleDoc?.checkedInAt).toBeNull();
+    expect(scheduleDoc?.checkInPhotoUrl).toBeNull();
+    expect(notificationsService.createNotification).toHaveBeenCalledTimes(2);
+
+    // Reject overlapping OWNER_SELF schedule
+    const { service: conflictService } = buildFixture({
+      singleBooking: {
+        _id: bookingId,
+        bookingCode: 'BK-SELF-02',
+        customerId,
+        status: BookingStatus.Confirmed,
+      },
+      singleSchedule: {
+        _id: schId,
+        bookingId,
+        providerId,
+        scheduleType: BookingScheduleType.Photoshoot,
+        providerLocalDate: '2026-12-12',
+        startsAt: new Date('2026-12-12T08:00:00+07:00'),
+        endsAt: new Date('2026-12-12T10:00:00+07:00'),
+        status: BookingScheduleStatus.Confirmed,
+      },
+      v2Schedules: [
+        {
+          _id: new Types.ObjectId(),
+          bookingId: new Types.ObjectId(),
+          bookingItemId: new Types.ObjectId(),
+          providerLocalDate: '2026-12-12',
+          startsAt: new Date('2026-12-12T09:00:00+07:00'),
+          endsAt: new Date('2026-12-12T11:00:00+07:00'),
+          assignedStaffId: null,
+          executionMode: 'OWNER_SELF',
+        },
+      ],
+    });
+
+    await expect(
+      conflictService.assignOwnerSelfToSchedule(
+        bookingId.toString(),
+        schId.toString(),
+        ownerUserId.toString(),
+        ['PROVIDER'],
+      ),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('resets stale check-in fields when reassigning schedule to another staff member', async () => {
+    const bookingId = new Types.ObjectId();
+    const customerId = new Types.ObjectId();
+    const s1 = { _id: new Types.ObjectId(), name: 'Khoa', phone: '0901', status: ProviderStaffStatus.Active, linkedUserId: new Types.ObjectId(), sortOrder: 0, blockedSlots: [] };
+    const s2 = { _id: new Types.ObjectId(), name: 'Bảo', phone: '0902', status: ProviderStaffStatus.Active, linkedUserId: null, sortOrder: 1, blockedSlots: [] };
+    const schId = new Types.ObjectId();
+
+    const { service, scheduleDoc } = buildFixture({
+      activeStaff: [s1, s2],
+      singleBooking: {
+        _id: bookingId,
+        bookingCode: 'BK-RESET-01',
+        customerId,
+        status: BookingStatus.Confirmed,
+      },
+      singleSchedule: {
+        _id: schId,
+        bookingId,
+        providerId,
+        scheduleType: BookingScheduleType.Photoshoot,
+        providerLocalDate: '2026-12-14',
+        startsAt: new Date('2026-12-14T08:00:00+07:00'),
+        endsAt: new Date('2026-12-14T10:00:00+07:00'),
+        assignedStaffId: s1._id,
+        assignedStaffSnapshot: { name: 'Khoa', linkedUserId: s1.linkedUserId.toString() },
+        executionMode: 'ASSIGNED_STAFF',
+        checkedInAt: new Date('2026-12-14T07:50:00+07:00'),
+        checkInPhotoUrl: 'https://cdn.test/staff-checkins/s1.jpg',
+        checkInDistanceMeters: 80,
+        status: BookingScheduleStatus.Confirmed,
+      },
+    });
+
+    await service.assignStaffToSchedule(
+      bookingId.toString(),
+      schId.toString(),
+      s2._id.toString(),
+      ownerUserId.toString(),
+      ['PROVIDER'],
+      'Đổi người chụp',
+    );
+
+    expect(scheduleDoc?.assignedStaffId?.toString()).toBe(s2._id.toString());
+    expect(scheduleDoc?.executionMode).toBe('OWNER_SELF');
+    expect(scheduleDoc?.checkedInAt).toBeNull();
+    expect(scheduleDoc?.checkInPhotoUrl).toBeNull();
+    expect(scheduleDoc?.checkInDistanceMeters).toBeNull();
+  });
 });

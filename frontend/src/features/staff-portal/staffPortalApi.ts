@@ -42,8 +42,10 @@ export interface StaffScheduleItem {
   scheduleId: string;
   bookingId: string;
   bookingCode: string;
+  bookingType?: string;
   bookingStatus: string;
   scheduleStatus: string;
+  executionMode?: 'OWNER_SELF' | 'ASSIGNED_STAFF' | null;
   providerLocalDate: string | null;
   startsAt: string | null;
   endsAt: string | null;
@@ -64,11 +66,18 @@ export interface StaffScheduleItem {
   scheduleNotes?: string | null;
   checkedInAt?: string | null;
   checkInPhotoUrl?: string | null;
+  checkInGeo?: { type: 'Point'; coordinates: [number, number] } | null;
+  checkInDistanceMeters?: number | null;
+  checkInRejectedAt?: string | null;
+  checkInRejectedReason?: string | null;
+  shootStartedAt?: string | null;
   shootFinishedAt?: string | null;
   staffFieldNote?: string | null;
   canCheckIn: boolean;
   checkInBlockedReason?: string | null;
   canFinishShoot: boolean;
+  awaitingProviderStart?: boolean;
+  finishBlockedReason?: string | null;
 }
 
 export interface StaffMySchedulesResponse {
@@ -90,6 +99,9 @@ export interface StaffCheckInResponse {
   bookingId: string;
   bookingCode: string;
   bookingStatus: string;
+  executionMode?: 'OWNER_SELF' | 'ASSIGNED_STAFF' | null;
+  awaitingProviderStart?: boolean;
+  checkInDistanceMeters?: number | null;
   checkedInAt: string;
   checkInPhotoUrl: string | null;
   staffFieldNote: string | null;

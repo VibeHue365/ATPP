@@ -2308,9 +2308,11 @@ export class BookingCreationService {
         {
           bookingId: savedBooking._id,
           bookingItemId: savedBookingItem._id,
+          providerId: pkg.providerId,
           scheduleType: BookingScheduleType.Photoshoot,
           scheduledDate: date,
           timeSlot: shootTimeSlot,
+          locationAddress: shootLocation || null,
           status: BookingScheduleStatus.Scheduled,
         },
         session,

@@ -193,8 +193,18 @@ export interface BookingSchedule {
   actualTime?: string | null;
   assignedStaffId?: string | null;
   assignedStaffSnapshot?: AssignedStaffSnapshot | null;
+  executionMode?: 'OWNER_SELF' | 'ASSIGNED_STAFF' | null;
   checkedInAt?: string | null;
+  checkInPhotoUrl?: string | null;
+  checkInDistanceMeters?: number | null;
+  checkInRejectedAt?: string | null;
+  checkInRejectedReason?: string | null;
+  checkInOverride?: boolean;
+  checkInOverrideReason?: string | null;
+  shootStartedAt?: string | null;
   shootFinishedAt?: string | null;
+  finishOverride?: boolean;
+  finishOverrideReason?: string | null;
   staffFieldNote?: string | null;
   locationChangeRequest?: {
     status?: string;

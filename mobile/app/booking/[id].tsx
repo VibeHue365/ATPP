@@ -173,6 +173,7 @@ function BookingDetail() {
   const [contractModalOpen, setContractModalOpen] = useState(false);
   const [autoHandledContract, setAutoHandledContract] = useState(false);
   const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
+  const [checkInPreviewUrl, setCheckInPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -709,6 +710,96 @@ function BookingDetail() {
                       ✓ Thợ đã check-in lúc{' '}
                       {formatDateTime(photoshootSchedule.checkedInAt)}
                     </Text>
+                  ) : null}
+                  {photoshootSchedule?.checkInPhotoUrl ? (
+                    <Pressable
+                      onPress={() =>
+                        setCheckInPreviewUrl(photoshootSchedule.checkInPhotoUrl || null)
+                      }
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        alignSelf: 'flex-start',
+                        gap: 6,
+                        marginTop: 5,
+                        paddingLeft: 3,
+                        paddingRight: 9,
+                        paddingVertical: 3,
+                        borderRadius: 999,
+                        backgroundColor: '#FFF0F5',
+                        borderWidth: 1,
+                        borderColor: '#F3C4D5',
+                      }}
+                    >
+                      <Image
+                        source={{ uri: photoshootSchedule.checkInPhotoUrl }}
+                        style={{ width: 20, height: 20, borderRadius: 10 }}
+                        contentFit="cover"
+                      />
+                      <Text
+                        style={{
+                          fontFamily: FontFamily.bodyBold,
+                          fontSize: 11,
+                          color: '#BA0049',
+                        }}
+                      >
+                        Xem ảnh check-in
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              ) : photoshootSchedule?.executionMode === 'OWNER_SELF' ? (
+                <>
+                  <Text style={styles.providerName}>Chủ Studio trực tiếp phụ trách</Text>
+                  <Text style={styles.staffAssignedSub}>
+                    Chủ Studio trực tiếp thực hiện và check-in tại điểm hẹn
+                  </Text>
+                  {photoshootSchedule?.shootFinishedAt ? (
+                    <Text style={styles.staffProgressBadge}>
+                      ✓ Đã hoàn tất buổi chụp lúc{' '}
+                      {formatDateTime(photoshootSchedule.shootFinishedAt)}
+                    </Text>
+                  ) : photoshootSchedule?.checkedInAt ? (
+                    <Text style={styles.staffProgressBadge}>
+                      ✓ Chủ Studio đã check-in lúc{' '}
+                      {formatDateTime(photoshootSchedule.checkedInAt)}
+                    </Text>
+                  ) : null}
+                  {photoshootSchedule?.checkInPhotoUrl ? (
+                    <Pressable
+                      onPress={() =>
+                        setCheckInPreviewUrl(photoshootSchedule.checkInPhotoUrl || null)
+                      }
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        alignSelf: 'flex-start',
+                        gap: 6,
+                        marginTop: 5,
+                        paddingLeft: 3,
+                        paddingRight: 9,
+                        paddingVertical: 3,
+                        borderRadius: 999,
+                        backgroundColor: '#FFF0F5',
+                        borderWidth: 1,
+                        borderColor: '#F3C4D5',
+                      }}
+                    >
+                      <Image
+                        source={{ uri: photoshootSchedule.checkInPhotoUrl }}
+                        style={{ width: 20, height: 20, borderRadius: 10 }}
+                        contentFit="cover"
+                      />
+                      <Text
+                        style={{
+                          fontFamily: FontFamily.bodyBold,
+                          fontSize: 11,
+                          color: '#BA0049',
+                        }}
+                      >
+                        Xem ảnh check-in
+                      </Text>
+                    </Pressable>
                   ) : null}
                 </>
               ) : (
@@ -1389,6 +1480,32 @@ function BookingDetail() {
             title="Đóng ảnh"
             fullWidth={false}
             onPress={() => setPreviewPhotoUrl(null)}
+          />
+        </View>
+      </Modal>
+
+      <Modal
+        visible={Boolean(checkInPreviewUrl)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCheckInPreviewUrl(null)}
+      >
+        <View style={styles.photoPreviewOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setCheckInPreviewUrl(null)}
+          />
+          {checkInPreviewUrl ? (
+            <Image
+              source={{ uri: checkInPreviewUrl }}
+              style={styles.photoPreviewImg}
+              contentFit="contain"
+            />
+          ) : null}
+          <AppButton
+            title="Đóng ảnh"
+            fullWidth={false}
+            onPress={() => setCheckInPreviewUrl(null)}
           />
         </View>
       </Modal>

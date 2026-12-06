@@ -244,9 +244,49 @@ export class BookingsController {
       deliveryDriveUrl?: string;
       evidencePhotos?: string[];
       assignedStaffId?: string;
+      executionMode?: 'OWNER_SELF' | 'ASSIGNED_STAFF';
+      checkInPhotoUrl?: string;
+      latitude?: number;
+      longitude?: number;
+      overrideStaffGate?: boolean;
+      overrideReason?: string;
     },
   ) {
     if (!body?.status) throw new BadRequestException('Thiếu trường status');
+    const hasPhotoshootOptions =
+      body.executionMode !== undefined ||
+      body.checkInPhotoUrl !== undefined ||
+      body.latitude !== undefined ||
+      body.longitude !== undefined ||
+      body.overrideStaffGate !== undefined ||
+      body.overrideReason !== undefined;
+    const photoshootOptions = hasPhotoshootOptions
+      ? {
+          executionMode: body.executionMode,
+          checkInPhotoUrl: body.checkInPhotoUrl,
+          latitude: body.latitude,
+          longitude: body.longitude,
+          overrideStaffGate: body.overrideStaffGate,
+          overrideReason: body.overrideReason,
+        }
+      : undefined;
+
+    if (photoshootOptions !== undefined) {
+      return this.bookingsService.updateBookingStatus(
+        id,
+        body.status,
+        body.note,
+        user.sub,
+        user.roles,
+        body.handoverPhotos,
+        body.deliveredPhotos,
+        body.deliveryDriveUrl,
+        body.evidencePhotos,
+        false,
+        body.assignedStaffId,
+        photoshootOptions,
+      );
+    }
     if (body.assignedStaffId !== undefined) {
       return this.bookingsService.updateBookingStatus(
         id,
@@ -327,6 +367,68 @@ export class BookingsController {
       user.sub,
       user.roles,
       body.reason,
+    );
+  }
+
+  /** PATCH /bookings/:id/schedules/:scheduleId/assign-owner-self */
+  @Patch(':id/schedules/:scheduleId/assign-owner-self')
+  @UseGuards(RolesGuard)
+  @Roles('PROVIDER', 'ADMIN')
+  async assignOwnerSelfToSchedule(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('scheduleId') scheduleId: string,
+    @Body() body?: { reason?: string },
+  ) {
+    return this.bookingsService.assignOwnerSelfToSchedule(
+      id,
+      scheduleId,
+      user.sub,
+      user.roles,
+      body?.reason,
+    );
+  }
+
+  /** POST /bookings/:id/schedules/:scheduleId/reject-check-in */
+  @Post(':id/schedules/:scheduleId/reject-check-in')
+  @UseGuards(RolesGuard)
+  @Roles('PROVIDER', 'ADMIN')
+  async rejectScheduleCheckIn(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('scheduleId') scheduleId: string,
+    @Body() body: { reason?: string },
+  ) {
+    if (!body?.reason?.trim()) {
+      throw new BadRequestException(
+        'Vui lòng nhập lý do yêu cầu thợ check-in lại.',
+      );
+    }
+    return this.bookingsService.rejectScheduleCheckIn(
+      id,
+      scheduleId,
+      body.reason,
+      user.sub,
+      user.roles,
+    );
+  }
+
+  /** POST /bookings/:id/schedules/:scheduleId/finish-shoot */
+  @Post(':id/schedules/:scheduleId/finish-shoot')
+  @UseGuards(RolesGuard)
+  @Roles('PROVIDER', 'ADMIN')
+  async finishScheduleShootAsProvider(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('scheduleId') scheduleId: string,
+    @Body() body?: { note?: string; overrideReason?: string },
+  ) {
+    return this.bookingsService.finishScheduleShootAsProvider(
+      id,
+      scheduleId,
+      user.sub,
+      user.roles,
+      body,
     );
   }
 

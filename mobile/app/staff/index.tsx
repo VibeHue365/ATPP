@@ -255,10 +255,15 @@ export function StaffPortalScreen() {
         if (!uploaded?.url) {
           throw new Error('Không thể tải ảnh xác nhận check-in lên máy chủ');
         }
-        await staffPortalApi.checkIn(actionModal.item.scheduleId, {
+        const checkInRes = await staffPortalApi.checkIn(actionModal.item.scheduleId, {
           photoUrl: uploaded.url,
         });
-        show('Đã gửi ảnh check-in & bắt đầu ca chụp thành công!', 'success');
+        show(
+          checkInRes?.awaitingProviderStart
+            ? 'Đã gửi ảnh check-in · Chờ Chủ Studio xác nhận bắt đầu buổi chụp.'
+            : 'Đã gửi ảnh check-in & bắt đầu ca chụp thành công!',
+          'success',
+        );
       } else {
         const note = fieldNote.trim() || undefined;
         await staffPortalApi.finishShoot(actionModal.item.scheduleId, { note });
@@ -686,7 +691,10 @@ export function StaffPortalScreen() {
                     </View>
                   )}
 
-                  {(item.checkedInAt || item.checkInPhotoUrl || item.shootFinishedAt) && (
+                  {(item.checkedInAt ||
+                    item.checkInPhotoUrl ||
+                    item.checkInDistanceMeters != null ||
+                    item.shootFinishedAt) && (
                     <View style={styles.timestampRow}>
                       {item.checkedInAt ? (
                         <View style={styles.tsPill}>
@@ -708,6 +716,38 @@ export function StaffPortalScreen() {
                           <Text style={styles.photoPillText}>Ảnh check-in</Text>
                         </Pressable>
                       ) : null}
+                      {item.checkInDistanceMeters != null ? (
+                        <View
+                          style={[
+                            styles.tsPill,
+                            {
+                              backgroundColor:
+                                item.checkInDistanceMeters <= 500 ? '#ECFDF5' : '#FEF2F2',
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name="location-outline"
+                            size={13}
+                            color={
+                              item.checkInDistanceMeters <= 500 ? '#047857' : '#B91C1C'
+                            }
+                          />
+                          <Text
+                            style={[
+                              styles.tsText,
+                              {
+                                color:
+                                  item.checkInDistanceMeters <= 500 ? '#047857' : '#B91C1C',
+                              },
+                            ]}
+                          >
+                            {item.checkInDistanceMeters < 1000
+                              ? `Cách điểm hẹn ~${Math.round(item.checkInDistanceMeters)}m`
+                              : `Cách điểm hẹn ~${(item.checkInDistanceMeters / 1000).toFixed(1)}km`}
+                          </Text>
+                        </View>
+                      ) : null}
                       {item.shootFinishedAt ? (
                         <View style={styles.tsPill}>
                           <Ionicons name="camera" size={13} color="#1D4ED8" />
@@ -719,9 +759,19 @@ export function StaffPortalScreen() {
                     </View>
                   )}
 
+                  {item.checkInRejectedReason && !item.checkedInAt ? (
+                    <View style={styles.waitingApprovalBox}>
+                      <Ionicons name="refresh-circle-outline" size={16} color="#B45309" />
+                      <Text style={styles.waitingApprovalText}>
+                        Chủ Studio yêu cầu check-in lại: {item.checkInRejectedReason}
+                      </Text>
+                    </View>
+                  ) : null}
+
                   {/* Field Action Buttons / Approval Waiting Banner */}
                   {(item.canCheckIn ||
                     item.canFinishShoot ||
+                    Boolean(item.awaitingProviderStart || item.finishBlockedReason) ||
                     (!item.shootFinishedAt &&
                       (item.checkInBlockedReason ||
                         item.bookingStatus === 'DEPOSIT_PAID'))) && (
@@ -745,13 +795,35 @@ export function StaffPortalScreen() {
                       {!item.canCheckIn &&
                         !item.canFinishShoot &&
                         !item.shootFinishedAt &&
-                        (item.checkInBlockedReason ||
+                        (item.awaitingProviderStart ||
+                          item.finishBlockedReason ||
+                          item.checkInBlockedReason ||
                           item.bookingStatus === 'DEPOSIT_PAID') && (
-                          <View style={styles.waitingApprovalBox}>
-                            <Ionicons name="time-outline" size={16} color="#B45309" />
-                            <Text style={styles.waitingApprovalText}>
-                              {item.checkInBlockedReason ||
-                                'Chờ Chủ Studio duyệt xác nhận lịch chụp trước khi check-in.'}
+                          <View
+                            style={[
+                              styles.waitingApprovalBox,
+                              item.awaitingProviderStart
+                                ? { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }
+                                : null,
+                            ]}
+                          >
+                            <Ionicons
+                              name="time-outline"
+                              size={16}
+                              color={item.awaitingProviderStart ? '#1D4ED8' : '#B45309'}
+                            />
+                            <Text
+                              style={[
+                                styles.waitingApprovalText,
+                                item.awaitingProviderStart ? { color: '#1D4ED8' } : null,
+                              ]}
+                            >
+                              {item.awaitingProviderStart
+                                ? item.finishBlockedReason ||
+                                  'Đã check-in · Chờ Chủ Studio xác nhận ảnh và bấm Bắt đầu buổi chụp.'
+                                : item.finishBlockedReason ||
+                                  item.checkInBlockedReason ||
+                                  'Chờ Chủ Studio duyệt xác nhận lịch chụp trước khi check-in.'}
                             </Text>
                           </View>
                         )}

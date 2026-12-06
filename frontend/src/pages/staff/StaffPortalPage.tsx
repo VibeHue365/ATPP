@@ -71,6 +71,40 @@ const getGoogleMapsUrl = (item: StaffScheduleItem) => {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
 };
 
+const readOptionalGeolocation = (): Promise<{
+  latitude: number;
+  longitude: number;
+} | null> =>
+  new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos?.coords?.latitude;
+          const lng = pos?.coords?.longitude;
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            resolve({ latitude: lat, longitude: lng });
+          } else {
+            resolve(null);
+          }
+        },
+        () => resolve(null),
+        { enableHighAccuracy: false, timeout: 3000, maximumAge: 60000 },
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+
+const formatCheckInDistanceLabel = (meters?: number | null) => {
+  if (meters == null || !Number.isFinite(meters)) return null;
+  if (meters < 1000) return `Cách điểm hẹn ~${Math.round(meters)}m`;
+  return `Cách điểm hẹn ~${(meters / 1000).toFixed(1)}km`;
+};
+
 export const StaffPortalPage: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
@@ -423,11 +457,15 @@ export const StaffPortalPage: React.FC = () => {
         if (!uploaded?.url) {
           throw new Error('Không thể tải ảnh xác nhận check-in lên máy chủ.');
         }
-        await staffPortalApi.checkIn(actionModal.item.scheduleId, {
+        const geo = await readOptionalGeolocation();
+        const checkInRes = await staffPortalApi.checkIn(actionModal.item.scheduleId, {
           photoUrl: uploaded.url,
+          ...(geo ? { latitude: geo.latitude, longitude: geo.longitude } : {}),
         });
         toast.success(
-          `Đã gửi ảnh check-in và bắt đầu chụp đơn ${actionModal.item.bookingCode}.`,
+          checkInRes?.awaitingProviderStart
+            ? `Đã gửi ảnh check-in đơn ${actionModal.item.bookingCode} · Chờ Chủ Studio xác nhận bắt đầu buổi chụp.`
+            : `Đã gửi ảnh check-in và bắt đầu chụp đơn ${actionModal.item.bookingCode}.`,
         );
       } else {
         await staffPortalApi.finishShoot(actionModal.item.scheduleId, {
@@ -845,6 +883,7 @@ export const StaffPortalPage: React.FC = () => {
 
                   {(item.checkedInAt ||
                     item.checkInPhotoUrl ||
+                    item.checkInDistanceMeters != null ||
                     item.shootFinishedAt ||
                     item.staffFieldNote) && (
                     <div
@@ -880,6 +919,24 @@ export const StaffPortalPage: React.FC = () => {
                           <span>Ảnh check-in</span>
                         </button>
                       )}
+                      {item.checkInDistanceMeters != null && (
+                        <span
+                          style={{
+                            background:
+                              item.checkInDistanceMeters <= 500 ? '#ECFDF5' : '#FEF2F2',
+                            border: `1px solid ${
+                              item.checkInDistanceMeters <= 500 ? '#A7F3D0' : '#FECACA'
+                            }`,
+                            color:
+                              item.checkInDistanceMeters <= 500 ? '#047857' : '#B91C1C',
+                            padding: '3px 9px',
+                            borderRadius: '999px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {formatCheckInDistanceLabel(item.checkInDistanceMeters)}
+                        </span>
+                      )}
                       {item.shootFinishedAt && (
                         <span
                           style={{
@@ -901,9 +958,32 @@ export const StaffPortalPage: React.FC = () => {
                     </div>
                   )}
 
+                  {item.checkInRejectedReason && !item.checkedInAt && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        background: '#FFFBEB',
+                        border: '1px solid #FDE68A',
+                        color: '#92400E',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        fontSize: '12.5px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <RotateCcw size={14} />
+                      <span>
+                        Chủ Studio yêu cầu check-in lại: {item.checkInRejectedReason}
+                      </span>
+                    </div>
+                  )}
+
                   {/* Field Ops Buttons / Approval Gate Notice */}
                   {(item.canCheckIn ||
                     item.canFinishShoot ||
+                    Boolean(item.awaitingProviderStart || item.finishBlockedReason) ||
                     (!item.shootFinishedAt &&
                       (item.checkInBlockedReason ||
                         item.bookingStatus === 'DEPOSIT_PAID'))) && (
@@ -932,14 +1012,16 @@ export const StaffPortalPage: React.FC = () => {
                           }}
                         >
                           <Camera size={14} />
-                          <span>Check-in bắt đầu chụp</span>
+                          <span>Check-in tại điểm hẹn</span>
                         </button>
                       )}
 
                       {!item.canCheckIn &&
                         !item.canFinishShoot &&
                         !item.shootFinishedAt &&
-                        (item.checkInBlockedReason ||
+                        (item.awaitingProviderStart ||
+                          item.finishBlockedReason ||
+                          item.checkInBlockedReason ||
                           item.bookingStatus === 'DEPOSIT_PAID') && (
                           <>
                             <div
@@ -947,9 +1029,11 @@ export const StaffPortalPage: React.FC = () => {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '7px',
-                                background: '#FFFBEB',
-                                border: '1px solid #FDE68A',
-                                color: '#92400E',
+                                background: item.awaitingProviderStart ? '#EFF6FF' : '#FFFBEB',
+                                border: `1px solid ${
+                                  item.awaitingProviderStart ? '#BFDBFE' : '#FDE68A'
+                                }`,
+                                color: item.awaitingProviderStart ? '#1D4ED8' : '#92400E',
                                 padding: '7px 12px',
                                 borderRadius: '10px',
                                 fontSize: '12.5px',
@@ -958,8 +1042,12 @@ export const StaffPortalPage: React.FC = () => {
                             >
                               <Clock size={14} />
                               <span>
-                                {item.checkInBlockedReason ||
-                                  'Chờ Chủ Studio duyệt xác nhận lịch chụp trước khi check-in.'}
+                                {item.awaitingProviderStart
+                                  ? item.finishBlockedReason ||
+                                    'Đã check-in · Chờ Chủ Studio xác nhận ảnh và bấm Bắt đầu buổi chụp.'
+                                  : item.finishBlockedReason ||
+                                    item.checkInBlockedReason ||
+                                    'Chờ Chủ Studio duyệt xác nhận lịch chụp trước khi check-in.'}
                               </span>
                             </div>
                             {profile?.studio?.ownerUserId && (
@@ -1040,7 +1128,7 @@ export const StaffPortalPage: React.FC = () => {
             >
               <strong style={{ fontSize: '16px' }}>
                 {actionModal.mode === 'check-in'
-                  ? `Check-in bắt đầu chụp — ${actionModal.item.bookingCode}`
+                  ? `Check-in tại điểm hẹn — ${actionModal.item.bookingCode}`
                   : `Check-out hoàn thành chụp — ${actionModal.item.bookingCode}`}
               </strong>
               <button
@@ -1055,7 +1143,9 @@ export const StaffPortalPage: React.FC = () => {
 
             <p style={{ margin: 0, fontSize: '13px', color: '#6B5E54', lineHeight: 1.5 }}>
               {actionModal.mode === 'check-in'
-                ? 'Chụp ảnh tại điểm hẹn để xác nhận bạn đã đến nơi. Hệ thống sẽ chuyển đơn sang ĐANG THỰC HIỆN và gửi thông báo tới khách hàng.'
+                ? actionModal.item.bookingType === 'COMBO'
+                  ? 'Chụp ảnh tại điểm hẹn để xác nhận bạn đã đến nơi. Hệ thống sẽ chuyển đơn sang ĐANG THỰC HIỆN và gửi thông báo tới khách hàng.'
+                  : 'Chụp ảnh tại điểm hẹn để xác nhận bạn đã đến nơi. Ảnh sẽ gửi về Chủ Studio xác nhận và bấm bắt đầu buổi chụp.'
                 : 'Bấm xác nhận để kết thúc ca chụp ngay và báo Chủ Studio hậu kỳ, bàn giao ảnh cho khách.'}
             </p>
 

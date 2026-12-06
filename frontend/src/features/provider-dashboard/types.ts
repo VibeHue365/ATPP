@@ -26,6 +26,7 @@ export interface Order {
   rawStatus?: string;
   bookingType?: 'AODAI_RENTAL' | 'PHOTOGRAPHY' | 'COMBO' | string;
   pickupLocation?: string;
+  shootLocation?: string;
   customerNotes?: string;
   pricingSummary?: any;
   paymentSummary?: any;

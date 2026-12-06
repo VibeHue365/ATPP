@@ -1,5 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import { BookingScheduleExecutionMode } from '../utils/photoshoot-workflow.util';
+
+export { BookingScheduleExecutionMode };
 
 export type BookingScheduleDocument = HydratedDocument<BookingSchedule>;
 
@@ -93,14 +96,66 @@ export class BookingSchedule {
     linkedUserId?: string | null;
   } | null;
 
+  @Prop({
+    type: String,
+    enum: Object.values(BookingScheduleExecutionMode),
+    default: null,
+  })
+  executionMode?: BookingScheduleExecutionMode | null;
+
   @Prop({ type: Date, default: null })
   checkedInAt?: Date | null;
 
   @Prop({ type: String, default: null, trim: true })
   checkInPhotoUrl?: string | null;
 
+  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
+  checkedInByUserId?: Types.ObjectId | null;
+
+  @Prop({ type: String, enum: ['STAFF', 'PROVIDER', 'ADMIN'], default: null })
+  checkedInByRole?: 'STAFF' | 'PROVIDER' | 'ADMIN' | null;
+
+  @Prop({ type: Object, default: null })
+  checkInGeo?: {
+    type: 'Point';
+    coordinates: [number, number];
+  } | null;
+
+  @Prop({ type: Number, default: null, min: 0 })
+  checkInDistanceMeters?: number | null;
+
+  @Prop({ type: Date, default: null })
+  checkInRejectedAt?: Date | null;
+
+  @Prop({ type: String, default: null, trim: true, maxlength: 500 })
+  checkInRejectedReason?: string | null;
+
+  @Prop({ type: Boolean, default: false })
+  checkInOverride?: boolean;
+
+  @Prop({ type: String, default: null, trim: true, maxlength: 500 })
+  checkInOverrideReason?: string | null;
+
+  @Prop({ type: Date, default: null })
+  shootStartedAt?: Date | null;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
+  shootStartedByUserId?: Types.ObjectId | null;
+
   @Prop({ type: Date, default: null })
   shootFinishedAt?: Date | null;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', default: null })
+  shootFinishedByUserId?: Types.ObjectId | null;
+
+  @Prop({ type: String, enum: ['STAFF', 'PROVIDER', 'ADMIN'], default: null })
+  shootFinishedByRole?: 'STAFF' | 'PROVIDER' | 'ADMIN' | null;
+
+  @Prop({ type: Boolean, default: false })
+  finishOverride?: boolean;
+
+  @Prop({ type: String, default: null, trim: true, maxlength: 500 })
+  finishOverrideReason?: string | null;
 
   @Prop({ type: String, default: null, trim: true, maxlength: 1000 })
   staffFieldNote?: string | null;

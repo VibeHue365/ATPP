@@ -15,7 +15,7 @@ import { PhotographersController } from '../../photographers/controllers/photogr
 import { ChatController } from '../../chat/chat.controller';
 import { BookingsController } from '../controllers/bookings.controller';
 import { StaffSchedulesController } from '../controllers/staff-schedules.controller';
-import { BookingStatus } from '../schemas/booking.schema';
+import { BookingStatus, BookingType } from '../schemas/booking.schema';
 import { BookingScheduleStatus } from '../schemas/booking-schedule.schema';
 import { StaffSchedulesService } from './staff-schedules.service';
 
@@ -235,13 +235,17 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
     expect(foreignSchedule.save).not.toHaveBeenCalled();
   });
 
-  it('transitions booking to IN_PROGRESS on check-in and preserves status on finish-shoot', async () => {
+  it('keeps PHOTOGRAPHY booking CONFIRMED on check-in (with GPS & URL validation) until owner starts shoot, then sets schedule COMPLETED on finish-shoot', async () => {
     const scheduleDoc: any = {
       _id: scheduleId,
       bookingId,
       providerId,
       assignedStaffId: staffId,
       status: BookingScheduleStatus.Confirmed,
+      locationSnapshot: {
+        address: 'Đại Nội Huế',
+        geo: { type: 'Point', coordinates: [107.579, 16.47] },
+      },
       checkedInAt: null,
       shootFinishedAt: null,
       staffFieldNote: null,
@@ -252,6 +256,7 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
     const bookingDoc: any = {
       _id: bookingId,
       bookingCode: 'TG-2026-999',
+      bookingType: BookingType.Photography,
       customerId: customerUserId,
       status: BookingStatus.Confirmed,
       statusTimeline: [],
@@ -270,26 +275,51 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
       service.finishShoot(staffUserId.toString(), scheduleId.toString(), {}),
     ).rejects.toThrow(BadRequestException);
 
-    // Reject check-in without arrival confirmation photo
+    // Reject check-in without arrival confirmation photo or with invalid photo URL
     await expect(
       service.checkIn(staffUserId.toString(), scheduleId.toString(), {}),
     ).rejects.toThrow(BadRequestException);
 
-    // Check-in with arrival photo transitions to IN_PROGRESS
+    await expect(
+      service.checkIn(staffUserId.toString(), scheduleId.toString(), {
+        photoUrl: 'javascript:alert(1)',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.checkIn(staffUserId.toString(), scheduleId.toString(), {
+        photoUrl: 'not-a-url',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    // Check-in with arrival photo & GPS keeps PHOTOGRAPHY booking CONFIRMED (awaiting provider start)
     const checkInRes = await service.checkIn(
       staffUserId.toString(),
       scheduleId.toString(),
-      { photoUrl: 'https://cdn.test/staff-checkins/arrival-1.jpg' },
+      {
+        photoUrl: 'https://cdn.test/staff-checkins/arrival-1.jpg',
+        latitude: 16.4698,
+        longitude: 107.5786,
+      },
     );
-    expect(checkInRes.bookingStatus).toBe(BookingStatus.InProgress);
+    expect(checkInRes.bookingStatus).toBe(BookingStatus.Confirmed);
+    expect(checkInRes.awaitingProviderStart).toBe(true);
     expect(checkInRes.checkInPhotoUrl).toBe(
       'https://cdn.test/staff-checkins/arrival-1.jpg',
     );
+    expect(typeof checkInRes.checkInDistanceMeters).toBe('number');
+    expect(checkInRes.checkInDistanceMeters).toBeGreaterThanOrEqual(0);
+    expect(checkInRes.checkInDistanceMeters).toBeLessThan(200);
     expect(scheduleDoc.checkedInAt).toBeInstanceOf(Date);
+    expect(scheduleDoc.checkedInByRole).toBe('STAFF');
+    expect(scheduleDoc.checkInGeo).toEqual({
+      type: 'Point',
+      coordinates: [107.5786, 16.4698],
+    });
     expect(scheduleDoc.checkInPhotoUrl).toBe(
       'https://cdn.test/staff-checkins/arrival-1.jpg',
     );
-    expect(bookingDoc.status).toBe(BookingStatus.InProgress);
+    expect(bookingDoc.status).toBe(BookingStatus.Confirmed);
     expect(notificationsService.createNotification).toHaveBeenCalledTimes(2);
 
     // Reject duplicate check-in
@@ -299,7 +329,15 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
       }),
     ).rejects.toThrow(BadRequestException);
 
-    // Finish shoot preserves IN_PROGRESS (owner handles photo delivery -> AWAITING_REVIEW)
+    // Reject finish-shoot before provider confirms start (while still CONFIRMED)
+    await expect(
+      service.finishShoot(staffUserId.toString(), scheduleId.toString(), {}),
+    ).rejects.toThrow(BadRequestException);
+
+    // Provider confirms start -> booking transitions to IN_PROGRESS
+    bookingDoc.status = BookingStatus.InProgress;
+
+    // Finish shoot marks schedule COMPLETED and preserves booking IN_PROGRESS until photo delivery
     const finishRes = await service.finishShoot(
       staffUserId.toString(),
       scheduleId.toString(),
@@ -310,7 +348,9 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
       'https://cdn.test/staff-checkins/arrival-1.jpg',
     );
     expect(bookingDoc.status).toBe(BookingStatus.InProgress);
+    expect(scheduleDoc.status).toBe(BookingScheduleStatus.Completed);
     expect(scheduleDoc.shootFinishedAt).toBeInstanceOf(Date);
+    expect(scheduleDoc.shootFinishedByRole).toBe('STAFF');
     expect(scheduleDoc.staffFieldNote).toContain('Đã chụp đủ 180 ảnh gốc');
   });
 
@@ -579,6 +619,7 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
     const comboBookingDoc: any = {
       _id: comboBookingId,
       bookingCode: 'BK-COMBO-02',
+      bookingType: BookingType.Combo,
       customerId: customerUserId,
       status: BookingStatus.PickedUp,
       statusTimeline: [],

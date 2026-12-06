@@ -20,6 +20,10 @@ import {
   getReportableRentalItems,
   type IncidentActionType,
 } from '../incidentEligibility';
+import {
+  getActivePhotoshootSchedules,
+  resolveScheduleExecutionMode,
+} from '../utils/photoshootHelpers';
 
 interface OrderActionDropdownProps {
   order: Order;
@@ -70,8 +74,7 @@ export function OrderActionDropdown({
       order.items?.some((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE'));
   const isPhotoOrder = order.bookingType === 'PHOTOGRAPHY';
 
-  const photoSchedules: any[] = Array.isArray(order.schedules) ? order.schedules : [];
-  const activePhotoSchedule = photoSchedules.find((s: any) => s.status === 'IN_PROGRESS');
+  const photoSchedules: any[] = getActivePhotoshootSchedules(order.schedules);
   const nextPhotoSchedule = photoSchedules.find((s: any) => s.status === 'CONFIRMED');
   const nextPhotoStartsAt = getPhotoScheduleStartsAt(nextPhotoSchedule);
   const nextPhotoDateKey = nextPhotoStartsAt
@@ -91,39 +94,109 @@ export function OrderActionDropdown({
       : null;
   const isPhotoStartLocked = Boolean(photoCanStartAt && Date.now() < photoCanStartAt.getTime());
 
-  const photoStartAction: OrderAction = nextPhotoSchedule
-    ? !nextPhotoStartsAt || !photoCanStartAt
-      ? {
-          label: 'Lịch chụp thiếu giờ bắt đầu',
-          apiStatus: '',
-          icon: <Clock size={14} />,
-          color: '#D97706',
-          disabled: true,
-          title: 'Hãy cập nhật ngày và khung giờ chụp trước.',
-        }
-      : isPhotoStartLocked
-      ? {
-          label: `Có thể bắt đầu từ ${formatPhotoStartTime(photoCanStartAt)}`,
-          apiStatus: 'SESSION_START',
-          icon: <Clock size={14} />,
-          color: '#D97706',
-          disabled: true,
-          title: `Lịch chụp bắt đầu lúc ${formatPhotoStartTime(
-            nextPhotoStartsAt
-          )}. Chỉ được bắt đầu sớm tối đa ${PHOTO_START_EARLY_MINUTES} phút.`,
-        }
-      : { label: 'Bắt đầu buổi chụp', apiStatus: 'SESSION_START', icon: <Play size={14} />, color: '#2e7d32' }
-    : { label: 'Bắt đầu buổi chụp', apiStatus: 'SESSION_START', icon: <Play size={14} />, color: '#2e7d32' };
+  const primaryPhotoSchedule = photoSchedules[0] || null;
+  const primaryPhotoMode = resolveScheduleExecutionMode(primaryPhotoSchedule);
+  const allPhotosCheckedIn =
+    photoSchedules.length === 0 ||
+    photoSchedules.every((s: any) => Boolean(s?.checkedInAt && s?.checkInPhotoUrl));
+  const allPhotosFinished =
+    photoSchedules.length === 0 ||
+    photoSchedules.every((s: any) => Boolean(s?.shootFinishedAt));
 
+  const photoStartActions: OrderAction[] =
+    isPhotoOrder && nextPhotoSchedule && (!nextPhotoStartsAt || !photoCanStartAt)
+      ? [
+          {
+            label: 'Lịch chụp thiếu giờ bắt đầu',
+            apiStatus: '',
+            icon: <Clock size={14} />,
+            color: '#D97706',
+            disabled: true,
+            title: 'Hãy cập nhật ngày và khung giờ chụp trước.',
+          },
+        ]
+      : nextPhotoSchedule && isPhotoStartLocked
+      ? [
+          {
+            label: `Có thể bắt đầu từ ${formatPhotoStartTime(photoCanStartAt!)}`,
+            apiStatus: 'SESSION_START',
+            icon: <Clock size={14} />,
+            color: '#D97706',
+            disabled: true,
+            title: `Lịch chụp bắt đầu lúc ${formatPhotoStartTime(
+              nextPhotoStartsAt!
+            )}. Chỉ được bắt đầu sớm tối đa ${PHOTO_START_EARLY_MINUTES} phút.`,
+          },
+        ]
+      : isPhotoOrder
+      ? primaryPhotoMode === 'OWNER_SELF'
+        ? [
+            {
+              label: 'Check-in & Bắt đầu buổi chụp',
+              apiStatus: 'SESSION_START',
+              icon: <Camera size={14} />,
+              color: '#2e7d32',
+            },
+          ]
+        : allPhotosCheckedIn
+        ? [
+            {
+              label: 'Xác nhận & Bắt đầu buổi chụp',
+              apiStatus: 'SESSION_START',
+              icon: <Play size={14} />,
+              color: '#2e7d32',
+            },
+          ]
+        : [
+            {
+              label: 'Chờ thợ check-in ảnh...',
+              apiStatus: '',
+              icon: <Clock size={14} />,
+              color: '#D97706',
+              disabled: true,
+              title: 'Thợ chụp phụ trách cần chụp ảnh check-in tại điểm hẹn trước.',
+            },
+            {
+              label: 'Bắt đầu thay (Khẩn cấp)',
+              apiStatus: 'SESSION_START_OVERRIDE',
+              icon: <Play size={14} />,
+              color: '#B45309',
+            },
+          ]
+      : [{ label: 'Bắt đầu buổi chụp', apiStatus: 'SESSION_START', icon: <Play size={14} />, color: '#2e7d32' }];
+
+  const photoStartAction = photoStartActions[0];
   const hasUnconfirmedPhotoSchedule = photoSchedules.some((s: any) =>
     ['HELD', 'SCHEDULED'].includes(String(s.status))
   );
 
-  const photoSessionSteps: OrderAction[] = activePhotoSchedule
-    ? [
-        { label: 'Hoàn tất buổi chụp đang diễn ra', apiStatus: 'SESSION_COMPLETE', icon: <CheckCircle size={14} />, color: '#2e7d32' },
-        { label: 'Bàn giao ảnh chụp', apiStatus: 'AWAITING_REVIEW', icon: <Camera size={14} />, color: '#1565C0' },
-      ]
+  const photoSessionSteps: OrderAction[] = isPhotoOrder
+    ? !allPhotosFinished
+      ? primaryPhotoMode === 'OWNER_SELF'
+        ? [
+            {
+              label: 'Kết thúc buổi chụp',
+              apiStatus: 'FINISH_SHOOT',
+              icon: <CheckCircle size={14} />,
+              color: '#047857',
+            },
+          ]
+        : [
+            {
+              label: 'Chờ thợ Check-out xong chụp...',
+              apiStatus: '',
+              icon: <Clock size={14} />,
+              color: '#D97706',
+              disabled: true,
+            },
+            {
+              label: 'Báo xong thay (Khẩn cấp)',
+              apiStatus: 'FINISH_SHOOT_OVERRIDE',
+              icon: <CheckCircle size={14} />,
+              color: '#B45309',
+            },
+          ]
+      : [{ label: 'Bàn giao ảnh chụp', apiStatus: 'AWAITING_REVIEW', icon: <Camera size={14} />, color: '#1565C0' }]
     : hasUnconfirmedPhotoSchedule
     ? [{ label: 'Lịch chụp chưa được xác nhận', apiStatus: '', icon: <Clock size={14} />, color: '#D97706', disabled: true }]
     : [{ label: 'Bàn giao ảnh chụp', apiStatus: 'AWAITING_REVIEW', icon: <Camera size={14} />, color: '#1565C0' }];
@@ -184,7 +257,7 @@ export function OrderActionDropdown({
           { label: 'Chấp nhận lịch chụp', apiStatus: 'CONFIRMED', icon: <CheckCircle size={14} />, color: '#1565C0' },
           { label: 'Từ chối lịch chụp', apiStatus: 'CANCELLED', icon: <X size={14} />, color: '#d32f2f' },
         ],
-        CONFIRMED: [photoStartAction, { label: 'Hủy toàn bộ booking', apiStatus: 'CANCELLED', icon: <X size={14} />, color: '#d32f2f' }],
+        CONFIRMED: [...photoStartActions, { label: 'Hủy toàn bộ booking', apiStatus: 'CANCELLED', icon: <X size={14} />, color: '#d32f2f' }],
         IN_PROGRESS: [...photoSessionSteps],
         AWAITING_REVIEW: [{ label: '⏳ Chờ khách duyệt nhận ảnh...', apiStatus: '', icon: <Clock size={14} />, color: '#D97706', disabled: true }],
         DISPUTED: [{ label: '⚖️ Đang tranh chấp (Chờ Admin)', apiStatus: '', icon: <Clock size={14} />, color: '#DC2626', disabled: true }],

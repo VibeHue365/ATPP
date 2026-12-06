@@ -38,6 +38,7 @@ type OrdersPanelProps = Pick<ReturnType<typeof useProviderOrderState>,
   hasPhotographyCapability: boolean | undefined;
   monthlyRevenue: number;
   filteredOrders: Order[];
+  setOrders?: React.Dispatch<React.SetStateAction<Order[]>>;
   resolveRescheduleRequest: (order: Order, item: any, approved: boolean) => Promise<void>;
   changeOrderStatus: (_id: string, apiStatus: string) => Promise<boolean | void>;
   onOpenChat: () => void;
@@ -58,6 +59,7 @@ export function OrdersPanel({
   hasAodaiCapability,
   hasPhotographyCapability,
   orders,
+  setOrders,
   setBookingTypeFilter,
   bookingTypeFilter,
   orderMonthFilter,
@@ -113,7 +115,16 @@ export function OrdersPanel({
   const handleSelectOrder = React.useCallback((order: Order) => {
     setSelectedOrder(order);
     setSelectedBookingId(order._id);
-  }, [setSelectedBookingId]);
+    if (order?._id && setOrders) {
+      setOrders((prev) => {
+        const idx = prev.findIndex((o) => o._id === order._id);
+        if (idx === -1 || prev[idx] === order) return prev;
+        const next = [...prev];
+        next[idx] = { ...prev[idx], ...order };
+        return next;
+      });
+    }
+  }, [setSelectedBookingId, setOrders]);
 
   React.useEffect(() => {
     if (!initialBookingId) {

@@ -185,13 +185,41 @@ export function OrderStaffAssignmentSection({
               {assignedSnapshot.specialty || 'Nhiếp ảnh gia Studio'}
               {assignedSnapshot.phone ? ` · ${assignedSnapshot.phone}` : ''}
             </Text>
+            {!assignedSnapshot.linkedUserId && schedule.executionMode === 'OWNER_SELF' ? (
+              <Text style={[styles.staffMeta, { color: '#0369A1', marginTop: 2 }]}>
+                Chưa liên kết tài khoản App — Chủ Studio vận hành
+              </Text>
+            ) : null}
             {(schedule.checkedInAt || schedule.shootFinishedAt) && (
               <Text style={styles.progressText}>
                 {schedule.shootFinishedAt
-                  ? '✓ Thợ đã check-out hoàn tất ca chụp'
-                  : '✓ Thợ đã chụp ảnh check-in tại điểm chụp'}
+                  ? '✓ Đã check-out hoàn tất ca chụp'
+                  : '✓ Đã chụp ảnh check-in tại điểm chụp'}
               </Text>
             )}
+            {schedule.checkInDistanceMeters != null ? (
+              <Text
+                style={[
+                  styles.progressText,
+                  {
+                    color:
+                      schedule.checkInDistanceMeters <= 500 ? '#047857' : '#B91C1C',
+                  },
+                ]}
+              >
+                {schedule.checkInDistanceMeters < 1000
+                  ? `• Khoảng cách GPS: ~${Math.round(schedule.checkInDistanceMeters)}m`
+                  : `• Khoảng cách GPS: ~${(schedule.checkInDistanceMeters / 1000).toFixed(1)}km`}
+              </Text>
+            ) : null}
+            {schedule.checkInRejectedReason && !schedule.checkedInAt ? (
+              <View style={[styles.unassignedBanner, { marginTop: 6 }]}>
+                <Ionicons name="refresh-circle-outline" size={16} color="#B45309" />
+                <Text style={styles.unassignedText}>
+                  Đã yêu cầu thợ check-in lại: {schedule.checkInRejectedReason}
+                </Text>
+              </View>
+            ) : null}
             {schedule.checkInPhotoUrl ? (
               <Pressable
                 style={{
@@ -229,6 +257,60 @@ export function OrderStaffAssignmentSection({
               <Text style={styles.fieldNote}>
                 Ghi chú thợ: {schedule.staffFieldNote}
               </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : schedule.executionMode === 'OWNER_SELF' ? (
+        <View
+          style={[
+            styles.unassignedBanner,
+            { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
+          ]}
+        >
+          <Ionicons name="person-circle-outline" size={18} color="#1D4ED8" />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={[styles.unassignedText, { color: '#1D4ED8' }]}>
+              Chủ Studio trực tiếp phụ trách
+            </Text>
+            {(schedule.checkedInAt || schedule.shootFinishedAt) && (
+              <Text style={styles.progressText}>
+                {schedule.shootFinishedAt
+                  ? '✓ Chủ Studio đã hoàn tất ca chụp'
+                  : '✓ Chủ Studio đã check-in tại điểm chụp'}
+              </Text>
+            )}
+            {schedule.checkInPhotoUrl ? (
+              <Pressable
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  alignSelf: 'flex-start',
+                  gap: 6,
+                  marginTop: 4,
+                  paddingLeft: 3,
+                  paddingRight: 9,
+                  paddingVertical: 3,
+                  borderRadius: 999,
+                  backgroundColor: '#FFF0F5',
+                  borderWidth: 1,
+                  borderColor: '#F3C4D5',
+                }}
+                onPress={() => setCheckInPreviewOpen(true)}
+              >
+                <Image
+                  source={{ uri: schedule.checkInPhotoUrl }}
+                  style={{ width: 20, height: 20, borderRadius: 10 }}
+                />
+                <Text
+                  style={{
+                    fontFamily: FontFamily.bodyBold,
+                    fontSize: 11,
+                    color: '#BA0049',
+                  }}
+                >
+                  Xem ảnh check-in
+                </Text>
+              </Pressable>
             ) : null}
           </View>
         </View>

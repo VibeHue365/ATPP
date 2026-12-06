@@ -8,6 +8,12 @@ import type { useProviderOrderState } from './useProviderOrderState';
 import { httpClient } from '../../../services/httpClient';
 import { staffApi } from '../staff/staffApi';
 import {
+  formatCheckInDistance,
+  getActivePhotoshootSchedules,
+  getPrimaryPhotoshootSchedule,
+  resolveScheduleExecutionMode,
+} from './utils/photoshootHelpers';
+import {
   extractHandoverIdentityState,
   formatIdentityWarning,
   getHandoverIdentityBadge,
@@ -26,6 +32,29 @@ function formatDateKeyVn(dateKey?: string | null): string {
   if (!dateKey) return '';
   const parts = String(dateKey).slice(0, 10).split('-');
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateKey;
+}
+
+function getOptionalBrowserCoords(): Promise<{ latitude?: number; longitude?: number }> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return Promise.resolve({});
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve({}), 3000);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        clearTimeout(timer);
+        resolve({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        });
+      },
+      () => {
+        clearTimeout(timer);
+        resolve({});
+      },
+      { enableHighAccuracy: true, timeout: 2800, maximumAge: 60000 },
+    );
+  });
 }
 
 type Dependencies = Pick<ReturnType<typeof useProviderOrderState>,
@@ -51,7 +80,9 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
 
         if (avail?.scheduleId && hasTeam && !avail.currentAssignedStaffId) {
           const freeStaff = staffList.filter((st) => st.available);
-          const firstFreeId = freeStaff[0]?.staffId ?? '';
+          const ownerSelfAvail = avail.ownerSelfAvailable !== false;
+          const firstFreeId = freeStaff[0]?.staffId ?? (ownerSelfAvail ? '__OWNER_SELF__' : '');
+          const canConfirmAny = freeStaff.length > 0 || ownerSelfAvail;
           const scheduleMeta = [
             avail.dateKey ? `Ngày ${formatDateKeyVn(avail.dateKey)}` : '',
             avail.timeSlot ? `Khung giờ ${avail.timeSlot}` : '',
@@ -67,6 +98,10 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
               const safeName = escapeHtml(st.name);
               const safeSpecialty = st.specialty ? ` · ${escapeHtml(st.specialty)}` : '';
               const safePhone = escapeHtml(st.phone || '');
+              const unlinkedNote =
+                st.hasLinkedAccount === false
+                  ? `<div style="font-size:11px;color:#B45309;font-weight:600;margin-top:2px;">Chưa có TK Cổng Thợ · Studio xác nhận thay khi chụp</div>`
+                  : '';
               const badgeHtml = isAvail
                 ? `<span style="font-size:11px;font-weight:700;color:#047857;background:#ECFDF5;border:1px solid #A7F3D0;padding:3px 9px;border-radius:999px;white-space:nowrap;">Đang rảnh</span>`
                 : `<span style="font-size:11px;font-weight:700;color:#B91C1C;background:#FEF2F2;border:1px solid #FECACA;padding:3px 9px;border-radius:999px;white-space:nowrap;">${escapeHtml(st.conflictReason || 'Đang bận')}</span>`;
@@ -102,6 +137,7 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
                         ${safeName}<span style="font-weight:500;color:#6B5E54;">${safeSpecialty}</span>
                       </div>
                       <div style="font-size:12px;color:#6B5E54;">SĐT: ${safePhone || 'Chưa cập nhật'}</div>
+                      ${unlinkedNote}
                     </div>
                   </div>
                   ${badgeHtml}
@@ -110,10 +146,52 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
             })
             .join('');
 
+          const ownerSelfChecked = firstFreeId === '__OWNER_SELF__';
+          const ownerSelfCardHtml = `
+            <label
+              class="tago-approve-staff-card"
+              style="
+                display:flex;align-items:center;justify-content:space-between;gap:10px;
+                padding:11px 13px;border-radius:11px;
+                border:1.5px solid ${ownerSelfChecked ? '#8E1B2E' : '#E7DAC9'};
+                background:${ownerSelfAvail ? (ownerSelfChecked ? '#FFF8F9' : '#FFFFFF') : '#F8FAFC'};
+                opacity:${ownerSelfAvail ? '1' : '0.62'};
+                cursor:${ownerSelfAvail ? 'pointer' : 'not-allowed'};
+                transition:border-color 0.15s ease, background 0.15s ease;
+              "
+            >
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <input
+                  type="radio"
+                  name="approve-staff-pick"
+                  value="__OWNER_SELF__"
+                  data-staff-name="Chủ Studio trực tiếp chụp"
+                  ${ownerSelfChecked ? 'checked' : ''}
+                  ${ownerSelfAvail ? '' : 'disabled'}
+                  style="accent-color:#8E1B2E;width:16px;height:16px;flex-shrink:0;"
+                />
+                <div style="width:34px;height:34px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0;">
+                  C
+                </div>
+                <div style="min-width:0;text-align:left;">
+                  <div style="font-size:13.5px;font-weight:750;color:#231F20;">
+                    Chủ Studio trực tiếp chụp ca này
+                  </div>
+                  <div style="font-size:12px;color:#6B5E54;">Bạn tự check-in ảnh &amp; thực hiện buổi chụp</div>
+                </div>
+              </div>
+              ${
+                ownerSelfAvail
+                  ? `<span style="font-size:11px;font-weight:700;color:#1D4ED8;background:#EFF6FF;border:1px solid #BFDBFE;padding:3px 9px;border-radius:999px;white-space:nowrap;">Chủ chụp</span>`
+                  : `<span style="font-size:11px;font-weight:700;color:#B91C1C;background:#FEF2F2;border:1px solid #FECACA;padding:3px 9px;border-radius:999px;white-space:nowrap;">${escapeHtml(avail.ownerSelfConflictReason || 'Trùng lịch')}</span>`
+              }
+            </label>
+          `;
+
           const emptyAvailWarning =
             freeStaff.length === 0
-              ? `<div style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45;">
-                   Hiện không có thợ chụp nào rảnh trong khung giờ này. Vui lòng kiểm tra lịch nghỉ hoặc điều phối lại các đơn trùng giờ trước khi duyệt.
+              ? `<div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45;">
+                   Hiện không có thợ chụp nào rảnh trong khung giờ này. Bạn có thể chọn <strong>Chủ Studio trực tiếp chụp ca này</strong> hoặc kiểm tra lại lịch.
                  </div>`
               : '';
 
@@ -129,17 +207,18 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
                     : ''
                 }
                 <p style="margin:0;font-size:12.5px;color:#57534E;line-height:1.5;">
-                  Chọn <strong>1 thợ chụp đang rảnh</strong> để phụ trách ca này. Sau khi xác nhận, khách hàng sẽ thấy thông tin liên hệ thợ và ca chụp sẽ hiển thị ngay trên Cổng Thợ chụp.
+                  Chọn <strong>1 thợ chụp đang rảnh</strong> hoặc chọn <strong>Chủ Studio trực tiếp chụp</strong>. Thông tin sẽ đồng bộ ngay với khách hàng và Cổng Thợ chụp.
                 </p>
                 ${emptyAvailWarning}
-                <div id="tago-approve-staff-list" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;padding-right:2px;">
+                <div id="tago-approve-staff-list" style="display:flex;flex-direction:column;gap:8px;max-height:290px;overflow-y:auto;padding-right:2px;">
                   ${staffCardsHtml}
+                  ${ownerSelfCardHtml}
                 </div>
               </div>
             `,
             showCancelButton: true,
-            showConfirmButton: freeStaff.length > 0,
-            confirmButtonText: 'Xác nhận & Phân công thợ',
+            showConfirmButton: canConfirmAny,
+            confirmButtonText: 'Xác nhận & Phân công',
             cancelButtonText: 'Hủy',
             confirmButtonColor: '#8E1B2E',
             cancelButtonColor: '#9CA3AF',
@@ -162,7 +241,7 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
                 'input[name="approve-staff-pick"]:checked',
               ) as HTMLInputElement | null;
               if (!checked?.value) {
-                Swal.showValidationMessage('Vui lòng chọn một thợ chụp đang rảnh.');
+                Swal.showValidationMessage('Vui lòng chọn thợ chụp hoặc chế độ Chủ Studio trực tiếp chụp.');
                 return false;
               }
               return {
@@ -177,23 +256,72 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
             return false;
           }
 
-          await bookingsApi.updateStatus(_id, {
-            status: 'CONFIRMED',
-            assignedStaffId: pickResult.value.staffId,
-          });
+          const isOwnerSelfPick = pickResult.value.staffId === '__OWNER_SELF__';
+          if (isOwnerSelfPick) {
+            await bookingsApi.updateStatus(_id, {
+              status: 'CONFIRMED',
+              executionMode: 'OWNER_SELF',
+            });
+          } else {
+            await bookingsApi.updateStatus(_id, {
+              status: 'CONFIRMED',
+              assignedStaffId: pickResult.value.staffId,
+            });
+          }
+
+          const pickedStaff = !isOwnerSelfPick
+            ? staffList.find((s) => s.staffId === pickResult.value.staffId)
+            : null;
           const displayStatus = statusDisplayMap.CONFIRMED || 'CONFIRMED';
           setOrders((prev) =>
-            prev.map((o) =>
-              o._id === _id || o.id === _id
-                ? { ...o, status: displayStatus, rawStatus: 'CONFIRMED' }
-                : o,
-            ),
+            prev.map((o) => {
+              if (o._id !== _id && o.id !== _id) return o;
+              const nextSchedules = Array.isArray(o.schedules)
+                ? o.schedules.map((sch: any) => {
+                    const isPhotoSch = !sch?.scheduleType || sch.scheduleType === 'PHOTOSHOOT';
+                    const isActiveSch = !['CANCELLED', 'EXPIRED', 'RESCHEDULED'].includes(
+                      String(sch?.status || '').toUpperCase(),
+                    );
+                    if (!isPhotoSch || !isActiveSch) return sch;
+                    if (isOwnerSelfPick) {
+                      return {
+                        ...sch,
+                        executionMode: 'OWNER_SELF',
+                        assignedStaffId: null,
+                        assignedStaffSnapshot: null,
+                      };
+                    }
+                    return {
+                      ...sch,
+                      executionMode: pickedStaff?.linkedUserId ? 'ASSIGNED_STAFF' : 'OWNER_SELF',
+                      assignedStaffId: pickResult.value.staffId,
+                      assignedStaffSnapshot: pickedStaff
+                        ? {
+                            name: pickedStaff.name,
+                            phone: pickedStaff.phone,
+                            avatarUrl: pickedStaff.avatarUrl ?? null,
+                            specialty: pickedStaff.specialty ?? null,
+                            linkedUserId: pickedStaff.linkedUserId ?? null,
+                          }
+                        : sch.assignedStaffSnapshot,
+                    };
+                  })
+                : o.schedules;
+              return {
+                ...o,
+                status: displayStatus,
+                rawStatus: 'CONFIRMED',
+                schedules: nextSchedules,
+              };
+            }),
           );
           if (fetchOrders) {
             await fetchOrders(true, true);
           }
           toast.success(
-            `Đã chấp nhận lịch chụp và phân công thợ ${pickResult.value.staffName}!`,
+            isOwnerSelfPick
+              ? 'Đã chấp nhận lịch chụp (Chủ Studio trực tiếp phụ trách)!'
+              : `Đã chấp nhận lịch chụp và phân công thợ ${pickResult.value.staffName}!`,
           );
           setActionMenuId(null);
           return true;
@@ -207,6 +335,22 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
 
     // ===== PHOTOGRAPHY / COMBO: Bàn giao sản phẩm buổi chụp → AWAITING_REVIEW =====
     if (apiStatus === 'AWAITING_REVIEW' && isPhotographyOrder) {
+      if (order?.bookingType === 'PHOTOGRAPHY') {
+        const activeSchedules = getActivePhotoshootSchedules(order.schedules);
+        const missingFinish = activeSchedules.filter((s: any) => !s?.shootFinishedAt);
+        if (missingFinish.length > 0) {
+          const hasAssignedMissing = missingFinish.some(
+            (s: any) => resolveScheduleExecutionMode(s) === 'ASSIGNED_STAFF',
+          );
+          toast.error(
+            hasAssignedMissing
+              ? 'Thợ chụp chưa bấm Check-out xong chụp. Hãy chờ thợ Check-out hoặc bấm "Báo xong thay (Khẩn cấp)" trước khi bàn giao ảnh.'
+              : 'Vui lòng bấm "Kết thúc buổi chụp" trước khi bàn giao ảnh cho khách hàng.',
+          );
+          setActionMenuId(null);
+          return false;
+        }
+      }
       const result = await Swal.fire({
         title: 'Bàn giao sản phẩm buổi chụp',
         html: `
@@ -723,17 +867,251 @@ export function createBookingActions({ orders, setActionMenuId, setOrders, toast
       return true;
     }
 
-    if (apiStatus === 'SESSION_START' || apiStatus === 'SESSION_COMPLETE') {
+    if (apiStatus === 'SESSION_START' || apiStatus === 'SESSION_START_OVERRIDE') {
+      const isPurePhoto = order?.bookingType === 'PHOTOGRAPHY';
+      const primarySchedule = getPrimaryPhotoshootSchedule(order?.schedules);
+      const execMode = resolveScheduleExecutionMode(primarySchedule);
+
+      if (isPurePhoto) {
+        const needsPhotoUpload =
+          apiStatus === 'SESSION_START_OVERRIDE' ||
+          !primarySchedule?.checkedInAt ||
+          !primarySchedule?.checkInPhotoUrl;
+
+        if (needsPhotoUpload) {
+          const isEmergency =
+            apiStatus === 'SESSION_START_OVERRIDE' || execMode === 'ASSIGNED_STAFF';
+          const photoRes = await Swal.fire({
+            title: isEmergency
+              ? 'Xác nhận check-in & bắt đầu thay thợ (Khẩn cấp)'
+              : 'Check-in điểm hẹn & Bắt đầu buổi chụp',
+            html: `
+              <div style="display:flex;flex-direction:column;gap:12px;text-align:left;padding:4px 0;">
+                <p style="margin:0;font-size:13px;color:#475569;line-height:1.5;">
+                  ${
+                    isEmergency
+                      ? 'Thợ chụp phụ trách chưa gửi ảnh check-in tại điểm hẹn. Để bắt đầu thay (trường hợp mất mạng / hỏng máy), vui lòng tải lên <strong>1 ảnh bằng chứng hiện trường</strong> và nhập <strong>lý do</strong>.'
+                      : 'Tải lên hoặc chụp <strong>1 ảnh xác nhận đã đến điểm hẹn</strong> để ghi nhận bằng chứng Check-in và bắt đầu buổi chụp ngay.'
+                  }
+                </p>
+                <label for="owner-checkin-photo-input" style="
+                  width:100%;padding:16px 12px;border:2px dashed #F3C4D5;border-radius:12px;
+                  background:#FFF5F8;display:flex;flex-direction:column;align-items:center;
+                  justify-content:center;gap:4px;cursor:pointer;box-sizing:border-box;
+                ">
+                  <span style="font-size:13px;font-weight:700;color:#8E1B2E;">📷 Chọn / Chụp ảnh xác nhận điểm hẹn</span>
+                  <span style="font-size:11px;color:#64748B;">Hỗ trợ JPG, PNG, WEBP</span>
+                  <input type="file" id="owner-checkin-photo-input" accept="image/*" capture="environment" style="display:none;" />
+                </label>
+                <div id="owner-checkin-photo-preview" style="display:flex;justify-content:center;"></div>
+                ${
+                  isEmergency
+                    ? `<div style="display:flex;flex-direction:column;gap:4px;">
+                         <label for="owner-checkin-override-reason" style="font-size:12px;font-weight:700;color:#1E293B;">Lý do xác nhận thay thợ (bắt buộc)</label>
+                         <textarea id="owner-checkin-override-reason" rows="2" placeholder="VD: Thợ bị lỗi mạng tại điểm chụp, chủ Studio xác nhận thay..." style="width:100%;padding:8px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;box-sizing:border-box;"></textarea>
+                       </div>`
+                    : `<div style="display:flex;flex-direction:column;gap:4px;">
+                         <label for="owner-checkin-note" style="font-size:12px;font-weight:700;color:#1E293B;">Ghi chú hiện trường (tùy chọn)</label>
+                         <input type="text" id="owner-checkin-note" placeholder="VD: Đã có mặt tại cổng Ngọ Môn..." style="width:100%;padding:8px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;box-sizing:border-box;" />
+                       </div>`
+                }
+              </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: '#8E1B2E',
+            cancelButtonColor: '#9CA3AF',
+            confirmButtonText: isEmergency
+              ? 'Xác nhận thay & Bắt đầu'
+              : 'Check-in & Bắt đầu chụp',
+            cancelButtonText: 'Hủy',
+            didOpen: () => {
+              const fileInput = document.getElementById('owner-checkin-photo-input') as HTMLInputElement;
+              const previewEl = document.getElementById('owner-checkin-photo-preview') as HTMLDivElement;
+              if (!fileInput || !previewEl) return;
+              fileInput.addEventListener('change', async (e: any) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                previewEl.innerHTML = '<span style="font-size:12px;color:#8E1B2E;font-weight:600;">⏳ Đang tải ảnh...</span>';
+                try {
+                  const formData = new FormData();
+                  formData.append('file', file);
+                  const res: any = await bookingsApi.uploadReference(formData);
+                  if (!res?.url) throw new Error('Không nhận được URL ảnh');
+                  const resolved = res.url.startsWith('http') ? res.url : `${API_BASE_URL}${res.url}`;
+                  previewEl.innerHTML = `<img id="owner-checkin-uploaded-img" data-url="${escapeHtml(res.url)}" src="${escapeHtml(resolved)}" alt="Ảnh check-in" style="max-height:160px;border-radius:10px;border:2px solid #8E1B2E;object-fit:cover;" />`;
+                } catch {
+                  previewEl.innerHTML = '<span style="font-size:12px;color:#DC2626;font-weight:600;">❌ Tải ảnh thất bại! Vui lòng thử lại.</span>';
+                }
+              });
+            },
+            preConfirm: () => {
+              const uploaded = document.getElementById('owner-checkin-uploaded-img') as HTMLImageElement | null;
+              const photoUrl = uploaded?.dataset?.url?.trim() || '';
+              if (!photoUrl) {
+                Swal.showValidationMessage('Vui lòng chụp hoặc tải lên 1 ảnh xác nhận tại điểm hẹn.');
+                return false;
+              }
+              if (isEmergency) {
+                const reasonInput = document.getElementById('owner-checkin-override-reason') as HTMLTextAreaElement | null;
+                const reason = reasonInput?.value?.trim() || '';
+                if (!reason) {
+                  Swal.showValidationMessage('Vui lòng nhập lý do xác nhận thay thợ.');
+                  return false;
+                }
+                return { photoUrl, overrideReason: reason, note: undefined };
+              }
+              const noteInput = document.getElementById('owner-checkin-note') as HTMLInputElement | null;
+              return { photoUrl, overrideReason: undefined, note: noteInput?.value?.trim() || undefined };
+            },
+          });
+
+          if (!photoRes.isConfirmed || !photoRes.value) {
+            setActionMenuId(null);
+            return false;
+          }
+
+          try {
+            const coords = await getOptionalBrowserCoords();
+            await bookingsApi.updateStatus(_id, {
+              status: 'IN_PROGRESS',
+              checkInPhotoUrl: photoRes.value.photoUrl,
+              ...(photoRes.value.note ? { note: photoRes.value.note } : {}),
+              ...(isEmergency
+                ? {
+                    overrideStaffGate: true,
+                    overrideReason: photoRes.value.overrideReason,
+                  }
+                : {}),
+              ...coords,
+            });
+            await fetchOrders(true, true);
+            toast.success('Đã ghi nhận check-in & bắt đầu buổi chụp!');
+          } catch (err: any) {
+            toast.error(err?.message || 'Cập nhật buổi chụp thất bại');
+          }
+          setActionMenuId(null);
+          return true;
+        }
+
+        // ASSIGNED_STAFF already has check-in photo: review & start
+        const staffName = primarySchedule?.assignedStaffSnapshot?.name || 'Thợ chụp phụ trách';
+        const distInfo = formatCheckInDistance(primarySchedule?.checkInDistanceMeters);
+        const photoSrc = primarySchedule.checkInPhotoUrl.startsWith('http')
+          ? primarySchedule.checkInPhotoUrl
+          : `${API_BASE_URL}${primarySchedule.checkInPhotoUrl}`;
+        const checkedTime = primarySchedule?.checkedInAt
+          ? new Date(primarySchedule.checkedInAt).toLocaleString('vi-VN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              day: '2-digit',
+              month: '2-digit',
+              timeZone: 'Asia/Ho_Chi_Minh',
+            })
+          : '';
+        const verifyRes = await Swal.fire({
+          title: 'Xác nhận ảnh check-in & Bắt đầu chụp',
+          html: `
+            <div style="display:flex;flex-direction:column;gap:10px;text-align:left;">
+              <div style="font-size:13px;color:#334155;">
+                <strong>${escapeHtml(staffName)}</strong> đã check-in lúc <strong>${escapeHtml(checkedTime)}</strong>
+              </div>
+              ${
+                distInfo
+                  ? `<div style="display:inline-flex;align-self:flex-start;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:${distInfo.isFar ? '#FEF2F2' : '#ECFDF5'};color:${distInfo.isFar ? '#B91C1C' : '#047857'};">
+                       📍 ${escapeHtml(distInfo.text)}
+                     </div>`
+                  : ''
+              }
+              <img src="${escapeHtml(photoSrc)}" alt="Ảnh check-in thợ chụp" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid #E2E8F0;" />
+              <div style="font-size:12px;color:#64748B;">Nếu ảnh chưa đúng điểm hẹn, bấm Hủy và chọn "Yêu cầu check-in lại" ở thẻ Điều phối thợ.</div>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonColor: '#8E1B2E',
+          cancelButtonColor: '#9CA3AF',
+          confirmButtonText: 'Xác nhận & Bắt đầu buổi chụp',
+          cancelButtonText: 'Đóng',
+        });
+        if (!verifyRes.isConfirmed) {
+          setActionMenuId(null);
+          return false;
+        }
+      }
+
       try {
         await bookingsApi.updateStatus(_id, { status: 'IN_PROGRESS' });
         await fetchOrders(true, true);
-        toast.success(
-          apiStatus === 'SESSION_START'
-            ? 'Đã bắt đầu buổi chụp.'
-            : 'Đã hoàn tất buổi chụp. Bạn có thể bắt đầu buổi kế tiếp.',
-        );
+        toast.success('Đã bắt đầu buổi chụp.');
       } catch (err: any) {
-        toast.error(err.message || 'Cập nhật buổi chụp thất bại');
+        toast.error(err?.message || 'Cập nhật buổi chụp thất bại');
+      }
+      setActionMenuId(null);
+      return true;
+    }
+
+    if (apiStatus === 'FINISH_SHOOT' || apiStatus === 'FINISH_SHOOT_OVERRIDE') {
+      const activeSchedules = getActivePhotoshootSchedules(order?.schedules);
+      const targets = activeSchedules.filter((s: any) => !s?.shootFinishedAt);
+      if (targets.length === 0) {
+        toast.info('Buổi chụp đã được đánh dấu hoàn thành trước đó.');
+        setActionMenuId(null);
+        return false;
+      }
+      const needsOverride =
+        apiStatus === 'FINISH_SHOOT_OVERRIDE' ||
+        targets.some((s: any) => resolveScheduleExecutionMode(s) === 'ASSIGNED_STAFF');
+
+      const finishRes = await Swal.fire({
+        title: needsOverride
+          ? 'Xác nhận kết thúc thay thợ (Khẩn cấp)'
+          : 'Kết thúc buổi chụp',
+        html: needsOverride
+          ? `<p style="font-size:13px;color:#475569;margin:0;text-align:left;line-height:1.5;">Thợ chụp chưa bấm Check-out xong chụp. Nhập lý do xác nhận thay để đóng ca chụp và mở bước bàn giao ảnh.</p>`
+          : `<p style="font-size:13px;color:#475569;margin:0;text-align:left;line-height:1.5;">Xác nhận đã hoàn tất buổi chụp tại hiện trường để chuyển sang bước hậu kỳ &amp; bàn giao ảnh.</p>`,
+        input: 'textarea',
+        inputLabel: needsOverride
+          ? 'Lý do xác nhận thay thợ (bắt buộc)'
+          : 'Ghi chú buổi chụp (tùy chọn)',
+        inputPlaceholder: needsOverride
+          ? 'VD: Thợ hết pin điện thoại, đã báo xong qua điện thoại...'
+          : 'VD: Đã chụp xong các góc theo yêu cầu khách...',
+        showCancelButton: true,
+        confirmButtonColor: '#047857',
+        cancelButtonColor: '#9CA3AF',
+        confirmButtonText: 'Xác nhận đã chụp xong',
+        cancelButtonText: 'Hủy',
+        inputValidator: needsOverride
+          ? (value) => {
+              if (!value || !value.trim()) {
+                return 'Vui lòng nhập lý do xác nhận thay thợ.';
+              }
+              return null;
+            }
+          : undefined,
+      });
+
+      if (!finishRes.isConfirmed) {
+        setActionMenuId(null);
+        return false;
+      }
+
+      const rawText = typeof finishRes.value === 'string' ? finishRes.value.trim() : '';
+      try {
+        for (const sch of targets) {
+          await staffApi.finishScheduleShootAsProvider(
+            _id,
+            sch._id,
+            needsOverride
+              ? { overrideReason: rawText }
+              : rawText
+                ? { note: rawText }
+                : {},
+          );
+        }
+        await fetchOrders(true, true);
+        toast.success('Đã xác nhận kết thúc buổi chụp. Bạn có thể bàn giao ảnh cho khách!');
+      } catch (err: any) {
+        toast.error(err?.message || 'Không thể kết thúc buổi chụp.');
       }
       setActionMenuId(null);
       return true;

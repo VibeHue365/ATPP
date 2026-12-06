@@ -86,6 +86,8 @@ export interface ScheduleAvailableStaffItem {
   phone: string;
   avatarUrl?: string | null;
   specialty?: string | null;
+  linkedUserId?: string | null;
+  hasLinkedAccount?: boolean;
   available: boolean;
   conflictReason?: string | null;
   isCurrentAssigned: boolean;
@@ -96,6 +98,9 @@ export interface ScheduleAvailableStaffResponse {
   dateKey?: string | null;
   timeSlot?: string | null;
   currentAssignedStaffId?: string | null;
+  currentExecutionMode?: 'OWNER_SELF' | 'ASSIGNED_STAFF';
+  ownerSelfAvailable?: boolean;
+  ownerSelfConflictReason?: string | null;
   activeStaffCount?: number;
   staff: ScheduleAvailableStaffItem[];
 }
@@ -260,6 +265,36 @@ export const staffApi = {
     return httpClient.patch<any>(
       `/api/bookings/${encodeURIComponent(bookingId)}/schedules/${encodeURIComponent(scheduleId)}/assign-staff`,
       body,
+    );
+  },
+  assignOwnerSelfToSchedule(
+    bookingId: string,
+    scheduleId: string,
+    body?: { reason?: string },
+  ) {
+    return httpClient.patch<any>(
+      `/api/bookings/${encodeURIComponent(bookingId)}/schedules/${encodeURIComponent(scheduleId)}/assign-owner-self`,
+      body || {},
+    );
+  },
+  rejectScheduleCheckIn(
+    bookingId: string,
+    scheduleId: string,
+    body: { reason: string },
+  ) {
+    return httpClient.post<any>(
+      `/api/bookings/${encodeURIComponent(bookingId)}/schedules/${encodeURIComponent(scheduleId)}/reject-check-in`,
+      body,
+    );
+  },
+  finishScheduleShootAsProvider(
+    bookingId: string,
+    scheduleId: string,
+    body?: { note?: string; overrideReason?: string },
+  ) {
+    return httpClient.post<any>(
+      `/api/bookings/${encodeURIComponent(bookingId)}/schedules/${encodeURIComponent(scheduleId)}/finish-shoot`,
+      body || {},
     );
   },
   getStaffChatSupervision(bookingId: string, staffId?: string) {
