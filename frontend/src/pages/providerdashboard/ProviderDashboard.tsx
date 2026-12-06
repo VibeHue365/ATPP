@@ -217,7 +217,7 @@ export const ProviderDashboard: React.FC = () => {
     activeSubNavTab, setActiveSubNavTab, calendarMonth, setCalendarMonth,
     selectedDate, setSelectedDate, blockType, setBlockType, blockSlotStart,
     setBlockSlotStart, blockSlotEnd, setBlockSlotEnd, blockReason, setBlockReason,
-    listTab, setListTab,
+    listTab, setListTab, replaceUnselectedDays, setReplaceUnselectedDays, hourlySlotDurationMinutes, setHourlySlotDurationMinutes,
   } = useProviderCalendarState();
 
   const {
@@ -419,7 +419,7 @@ export const ProviderDashboard: React.FC = () => {
     fetchProviderData: (...args) => fetchProviderData(...args)
   });
 
-  const { toggleScheduleDay, updateWorkingHourRange, handleSaveRecurringSchedules, handleBlockDate, handleEditRecurringSchedule, handleUnblockDate } = createCalendarActions({
+  const { toggleScheduleDay, updateWorkingHourRange, handleSaveRecurringSchedules, handleCloseRecurringDay, handleOpenRecurringDay, handleBlockDate, handleEditRecurringSchedule, handleUnblockDate } = createCalendarActions({
     setSelectedScheduleDays,
     setWorkingHourRanges,
     selectedScheduleDays,
@@ -429,6 +429,9 @@ export const ProviderDashboard: React.FC = () => {
     hasPhotographyCapability,
     hasAodaiCapability,
     setEditingScheduleDay,
+    editingScheduleDay,
+    replaceUnselectedDays,
+    hourlySlotDurationMinutes,
     fetchProviderData: (...args) => fetchProviderData(...args),
     blockedDate,
     setBlockedDate,
@@ -1183,12 +1186,12 @@ export const ProviderDashboard: React.FC = () => {
             isLoadingProvider, editingScheduleDay, hasAodaiCapability, hasPhotographyCapability,
             setScheduleCapability, scheduleCapability, setSelectedScheduleDays, selectedScheduleDays,
             toggleScheduleDay, setWorkingHourRanges, workingHourRanges, updateWorkingHourRange,
-            setEditingScheduleDay, handleSaveRecurringSchedules, blockedDate, setBlockedDate,
+            setEditingScheduleDay, handleSaveRecurringSchedules, handleCloseRecurringDay, handleOpenRecurringDay, blockedDate, setBlockedDate,
             handleBlockDate, schedules, handleEditRecurringSchedule, handleUnblockDate,
             activeSubNavTab, setActiveSubNavTab, calendarMonth, setCalendarMonth,
             selectedDate, setSelectedDate, blockType, setBlockType, blockSlotStart,
             setBlockSlotStart, blockSlotEnd, setBlockSlotEnd, blockReason, setBlockReason,
-            listTab, setListTab, orders,
+            listTab, setListTab, replaceUnselectedDays, setReplaceUnselectedDays, hourlySlotDurationMinutes, setHourlySlotDurationMinutes, orders,
           }} />
         )}
 

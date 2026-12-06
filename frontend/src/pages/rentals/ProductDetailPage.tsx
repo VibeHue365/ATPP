@@ -33,11 +33,12 @@ import {
   normalizeCol,
 } from './product-detail/utils/colorUtils';
 import {
-  productSlots,
-  timeSlots,
   isTimeSlotOverlap,
   getDayDuration,
   getHourDuration,
+  areContiguousSlots,
+  buildScheduleInfoFromBusyResponse,
+  getDayScheduleFromApi,
 } from './product-detail/utils/timeSlotUtils';
 import {
   calculateDailyRentalTotal,
@@ -102,8 +103,8 @@ export const ProductDetailPage: React.FC = () => {
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [singleDate, setSingleDate] = useState<string>('');
-  const [startTime, setStartTime] = useState<string>('07:00');
-  const [endTime, setEndTime] = useState<string>('09:00');
+  const [startTime, setStartTime] = useState<string>('');
+  const [endTime, setEndTime] = useState<string>('');
 
   // Busy calendar & schedule info
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
@@ -184,8 +185,7 @@ export const ProductDetailPage: React.FC = () => {
         void httpClient.post(`/analytics/products/${id}/view`, {}).catch(() => {});
 
         // Load busy dates/slots
-        let loadedBookedDates: string[] = [];
-        let loadedBusyData: {
+        type BusyDatesPayload = {
           bookedDates: string[];
           bookedSlots: { date: string; timeSlot: string }[];
           variantBookedDates?: Record<string, string[]>;
@@ -197,21 +197,17 @@ export const ProductDetailPage: React.FC = () => {
           workingDays?: number[];
           offDays?: string[];
           hasSchedule?: boolean;
-        } | null = null;
+          slotDurationHours?: number;
+          weeklySchedule?: Record<number, any>;
+          specificDateSchedules?: Record<string, any>;
+          daySchedules?: Record<string, any>;
+        };
+        let loadedBookedDates: string[] = [];
+        let loadedBusyData: BusyDatesPayload | null = null;
         try {
-          const busyData = await httpClient.get<{
-            bookedDates: string[];
-            bookedSlots: { date: string; timeSlot: string }[];
-            variantBookedDates?: Record<string, string[]>;
-            variantUnavailableDates?: Record<string, string[]>;
-            variantBookedSlots?: Record<
-              string,
-              Array<{ date: string; timeSlot: string; purpose?: 'RENTAL' | 'TURNAROUND' }>
-            >;
-            workingDays?: number[];
-            offDays?: string[];
-            hasSchedule?: boolean;
-          }>(`/api/bookings/busy-dates/product/${id}`);
+          const busyData = await httpClient.get<BusyDatesPayload>(
+            `/api/bookings/busy-dates/product/${id}`,
+          );
           loadedBusyData = busyData;
           loadedBookedDates = busyData.bookedDates || [];
           setBusyDates(loadedBookedDates);
@@ -225,12 +221,9 @@ export const ProductDetailPage: React.FC = () => {
           if (busyData.variantBookedSlots) {
             setVariantBookedSlots(busyData.variantBookedSlots);
           }
-          if (busyData.hasSchedule !== undefined) {
-            setProviderScheduleInfo({
-              hasSchedule: busyData.hasSchedule,
-              workingDays: busyData.workingDays || [],
-              offDays: busyData.offDays || [],
-            });
+          const builtSchedule = buildScheduleInfoFromBusyResponse(busyData);
+          if (builtSchedule) {
+            setProviderScheduleInfo(builtSchedule);
           }
         } catch (e) {
           console.error('Lỗi tải lịch bận của sản phẩm:', e);
@@ -287,23 +280,12 @@ export const ProductDetailPage: React.FC = () => {
           });
         }
 
-        const initialSchedule = loadedBusyData?.hasSchedule === undefined
-          ? null
-          : {
-              hasSchedule: loadedBusyData.hasSchedule,
-              workingDays: loadedBusyData.workingDays || [],
-              offDays: loadedBusyData.offDays || [],
-            };
+        const initialSchedule = buildScheduleInfoFromBusyResponse(loadedBusyData);
         const isInitiallyUnavailable = (dateStr: string) => {
           if (initialBusyDates.has(dateStr)) return true;
           if (!initialSchedule) return false;
           if (!initialSchedule.hasSchedule) return true;
-          const weekday = dateFromKey(dateStr).getDay();
-          return (
-            (initialSchedule.workingDays.length > 0 &&
-              !initialSchedule.workingDays.includes(weekday)) ||
-            initialSchedule.offDays.includes(dateStr)
-          );
+          return !getDayScheduleFromApi(initialSchedule, dateStr).isOpen;
         };
 
         let foundRange = false;
@@ -372,31 +354,16 @@ export const ProductDetailPage: React.FC = () => {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const busyData = await httpClient.get<{
-          bookedDates: string[];
-          bookedSlots: { date: string; timeSlot: string }[];
-          variantBookedDates?: Record<string, string[]>;
-          variantUnavailableDates?: Record<string, string[]>;
-          variantBookedSlots?: Record<
-            string,
-            Array<{ date: string; timeSlot: string; purpose?: 'RENTAL' | 'TURNAROUND' }>
-          >;
-          workingDays?: number[];
-          offDays?: string[];
-          hasSchedule?: boolean;
-        }>(`/api/bookings/busy-dates/product/${id}`, { signal: controller.signal });
+        const busyData = await httpClient.get<any>(`/api/bookings/busy-dates/product/${id}`, { signal: controller.signal });
 
         setBusyDates(busyData.bookedDates || []);
         setBusySlots(busyData.bookedSlots || []);
         setVariantBookedDates(busyData.variantBookedDates || {});
         setVariantUnavailableDates(busyData.variantUnavailableDates || {});
         setVariantBookedSlots(busyData.variantBookedSlots || {});
-        if (busyData.hasSchedule !== undefined) {
-          setProviderScheduleInfo({
-            hasSchedule: busyData.hasSchedule,
-            workingDays: busyData.workingDays || [],
-            offDays: busyData.offDays || [],
-          });
+        const builtSchedule = buildScheduleInfoFromBusyResponse(busyData);
+        if (builtSchedule) {
+          setProviderScheduleInfo(builtSchedule);
         }
       } catch (error: any) {
         if (error?.cause?.name !== 'AbortError' && error?.name !== 'AbortError') {
@@ -576,20 +543,6 @@ export const ProductDetailPage: React.FC = () => {
     fetchSuggestions();
   }, [product]);
 
-  // Hourly min duration validation rule (at least 2 hours)
-  useEffect(() => {
-    if (rentalMode === 'HOURLY') {
-      const startIndex = timeSlots.indexOf(startTime);
-      const endIndex = timeSlots.indexOf(endTime);
-      const minEndIndex = startIndex + 4; // 2 hours = 4 x 30min slots
-
-      if (endIndex < minEndIndex && startIndex !== -1) {
-        const targetEndIndex = Math.min(minEndIndex, timeSlots.length - 1);
-        setEndTime(timeSlots[targetEndIndex]);
-      }
-    }
-  }, [startTime, rentalMode, endTime]);
-
   // Busy Dates calculation
   const activeBusyDates = useMemo(() => {
     let combined = [...busyDates];
@@ -665,13 +618,7 @@ export const ProductDetailPage: React.FC = () => {
     if (!providerScheduleInfo) return false;
     if (!providerScheduleInfo.hasSchedule) return true;
 
-    const [year, month, day] = dateStr.split('-').map(Number);
-    const weekday = new Date(year, month - 1, day).getDay();
-    return (
-      (providerScheduleInfo.workingDays.length > 0 &&
-        !providerScheduleInfo.workingDays.includes(weekday)) ||
-      providerScheduleInfo.offDays.includes(dateStr)
-    );
+    return !getDayScheduleFromApi(providerScheduleInfo, dateStr).isOpen;
   };
 
   const isVariantUnavailable = (size: string, color: string) => {
@@ -743,25 +690,23 @@ export const ProductDetailPage: React.FC = () => {
         if (!providerScheduleInfo.hasSchedule) {
           isAvailable = false;
         } else {
-          if (providerScheduleInfo.workingDays && providerScheduleInfo.workingDays.length > 0) {
-            if (!providerScheduleInfo.workingDays.includes(dayOfWeek)) {
+          const daySchedule = getDayScheduleFromApi(providerScheduleInfo, dateStr);
+          if (!daySchedule.isOpen) {
+            isAvailable = false;
+          } else if (rentalMode === 'HOURLY') {
+            if (daySchedule.validSlots.length === 0) {
               isAvailable = false;
+            } else if (dateStr === todayStr) {
+              const currentHour = today.getHours();
+              const currentMinute = today.getMinutes();
+              const hasTimeSlotsLeft = daySchedule.validSlots.some((block) => {
+                const [h, m] = block.start.split(':').map(Number);
+                return h > currentHour || (h === currentHour && m > currentMinute);
+              });
+              isAvailable = isAvailable && hasTimeSlotsLeft;
             }
           }
-          if (providerScheduleInfo.offDays && providerScheduleInfo.offDays.includes(dateStr)) {
-            isAvailable = false;
-          }
         }
-      }
-
-      if (rentalMode === 'HOURLY' && dateStr === todayStr) {
-        const currentHour = today.getHours();
-        const currentMinute = today.getMinutes();
-        const hasTimeSlotsLeft = productSlots.some((block) => {
-          const [h, m] = block.start.split(':').map(Number);
-          return h > currentHour || (h === currentHour && m > currentMinute);
-        });
-        isAvailable = isAvailable && hasTimeSlotsLeft;
       }
 
       days.push({
@@ -794,15 +739,21 @@ export const ProductDetailPage: React.FC = () => {
     }
   }, [availability.state, rentalMode, startDate, endDate, singleDate]);
 
+  const slotsForSelectedDate = useMemo(() => {
+    if (!singleDate) return [];
+    const daySchedule = getDayScheduleFromApi(providerScheduleInfo, singleDate);
+    return daySchedule.isOpen ? daySchedule.validSlots : [];
+  }, [providerScheduleInfo, singleDate]);
+
   const startSlotIndex = useMemo(() => {
-    return productSlots.findIndex((s) => s.start === startTime);
-  }, [startTime]);
+    return slotsForSelectedDate.findIndex((s) => s.start === startTime);
+  }, [slotsForSelectedDate, startTime]);
 
   const endSlotIndex = useMemo(() => {
-    return productSlots.findIndex((s) => s.end === endTime);
-  }, [endTime]);
+    return slotsForSelectedDate.findIndex((s) => s.end === endTime);
+  }, [slotsForSelectedDate, endTime]);
 
-  // Auto-select first available slot when date changes or if current slot becomes busy
+  // Auto-select first available slot when date changes or if current slot becomes busy/out-of-schedule
   useEffect(() => {
     if (rentalMode !== 'HOURLY' || !singleDate) return;
     const today = new Date();
@@ -824,26 +775,39 @@ export const ProductDetailPage: React.FC = () => {
       return !isBusy && !isPast;
     };
 
-    const firstAvailableIndex = productSlots.findIndex(isSlotAvailable);
+    const firstAvailableIndex = slotsForSelectedDate.findIndex(isSlotAvailable);
 
-    const isCurrentValid =
-      startTime &&
-      endTime &&
-      isSlotAvailable({ start: startTime, end: endTime });
+    const curStartIdx = slotsForSelectedDate.findIndex((s) => s.start === startTime);
+    const curEndIdx = slotsForSelectedDate.findIndex((s) => s.end === endTime);
+    let isCurrentValid =
+      curStartIdx !== -1 &&
+      curEndIdx !== -1 &&
+      curStartIdx <= curEndIdx &&
+      areContiguousSlots(slotsForSelectedDate, curStartIdx, curEndIdx);
+
+    if (isCurrentValid) {
+      for (let idx = curStartIdx; idx <= curEndIdx; idx++) {
+        if (!isSlotAvailable(slotsForSelectedDate[idx])) {
+          isCurrentValid = false;
+          break;
+        }
+      }
+    }
 
     if (!isCurrentValid) {
       if (firstAvailableIndex !== -1) {
-        setStartTime(productSlots[firstAvailableIndex].start);
-        setEndTime(productSlots[firstAvailableIndex].end);
+        setStartTime(slotsForSelectedDate[firstAvailableIndex].start);
+        setEndTime(slotsForSelectedDate[firstAvailableIndex].end);
       } else {
         setStartTime('');
         setEndTime('');
       }
     }
-  }, [singleDate, bookedSlotsOnSelectedDate, rentalMode, startTime, endTime]);
+  }, [singleDate, bookedSlotsOnSelectedDate, rentalMode, startTime, endTime, slotsForSelectedDate]);
 
   const handleSlotClick = (i: number) => {
-    const block = productSlots[i];
+    const block = slotsForSelectedDate[i];
+    if (!block) return;
     const isBusy = bookedSlotsOnSelectedDate.some((bookedSlot) =>
       isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot),
     );
@@ -861,8 +825,8 @@ export const ProductDetailPage: React.FC = () => {
 
     if (isBusy || isPast) return;
 
-    const currentStartIdx = productSlots.findIndex((s) => s.start === startTime);
-    const currentEndIdx = productSlots.findIndex((s) => s.end === endTime);
+    const currentStartIdx = slotsForSelectedDate.findIndex((s) => s.start === startTime);
+    const currentEndIdx = slotsForSelectedDate.findIndex((s) => s.end === endTime);
 
     if (
       currentStartIdx === -1 ||
@@ -872,9 +836,16 @@ export const ProductDetailPage: React.FC = () => {
       setStartTime(block.start);
       setEndTime(block.end);
     } else {
+      if (!areContiguousSlots(slotsForSelectedDate, currentStartIdx, i)) {
+        toast.error('Không thể chọn khung giờ xuyên qua giờ nghỉ của cửa hàng!');
+        setStartTime(block.start);
+        setEndTime(block.end);
+        return;
+      }
+
       let hasBusyOrPastInRange = false;
       for (let idx = currentStartIdx; idx <= i; idx++) {
-        const checkBlock = productSlots[idx];
+        const checkBlock = slotsForSelectedDate[idx];
         const checkBusy = bookedSlotsOnSelectedDate.some((bookedSlot) =>
           isTimeSlotOverlap(`${checkBlock.start}-${checkBlock.end}`, bookedSlot),
         );
@@ -1606,6 +1577,8 @@ export const ProductDetailPage: React.FC = () => {
               singleDate={singleDate}
               startTime={startTime}
               endTime={endTime}
+              availableTimeSlots={slotsForSelectedDate}
+              providerScheduleInfo={providerScheduleInfo}
               onSelectSlot={handleSlotClick}
               bookedSlotsOnSelectedDate={bookedSlotsOnSelectedDate}
               isTimeSlotOverlap={isTimeSlotOverlap}

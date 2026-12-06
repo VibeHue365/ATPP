@@ -59,7 +59,13 @@ import {
 import { PromotionsService } from '../../products/services/promotions.service';
 import { VoucherPricingService } from '../../products/services/voucher-pricing.service';
 import { DiscountCampaignService } from '../../products/services/discount-campaign.service';
-import { applyCampaignToRate } from '../../products/utils/campaign-pricing.util';
+import { applyCampaignToRate, countRentalDays } from '../../products/utils/campaign-pricing.util';
+import {
+  AodaiScheduleResolverService,
+  parseClockToMinutes,
+  toScheduleDateKey,
+  validateRentalAgainstSchedule,
+} from '../../products/services/aodai-schedule-resolver.service';
 import { PromotionDocument } from '../../products/schemas/promotion.schema';
 import {
   StaffAvailabilityService,
@@ -133,6 +139,8 @@ export class PhotographyHoldService {
     private readonly discountCampaignService: DiscountCampaignService,
     @Optional()
     private readonly staffAvailabilityService?: StaffAvailabilityService,
+    @Optional()
+    private readonly scheduleResolver?: AodaiScheduleResolverService,
   ) {}
 
   async createHold(
@@ -762,23 +770,49 @@ export class PhotographyHoldService {
       throw new BadRequestException('Màu sắc áo dài đã chọn không khả dụng.');
     }
 
-    const { rentalFrom, rentalTo } = this.toRentalRange(
+    let { rentalFrom, rentalTo } = this.toRentalRange(
       dto.rentalFrom,
       dto.rentalTo,
     );
-    if (rentalTo.getTime() < rentalFrom.getTime()) {
+    const rentalFromKey = this.toBusinessDateKey(rentalFrom);
+    const rentalToKey = this.toBusinessDateKey(rentalTo);
+
+    if (rentalToKey < rentalFromKey) {
       throw new BadRequestException(
         'Ngày trả áo dài phải sau hoặc bằng ngày nhận.',
       );
     }
-    const rentalDurationDays =
-      Math.floor((rentalTo.getTime() - rentalFrom.getTime()) / 86_400_000) + 1;
+
+    if (this.scheduleResolver && product.providerId) {
+      const resolved = await this.scheduleResolver.resolveForProvider(
+        product.providerId,
+        session,
+      );
+      const check = validateRentalAgainstSchedule(resolved, {
+        rentalType: 'DAILY',
+        fromDateKey: rentalFromKey,
+        toDateKey: rentalToKey,
+      });
+      if (!check.valid) {
+        throw new BadRequestException(check.message);
+      }
+      const openMin = parseClockToMinutes(check.startDay.pickupTime || '07:00') ?? 420;
+      const closeMin = parseClockToMinutes(check.endDay.returnTime || '21:00') ?? 1260;
+      const [fy, fm, fd] = rentalFromKey.split('-').map(Number);
+      const [ty, tm, td] = rentalToKey.split('-').map(Number);
+      rentalFrom = new Date(
+        Date.UTC(fy, fm - 1, fd, Math.floor(openMin / 60) - 7, openMin % 60, 0, 0),
+      );
+      rentalTo = new Date(
+        Date.UTC(ty, tm - 1, td, Math.floor(closeMin / 60) - 7, closeMin % 60, 0, 0),
+      );
+    }
+
+    const rentalDurationDays = countRentalDays(rentalFrom, rentalTo);
     if (rentalDurationDays > 30) {
       throw new BadRequestException('Thời gian thuê áo dài tối đa là 30 ngày.');
     }
 
-    const rentalFromKey = this.toBusinessDateKey(rentalFrom);
-    const rentalToKey = this.toBusinessDateKey(rentalTo);
     if (
       sessions.some(
         (item) =>

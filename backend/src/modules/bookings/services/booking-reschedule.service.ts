@@ -32,6 +32,13 @@ import {
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/schemas/notification.schema';
 import { BookingsRepository } from '../repositories/bookings.repository';
+import {
+  AodaiScheduleResolverService,
+  parseClockToMinutes,
+  toScheduleDateKey,
+  validateRentalAgainstSchedule,
+} from '../../products/services/aodai-schedule-resolver.service';
+import { TimeSlotEngineService } from './time-slot-engine.service';
 
 @Injectable()
 export class BookingRescheduleService {
@@ -44,6 +51,10 @@ export class BookingRescheduleService {
     private readonly notificationsService: NotificationsService,
     @Optional()
     private readonly staffAvailabilityService?: StaffAvailabilityService,
+    @Optional()
+    private readonly scheduleResolver?: AodaiScheduleResolverService,
+    @Optional()
+    private readonly timeSlotEngine?: TimeSlotEngineService,
   ) {}
 
   private parseTimeSlot(slot: string): { start: number; end: number } {
@@ -271,6 +282,13 @@ export class BookingRescheduleService {
 
       if (itemType === BookingItemType.Product) {
         const isHourly = bookingItem.rentalType === 'HOURLY';
+        const resolvedSchedule =
+          this.scheduleResolver && bookingItem.providerId
+            ? await this.scheduleResolver.resolveForProvider(
+                bookingItem.providerId,
+                session,
+              )
+            : null;
 
         if (isHourly) {
           const newShootDate = dto.newShootDate || dto.newRentalFrom;
@@ -284,13 +302,33 @@ export class BookingRescheduleService {
             );
           }
 
+          if (this.timeSlotEngine) {
+            this.timeSlotEngine.parseAndValidateTimeSlot(newShootTimeSlot);
+          }
+          const [startStr, endStr] = newShootTimeSlot
+            .split('-')
+            .map((s) => s.trim());
+          const dateKey = toScheduleDateKey(newShootDate);
+          if (resolvedSchedule) {
+            const check = validateRentalAgainstSchedule(resolvedSchedule, {
+              rentalType: 'HOURLY',
+              fromDateKey: dateKey,
+              toDateKey: dateKey,
+              startTime: startStr,
+              endTime: endStr,
+            });
+            if (!check.valid) {
+              throw new BadRequestException(check.message);
+            }
+          }
+
           const busySchedules = await this.getBusySchedulesForProduct(
             bookingItem.productId!.toString(),
             session,
           );
           const isSlotConflict = busySchedules.bookedSlots.some(
             (slot) =>
-              slot.date === newShootDate &&
+              slot.date === dateKey &&
               slot.timeSlot &&
               this.isTimeSlotOverlap(slot.timeSlot, newShootTimeSlot) &&
               slot.bookingItemId?.toString() !== dto.itemId,
@@ -298,9 +336,15 @@ export class BookingRescheduleService {
 
           if (isSlotConflict) {
             throw new BadRequestException(
-              `Sản phẩm đã được đặt thuê vào ngày ${newShootDate} khung giờ ${newShootTimeSlot}. Vui lòng chọn khung giờ khác.`,
+              `Sản phẩm đã được đặt thuê vào ngày ${dateKey} khung giờ ${newShootTimeSlot}. Vui lòng chọn khung giờ khác.`,
             );
           }
+
+          const [sh, sm] = startStr.split(':').map(Number);
+          const [eh, em] = endStr.split(':').map(Number);
+          const [y, m, d] = dateKey.split('-').map(Number);
+          const newFrom = new Date(Date.UTC(y, m - 1, d, sh - 7, sm, 0, 0));
+          const newTo = new Date(Date.UTC(y, m - 1, d, eh - 7, em, 0, 0));
 
           const existingReservation = await this.inventoryReservationModel
             .findOne({
@@ -316,11 +360,6 @@ export class BookingRescheduleService {
             .session(session);
 
           if (existingReservation) {
-            const newFrom = new Date(newShootDate);
-            newFrom.setHours(0, 0, 0, 0);
-            const newTo = new Date(newShootDate);
-            newTo.setHours(23, 59, 59, 999);
-
             const conflict = await this.inventoryReservationModel
               .findOne({
                 inventoryItemId: existingReservation.inventoryItemId,
@@ -331,18 +370,14 @@ export class BookingRescheduleService {
                     ReservationStatus.TempReserved,
                   ],
                 },
-                $or: [
-                  {
-                    reservedFrom: { $lte: newTo },
-                    reservedTo: { $gte: newFrom },
-                  },
-                ],
+                reservedFrom: { $lt: newTo },
+                reservedTo: { $gt: newFrom },
               })
               .session(session);
 
             if (conflict) {
               throw new BadRequestException(
-                `Sản phẩm đã hết hàng trong ngày này. Vui lòng chọn ngày khác.`,
+                `Sản phẩm đã hết hàng trong khung giờ này. Vui lòng chọn khung giờ khác.`,
               );
             }
 
@@ -357,13 +392,27 @@ export class BookingRescheduleService {
           await this.bookingsRepository.updateBookingItem(
             dto.itemId,
             {
-              rentalFrom: new Date(newShootDate),
-              rentalTo: new Date(newShootDate),
-              startDate: newShootDate,
-              endDate: newShootDate,
-              shootDate: new Date(newShootDate),
-              shootTimeSlot: newShootTimeSlot,
-            },
+              rentalFrom: newFrom,
+              rentalTo: newTo,
+              startDate: dateKey,
+              endDate: dateKey,
+              shootDate: newFrom,
+              shootTimeSlot: `${startStr}-${endStr}`,
+              'rentalFulfillment.pickupDueAt': newFrom,
+              'rentalFulfillment.returnDueAt': newTo,
+              scheduleSnapshot: {
+                capability: 'AODAI_RENTAL',
+                rentalType: 'HOURLY',
+                startDateKey: dateKey,
+                endDateKey: dateKey,
+                pickupTime: startStr,
+                returnTime: endStr,
+                pickupAt: newFrom,
+                returnAt: newTo,
+                timeSlot: `${startStr}-${endStr}`,
+                capturedAt: new Date(),
+              },
+            } as any,
             session,
           );
 
@@ -374,8 +423,8 @@ export class BookingRescheduleService {
             },
             {
               status: BookingScheduleStatus.Scheduled,
-              scheduledDate: new Date(newShootDate),
-              timeSlot: newShootTimeSlot,
+              scheduledDate: newFrom,
+              timeSlot: `${startStr}-${endStr}`,
             },
             session,
           );
@@ -395,6 +444,38 @@ export class BookingRescheduleService {
             );
           }
 
+          const fromDateKey = toScheduleDateKey(dto.newRentalFrom);
+          const toDateKey = toScheduleDateKey(dto.newRentalTo);
+          let dailyPickupTime = '07:00';
+          let dailyReturnTime = '21:00';
+          if (resolvedSchedule) {
+            const check = validateRentalAgainstSchedule(resolvedSchedule, {
+              rentalType: 'DAILY',
+              fromDateKey,
+              toDateKey,
+            });
+            if (!check.valid) {
+              throw new BadRequestException(check.message);
+            }
+            dailyPickupTime = check.startDay.pickupTime || '07:00';
+            dailyReturnTime = check.endDay.returnTime || '21:00';
+          }
+
+          const openMin = parseClockToMinutes(dailyPickupTime) ?? 420;
+          const closeMin = parseClockToMinutes(dailyReturnTime) ?? 1260;
+          const [fy, fm, fd] = fromDateKey.split('-').map(Number);
+          const [ty, tm, td] = toDateKey.split('-').map(Number);
+          const newFrom = new Date(
+            Date.UTC(fy, fm - 1, fd, Math.floor(openMin / 60) - 7, openMin % 60, 0, 0),
+          );
+          const newTo = new Date(
+            Date.UTC(ty, tm - 1, td, Math.floor(closeMin / 60) - 7, closeMin % 60, 0, 0),
+          );
+          const turnaroundDayUtc = new Date(Date.UTC(ty, tm - 1, td + 1));
+          const turnaroundTo = new Date(
+            `${turnaroundDayUtc.toISOString().slice(0, 10)}T23:59:59.999+07:00`,
+          );
+
           const existingReservation = await this.inventoryReservationModel
             .findOne({
               bookingId: new Types.ObjectId(bookingId),
@@ -409,11 +490,6 @@ export class BookingRescheduleService {
             .session(session);
 
           if (existingReservation) {
-            const newFrom = new Date(dto.newRentalFrom);
-            newFrom.setHours(0, 0, 0, 0);
-            const newTo = new Date(dto.newRentalTo);
-            newTo.setHours(23, 59, 59, 999);
-
             const conflict = await this.inventoryReservationModel
               .findOne({
                 inventoryItemId: existingReservation.inventoryItemId,
@@ -426,7 +502,7 @@ export class BookingRescheduleService {
                 },
                 $or: [
                   {
-                    reservedFrom: { $lte: newTo },
+                    reservedFrom: { $lte: turnaroundTo },
                     reservedTo: { $gte: newFrom },
                   },
                 ],
@@ -442,7 +518,7 @@ export class BookingRescheduleService {
             await this.inventoryReservationModel
               .updateOne(
                 { _id: existingReservation._id },
-                { reservedFrom: newFrom, reservedTo: newTo },
+                { reservedFrom: newFrom, reservedTo: turnaroundTo },
               )
               .session(session);
           }
@@ -450,11 +526,25 @@ export class BookingRescheduleService {
           await this.bookingsRepository.updateBookingItem(
             dto.itemId,
             {
-              rentalFrom: new Date(dto.newRentalFrom),
-              rentalTo: new Date(dto.newRentalTo),
-              startDate: dto.newRentalFrom,
-              endDate: dto.newRentalTo,
-            },
+              rentalFrom: newFrom,
+              rentalTo: newTo,
+              startDate: fromDateKey,
+              endDate: toDateKey,
+              'rentalFulfillment.pickupDueAt': newFrom,
+              'rentalFulfillment.returnDueAt': newTo,
+              scheduleSnapshot: {
+                capability: 'AODAI_RENTAL',
+                rentalType: 'DAILY',
+                startDateKey: fromDateKey,
+                endDateKey: toDateKey,
+                pickupTime: dailyPickupTime,
+                returnTime: dailyReturnTime,
+                pickupAt: newFrom,
+                returnAt: newTo,
+                timeSlot: null,
+                capturedAt: new Date(),
+              },
+            } as any,
             session,
           );
 

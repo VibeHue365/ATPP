@@ -37,6 +37,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import {
   RecurringScheduleDto,
   BulkRecurringScheduleDto,
+  CloseRecurringScheduleDto,
   SpecificDateScheduleDto,
 } from '../dto/provider-schedule.dto';
 
@@ -238,6 +239,20 @@ export class ProvidersController {
       dto.dayOfWeeks,
       dto.workingHours,
       dto.capability,
+      Boolean(dto.replaceUnselected),
+      dto.hourlySlotDurationMinutes ?? 120,
+    );
+  }
+
+  @Post('me/schedules/recurring/close')
+  async closeRecurringDay(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CloseRecurringScheduleDto,
+  ) {
+    return this.providersService.closeRecurringScheduleDay(
+      user.sub,
+      dto.dayOfWeek,
+      dto.capability ?? null,
     );
   }
   @Post('me/schedules/specific-date')

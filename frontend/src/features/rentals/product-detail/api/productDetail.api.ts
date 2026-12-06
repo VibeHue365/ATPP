@@ -1,5 +1,6 @@
 import { httpClient } from "../../../../services/httpClient";
 import type { ProductDetail } from "../types/product-detail.types";
+import type { ProviderScheduleInfo } from "../../../../pages/rentals/product-detail/types";
 
 export interface ProductBusyDates {
   bookedDates: string[];
@@ -8,6 +9,10 @@ export interface ProductBusyDates {
   workingDays?: number[];
   offDays?: string[];
   hasSchedule?: boolean;
+  slotDurationHours?: number;
+  weeklySchedule?: ProviderScheduleInfo['weeklySchedule'];
+  specificDateSchedules?: ProviderScheduleInfo['specificDateSchedules'];
+  daySchedules?: ProviderScheduleInfo['daySchedules'];
 }
 
 export interface CurrentUserProfile {

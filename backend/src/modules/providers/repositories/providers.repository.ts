@@ -82,6 +82,7 @@ export class ProvidersRepository {
     dayOfWeek: number,
     workingHours: Array<{ start: string; end: string }>,
     capability: ScheduleCapability | null = null,
+    hourlySlotDurationMinutes = 120,
   ): Promise<ProviderScheduleDocument> {
     const result = await this.scheduleModel
       .findOneAndUpdate(
@@ -91,11 +92,46 @@ export class ProvidersRepository {
           scheduleType: ScheduleType.Recurring,
           capability: capability ?? null,
         },
-        { $set: { workingHours, offDays: [], capability: capability ?? null } },
+        { $set: { workingHours, offDays: [], capability: capability ?? null, hourlySlotDurationMinutes } },
         { upsert: true, new: true },
       )
       .exec();
     return result;
+  }
+
+  async findRecurringSchedules(
+    providerId: Types.ObjectId,
+    dayOfWeeks?: number[],
+  ): Promise<ProviderScheduleDocument[]> {
+    const filter: Record<string, any> = {
+      providerId,
+      scheduleType: ScheduleType.Recurring,
+    };
+    if (Array.isArray(dayOfWeeks) && dayOfWeeks.length > 0) {
+      filter.dayOfWeek = { $in: dayOfWeeks };
+    }
+    return this.scheduleModel.find(filter).exec();
+  }
+
+  async deleteRecurringSchedules(
+    providerId: Types.ObjectId,
+    dayOfWeeks: number[],
+    capability: ScheduleCapability | null = null,
+  ): Promise<number> {
+    if (!Array.isArray(dayOfWeeks) || dayOfWeeks.length === 0) return 0;
+    const capabilityFilter =
+      capability === null
+        ? { $or: [{ capability: null }, { capability: { $exists: false } }] }
+        : { capability };
+    const res = await this.scheduleModel
+      .deleteMany({
+        providerId,
+        scheduleType: ScheduleType.Recurring,
+        dayOfWeek: { $in: dayOfWeeks },
+        ...capabilityFilter,
+      })
+      .exec();
+    return res.deletedCount || 0;
   }
 
   async upsertSpecificDateSchedule(

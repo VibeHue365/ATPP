@@ -132,7 +132,7 @@ describe('ProductAvailabilityService - Phase 1 Availability & Cleaning', () => {
     );
   });
 
-  it('rejects an invalid hourly range or non-2h multiple', async () => {
+  it('rejects malformed hourly ranges and marks a range outside configured slots unavailable', async () => {
     await expect(
       service.check(
         productId.toString(),
@@ -148,32 +148,12 @@ describe('ProductAvailabilityService - Phase 1 Availability & Cleaning', () => {
     ).rejects.toThrow();
 
     await expect(
-      service.check(
-        productId.toString(),
-        'M',
-        'RED',
-        '2026-08-01',
-        '2026-08-01',
-        1,
-        'HOURLY',
-        '07:00',
-        '10:00',
-      ),
-    ).rejects.toThrow();
+      service.check(productId.toString(), 'M', 'RED', '2026-08-01', '2026-08-01', 1, 'HOURLY', '07:00', '10:00'),
+    ).resolves.toMatchObject({ available: false, reason: 'OUTSIDE_WORKING_HOURS' });
 
     await expect(
-      service.check(
-        productId.toString(),
-        'M',
-        'RED',
-        '2026-08-01',
-        '2026-08-01',
-        1,
-        'HOURLY',
-        '08:00',
-        '10:00',
-      ),
-    ).rejects.toThrow();
+      service.check(productId.toString(), 'M', 'RED', '2026-08-01', '2026-08-01', 1, 'HOURLY', '08:00', '10:00'),
+    ).resolves.toMatchObject({ available: false, reason: 'OUTSIDE_WORKING_HOURS' });
   });
 
   it('filters candidate items in Inventory: excludes MAINTENANCE, LOCKED, RETIRED; allows AVAILABLE', async () => {

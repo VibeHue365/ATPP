@@ -42,6 +42,7 @@ import { ProductsRepository } from './repositories/products.repository';
 import { InventoryController } from './controllers/inventory.controller';
 import { InventoryService } from './services/inventory.service';
 import { ProductAvailabilityService } from './services/product-availability.service';
+import { AodaiScheduleResolverService } from './services/aodai-schedule-resolver.service';
 import {
   DiscountCampaign,
   DiscountCampaignSchema,
@@ -112,6 +113,7 @@ export const productModels = MongooseModule.forFeature([
     ProductsRepository,
     InventoryService,
     ProductAvailabilityService,
+    AodaiScheduleResolverService,
     DiscountCampaignService,
     ComboPromotionService,
     PersonalizedProductRecommendationService,
@@ -123,6 +125,7 @@ export const productModels = MongooseModule.forFeature([
     VoucherPricingService,
     ProductsService,
     InventoryService,
+    AodaiScheduleResolverService,
     DiscountCampaignService,
     ComboPromotionService,
     PersonalizedProductRecommendationService,

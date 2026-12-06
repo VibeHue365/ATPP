@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -9,11 +10,9 @@ import { ProductsRepository } from '../repositories/products.repository';
 import { InventoryItem } from '../schemas/inventory-item.schema';
 import {
   InventoryReservation,
-  ReservationStatus,
 } from '../schemas/inventory-reservation.schema';
 import {
   ProviderSchedule,
-  ScheduleType,
   ScheduleCapability,
 } from '../schemas/provider-schedule.schema';
 import { Provider } from '../../providers/schemas/provider.schema';
@@ -23,6 +22,15 @@ import {
 } from '../../bookings/schemas/inventory-slot-lease.schema';
 import { TimeSlotEngineService } from '../../bookings/services/time-slot-engine.service';
 import { buildReservationOverlapFilter } from '../../bookings/services/reservation-overlap-filter';
+import {
+  AodaiScheduleResolverService,
+  enumerateVnDateKeys,
+  parseClockToMinutes,
+  ResolvedDaySchedule,
+  resolveAodaiScheduleFromRecords,
+  toScheduleDateKey,
+  validateRentalAgainstSchedule,
+} from './aodai-schedule-resolver.service';
 
 @Injectable()
 export class ProductAvailabilityService {
@@ -38,6 +46,8 @@ export class ProductAvailabilityService {
     @InjectModel(InventorySlotLease.name)
     private readonly leaseModel: Model<InventorySlotLease>,
     private readonly timeEngine: TimeSlotEngineService,
+    @Optional()
+    private readonly scheduleResolver?: AodaiScheduleResolverService,
   ) {}
 
   async check(
@@ -63,13 +73,19 @@ export class ProductAvailabilityService {
       return new Date(str);
     };
 
-    const from = parseDateLocal(fromValue);
-    const to = parseDateLocal(toValue);
+    const parsedFrom = parseDateLocal(fromValue);
+    const parsedTo = parseDateLocal(toValue);
     if (
-      Number.isNaN(from.getTime()) ||
-      Number.isNaN(to.getTime()) ||
-      to < from
+      Number.isNaN(parsedFrom.getTime()) ||
+      Number.isNaN(parsedTo.getTime()) ||
+      parsedTo < parsedFrom
     ) {
+      throw new BadRequestException('Invalid rental period');
+    }
+
+    const fromKey = toScheduleDateKey(fromValue.includes('T') ? parsedFrom : fromValue);
+    const toKey = toScheduleDateKey(toValue.includes('T') ? parsedTo : toValue);
+    if (toKey < fromKey) {
       throw new BadRequestException('Invalid rental period');
     }
 
@@ -80,118 +96,116 @@ export class ProductAvailabilityService {
       this.timeEngine.parseAndValidateTimeSlot(`${startTime}-${endTime}`);
       const [sh, sm] = startTime.split(':').map(Number);
       const [eh, em] = endTime.split(':').map(Number);
-      from.setHours(sh, sm, 0, 0);
-      to.setTime(from.getTime());
-      to.setHours(eh, em, 0, 0);
-      if (to <= from)
+      if (eh * 60 + em <= sh * 60 + sm) {
         throw new BadRequestException('Invalid hourly rental period');
-    } else {
-      from.setHours(0, 0, 0, 0);
-      to.setHours(23, 59, 59, 999);
-    }
-
-    // Daily rentals reserve the item through the provider's turnaround day.
-    // Checkout already applies this rule; availability must use the same end
-    // boundary or the product page can say "available" while checkout rejects
-    // the exact same selection.
-    const reservationTo = new Date(to);
-    if (rentalType !== 'HOURLY') {
-      reservationTo.setDate(reservationTo.getDate() + 1);
-      reservationTo.setHours(23, 59, 59, 999);
+      }
     }
 
     const productId = new Types.ObjectId(productIdValue);
     const product = await this.products.findPublicById(productId);
     if (!product) throw new NotFoundException('Product not found');
 
-    // 1. Kiểm tra Lịch làm việc của Provider (ProviderSchedule)
+    const requestedQuantity = Math.max(1, Math.floor(quantityValue || 1));
+
+    // 1. Kiểm tra Lịch làm việc của Provider (ProviderSchedule) dùng chung logic với booking creation
     const providerId = (product.providerId as any)?._id || product.providerId;
+    let startDaySchedule: ResolvedDaySchedule | null = null;
+    let endDaySchedule: ResolvedDaySchedule | null = null;
+
     if (providerId) {
-      const schedules = await this.providerSchedule
-        .find({
-          providerId: new Types.ObjectId(providerId.toString()),
-          $or: [
-            { capability: null },
-            { capability: ScheduleCapability.AodaiRental },
-          ],
-        })
-        .lean()
-        .exec();
+      const providerObjId = new Types.ObjectId(providerId.toString());
+      const resolved = this.scheduleResolver
+        ? await this.scheduleResolver.resolveForProvider(providerObjId)
+        : resolveAodaiScheduleFromRecords(
+            await this.providerSchedule
+              .find({
+                providerId: providerObjId,
+                $or: [
+                  { capability: null },
+                  { capability: ScheduleCapability.AodaiRental },
+                ],
+              })
+              .lean()
+              .exec(),
+          );
 
-      if (!schedules || schedules.length === 0) {
+      const validation = validateRentalAgainstSchedule(resolved, {
+        rentalType: rentalType === 'HOURLY' ? 'HOURLY' : 'DAILY',
+        fromDateKey: fromKey,
+        toDateKey: rentalType === 'HOURLY' ? fromKey : toKey,
+        startTime,
+        endTime,
+      });
+
+      if (!validation.valid) {
         return {
           available: false,
           availableQuantity: 0,
-          requestedQuantity: Math.max(1, Math.floor(quantityValue || 1)),
-          reason: 'NO_SCHEDULE',
-          message:
-            'Nhà cung cấp chưa thiết lập lịch làm việc. Vui lòng quay lại sau.',
+          requestedQuantity,
+          reason: validation.code,
+          message: validation.message,
+          workingHours: validation.daySchedule?.workingHours ?? [],
+          validSlots: validation.daySchedule?.validSlots ?? [],
+          pickupTime: validation.daySchedule?.pickupTime ?? null,
+          returnTime: validation.daySchedule?.returnTime ?? null,
         };
       }
 
-      // Check every requested date, not only the first and last one.  A range
-      // such as Mon–Fri must not be accepted if Wednesday is an off day and
-      // then rejected only when the booking is created.
-      const requestedDateKeys: string[] = [];
-      const requestedCursor = new Date(from);
-      const requestedEnd = new Date(to);
-      while (requestedCursor <= requestedEnd) {
-        requestedDateKeys.push(
-          requestedCursor.toLocaleDateString('en-CA', {
-            timeZone: 'Asia/Ho_Chi_Minh',
-          }),
-        );
-        requestedCursor.setDate(requestedCursor.getDate() + 1);
-      }
+      startDaySchedule = validation.startDay;
+      endDaySchedule = validation.endDay;
+    }
 
-      // Check for off days
-      const specificSchedules = schedules.filter(
-        (s) => s.scheduleType === ScheduleType.SpecificDate,
-      );
-      const isOffDay = specificSchedules.some((s) =>
-        s.offDays?.some((d) => {
-          const offStr = new Date(d).toLocaleDateString('en-CA', {
-            timeZone: 'Asia/Ho_Chi_Minh',
-          });
-          return requestedDateKeys.includes(offStr);
-        }),
-      );
+    const { year: fy, month: fm, day: fd } = this.timeEngine.parseDateStr(fromKey);
+    const { year: ty, month: tm, day: td } = this.timeEngine.parseDateStr(toKey);
 
-      if (isOffDay) {
-        return {
-          available: false,
-          availableQuantity: 0,
-          requestedQuantity: Math.max(1, Math.floor(quantityValue || 1)),
-          reason: 'OFF_DAY',
-          message: 'Cửa hàng nghỉ làm việc vào ngày đã chọn.',
-        };
-      }
+    let from: Date;
+    let to: Date;
 
-      // Check recurring working days
-      const recurringSchedules = schedules.filter(
-        (s) => s.scheduleType === ScheduleType.Recurring,
+    if (rentalType === 'HOURLY') {
+      const [sh, sm] = startTime!.split(':').map(Number);
+      const [eh, em] = endTime!.split(':').map(Number);
+      from = this.timeEngine.makeVnDate(fy, fm, fd, sh, sm);
+      to = this.timeEngine.makeVnDate(fy, fm, fd, eh, em);
+    } else {
+      const openMin =
+        startDaySchedule?.pickupTime !== null && startDaySchedule?.pickupTime !== undefined
+          ? (parseClockToMinutes(startDaySchedule.pickupTime) ?? 420)
+          : 420;
+      const closeMin =
+        endDaySchedule?.returnTime !== null && endDaySchedule?.returnTime !== undefined
+          ? (parseClockToMinutes(endDaySchedule.returnTime) ?? 1260)
+          : 1260;
+
+      from = this.timeEngine.makeVnDate(
+        fy,
+        fm,
+        fd,
+        Math.floor(openMin / 60),
+        openMin % 60,
       );
-      if (recurringSchedules.length > 0) {
-        const workingDays = new Set(recurringSchedules.map((s) => s.dayOfWeek));
-        const hasNonWorkingDay = requestedDateKeys.some((dateStr) => {
-          const [year, month, day] = dateStr.split('-').map(Number);
-          return !workingDays.has(new Date(year, month - 1, day).getDay());
-        });
-        if (hasNonWorkingDay) {
-          return {
-            available: false,
-            availableQuantity: 0,
-            requestedQuantity: Math.max(1, Math.floor(quantityValue || 1)),
-            reason: 'NON_WORKING_DAY',
-            message: 'Cửa hàng không mở cửa vào ngày tuần đã chọn.',
-          };
-        }
-      }
+      to = this.timeEngine.makeVnDate(
+        ty,
+        tm,
+        td,
+        Math.floor(closeMin / 60),
+        closeMin % 60,
+      );
+    }
+
+    // Daily rentals reserve the item through the provider's turnaround day.
+    // Checkout already applies this rule; availability must use the same end
+    // boundary or the product page can say "available" while checkout rejects
+    // the exact same selection.
+    let reservationTo = new Date(to);
+    if (rentalType !== 'HOURLY') {
+      const turnaroundDate = new Date(Date.UTC(ty, tm - 1, td + 1));
+      reservationTo = new Date(
+        `${turnaroundDate.toISOString().slice(0, 10)}T23:59:59.999+07:00`,
+      );
     }
 
     const size = sizeValue.trim().toUpperCase();
     const normalizedColor = color.trim().toUpperCase();
-    const requestedQuantity = Math.max(1, Math.floor(quantityValue || 1));
 
     // Candidate items query:
     // 1. Condition must not be LOCKED or RETIRED
@@ -231,7 +245,12 @@ export class ProductAvailabilityService {
           .lean()
           .exec()
       : null;
-    const useSlotLeases = !!providerDoc?.useSlotLeases;
+    // Legacy leases are indexed only on the former fixed two-hour grid.
+    // Dynamic slots must use the exact reservation-overlap query below.
+    const isLegacyLeaseSlot = Boolean(
+      startTime && endTime && /^(07|09|11|13|15|17|19):00-(09|11|13|15|17|19|21):00$/.test(`${startTime}-${endTime}`.replace(/\s/g, '')),
+    );
+    const useSlotLeases = !!providerDoc?.useSlotLeases && isLegacyLeaseSlot;
 
     let bookedIds = new Set<string>();
 
@@ -290,14 +309,8 @@ export class ProductAvailabilityService {
       // those leases, therefore the public availability endpoint must block
       // them too; otherwise a customer can add an invalid range to the cart.
       if (rentalType !== 'HOURLY' && this.leaseModel) {
-        const dateStrs: string[] = [];
-        const cursor = new Date(from);
-        const end = new Date(reservationTo);
-        while (cursor <= end) {
-          const dateStr = this.timeEngine.getVnParts(cursor).dateStr;
-          if (!dateStrs.includes(dateStr)) dateStrs.push(dateStr);
-          cursor.setDate(cursor.getDate() + 1);
-        }
+        const turnaroundDateKey = this.timeEngine.getVnParts(reservationTo).dateStr;
+        const dateStrs = enumerateVnDateKeys(fromKey, turnaroundDateKey);
         const now = new Date();
         const busyLeases = await this.leaseModel
           .find({
@@ -328,6 +341,14 @@ export class ProductAvailabilityService {
         availableQuantity >= requestedQuantity
           ? undefined
           : 'Không đủ số lượng cho lịch thuê đã chọn.',
+      ...(startDaySchedule
+        ? {
+            workingHours: startDaySchedule.workingHours,
+            validSlots: startDaySchedule.validSlots,
+            pickupTime: startDaySchedule.pickupTime,
+            returnTime: endDaySchedule?.returnTime ?? startDaySchedule.returnTime,
+          }
+        : {}),
     };
   }
 

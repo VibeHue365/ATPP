@@ -26,9 +26,15 @@ export interface UpfrontBlockCalculation {
   availableFrom: Date;
 }
 
+export interface ShopWorkingInterval {
+  start: string;
+  end: string;
+}
+
 export interface ShopScheduleConfig {
   offDays?: (Date | string)[]; // Specific dates e.g. "2026-11-22"
   weeklyOffDays?: number[]; // e.g. [0] for Sunday
+  resolveDayWorkingHours?: (dateStr: string) => ShopWorkingInterval[];
 }
 
 export const FIXED_TIME_SLOTS: TimeSlotDefinition[] = [
@@ -140,6 +146,75 @@ export class TimeSlotEngineService {
     return { year: y, month: m, day: d };
   }
 
+  private parseClockMinutes(time: string): number | null {
+    const [h, m] = String(time || '').trim().split(':').map(Number);
+    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return h * 60 + m;
+  }
+
+  private getDayIntervalsMinutes(
+    dateStr: string,
+    schedule?: ShopScheduleConfig,
+  ): Array<{ startMin: number; endMin: number }> {
+    if (!schedule?.resolveDayWorkingHours) {
+      return [{ startMin: 420, endMin: 1260 }];
+    }
+    const raw = schedule.resolveDayWorkingHours(dateStr) || [];
+    return raw
+      .map((r) => {
+        const startMin = this.parseClockMinutes(r.start);
+        const endMin = this.parseClockMinutes(r.end);
+        return startMin !== null && endMin !== null && endMin > startMin
+          ? { startMin, endMin }
+          : null;
+      })
+      .filter((x): x is { startMin: number; endMin: number } => Boolean(x))
+      .sort((a, b) => a.startMin - b.startMin);
+  }
+
+  isSlotValidForDate(
+    dateStr: string,
+    slotIndex: number,
+    schedule?: ShopScheduleConfig,
+  ): boolean {
+    const slotDef = FIXED_TIME_SLOTS.find((s) => s.slotIndex === slotIndex);
+    if (!slotDef) return false;
+    const { year, month, day } = this.parseDateStr(dateStr);
+    const dateObj = this.makeVnDate(year, month, day, 12, 0);
+    if (this.isOffDay(dateObj, schedule)) return false;
+
+    const intervals = this.getDayIntervalsMinutes(dateStr, schedule);
+    const slotStart = slotDef.startHour * 60 + slotDef.startMinute;
+    const slotEnd = slotDef.endHour * 60 + slotDef.endMinute;
+    return intervals.some(
+      (it) => it.startMin <= slotStart && slotEnd <= it.endMin,
+    );
+  }
+
+  private getFirstOpenMinuteForDate(
+    dateStr: string,
+    schedule?: ShopScheduleConfig,
+  ): number {
+    const intervals = this.getDayIntervalsMinutes(dateStr, schedule);
+    return intervals.length > 0 ? intervals[0].startMin : 420;
+  }
+
+  private getValidBoundariesForDate(
+    dateStr: string,
+    schedule?: ShopScheduleConfig,
+  ): number[] {
+    if (!schedule?.resolveDayWorkingHours) {
+      return SLOT_BOUNDARIES_MINUTES;
+    }
+    const intervals = this.getDayIntervalsMinutes(dateStr, schedule);
+    if (intervals.length === 0) return [];
+    return SLOT_BOUNDARIES_MINUTES.filter((b) =>
+      intervals.some((it) => it.startMin <= b && b <= it.endMin),
+    );
+  }
+
   /**
    * Check if a specific date in VN time is a shop off-day.
    */
@@ -167,56 +242,80 @@ export class TimeSlotEngineService {
       if (match) return true;
     }
 
+    if (schedule.resolveDayWorkingHours) {
+      const intervals = this.getDayIntervalsMinutes(parts.dateStr, schedule);
+      if (intervals.length === 0) return true;
+    }
+
     return false;
   }
 
   /**
-   * Advance to the next working day's 07:00 if the current day is an off day.
+   * Advance to the next working day's opening time if the current day is an off day.
    */
   advanceToNextWorkingDayStart(
     fromDate: Date,
     schedule?: ShopScheduleConfig,
   ): Date {
     let current = new Date(fromDate);
-    while (this.isOffDay(current, schedule)) {
+    let guard = 0;
+    while (this.isOffDay(current, schedule) && guard < 180) {
       // Add 24 hours to go to the next day
       current = new Date(current.getTime() + 24 * 3600 * 1000);
       const parts = this.getVnParts(current);
-      current = this.makeVnDate(parts.year, parts.month, parts.day, 7, 0);
+      const openMin = this.getFirstOpenMinuteForDate(parts.dateStr, schedule);
+      current = this.makeVnDate(
+        parts.year,
+        parts.month,
+        parts.day,
+        Math.floor(openMin / 60),
+        openMin % 60,
+      );
+      guard++;
     }
     return current;
   }
 
   /**
    * Round up time T to the smallest slot boundary B >= T.
-   * If T falls outside working hours (>= 21:00), rollovers to 07:00 of the next working day.
+   * If T falls outside working hours, rollovers to opening of the next working day.
    */
   roundUpToSlotBoundary(time: Date, schedule?: ShopScheduleConfig): Date {
     const parts = this.getVnParts(time);
 
-    // If time falls on an off day, advance immediately to next working day at 07:00
+    // If time falls on an off day, advance immediately to next working day opening
     if (this.isOffDay(time, schedule)) {
       const nextDay = new Date(time.getTime() + 24 * 3600 * 1000);
       const nextParts = this.getVnParts(nextDay);
+      const openMin = this.getFirstOpenMinuteForDate(nextParts.dateStr, schedule);
       const startOfNext = this.makeVnDate(
         nextParts.year,
         nextParts.month,
         nextParts.day,
-        7,
-        0,
+        Math.floor(openMin / 60),
+        openMin % 60,
       );
       return this.advanceToNextWorkingDayStart(startOfNext, schedule);
     }
 
     const m = parts.totalMinutes;
+    const openMin = this.getFirstOpenMinuteForDate(parts.dateStr, schedule);
+    const validBoundaries = this.getValidBoundariesForDate(parts.dateStr, schedule);
 
-    // Before or at opening (07:00 = 420 mins)
-    if (m <= 420) {
-      return this.makeVnDate(parts.year, parts.month, parts.day, 7, 0);
+    // Before or at opening
+    if (m <= openMin) {
+      const firstBoundary = validBoundaries[0] ?? openMin;
+      return this.makeVnDate(
+        parts.year,
+        parts.month,
+        parts.day,
+        Math.floor(firstBoundary / 60),
+        firstBoundary % 60,
+      );
     }
 
-    // Between 07:00 and 21:00 (1260 mins)
-    for (const b of SLOT_BOUNDARIES_MINUTES) {
+    // Between opening and closing
+    for (const b of validBoundaries) {
       if (b >= m) {
         const bHour = Math.floor(b / 60);
         const bMin = b % 60;
@@ -224,15 +323,16 @@ export class TimeSlotEngineService {
       }
     }
 
-    // After closing (m > 1260 = after 21:00) -> Rollover to 07:00 of next working day
+    // After closing -> Rollover to next working day opening
     const nextDay = new Date(time.getTime() + 24 * 3600 * 1000);
     const nextParts = this.getVnParts(nextDay);
+    const nextOpenMin = this.getFirstOpenMinuteForDate(nextParts.dateStr, schedule);
     const startOfNext = this.makeVnDate(
       nextParts.year,
       nextParts.month,
       nextParts.day,
-      7,
-      0,
+      Math.floor(nextOpenMin / 60),
+      nextOpenMin % 60,
     );
     return this.advanceToNextWorkingDayStart(startOfNext, schedule);
   }
@@ -271,8 +371,8 @@ export class TimeSlotEngineService {
 
   /**
    * Validate and parse a timeSlot string like "07:00 - 11:00" or "07:00-09:00".
-   * Accepts only boundary hours: 07, 09, 11, 13, 15, 17, 19, 21 with minute 0.
-   * Duration must be a positive multiple of 2 hours.
+   * Accepts half-hour boundaries. Actual permitted windows are subsequently
+   * checked against the provider's resolved schedule.
    */
   parseAndValidateTimeSlot(timeSlot: string): {
     startSlotIndex: number;
@@ -292,20 +392,19 @@ export class TimeSlotEngineService {
     if (
       !Number.isInteger(sh) ||
       !Number.isInteger(eh) ||
-      sm !== 0 ||
-      em !== 0 ||
-      !ALLOWED_SLOT_HOURS.includes(sh) ||
-      !ALLOWED_SLOT_HOURS.includes(eh) ||
+      ![0, 30].includes(sm) ||
+      ![0, 30].includes(em) ||
+      sh < 0 || sh > 23 || eh < 0 || eh > 23 ||
       eh <= sh ||
-      (eh - sh) % 2 !== 0
+      (eh * 60 + em) <= (sh * 60 + sm)
     ) {
       throw new BadRequestException(
-        `Khung giờ thuê theo giờ không hợp lệ: "${timeSlot}". Chỉ chấp nhận các mốc 07:00, 09:00, 11:00, 13:00, 15:00, 17:00, 19:00, 21:00 và thời lượng phải là bội số của 2 giờ.`,
+        `Khung giờ thuê theo giờ không hợp lệ: "${timeSlot}". Giờ phải theo mốc 30 phút và giờ kết thúc phải sau giờ bắt đầu.`,
       );
     }
 
-    const startSlotIndex = (sh - 7) / 2 + 1;
-    const rentalSlotCount = (eh - sh) / 2;
+    const startSlotIndex = Math.floor(((sh * 60 + sm) - 420) / 120) + 1;
+    const rentalSlotCount = Math.ceil(((eh * 60 + em) - (sh * 60 + sm)) / 120);
     return { startSlotIndex, rentalSlotCount };
   }
 
@@ -347,10 +446,53 @@ export class TimeSlotEngineService {
     let curDateStr = startDateStr;
     let curSlotIdx = startSlotIndex;
 
+    const advanceToNextWorkingSlot = (
+      fromDateStr: string,
+      fromSlotIdx: number,
+    ): { dateStr: string; slotIndex: number } => {
+      let dStr = fromDateStr;
+      let sIdx = fromSlotIdx;
+      let daysChecked = 0;
+
+      while (daysChecked < 180) {
+        if (sIdx > 7) {
+          const { year, month, day } = this.parseDateStr(dStr);
+          let nextDay = new Date(
+            this.makeVnDate(year, month, day, 7, 0).getTime() + 24 * 3600 * 1000,
+          );
+          nextDay = this.advanceToNextWorkingDayStart(nextDay, schedule);
+          dStr = this.getVnParts(nextDay).dateStr;
+          sIdx = 1;
+          daysChecked++;
+          continue;
+        }
+        if (
+          !schedule?.resolveDayWorkingHours ||
+          this.isSlotValidForDate(dStr, sIdx, schedule)
+        ) {
+          return { dateStr: dStr, slotIndex: sIdx };
+        }
+        sIdx++;
+      }
+
+      throw new BadRequestException(
+        'Không tìm thấy khung giờ làm việc hợp lệ tiếp theo của cửa hàng.',
+      );
+    };
+
     // 1. Allocate rental slots
     for (let i = 0; i < rentalSlotCount; i++) {
-      if (curSlotIdx > 7) {
-        // Advance to next working day
+      if (schedule?.resolveDayWorkingHours) {
+        if (
+          curSlotIdx > 7 ||
+          !this.isSlotValidForDate(curDateStr, curSlotIdx, schedule)
+        ) {
+          throw new BadRequestException(
+            'Khung giờ thuê không nằm trọn trong giờ làm việc hợp lệ của cửa hàng.',
+          );
+        }
+      } else if (curSlotIdx > 7) {
+        // Legacy fallback when no resolveDayWorkingHours is configured
         const { year, month, day } = this.parseDateStr(curDateStr);
         let nextDay = new Date(
           this.makeVnDate(year, month, day, 7, 0).getTime() + 24 * 3600 * 1000,
@@ -370,17 +512,9 @@ export class TimeSlotEngineService {
     const turnaroundSlots: SlotAllocation[] = [];
     if (turnaroundSlotsCount > 0) {
       for (let j = 0; j < turnaroundSlotsCount; j++) {
-        if (curSlotIdx > 7) {
-          // Rollover to 07:00 of next working day
-          const { year, month, day } = this.parseDateStr(curDateStr);
-          let nextDay = new Date(
-            this.makeVnDate(year, month, day, 7, 0).getTime() +
-              24 * 3600 * 1000,
-          );
-          nextDay = this.advanceToNextWorkingDayStart(nextDay, schedule);
-          curDateStr = this.getVnParts(nextDay).dateStr;
-          curSlotIdx = 1;
-        }
+        const nextSlot = advanceToNextWorkingSlot(curDateStr, curSlotIdx);
+        curDateStr = nextSlot.dateStr;
+        curSlotIdx = nextSlot.slotIndex;
         turnaroundSlots.push(this.getSlotAllocation(curDateStr, curSlotIdx));
         curSlotIdx++;
       }
@@ -420,51 +554,65 @@ export class TimeSlotEngineService {
     // Advance actualReturnedAt by turnaroundSlotsCount * 2 hours in working hours
     let remainingMinutes = turnaroundSlotsCount * 120;
     let current = new Date(actualReturnedAt);
+    let guard = 0;
 
-    while (remainingMinutes > 0) {
-      // If current is off-day, advance to next working day 07:00
+    while (remainingMinutes > 0 && guard < 500) {
+      guard++;
+      // If current is off-day, advance to next working day opening
       if (this.isOffDay(current, schedule)) {
         current = this.advanceToNextWorkingDayStart(current, schedule);
       }
 
       const parts = this.getVnParts(current);
       const m = parts.totalMinutes;
+      const intervals = this.getDayIntervalsMinutes(parts.dateStr, schedule);
 
-      if (m < 420) {
-        // Before 07:00 -> Jump to 07:00
-        current = this.makeVnDate(parts.year, parts.month, parts.day, 7, 0);
-      } else if (m >= 1260) {
-        // At or after 21:00 -> Rollover to next day 07:00
+      const nextInterval = intervals.find((it) => it.endMin > m);
+      if (!nextInterval) {
+        // At or after closing -> Rollover to next working day opening
         const nextDay = new Date(current.getTime() + 24 * 3600 * 1000);
         const nextParts = this.getVnParts(nextDay);
+        const nextOpenMin = this.getFirstOpenMinuteForDate(
+          nextParts.dateStr,
+          schedule,
+        );
         current = this.makeVnDate(
           nextParts.year,
           nextParts.month,
           nextParts.day,
-          7,
-          0,
+          Math.floor(nextOpenMin / 60),
+          nextOpenMin % 60,
         );
         current = this.advanceToNextWorkingDayStart(current, schedule);
+        continue;
+      }
+
+      if (m < nextInterval.startMin) {
+        // Before shift start (or during break) -> Jump to shift start
+        current = this.makeVnDate(
+          parts.year,
+          parts.month,
+          parts.day,
+          Math.floor(nextInterval.startMin / 60),
+          nextInterval.startMin % 60,
+        );
+        continue;
+      }
+
+      // Inside nextInterval: available minutes until nextInterval.endMin
+      const availableInShift = nextInterval.endMin - m;
+      if (remainingMinutes <= availableInShift) {
+        current = new Date(current.getTime() + remainingMinutes * 60 * 1000);
+        remainingMinutes = 0;
       } else {
-        // Inside working hours: available minutes until 21:00
-        const availableTodayMinutes = 1260 - m;
-        if (remainingMinutes <= availableTodayMinutes) {
-          current = new Date(current.getTime() + remainingMinutes * 60 * 1000);
-          remainingMinutes = 0;
-        } else {
-          remainingMinutes -= availableTodayMinutes;
-          // Rollover to next day 07:00
-          const nextDay = new Date(current.getTime() + 24 * 3600 * 1000);
-          const nextParts = this.getVnParts(nextDay);
-          current = this.makeVnDate(
-            nextParts.year,
-            nextParts.month,
-            nextParts.day,
-            7,
-            0,
-          );
-          current = this.advanceToNextWorkingDayStart(current, schedule);
-        }
+        remainingMinutes -= availableInShift;
+        current = this.makeVnDate(
+          parts.year,
+          parts.month,
+          parts.day,
+          Math.floor(nextInterval.endMin / 60),
+          nextInterval.endMin % 60,
+        );
       }
     }
 
@@ -472,5 +620,49 @@ export class TimeSlotEngineService {
     return contractualRentalTo.getTime() > roundedCleanEnd.getTime()
       ? contractualRentalTo
       : roundedCleanEnd;
+  }
+
+  /**
+   * Computes the end of cleaning/preparation in actual working minutes.
+   * Unlike the legacy lease helper it deliberately does not round to a fixed
+   * 2-hour boundary: dynamic rental slots may start at 08:00, 10:00 or end
+   * at a one-hour remainder.  Callers use this value as reservation end.
+   */
+  calculateTurnaroundAvailableFromExact(
+    returnedAt: Date,
+    turnaroundSlotsCount: number,
+    schedule?: ShopScheduleConfig,
+  ): Date {
+    let remainingMinutes = Math.max(0, turnaroundSlotsCount) * 120;
+    let current = new Date(returnedAt);
+    let guard = 0;
+    while (remainingMinutes > 0 && guard++ < 500) {
+      if (this.isOffDay(current, schedule)) {
+        current = this.advanceToNextWorkingDayStart(current, schedule);
+        continue;
+      }
+      const parts = this.getVnParts(current);
+      const intervals = this.getDayIntervalsMinutes(parts.dateStr, schedule);
+      const next = intervals.find((it) => it.endMin > parts.totalMinutes);
+      if (!next) {
+        const nextDay = new Date(current.getTime() + 24 * 3600 * 1000);
+        const p = this.getVnParts(nextDay);
+        current = this.advanceToNextWorkingDayStart(
+          this.makeVnDate(p.year, p.month, p.day, 0, 0),
+          schedule,
+        );
+        continue;
+      }
+      if (parts.totalMinutes < next.startMin) {
+        current = this.makeVnDate(parts.year, parts.month, parts.day, Math.floor(next.startMin / 60), next.startMin % 60);
+        continue;
+      }
+      const usable = next.endMin - parts.totalMinutes;
+      const consumed = Math.min(usable, remainingMinutes);
+      current = new Date(current.getTime() + consumed * 60 * 1000);
+      remainingMinutes -= consumed;
+    }
+    if (remainingMinutes > 0) throw new BadRequestException('Không thể tính xong thời gian giặt ủi trong lịch làm việc của cửa hàng.');
+    return current;
   }
 }

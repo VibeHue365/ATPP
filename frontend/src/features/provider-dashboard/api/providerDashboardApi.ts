@@ -14,6 +14,9 @@ export const providerApi = {
   saveRecurringSchedules<T = unknown>(...args: Tail<Parameters<typeof httpClient.post<T>>>) {
     return httpClient.post<T>(`/providers/me/schedules/recurring/bulk`, ...args);
   },
+  closeRecurringDay<T = unknown>(...args: Tail<Parameters<typeof httpClient.post<T>>>) {
+    return httpClient.post<T>(`/providers/me/schedules/recurring/close`, ...args);
+  },
   blockDate<T = unknown>(...args: Tail<Parameters<typeof httpClient.post<T>>>) {
     return httpClient.post<T>(`/providers/me/schedules/specific-date`, ...args);
   },

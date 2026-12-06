@@ -16,7 +16,7 @@ import {
   BookingType,
   PaymentStatus,
 } from '../schemas/booking.schema';
-import { BookingItem, BookingItemType } from '../schemas/booking-item.schema';
+import { BookingItem, BookingItemType, RentalScheduleSnapshot } from '../schemas/booking-item.schema';
 import { Product } from '../../products/schemas/product.schema';
 import { PhotographyPackage } from '../../products/schemas/photography-package.schema';
 import { PromotionsService } from '../../products/services/promotions.service';
@@ -85,6 +85,15 @@ import {
   createRentalFulfillment,
 } from '../schemas/rental-fulfillment.types';
 import { PolicyResolverService } from '../../system-policies/services/policy-resolver.service';
+import {
+  AodaiScheduleResolverService,
+  enumerateVnDateKeys,
+  parseClockToMinutes,
+  ResolvedProviderSchedule,
+  resolveAodaiScheduleFromRecords,
+  toScheduleDateKey,
+  validateRentalAgainstSchedule,
+} from '../../products/services/aodai-schedule-resolver.service';
 
 export interface BookingCreationServiceDeps {
   bookingsRepository: BookingsRepository;
@@ -108,6 +117,7 @@ export interface BookingCreationServiceDeps {
   productBusyCacheService?: ProductBusyCacheService;
   campaignService?: DiscountCampaignService;
   policyResolverService?: PolicyResolverService;
+  scheduleResolver?: AodaiScheduleResolverService;
 }
 
 export function createBookingCreationServiceForTest(
@@ -135,6 +145,7 @@ export function createBookingCreationServiceForTest(
     deps.productBusyCacheService,
     deps.campaignService,
     deps.policyResolverService,
+    deps.scheduleResolver,
   );
 }
 
@@ -176,6 +187,8 @@ export class BookingCreationService {
     private readonly campaignService?: DiscountCampaignService,
     @Optional()
     private readonly policyResolverService?: PolicyResolverService,
+    @Optional()
+    private readonly scheduleResolver?: AodaiScheduleResolverService,
   ) {}
 
   private async getBookingHoldExpiresAt(): Promise<Date> {
@@ -186,63 +199,260 @@ export class BookingCreationService {
     return new Date(Date.now() + holdMinutes * 60 * 1000);
   }
 
+  private async resolveAodaiProviderSchedule(
+    providerId: Types.ObjectId,
+    session?: any,
+  ): Promise<ResolvedProviderSchedule | null> {
+    if (this.scheduleResolver) {
+      return this.scheduleResolver.resolveForProvider(providerId, session);
+    }
+    if (!this.providerScheduleModel) return null;
+    const query = this.providerScheduleModel.find({
+      providerId,
+      $or: [
+        { capability: null },
+        { capability: ScheduleCapability.AodaiRental },
+      ],
+    });
+    const sessionQuery =
+      session && typeof query.session === 'function'
+        ? query.session(session) || query
+        : query;
+    const leanOrQuery =
+      sessionQuery && typeof sessionQuery.lean === 'function'
+        ? sessionQuery.lean()
+        : sessionQuery;
+    const schedules =
+      leanOrQuery && typeof leanOrQuery.exec === 'function'
+        ? await leanOrQuery.exec()
+        : await leanOrQuery;
+    return resolveAodaiScheduleFromRecords(schedules || []);
+  }
+
   private async getProviderScheduleConfig(
     providerId: Types.ObjectId,
     session?: any,
   ): Promise<ShopScheduleConfig | undefined> {
-    if (!this.providerScheduleModel) return undefined;
     try {
-      const schedules = await this.providerScheduleModel
-        .find({
-          providerId,
-          $or: [
-            { capability: null },
-            { capability: ScheduleCapability.AodaiRental },
-          ],
-        })
-        .session(session || null)
-        .lean()
-        .exec();
-
-      if (!schedules || schedules.length === 0) return undefined;
-
-      const recurringSchedules = schedules.filter(
-        (s) =>
-          s.scheduleType === ScheduleType.Recurring &&
-          typeof s.dayOfWeek === 'number',
+      const resolved = await this.resolveAodaiProviderSchedule(
+        providerId,
+        session,
       );
-      let weeklyOffDays: number[] | undefined = undefined;
-      if (recurringSchedules.length > 0) {
-        const workingDays = new Set(
-          recurringSchedules.map((s) => s.dayOfWeek as number),
-        );
-        weeklyOffDays = [0, 1, 2, 3, 4, 5, 6].filter(
-          (d) => !workingDays.has(d),
-        );
-      }
-
-      const offDays: string[] = [];
-      for (const s of schedules) {
-        if (
-          s.scheduleType === ScheduleType.SpecificDate &&
-          Array.isArray(s.offDays)
-        ) {
-          for (const d of s.offDays) {
-            const dateStr = new Date(d).toLocaleDateString('en-CA', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-            });
-            offDays.push(dateStr);
-          }
-        }
-      }
-
-      return {
-        weeklyOffDays,
-        offDays: offDays.length > 0 ? offDays : undefined,
-      };
+      if (!resolved || !resolved.hasSchedule) return undefined;
+      return resolved.toShopScheduleConfig();
     } catch {
       return undefined;
     }
+  }
+
+  private async validateAndResolveRentalWindow(params: {
+    providerId: Types.ObjectId | null;
+    rentalType: 'DAILY' | 'HOURLY';
+    fromDateInput: string | Date;
+    toDateInput?: string | Date | null;
+    timeSlot?: string | null;
+    turnaroundSlots: number;
+    session?: any;
+  }): Promise<{
+    reservedFrom: Date;
+    contractualRentalTo: Date;
+    reservedTo: Date;
+    reservedToForTurnaround: Date;
+    scheduleConfig?: ShopScheduleConfig;
+    scheduleSnapshot: RentalScheduleSnapshot;
+    startSlotIndex: number;
+    rentalSlotCount: number;
+    rentalDurationHours: number;
+    dateKey: string;
+  }> {
+    const {
+      providerId,
+      rentalType,
+      fromDateInput,
+      toDateInput,
+      timeSlot,
+      turnaroundSlots,
+      session,
+    } = params;
+
+    const resolved = providerId
+      ? await this.resolveAodaiProviderSchedule(providerId, session)
+      : null;
+
+    if (rentalType === 'HOURLY') {
+      if (!timeSlot || !timeSlot.includes('-')) {
+        throw new BadRequestException(
+          'Thuê theo giờ yêu cầu khung giờ hợp lệ (ví dụ "07:00-09:00").',
+        );
+      }
+      const { startSlotIndex, rentalSlotCount } = this.timeEngineService
+        ? this.timeEngineService.parseAndValidateTimeSlot(timeSlot)
+        : { startSlotIndex: 1, rentalSlotCount: 1 };
+
+      const [startStr, endStr] = timeSlot.split('-').map((s) => s.trim());
+      const [sh, sm] = startStr.split(':').map(Number);
+      const [eh, em] = endStr.split(':').map(Number);
+      const dateKey = toScheduleDateKey(fromDateInput);
+
+      if (resolved) {
+        const check = validateRentalAgainstSchedule(resolved, {
+          rentalType: 'HOURLY',
+          fromDateKey: dateKey,
+          toDateKey: dateKey,
+          startTime: startStr,
+          endTime: endStr,
+        });
+        if (!check.valid) {
+          throw new BadRequestException(check.message);
+        }
+      }
+
+      const { year, month, day } = this.timeEngineService.parseDateStr(dateKey);
+      const reservedFrom = this.timeEngineService.makeVnDate(
+        year,
+        month,
+        day,
+        sh,
+        sm,
+      );
+      const contractualRentalTo = this.timeEngineService.makeVnDate(
+        year,
+        month,
+        day,
+        eh,
+        em,
+      );
+      const rentalDurationHours = (contractualRentalTo.getTime() - reservedFrom.getTime()) / (60 * 60 * 1000);
+
+      const workingHoursByDate = resolved
+        ? { [dateKey]: resolved.getDaySchedule(dateKey).workingHours }
+        : undefined;
+      const scheduleConfig = resolved?.hasSchedule
+        ? resolved.toShopScheduleConfig()
+        : undefined;
+      const reservedToForTurnaround = this.timeEngineService
+        .calculateTurnaroundAvailableFromExact(contractualRentalTo, turnaroundSlots, scheduleConfig);
+
+      const scheduleSnapshot: RentalScheduleSnapshot = {
+        capability: 'AODAI_RENTAL',
+        rentalType: 'HOURLY',
+        startDateKey: dateKey,
+        endDateKey: dateKey,
+        pickupTime: `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')}`,
+        returnTime: `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`,
+        pickupAt: reservedFrom,
+        returnAt: contractualRentalTo,
+        timeSlot: `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')}-${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`,
+        workingHoursByDate,
+        turnaroundSlotsSnapshot: turnaroundSlots,
+        capturedAt: new Date(),
+      };
+
+      return {
+        reservedFrom,
+        contractualRentalTo,
+        reservedTo: contractualRentalTo,
+        reservedToForTurnaround,
+        scheduleConfig,
+        scheduleSnapshot,
+        startSlotIndex,
+        rentalSlotCount,
+        rentalDurationHours,
+        dateKey,
+      };
+    }
+
+    // DAILY
+    const fromDateKey = toScheduleDateKey(fromDateInput);
+    const toDateKey = toDateInput
+      ? toScheduleDateKey(toDateInput)
+      : fromDateKey;
+    if (toDateKey < fromDateKey) {
+      throw new BadRequestException(
+        'Ngày trả đồ không thể nhỏ hơn ngày nhận đồ.',
+      );
+    }
+
+    let pickupTime = '07:00';
+    let returnTime = '21:00';
+    let workingHoursByDate:
+      | Record<string, Array<{ start: string; end: string }>>
+      | undefined;
+
+    if (resolved) {
+      const check = validateRentalAgainstSchedule(resolved, {
+        rentalType: 'DAILY',
+        fromDateKey,
+        toDateKey,
+      });
+      if (!check.valid) {
+        throw new BadRequestException(check.message);
+      }
+      pickupTime = check.startDay.pickupTime || '07:00';
+      returnTime = check.endDay.returnTime || '21:00';
+      workingHoursByDate = {};
+      for (const key of enumerateVnDateKeys(fromDateKey, toDateKey)) {
+        workingHoursByDate[key] = resolved.getDaySchedule(key).workingHours;
+      }
+    }
+
+    const openMin = parseClockToMinutes(pickupTime) ?? 420;
+    const closeMin = parseClockToMinutes(returnTime) ?? 1260;
+
+    const { year: fy, month: fm, day: fd } =
+      this.timeEngineService.parseDateStr(fromDateKey);
+    const { year: ty, month: tm, day: td } =
+      this.timeEngineService.parseDateStr(toDateKey);
+
+    const reservedFrom = this.timeEngineService.makeVnDate(
+      fy,
+      fm,
+      fd,
+      Math.floor(openMin / 60),
+      openMin % 60,
+    );
+    const contractualRentalTo = this.timeEngineService.makeVnDate(
+      ty,
+      tm,
+      td,
+      Math.floor(closeMin / 60),
+      closeMin % 60,
+    );
+
+    const turnaroundDayUtc = new Date(Date.UTC(ty, tm - 1, td + 1));
+    const reservedToForTurnaround = new Date(
+      `${turnaroundDayUtc.toISOString().slice(0, 10)}T23:59:59.999+07:00`,
+    );
+
+    const scheduleSnapshot: RentalScheduleSnapshot = {
+      capability: 'AODAI_RENTAL',
+      rentalType: 'DAILY',
+      startDateKey: fromDateKey,
+      endDateKey: toDateKey,
+      pickupTime,
+      returnTime,
+      pickupAt: reservedFrom,
+      returnAt: contractualRentalTo,
+      timeSlot: null,
+      workingHoursByDate,
+      turnaroundSlotsSnapshot: turnaroundSlots,
+      capturedAt: new Date(),
+    };
+
+    return {
+      reservedFrom,
+      contractualRentalTo,
+      reservedTo: contractualRentalTo,
+      reservedToForTurnaround,
+      scheduleConfig: resolved?.hasSchedule
+        ? resolved.toShopScheduleConfig()
+        : undefined,
+      scheduleSnapshot,
+      startSlotIndex: 1,
+      rentalSlotCount: 1,
+      rentalDurationHours: (contractualRentalTo.getTime() - reservedFrom.getTime()) / (60 * 60 * 1000),
+      dateKey: fromDateKey,
+    };
   }
 
   private buildProviderPickupLocationSnapshot(provider: any) {
@@ -650,92 +860,99 @@ export class BookingCreationService {
           let upfrontBlock: any = null;
           const turnaroundSlots =
             providerInfo?.rentalSettings?.turnaroundSlots ?? 1;
-          const useSlotLeases = !!providerInfo?.useSlotLeases;
+          let useSlotLeases = !!providerInfo?.useSlotLeases;
 
           let contractualRentalTo: Date | null = null;
           let reservedToForTurnaround: Date | null = null;
+          let scheduleSnapshot: RentalScheduleSnapshot | undefined = undefined;
 
           if (rType === 'HOURLY') {
-            if (item.shootDate && item.shootTimeSlot) {
-              const { startSlotIndex, rentalSlotCount } = this.timeEngineService
-                ? this.timeEngineService.parseAndValidateTimeSlot(
-                    item.shootTimeSlot,
-                  )
-                : { startSlotIndex: 1, rentalSlotCount: 1 };
+            const hourlyDateInput = item.shootDate || item.rentalFrom;
+            if (!hourlyDateInput) {
+              throw new BadRequestException(
+                'Thuê theo giờ yêu cầu ngày thuê hợp lệ.',
+              );
+            }
+            let effectiveTimeSlot = item.shootTimeSlot;
+            if (!effectiveTimeSlot && item.rentalFrom && item.rentalTo) {
+              const sParts = this.timeEngineService.getVnParts(
+                new Date(item.rentalFrom),
+              );
+              const eParts = this.timeEngineService.getVnParts(
+                new Date(item.rentalTo),
+              );
+              effectiveTimeSlot = `${String(sParts.hour).padStart(2, '0')}:${String(sParts.minute).padStart(2, '0')}-${String(eParts.hour).padStart(2, '0')}:${String(eParts.minute).padStart(2, '0')}`;
+            }
+            // Existing lease rows encode only the old 07:00-21:00, two-hour grid.
+            // Dynamic slots rely on the exact InventoryReservation overlap guard instead.
+            useSlotLeases = useSlotLeases && /^(07|09|11|13|15|17|19):00-(09|11|13|15|17|19|21):00$/.test((effectiveTimeSlot || '').replace(/\s/g, ''));
 
-              unitPrice = calculateHourlyRentalTotal(
-                product.basePrice,
-                product.hourlyPrice,
-                campaign,
-                item.shootDate,
-                rentalSlotCount * 2,
-              ).total;
+            const windowRes = await this.validateAndResolveRentalWindow({
+              providerId,
+              rentalType: 'HOURLY',
+              fromDateInput: hourlyDateInput,
+              timeSlot: effectiveTimeSlot,
+              turnaroundSlots,
+              session,
+            });
 
-              const parts = item.shootTimeSlot.split('-');
-              const [sh, sm] = (parts[0]?.trim() || '07:00')
-                .split(':')
-                .map(Number);
-              const [eh, em] = (parts[1]?.trim() || '09:00')
-                .split(':')
-                .map(Number);
-              reservedFrom = new Date(item.shootDate);
-              reservedFrom.setHours(sh, sm, 0, 0);
-              reservedTo = new Date(item.shootDate);
-              reservedTo.setHours(eh, em, 0, 0);
-              contractualRentalTo = new Date(reservedTo);
-              reservedToForTurnaround = new Date(reservedTo);
+            reservedFrom = windowRes.reservedFrom;
+            reservedTo = windowRes.reservedTo;
+            contractualRentalTo = windowRes.contractualRentalTo;
+            reservedToForTurnaround = windowRes.reservedToForTurnaround;
+            scheduleSnapshot = windowRes.scheduleSnapshot;
 
-              if (useSlotLeases) {
-                if (!this.timeEngineService || !this.slotLeaseService) {
-                  throw new BadRequestException(
-                    'Hệ thống slot lease chưa sẵn sàng để xử lý đơn hàng.',
-                  );
-                }
-                if (!reservedFrom || !providerId) {
-                  throw new BadRequestException(
-                    'Thiếu thông tin thời gian hoặc nhà cung cấp cho đơn thuê slot.',
-                  );
-                }
-                const dateStr =
-                  this.timeEngineService.getVnParts(reservedFrom).dateStr;
-                const scheduleConfig = await this.getProviderScheduleConfig(
-                  providerId,
-                  session,
+            unitPrice = calculateHourlyRentalTotal(
+              product.basePrice,
+              product.hourlyPrice,
+              campaign,
+              reservedFrom,
+              windowRes.rentalDurationHours,
+            ).total;
+
+            if (useSlotLeases) {
+              if (!this.timeEngineService || !this.slotLeaseService) {
+                throw new BadRequestException(
+                  'Hệ thống slot lease chưa sẵn sàng để xử lý đơn hàng.',
                 );
-                upfrontBlock = this.timeEngineService.calculateUpfrontBlock(
-                  dateStr,
-                  startSlotIndex,
-                  rentalSlotCount,
-                  turnaroundSlots,
-                  scheduleConfig,
-                );
-                if (!upfrontBlock) {
-                  throw new BadRequestException(
-                    'Không thể tính toán khung giờ thuê (upfront block).',
-                  );
-                }
               }
-            } else if (item.rentalFrom && item.rentalTo) {
-              reservedFrom = new Date(item.rentalFrom);
-              reservedTo = new Date(item.rentalTo);
-              contractualRentalTo = new Date(reservedTo);
-              reservedToForTurnaround = new Date(reservedTo);
+              if (!reservedFrom || !providerId) {
+                throw new BadRequestException(
+                  'Thiếu thông tin thời gian hoặc nhà cung cấp cho đơn thuê slot.',
+                );
+              }
+              upfrontBlock = this.timeEngineService.calculateUpfrontBlock(
+                windowRes.dateKey,
+                windowRes.startSlotIndex,
+                windowRes.rentalSlotCount,
+                turnaroundSlots,
+                windowRes.scheduleConfig,
+              );
+              if (!upfrontBlock) {
+                throw new BadRequestException(
+                  'Không thể tính toán khung giờ thuê (upfront block).',
+                );
+              }
             }
           } else {
-            if (item.rentalFrom && item.rentalTo) {
-              reservedFrom = new Date(item.rentalFrom);
-              reservedFrom.setHours(0, 0, 0, 0);
-              contractualRentalTo = new Date(item.rentalTo);
-              contractualRentalTo.setHours(23, 59, 59, 999);
-              reservedTo = contractualRentalTo;
-
-              // DAILY turnaround: extend reservedTo by 1 day on inventory reservation
-              reservedToForTurnaround = new Date(contractualRentalTo);
-              reservedToForTurnaround.setDate(
-                reservedToForTurnaround.getDate() + 1,
+            if (!item.rentalFrom || !item.rentalTo) {
+              throw new BadRequestException(
+                'Thuê theo ngày yêu cầu ngày nhận và ngày trả đồ.',
               );
-              reservedToForTurnaround.setHours(23, 59, 59, 999);
             }
+            const windowRes = await this.validateAndResolveRentalWindow({
+              providerId,
+              rentalType: 'DAILY',
+              fromDateInput: item.rentalFrom,
+              toDateInput: item.rentalTo,
+              turnaroundSlots,
+              session,
+            });
+            reservedFrom = windowRes.reservedFrom;
+            reservedTo = windowRes.reservedTo;
+            contractualRentalTo = windowRes.contractualRentalTo;
+            reservedToForTurnaround = windowRes.reservedToForTurnaround;
+            scheduleSnapshot = windowRes.scheduleSnapshot;
           }
 
           if (reservedFrom && reservedTo) {
@@ -1019,6 +1236,7 @@ export class BookingCreationService {
                 ...(pickupLocationSnapshot
                   ? { pickupReturnLocationSnapshot: pickupLocationSnapshot }
                   : {}),
+                ...(scheduleSnapshot ? { scheduleSnapshot } : {}),
                 ...(upfrontBlock
                   ? { upfrontBlock, turnaroundSlots, useSlotLeases: true }
                   : {}),
@@ -1465,6 +1683,14 @@ export class BookingCreationService {
 
       await session.commitTransaction();
 
+      if (this.productBusyCacheService && Array.isArray(dto?.items)) {
+        for (const it of dto.items) {
+          if (it.productId) {
+            this.productBusyCacheService.invalidate(it.productId.toString());
+          }
+        }
+      }
+
       try {
         await this.notificationsService.createNotification(
           customerId.toString(),
@@ -1639,57 +1865,48 @@ export class BookingCreationService {
       }
 
       const bookingCode = `BK${Math.floor(10000 + Math.random() * 90000)}`;
-      const reservedFrom = rentalFrom
-        ? new Date(rentalFrom)
-        : new Date(startDateTime!);
-      let reservedTo = rentalTo ? new Date(rentalTo) : new Date(endDateTime!);
-
-      const useSlotLeases = !!provider.useSlotLeases;
+      let useSlotLeases = !!provider.useSlotLeases;
       const turnaroundSlots = provider.rentalSettings?.turnaroundSlots ?? 1;
       let upfrontBlock: any = null;
 
-      let contractualRentalTo: Date;
-      let reservedToForTurnaround: Date;
+      const windowRes = await this.validateAndResolveRentalWindow({
+        providerId: product.providerId,
+        rentalType: rentalType === 'HOURLY' ? 'HOURLY' : 'DAILY',
+        fromDateInput: startDate,
+        toDateInput: rentalType === 'HOURLY' ? startDate : endDate,
+        timeSlot: rentalType === 'HOURLY' ? shootTimeSlot : null,
+        turnaroundSlots,
+        session,
+      });
+
+      const reservedFrom = windowRes.reservedFrom;
+      const contractualRentalTo = windowRes.contractualRentalTo;
+      const reservedTo = windowRes.reservedTo;
+      const reservedToForTurnaround = windowRes.reservedToForTurnaround;
+      const scheduleSnapshot = windowRes.scheduleSnapshot;
+
+      useSlotLeases = useSlotLeases && /^(07|09|11|13|15|17|19):00-(09|11|13|15|17|19|21):00$/.test((shootTimeSlot || '').replace(/\s/g, ''));
 
       if (rentalType === 'DAILY') {
-        reservedFrom.setHours(0, 0, 0, 0);
-        contractualRentalTo = new Date(rentalTo!);
-        contractualRentalTo.setHours(23, 59, 59, 999);
-        reservedTo = contractualRentalTo;
-
-        reservedToForTurnaround = new Date(contractualRentalTo);
-        reservedToForTurnaround.setDate(reservedToForTurnaround.getDate() + 1);
-        reservedToForTurnaround.setHours(23, 59, 59, 999);
+        rentalFrom = reservedFrom;
+        rentalTo = contractualRentalTo;
       } else {
-        contractualRentalTo = new Date(endDateTime!);
-        reservedTo = contractualRentalTo;
-        reservedToForTurnaround = contractualRentalTo;
-
+        startDateTime = reservedFrom;
+        endDateTime = contractualRentalTo;
+        rentalFrom = reservedFrom;
+        rentalTo = contractualRentalTo;
         if (useSlotLeases) {
           if (!this.timeEngineService || !this.slotLeaseService) {
             throw new BadRequestException(
               'Hệ thống slot lease chưa sẵn sàng để xử lý đơn hàng.',
             );
           }
-          if (!shootTimeSlot || !startDateTime) {
-            throw new BadRequestException(
-              'Thiếu khung giờ thuê (shootTimeSlot) cho đơn hàng.',
-            );
-          }
-          const dateStr =
-            this.timeEngineService.getVnParts(startDateTime).dateStr;
-          const { startSlotIndex, rentalSlotCount } =
-            this.timeEngineService.parseAndValidateTimeSlot(shootTimeSlot);
-          const scheduleConfig = await this.getProviderScheduleConfig(
-            product.providerId,
-            session,
-          );
           upfrontBlock = this.timeEngineService.calculateUpfrontBlock(
-            dateStr,
-            startSlotIndex,
-            rentalSlotCount,
+            windowRes.dateKey,
+            windowRes.startSlotIndex,
+            windowRes.rentalSlotCount,
             turnaroundSlots,
-            scheduleConfig,
+            windowRes.scheduleConfig,
           );
           if (!upfrontBlock) {
             throw new BadRequestException(
@@ -2004,6 +2221,7 @@ export class BookingCreationService {
               ...(pickupLocationSnapshot
                 ? { pickupReturnLocationSnapshot: pickupLocationSnapshot }
                 : {}),
+              scheduleSnapshot,
             },
             session,
           );

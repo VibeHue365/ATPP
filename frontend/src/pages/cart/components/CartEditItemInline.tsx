@@ -1,7 +1,8 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { EnrichedCartItem, CartCalendarDay } from '../types';
-import { productSlots, isTimeSlotOverlap } from '../../rentals/product-detail/utils/timeSlotUtils';
+import type { ProductSlot, ProviderScheduleInfo } from '../../rentals/product-detail/types';
+import { isTimeSlotOverlap, getDayScheduleFromApi } from '../../rentals/product-detail/utils/timeSlotUtils';
 import { formatSingleDate } from '../utils/cartCalculations';
 
 interface CartEditItemInlineProps {
@@ -11,6 +12,8 @@ interface CartEditItemInlineProps {
   setCalendarDate: React.Dispatch<React.SetStateAction<Date>>;
   calendarDays: CartCalendarDay[];
   editingItemType: 'DAILY' | 'HOURLY';
+  availableTimeSlots: ProductSlot[];
+  providerScheduleInfo?: ProviderScheduleInfo | null;
   bookedSlotsOnSelectedDate: string[];
   startSlotIndex: number;
   endSlotIndex: number;
@@ -28,6 +31,8 @@ export const CartEditItemInline: React.FC<CartEditItemInlineProps> = ({
   setCalendarDate,
   calendarDays,
   editingItemType,
+  availableTimeSlots,
+  providerScheduleInfo,
   bookedSlotsOnSelectedDate,
   startSlotIndex,
   endSlotIndex,
@@ -301,8 +306,23 @@ export const CartEditItemInline: React.FC<CartEditItemInlineProps> = ({
                 >
                   CHỌN GIỜ THUÊ (MỖI Ô 2 TIẾNG)
                 </span>
+                {availableTimeSlots.length === 0 ? (
+                  <div
+                    style={{
+                      padding: '12px',
+                      borderRadius: '6px',
+                      backgroundColor: '#FFFFFF',
+                      border: '1px dashed #D7CCC8',
+                      fontSize: '12px',
+                      color: '#8C827A',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Không có khung giờ khả dụng theo lịch cửa hàng.
+                  </div>
+                ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
-                  {productSlots.map((block, idx) => {
+                  {availableTimeSlots.map((block, idx) => {
                     const singleDate = item.rentalFrom || item.startDate || '';
                     const isBusy = bookedSlotsOnSelectedDate.some((bookedSlot) =>
                       isTimeSlotOverlap(`${block.start}-${block.end}`, bookedSlot),
@@ -319,7 +339,11 @@ export const CartEditItemInline: React.FC<CartEditItemInlineProps> = ({
                         );
                       })();
 
-                    const isSelected = idx >= startSlotIndex && idx <= endSlotIndex;
+                    const isSelected =
+                      startSlotIndex !== -1 &&
+                      endSlotIndex !== -1 &&
+                      idx >= startSlotIndex &&
+                      idx <= endSlotIndex;
 
                     return (
                       <button
@@ -361,6 +385,7 @@ export const CartEditItemInline: React.FC<CartEditItemInlineProps> = ({
                     );
                   })}
                 </div>
+                )}
               </div>
             ) : (
               <div
@@ -381,9 +406,17 @@ export const CartEditItemInline: React.FC<CartEditItemInlineProps> = ({
                   <>
                     <div>
                       Từ ngày: <strong>{formatSingleDate(item.rentalFrom)}</strong>
+                      {(() => {
+                        const pickupTime = getDayScheduleFromApi(providerScheduleInfo, item.rentalFrom!).pickupTime;
+                        return pickupTime ? ` (nhận từ ${pickupTime})` : '';
+                      })()}
                     </div>
                     <div>
                       Đến ngày: <strong>{formatSingleDate(item.rentalTo)}</strong>
+                      {(() => {
+                        const returnTime = getDayScheduleFromApi(providerScheduleInfo, item.rentalTo!).returnTime;
+                        return returnTime ? ` (trả trước ${returnTime})` : '';
+                      })()}
                     </div>
                     <div
                       style={{

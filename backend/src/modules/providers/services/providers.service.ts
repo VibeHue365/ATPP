@@ -50,6 +50,7 @@ import {
 } from '../../system-policies/services/default-policy-values';
 import { PolicyCode } from '../../system-policies/constants/policy-code.enum';
 import { UpsertPaymentAccountDto } from '../dto/update-provider-profile.dto';
+import { bumpProviderAvailabilityVersion } from '../../bookings/services/provider-availability-version';
 
 export interface UpdateProviderProfileDto {
   businessName?: string;
@@ -142,6 +143,10 @@ export class ProvidersService {
     );
     if (!updated) {
       throw new NotFoundException('Failed to update provider profile');
+    }
+
+    if (dto.rentalSettings) {
+      bumpProviderAvailabilityVersion(provider._id.toString());
     }
 
     return updated;
@@ -493,6 +498,8 @@ export class ProvidersService {
     dayOfWeeks: number[],
     workingHours: Array<{ start: string; end: string }>,
     capability: ScheduleCapability | null = null,
+    replaceUnselected = false,
+    hourlySlotDurationMinutes = 120,
   ): Promise<ProviderScheduleDocument[]> {
     const normalizedDays = [...new Set(dayOfWeeks)]
       .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
@@ -502,22 +509,116 @@ export class ProvidersService {
     }
 
     const normalizedHours = this.validateWorkingHours(workingHours);
+    if (!Number.isInteger(hourlySlotDurationMinutes) || hourlySlotDurationMinutes < 30 || hourlySlotDurationMinutes > 360 || hourlySlotDurationMinutes % 30 !== 0) {
+      throw new BadRequestException('Thời lượng mỗi lượt thuê phải là bội số 30 phút, từ 30 phút đến 6 giờ.');
+    }
     const userId = this.toObjectId(userIdStr);
     const provider = await this.providersRepository.findByUserId(userId);
     if (!provider) {
       throw new NotFoundException('Provider profile not found');
     }
 
-    return Promise.all(
+    const saved = await Promise.all(
       normalizedDays.map((dayOfWeek) =>
         this.providersRepository.upsertRecurringSchedule(
           provider._id,
           dayOfWeek,
           normalizedHours,
           capability,
+          hourlySlotDurationMinutes,
         ),
       ),
     );
+
+    if (replaceUnselected) {
+      const unselectedDays = [0, 1, 2, 3, 4, 5, 6].filter(
+        (day) => !normalizedDays.includes(day),
+      );
+      await this.closeUnselectedDaysInternal(
+        provider._id,
+        unselectedDays,
+        capability ?? null,
+      );
+    }
+
+    bumpProviderAvailabilityVersion(provider._id.toString());
+    return saved;
+  }
+
+  private async closeUnselectedDaysInternal(
+    providerId: Types.ObjectId,
+    days: number[],
+    capability: ScheduleCapability | null,
+  ): Promise<void> {
+    if (days.length === 0) return;
+
+    if (
+      capability !== null &&
+      typeof this.providersRepository.findRecurringSchedules === 'function'
+    ) {
+      const existing = await this.providersRepository.findRecurringSchedules(
+        providerId,
+        days,
+      );
+      const nullFallbackDays = new Set(
+        (existing || [])
+          .filter((s) => s.capability === null || s.capability === undefined)
+          .map((s) => Number(s.dayOfWeek)),
+      );
+      const overrideAsClosedDays = days.filter((d) => nullFallbackDays.has(d));
+      const deletableDays = days.filter((d) => !nullFallbackDays.has(d));
+
+      await Promise.all([
+        ...overrideAsClosedDays.map((day) =>
+          this.providersRepository.upsertRecurringSchedule(
+            providerId,
+            day,
+            [],
+            capability,
+          ),
+        ),
+        deletableDays.length > 0 &&
+        typeof this.providersRepository.deleteRecurringSchedules === 'function'
+          ? this.providersRepository.deleteRecurringSchedules(
+              providerId,
+              deletableDays,
+              capability,
+            )
+          : Promise.resolve(0),
+      ]);
+      return;
+    }
+
+    if (typeof this.providersRepository.deleteRecurringSchedules === 'function') {
+      await this.providersRepository.deleteRecurringSchedules(
+        providerId,
+        days,
+        capability ?? null,
+      );
+    }
+  }
+
+  async closeRecurringScheduleDay(
+    userIdStr: string,
+    dayOfWeek: number,
+    capability: ScheduleCapability | null = null,
+  ): Promise<{ closed: boolean; dayOfWeek: number }> {
+    if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6) {
+      throw new BadRequestException('Thứ trong tuần không hợp lệ (0-6).');
+    }
+    const userId = this.toObjectId(userIdStr);
+    const provider = await this.providersRepository.findByUserId(userId);
+    if (!provider) {
+      throw new NotFoundException('Provider profile not found');
+    }
+
+    await this.closeUnselectedDaysInternal(
+      provider._id,
+      [dayOfWeek],
+      capability ?? null,
+    );
+    bumpProviderAvailabilityVersion(provider._id.toString());
+    return { closed: true, dayOfWeek };
   }
 
   private validateWorkingHours(
@@ -584,7 +685,7 @@ export class ProvidersService {
         ? reason?.trim() || null
         : null;
 
-    return this.providersRepository.upsertSpecificDateSchedule(
+    const saved = await this.providersRepository.upsertSpecificDateSchedule(
       provider._id,
       specificDate,
       offDays,
@@ -592,6 +693,8 @@ export class ProvidersService {
       capability,
       reasonToSave,
     );
+    bumpProviderAvailabilityVersion(provider._id.toString());
+    return saved;
   }
 
   async getProviderAnalytics(
