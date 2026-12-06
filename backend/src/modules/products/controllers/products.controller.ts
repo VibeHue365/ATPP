@@ -131,6 +131,11 @@ export class ProductsController {
     return this.productsService.getPublicFilterFacets();
   }
 
+  @Get('aodai-stats')
+  async getPublicAoDaiStats() {
+    return this.productsService.getPublicAoDaiStats();
+  }
+
   @Get('store-info/:providerId')
   async getStoreInfo(@Param('providerId') providerId: string): Promise<any> {
     return this.productsService.getPublicProviderProfile(providerId);

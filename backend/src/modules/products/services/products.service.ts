@@ -314,6 +314,66 @@ export class ProductsService implements OnModuleInit {
     };
     return data;
   }
+
+  /**
+   * Marketplace-wide figures for the public ao dai listing.  These must not be
+   * derived from the current page because filtering/pagination would make the
+   * hero look like it contains mock or inconsistent data.
+   */
+  async getPublicAoDaiStats(): Promise<{
+    productCount: number;
+    storeCount: number;
+    averageRating: number | null;
+    ratedProductCount: number;
+  }> {
+    const productModel = this.connection.model(Product.name);
+    const [row] = await productModel.aggregate([
+      { $match: { status: ProductStatus.Active, moderationStatus: ProductModerationStatus.Approved } },
+      {
+        $group: {
+          _id: null,
+          productCount: { $sum: 1 },
+          providerIds: { $addToSet: '$providerId' },
+          ratingSum: {
+            $sum: {
+              $cond: [
+                { $gt: [{ $ifNull: ['$rating.totalReviews', 0] }, 0] },
+                { $ifNull: ['$rating.averageRating', 0] },
+                0,
+              ],
+            },
+          },
+          ratedProductCount: {
+            $sum: {
+              $cond: [{ $gt: [{ $ifNull: ['$rating.totalReviews', 0] }, 0] }, 1, 0],
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          productCount: 1,
+          storeCount: { $size: '$providerIds' },
+          ratedProductCount: 1,
+          averageRating: {
+            $cond: [
+              { $gt: ['$ratedProductCount', 0] },
+              { $divide: ['$ratingSum', '$ratedProductCount'] },
+              null,
+            ],
+          },
+        },
+      },
+    ]).exec();
+
+    return {
+      productCount: Number(row?.productCount) || 0,
+      storeCount: Number(row?.storeCount) || 0,
+      averageRating: typeof row?.averageRating === 'number' ? row.averageRating : null,
+      ratedProductCount: Number(row?.ratedProductCount) || 0,
+    };
+  }
   async getFeaturedProducts(limit = 8): Promise<any[]> {
     // Engagement metrics are not persisted yet, so newest public listings are
     // the deterministic fallback for the landing featured section.

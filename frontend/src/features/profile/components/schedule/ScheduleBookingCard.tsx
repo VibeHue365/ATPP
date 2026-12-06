@@ -35,10 +35,9 @@ export const ScheduleBookingCard: React.FC<ScheduleBookingCardProps> = ({
   onOpenReview,
   onContinuePayment
 }) => {
-  const isCombo =
-    booking.bookingType === 'COMBO' ||
-    (booking.items?.some((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE' || i.photographyPackageId) &&
-      booking.items?.some((i: any) => i.itemType === 'PRODUCT' || i.productId));
+  // A shared checkout/contract may contain rental + photography items, but it
+  // is a Combo only when it originated from an actual combo promotion.
+  const isCombo = booking.bookingType === 'COMBO' && Boolean(booking.comboPromotionId || booking.comboSnapshot || booking.comboName);
   const prodItem = booking.items?.find((i: any) => i.itemType === 'PRODUCT' || i.productId);
   const pkgItem = booking.items?.find((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE' || i.photographyPackageId);
 

@@ -28,6 +28,8 @@ export interface ContractVersionSnapshot {
   customerId: string;
   providerId: string;
   bookingType: 'AODAI_RENTAL' | 'PHOTOGRAPHY' | 'COMBO';
+  /** Present only when the booking was created from a real combo promotion. */
+  comboPromotionId?: string | null;
   bookingItemIds: string[];
   booking: Record<string, unknown>;
   customer: Record<string, unknown>;

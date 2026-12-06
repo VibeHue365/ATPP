@@ -43,6 +43,7 @@ export interface ProfileBookingRecord {
   pricingSummary?: { grandTotal?: number };
   comboName?: string;
   comboSnapshot?: { name?: string };
+  comboPromotionId?: string | { _id?: string } | null;
   deliveredPhotos?: unknown[];
   providerId?: string | { _id?: string; businessName?: string; brandName?: string; media?: { coverUrl?: string }; address?: { city?: string } } | null;
   items?: ProfileBookingItemRecord[];

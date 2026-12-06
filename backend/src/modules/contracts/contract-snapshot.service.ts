@@ -132,17 +132,20 @@ export class ContractSnapshotService {
         it.itemType === 'PHOTOGRAPHY_PACKAGE' ||
         Boolean((it as any).photographyPackageId),
     );
+    const isPromotionCombo = Boolean(booking.comboPromotionId);
     const contractScope =
       booking.bookingType === 'PHOTOGRAPHY'
         ? 'PHOTOGRAPHY'
-        : booking.bookingType === 'COMBO' && hasAoDaiItem && hasPhotoItem
+        : isPromotionCombo && hasAoDaiItem && hasPhotoItem
           ? 'COMBO'
-          : booking.bookingType === 'COMBO' && hasPhotoItem && !hasAoDaiItem
+          : hasAoDaiItem && hasPhotoItem
+            ? 'MIXED_SERVICE'
+            : booking.bookingType === 'COMBO' && hasPhotoItem && !hasAoDaiItem
             ? 'PHOTOGRAPHY'
             : 'AO_DAI_RENTAL';
 
     const policies = await this.resolvePolicySnapshot(provider);
-    if (contractScope === 'PHOTOGRAPHY' || contractScope === 'COMBO') {
+    if (contractScope === 'PHOTOGRAPHY' || contractScope === 'COMBO' || contractScope === 'MIXED_SERVICE') {
       (policies as any).contractScope = contractScope;
       const platformCancel =
         typeof (this.policyResolver as any)?.getCancellationPolicy === 'function'
@@ -446,6 +449,7 @@ export class ContractSnapshotService {
       customerId: customer._id.toString(),
       providerId: providerId.toString(),
       bookingType: booking.bookingType as 'AODAI_RENTAL' | 'PHOTOGRAPHY' | 'COMBO',
+      comboPromotionId: booking.comboPromotionId?.toString() ?? null,
       bookingItemIds: items.map((item) => item._id.toString()),
       booking: {
         bookingCode: booking.bookingCode,

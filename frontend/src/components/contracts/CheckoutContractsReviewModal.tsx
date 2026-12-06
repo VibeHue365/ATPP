@@ -68,7 +68,7 @@ function buildMergedShopContract(entries: ReviewEntry[]) {
   );
   const mergedContractScope =
     hasPhotoEntry && hasAoDaiEntry
-      ? 'COMBO'
+      ? 'MIXED_SERVICE'
       : hasPhotoEntry
         ? 'PHOTOGRAPHY'
         : primarySnapshot.policies?.contractScope;
@@ -126,10 +126,7 @@ function buildMergedShopContract(entries: ReviewEntry[]) {
       .join(' | '),
     snapshot: {
       ...primarySnapshot,
-      bookingType:
-        mergedContractScope === 'COMBO'
-          ? 'COMBO'
-          : primarySnapshot.bookingType,
+      bookingType: primarySnapshot.bookingType,
       booking: {
         ...(primarySnapshot.booking || {}),
         bookingCode: bookingCodes || primarySnapshot.booking?.bookingCode,

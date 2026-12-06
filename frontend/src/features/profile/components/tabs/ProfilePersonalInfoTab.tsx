@@ -105,10 +105,7 @@ export const ProfilePersonalInfoTab: React.FC<ProfilePersonalInfoTabProps> = ({
       const hasPhoto = items.some(
         (i: any) => i?.itemType === 'PHOTOGRAPHY_PACKAGE' || Boolean(i?.photographyPackageId),
       );
-      const hasProduct = items.some(
-        (i: any) => i?.itemType === 'PRODUCT' || Boolean(i?.productId),
-      );
-      const isCombo = b.bookingType === 'COMBO' || (hasPhoto && hasProduct);
+      const isCombo = b.bookingType === 'COMBO' && Boolean(b.comboPromotionId || b.comboSnapshot || b.comboName);
       const isPhoto = !isCombo && (b.bookingType === 'PHOTOGRAPHY' || hasPhoto);
 
       if (isCombo) {
