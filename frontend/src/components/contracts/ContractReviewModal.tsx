@@ -308,20 +308,43 @@ export const ContractReviewModal: React.FC<ContractReviewModalProps> = ({
           toast.success('Đã chấp thuận điều khoản hợp đồng!');
         }
       } else {
+        const explicitBookingType = String(
+          (bookingData as any)?.bookingType || '',
+        ).toUpperCase();
+        const explicitScope = String(
+          (currentContract as any)?.scope ||
+            (currentContract as any)?.contractScope ||
+            '',
+        ).toUpperCase();
         let isPhotographyBooking =
-          (bookingData as any)?.bookingType === 'PHOTOGRAPHY' ||
-          (currentContract as any)?.scope === 'PHOTOGRAPHY' ||
-          (currentContract as any)?.contractScope === 'PHOTOGRAPHY' ||
-          String((currentContract as any)?.title || '').toUpperCase().includes('CHỤP ẢNH');
-        if (!isPhotographyBooking && bookingId) {
+          explicitBookingType === 'COMBO' || explicitScope === 'COMBO'
+            ? false
+            : explicitBookingType === 'PHOTOGRAPHY' ||
+              explicitScope === 'PHOTOGRAPHY';
+        if (
+          !isPhotographyBooking &&
+          explicitBookingType !== 'COMBO' &&
+          explicitScope !== 'COMBO' &&
+          !explicitBookingType &&
+          bookingId
+        ) {
           try {
             const bRes = await httpClient.get<any>(`/api/bookings/${bookingId}`);
             const bObj = bRes?.booking || bRes;
-            if (bObj?.bookingType === 'PHOTOGRAPHY') {
+            if (String(bObj?.bookingType || '').toUpperCase() === 'PHOTOGRAPHY') {
               isPhotographyBooking = true;
             }
           } catch {
-            // ignore lookup error
+            const titleUpper = String(
+              (currentContract as any)?.title || '',
+            ).toUpperCase();
+            if (
+              titleUpper.includes('CHỤP ẢNH') &&
+              !titleUpper.includes('COMBO') &&
+              !titleUpper.includes('ÁO DÀI')
+            ) {
+              isPhotographyBooking = true;
+            }
           }
         }
         if (isPhotographyBooking && bookingId) {

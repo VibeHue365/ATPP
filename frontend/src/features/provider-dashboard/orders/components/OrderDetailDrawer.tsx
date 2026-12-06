@@ -1517,7 +1517,7 @@ function OrderDetailDrawerContent({
         const fresh = await httpClient.get<any>('/api/bookings/' + order._id);
         const freshBooking = fresh?.booking || fresh;
         if (freshBooking && Array.isArray(freshBooking.items) && onSelectOrderRef.current) {
-          onSelectOrderRef.current(freshBooking);
+          onSelectOrderRef.current(mergeFreshProviderOrder(order, freshBooking));
         }
       } catch (e) {
         console.warn('Failed to refetch fresh booking:', e);
