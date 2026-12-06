@@ -232,7 +232,7 @@ export function WeatherDetailModal({
 
           {/* Header */}
           <View style={s.header}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <View style={s.badgeRow}>
                 <MaterialIcons name="wb-twilight" size={14} color="#BA0049" />
                 <Text style={s.eyebrow}>
@@ -264,7 +264,7 @@ export function WeatherDetailModal({
               <View style={s.goldenIconBox}>
                 <Ionicons name="sunny" size={22} color="#D97706" />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={s.goldenBadgeRow}>
                   <Text style={s.goldenTag}>{`KHUNG GIỜ VÀNG CHỤP ẢNH ${dateHeading}`}</Text>
                   <View style={s.liveDot} />
@@ -290,7 +290,7 @@ export function WeatherDetailModal({
                     color={outfitSuggestion.tone}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.outfitEyebrow}>{`GỢI Ý CỔ PHỤC PHÙ HỢP ${dateHeading}`}</Text>
                   <Text style={s.outfitTitle}>{outfitSuggestion.title}</Text>
                 </View>
@@ -314,7 +314,7 @@ export function WeatherDetailModal({
                 <View style={s.sectionIconBox}>
                   <Ionicons name="location" size={16} color="#BA0049" />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.sectionTitle}>
                     {`Địa điểm chụp đẹp ${dateHeading.toLowerCase()} tại ${cityName}`}
                   </Text>
@@ -351,7 +351,7 @@ export function WeatherDetailModal({
                   <View style={[s.sectionIconBox, { backgroundColor: '#FDF2F8' }]}>
                     <Ionicons name="sparkles" size={16} color="#BA0049" />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={s.sectionTitle}>
                       Trang phục gợi ý diện đẹp
                     </Text>
@@ -387,7 +387,9 @@ export function WeatherDetailModal({
                           <Text style={s.productName} numberOfLines={1}>
                             {prod.name}
                           </Text>
-                          <Text style={s.productPrice}>{formatVND(price)}/ngày</Text>
+                          <Text style={s.productPrice} numberOfLines={1}>
+                            {formatVND(price)}/ngày
+                          </Text>
                           <View style={s.productBtn}>
                             <Text style={s.productBtnText}>Xem đồ</Text>
                             <Ionicons name="chevron-forward" size={10} color="#FFFFFF" />
@@ -401,8 +403,9 @@ export function WeatherDetailModal({
             )}
 
             {/* Quick Action Buttons */}
-            <View style={s.actionRow}>
+            <View testID="weather-action-row" style={s.actionRow}>
               <Pressable
+                testID="weather-find-store-btn"
                 style={s.findStoreBtn}
                 onPress={() => {
                   onClose();
@@ -410,20 +413,23 @@ export function WeatherDetailModal({
                 }}
               >
                 <Ionicons name="storefront-outline" size={16} color="#BA0049" />
-                <Text style={s.findStoreBtnText}>
+                <Text style={s.findStoreBtnText} numberOfLines={2}>
                   Xem tiệm áo dài tại {cityName}
                 </Text>
               </Pressable>
 
               <Pressable
+                testID="weather-find-photo-btn"
                 style={s.findPhotoBtn}
                 onPress={() => {
                   onClose();
                   router.push(`/(tabs)/photography?location=${encodeURIComponent(cityName)}` as Href);
                 }}
               >
-                <Ionicons name="camera" size={15} color="#FFFFFF" />
-                <Text style={s.findPhotoBtnText}>Thợ ảnh sẵn lịch</Text>
+                <Ionicons name="camera" size={16} color="#FFFFFF" />
+                <Text style={s.findPhotoBtnText} numberOfLines={2}>
+                  Thợ ảnh sẵn lịch
+                </Text>
               </Pressable>
             </View>
           </ScrollView>
@@ -466,6 +472,7 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    gap: 12,
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 14,
@@ -475,6 +482,7 @@ const s = StyleSheet.create({
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
     marginBottom: 4,
   },
@@ -483,6 +491,7 @@ const s = StyleSheet.create({
     fontSize: 10.5,
     letterSpacing: 0.6,
     color: '#BA0049',
+    flexShrink: 1,
   },
   tomorrowPill: {
     backgroundColor: '#FEF3C7',
@@ -543,6 +552,7 @@ const s = StyleSheet.create({
   goldenBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
   },
   goldenTag: {
@@ -550,6 +560,7 @@ const s = StyleSheet.create({
     fontSize: 10.5,
     color: '#B45309',
     letterSpacing: 0.4,
+    flexShrink: 1,
   },
   liveDot: {
     width: 6,
@@ -716,6 +727,7 @@ const s = StyleSheet.create({
   productsScroll: {
     gap: 10,
     paddingVertical: 4,
+    paddingHorizontal: 2,
   },
   productCard: {
     width: 130,
@@ -764,40 +776,52 @@ const s = StyleSheet.create({
 
   /* Action Buttons */
   actionRow: {
-    flexDirection: 'row',
+    flexDirection: 'column',
     gap: 10,
     marginTop: 4,
   },
   findStoreBtn: {
-    flex: 1,
+    width: '100%',
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     backgroundColor: '#FFF0F3',
     borderWidth: 1,
     borderColor: '#FFD9E2',
     borderRadius: Radius.pill,
     paddingVertical: 12,
+    paddingHorizontal: 16,
+    overflow: 'hidden',
   },
   findStoreBtnText: {
     fontFamily: FontFamily.bodyBold,
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 18,
     color: '#BA0049',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   findPhotoBtn: {
-    flex: 1,
+    width: '100%',
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     backgroundColor: '#BA0049',
     borderRadius: Radius.pill,
     paddingVertical: 12,
+    paddingHorizontal: 16,
+    overflow: 'hidden',
   },
   findPhotoBtnText: {
     fontFamily: FontFamily.bodyBold,
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 18,
     color: '#FFFFFF',
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });
