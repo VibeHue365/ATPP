@@ -14,6 +14,7 @@ export interface OverviewComboChartProps {
   selectedMonth: string;
   onMonthChange: (month: string) => void;
   monthOptions: Array<{ value: string; label: string }>;
+  revenueOnly?: { title: string; label: string; description: string };
 }
 
 export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
@@ -28,6 +29,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
   selectedMonth,
   onMonthChange,
   monthOptions,
+  revenueOnly,
 }) => {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
@@ -142,8 +144,8 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
     <div className="lume-chart-card">
       <div className="lume-chart-card__header">
         <div className="lume-chart-card__title-group">
-          <h3>Booking & Giá trị giao dịch</h3>
-          <p>Số lượng booking và GMV theo thời gian</p>
+          <h3>{revenueOnly?.title ?? 'Booking & Giá trị giao dịch'}</h3>
+          <p>{revenueOnly?.description ?? 'Số lượng booking và GMV theo thời gian'}</p>
         </div>
 
         <div className="lume-chart-card__controls">
@@ -178,7 +180,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
       </div>
 
       <div className="lume-chart-summary-badges">
-        <div className="lume-chart-summary-item">
+        {!revenueOnly && <div className="lume-chart-summary-item">
           <div className="lume-chart-summary-item__label">
             <i style={{ backgroundColor: '#F4A6AC' }} />
             <span>Tổng booking</span>
@@ -189,18 +191,18 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
             </span>
             {renderTrendBadge(bookingGrowthPct)}
           </div>
-        </div>
+        </div>}
 
         <div className="lume-chart-summary-item">
           <div className="lume-chart-summary-item__label">
             <i style={{ backgroundColor: '#6B1D2F' }} />
-            <span>Tổng giá trị giao dịch (GMV)</span>
+            <span>{revenueOnly?.label ?? 'Tổng giá trị giao dịch (GMV)'}</span>
           </div>
           <div className="lume-chart-summary-item__value">
             <span className="lume-chart-summary-item__number">
               {formatExactVnd(summaryGmv)}
             </span>
-            {renderTrendBadge(gmvGrowthPct)}
+            {!revenueOnly && renderTrendBadge(gmvGrowthPct)}
           </div>
         </div>
       </div>
@@ -241,7 +243,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
                     stroke="#F3F4F6"
                     strokeDasharray="3 3"
                   />
-                  <text
+                  {!revenueOnly && <text
                     x={padLeft - 8}
                     y={y + 4}
                     textAnchor="end"
@@ -250,7 +252,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
                     fontWeight="600"
                   >
                     {new Intl.NumberFormat('vi-VN').format(leftVal)}
-                  </text>
+                  </text>}
                   <text
                     x={width - padRight + 8}
                     y={y + 4}
@@ -294,7 +296,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
                     height={chartH}
                     fill="transparent"
                   />
-                  {barH > 0 && (
+                  {!revenueOnly && barH > 0 && (
                     <rect
                       x={x}
                       y={y}
@@ -364,13 +366,13 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
             }}
           >
             <strong>{resolvedPoints[hoveredIdx].tooltipLabel}</strong>
-            <div>
+            {!revenueOnly && <div>
               <span style={{ color: '#F4A6AC' }}>●</span>
               <span>Booking: {resolvedPoints[hoveredIdx].bookings} đơn</span>
-            </div>
+            </div>}
             <div>
               <span style={{ color: '#D9778A' }}>●</span>
-              <span>GMV: {formatExactVnd(resolvedPoints[hoveredIdx].gmvVnd)}</span>
+              <span>{revenueOnly?.label ?? 'GMV'}: {formatExactVnd(resolvedPoints[hoveredIdx].gmvVnd)}</span>
             </div>
           </div>
         )}
