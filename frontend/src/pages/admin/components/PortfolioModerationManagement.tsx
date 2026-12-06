@@ -155,13 +155,7 @@ export const PortfolioModerationManagement: React.FC = () => {
   };
 
   return (
-    <section
-      style={{
-        marginTop: "36px",
-        borderTop: "2px dashed #E8E2D5",
-        paddingTop: "32px",
-      }}
-    >
+    <section>
       {/* Portfolio Title */}
       <div style={{ marginBottom: "20px" }}>
         <h3

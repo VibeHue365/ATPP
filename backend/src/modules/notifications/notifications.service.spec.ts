@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { Types } from 'mongoose';
 import { NotificationType } from './schemas/notification.schema';
 import { NotificationsService } from './notifications.service';
@@ -7,6 +9,10 @@ import {
   AdminNotificationAudience,
   AdminNotificationSegment,
 } from './dto/admin-send-notification.dto';
+import {
+  DerivedNotificationReadStateDto,
+  MarkAllNotificationsReadDto,
+} from './dto/notification-read-state.dto';
 
 describe('NotificationsService', () => {
   const userId = new Types.ObjectId();
@@ -159,6 +165,28 @@ describe('NotificationsService', () => {
         },
       },
     );
+  });
+
+  it('validates derived admin notification IDs including overdue rentals', async () => {
+    const validReadState = plainToInstance(DerivedNotificationReadStateDto, {
+      ids: [
+        'verif-abc_1',
+        'dispute-abc-2',
+        'review-abc3',
+        'overdue-67890abcdef',
+      ],
+    });
+    expect(await validate(validReadState)).toHaveLength(0);
+
+    const validMarkAll = plainToInstance(MarkAllNotificationsReadDto, {
+      derivedIds: ['overdue-67890abcdef'],
+    });
+    expect(await validate(validMarkAll)).toHaveLength(0);
+
+    const invalidReadState = plainToInstance(DerivedNotificationReadStateDto, {
+      ids: ['unknown-123'],
+    });
+    expect(await validate(invalidReadState)).not.toHaveLength(0);
   });
 
   it('returns the number of notifications marked as read', async () => {

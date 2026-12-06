@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getVerificationStatusMeta } from "../../utils/bookingStatus";
 import {
   Activity,
   AlertOctagon,
@@ -18,6 +17,7 @@ import {
   BarChart3,
   Bell,
   Calendar,
+  Camera,
   ChevronDown,
   ChevronRight,
   CircleDollarSign,
@@ -41,9 +41,12 @@ import {
   Brain,
 } from 'lucide-react';
 import { ROUTES } from '../../config/routes';
-import { adminDisputesApi } from '../../features/admin-disputes/api/adminDisputesApi';
-import { adminReportedReviewsApi } from '../../features/admin-reviews/api/adminReportedReviewsApi';
-import { adminVerificationApi } from '../../features/admin-verifications/api/adminVerificationApi';
+import {
+  ADMIN_NOTIFICATIONS_UPDATED_EVENT,
+  loadAdminAttentionFeed,
+  notifyAdminNotificationsUpdated,
+  type AdminBellAttentionItem,
+} from '../../features/notifications/utils/adminAttentionFeed';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useToast } from '../../components/feedback/Toast';
 import { httpClient } from '../../services/httpClient';
@@ -67,6 +70,7 @@ type AdminTab =
   | 'user-growth'
   | 'low-rating-photographers'
   | 'combo-moderation'
+  | 'portfolio-moderation'
   | 'vouchers'
   | 'product-moderation'
   | 'reported-reviews'
@@ -91,14 +95,7 @@ interface NavGroupDef {
   items: TabDefinition[];
 }
 
-type AttentionItem = {
-  id: string;
-  tab: AdminTab;
-  title: string;
-  description: string;
-  occurredAt?: string;
-  type: "verification" | "dispute" | "review" | "overdue";
-};
+type AttentionItem = AdminBellAttentionItem;
 
 /**
  * Tabs whose panel is a full page of its own (root container with its own padding and
@@ -141,6 +138,7 @@ const UserGrowthPanel = lazy(() => import('../../features/admin-dashboard/compon
 const LowRatingPhotographersPanel = lazy(() => import('../../features/admin-dashboard/components/LowRatingPhotographersPanel').then((module) => ({ default: module.LowRatingPhotographersPanel })));
 const ProductModerationPanel = lazy(() => import('./components/ProductModerationPanel').then((module) => ({ default: module.ProductModerationPanel })));
 const ComboModerationManagement = lazy(() => import('./components/ComboModerationManagement'));
+const PortfolioModerationManagement = lazy(() => import('./components/PortfolioModerationManagement').then((module) => ({ default: module.PortfolioModerationManagement })));
 const VoucherManagementPanel = lazy(() => import('./components/VoucherManagementPanel').then((module) => ({ default: module.VoucherManagementPanel })));
 const ReportedReviewsPanel = lazy(() => import('../../features/admin-reviews/components/ReportedReviewsPanel').then((module) => ({ default: module.ReportedReviewsPanel })));
 const PolicyManagement = lazy(() => import('./components/PolicyManagement').then((module) => ({ default: module.PolicyManagement })));
@@ -203,6 +201,12 @@ export const navGroups: NavGroupDef[] = [
         label: "Phê duyệt combo",
         title: "Phê duyệt combo Áo dài + Chụp ảnh",
         icon: Image,
+      },
+      {
+        id: "portfolio-moderation",
+        label: "Kiểm duyệt Portfolio",
+        title: "Kiểm duyệt hồ sơ năng lực (Portfolio)",
+        icon: Camera,
       },
       {
         id: "vouchers",
@@ -296,7 +300,11 @@ const attentionStyles = {
   },
   overdue: {
     label: "QUÁ HẠN",
-    className: "admin-refactor-notification__type--dispute",
+    className: "admin-refactor-notification__type--overdue",
+  },
+  system: {
+    label: "HỆ THỐNG",
+    className: "admin-refactor-notification__type--system",
   },
 };
 
@@ -365,6 +373,7 @@ function TabPanel({
     case 'user-growth': return <UserGrowthPanel />;
     case 'low-rating-photographers': return <LowRatingPhotographersPanel />;
     case 'combo-moderation': return <ComboModerationManagement />;
+    case 'portfolio-moderation': return <PortfolioModerationManagement />;
     case 'vouchers': return <VoucherManagementPanel />;
     case 'product-moderation': return <ProductModerationPanel />;
     case 'reported-reviews': return <ReportedReviewsPanel />;
@@ -474,91 +483,33 @@ export default function AdminDashboard() {
     setIsLoadingAttention(true);
     setAttentionError(null);
 
-    const [verificationResult, disputeResult, reviewResult, overdueResult] =
-      await Promise.allSettled([
-        adminVerificationApi.list(),
-        adminDisputesApi.list(),
-        adminReportedReviewsApi.list(),
-        httpClient.get<Array<{ id: string; bookingCode: string; productName: string; rentalTo: string; daysOverdue: number }>>('/admin/dashboard/overdue-rentals'),
-      ]);
-
-    const nextItems: AttentionItem[] = [];
-    if (verificationResult.status === "fulfilled") {
-      const vItems = Array.isArray(verificationResult.value)
-        ? verificationResult.value
-        : (verificationResult.value as any)?.items || [];
-      vItems
-        .filter(
-          (item: any) =>
-            item.status === "SUBMITTED" || item.status === "UNDER_REVIEW",
-        )
-        .forEach((item: any) =>
-          nextItems.push({
-            id: `verification-${item.verificationId}`,
-            tab: "verifications",
-            type: "verification",
-            title: item.businessProfile?.businessName || "Hồ sơ đối tác",
-            description: `Hồ sơ đang ở trạng thái ${getVerificationStatusMeta(item.status).label}.`,
-            occurredAt: item.createdAt,
-          }),
-        );
+    try {
+      const feed = await loadAdminAttentionFeed();
+      setAttentionItems(feed.unreadBellItems);
+      if (feed.failedSourceCount > 0) {
+        setAttentionError(`Không thể tải ${feed.failedSourceCount}/4 nguồn thông báo.`);
+      }
+    } catch {
+      setAttentionError("Không thể tải thông báo hệ thống.");
+    } finally {
+      setIsLoadingAttention(false);
     }
-    if (disputeResult.status === "fulfilled") {
-      disputeResult.value.forEach((item) =>
-        nextItems.push({
-          id: `dispute-${item._id}`,
-          tab: "disputes",
-          type: "dispute",
-          title: `Tranh chấp ${item.bookingId?.bookingCode || "cần xử lý"}`,
-          description: item.description || "Cần admin đưa ra quyết định.",
-        }),
-      );
-    }
-    if (reviewResult.status === "fulfilled") {
-      const reviewItems = Array.isArray(reviewResult.value)
-        ? reviewResult.value
-        : Array.isArray((reviewResult.value as any)?.reviews)
-          ? (reviewResult.value as any).reviews
-          : [];
-      reviewItems.forEach((item: any) =>
-        nextItems.push({
-          id: `review-${item._id}`,
-          tab: "reported-reviews",
-          type: "review",
-          title: "Báo cáo đánh giá cần kiểm duyệt",
-          description: item.reportReason || "Review được báo cáo vi phạm.",
-          occurredAt: item.reportedAt,
-        }),
-      );
-    }
-    if (overdueResult.status === "fulfilled") {
-      overdueResult.value.slice().reverse().forEach((item) =>
-        nextItems.unshift({
-          id: `overdue-${item.id}`,
-          tab: "bookings",
-          type: "overdue",
-          title: `${item.bookingCode} quá hạn trả áo`,
-          description: `${item.productName} đã quá hạn ${item.daysOverdue} ngày.`,
-          occurredAt: item.rentalTo,
-        }),
-      );
-    }
-
-    setAttentionItems(nextItems.slice(0, 20));
-    const failedSources = [
-      verificationResult,
-      disputeResult,
-      reviewResult,
-      overdueResult,
-    ].filter((result) => result.status === "rejected").length;
-    if (failedSources > 0) {
-      setAttentionError(`Không thể tải ${failedSources}/4 nguồn thông báo.`);
-    }
-    setIsLoadingAttention(false);
   }, []);
 
   useEffect(() => {
     void loadAttention();
+  }, [loadAttention]);
+
+  useEffect(() => {
+    const handleSync = (event: Event) => {
+      const source = (event as CustomEvent<{ source?: string }>).detail?.source;
+      if (source === "bell") return;
+      void loadAttention();
+    };
+    window.addEventListener(ADMIN_NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    return () => {
+      window.removeEventListener(ADMIN_NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    };
   }, [loadAttention]);
 
   // Back on the dashboard: customer pages redirect this admin here again until they choose
@@ -572,9 +523,27 @@ export default function AdminDashboard() {
     navigate(ROUTES.LOGIN, { replace: true });
   };
 
-  const openAttention = (tab: AdminTab) => {
-    setActiveTab(tab);
+  const openAttention = (item: AttentionItem) => {
+    setAttentionItems((prev) => prev.filter((entry) => entry.id !== item.id));
+    setActiveTab(item.tab);
     setIsNotificationOpen(false);
+
+    const markRequest = item.isDerived
+      ? httpClient.request("/notifications/read-state", {
+          method: "POST",
+          body: JSON.stringify({ ids: [item.id] }),
+        })
+      : httpClient.request(`/notifications/${item.id}/read`, {
+          method: "PATCH",
+        });
+
+    void markRequest
+      .then(() => {
+        notifyAdminNotificationsUpdated("bell");
+      })
+      .catch(() => {
+        // Keep navigation responsive even if marking read fails transiently.
+      });
   };
 
   return (
@@ -813,7 +782,9 @@ export default function AdminDashboard() {
               >
                 <Bell size={20} />
                 {!!attentionItems.length && (
-                  <span>{attentionItems.length}</span>
+                  <span>
+                    {attentionItems.length > 99 ? "99+" : attentionItems.length}
+                  </span>
                 )}
               </button>
 
@@ -835,13 +806,13 @@ export default function AdminDashboard() {
                     {!isLoadingAttention && !attentionItems.length && (
                       <p>Không có thông báo mới nào cần xử lý.</p>
                     )}
-                    {attentionItems.map((item) => {
+                    {attentionItems.slice(0, 20).map((item) => {
                       const style = attentionStyles[item.type];
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => openAttention(item.tab)}
+                          onClick={() => openAttention(item)}
                         >
                           <span
                             className={`admin-refactor-notification__type ${style.className}`}
@@ -893,7 +864,11 @@ export default function AdminDashboard() {
                         e.currentTarget.style.color = "#4A0E17";
                       }}
                     >
-                      Xem tất cả thông báo hệ thống →
+                      Xem tất cả thông báo hệ thống
+                      {attentionItems.length > 20
+                        ? ` (${attentionItems.length})`
+                        : ""}{" "}
+                      →
                     </button>
                   </div>
                 </div>

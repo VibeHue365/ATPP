@@ -20,14 +20,14 @@ import {
 import { httpClient } from "../../services/httpClient";
 import { useToast } from "../../components/feedback/Toast";
 import { resolveNotificationDestination } from "../../utils/notificationRouting";
-import { adminVerificationApi } from "../../features/admin-verifications/api/adminVerificationApi";
-import { adminDisputesApi } from "../../features/admin-disputes/api/adminDisputesApi";
-import { adminReportedReviewsApi } from "../../features/admin-reviews/api/adminReportedReviewsApi";
 import { useAuth } from "../../features/auth/hooks/useAuth";
+import { getNotificationTypeMeta } from "../../utils/bookingStatus";
 import {
-  getNotificationTypeMeta,
-  getVerificationStatusMeta,
-} from "../../utils/bookingStatus";
+  ADMIN_NOTIFICATIONS_UPDATED_EVENT,
+  isAdminDerivedNotificationId,
+  loadAdminAttentionFeed,
+  notifyAdminNotificationsUpdated,
+} from "../../features/notifications/utils/adminAttentionFeed";
 import {
   AdminNotificationComposer,
   type AdminNotificationCampaign,
@@ -47,35 +47,13 @@ interface NotificationItem {
     | "DISPUTE"
     | "SYSTEM"
     | "VERIFICATION"
+    | "OVERDUE"
     | string;
   isRead: boolean;
   readAt?: string | null;
   metadata?: Record<string, any>;
   createdAt: string;
 }
-
-interface DerivedNotificationReadState {
-  ids: string[];
-}
-
-const isAdminDerivedNotification = (id: string) =>
-  id.startsWith("verif-") ||
-  id.startsWith("dispute-") ||
-  id.startsWith("review-");
-
-const isActionableDispute = (item: any) => {
-  const status = String(item?.status ?? "").toUpperCase();
-  return (
-    !["RESOLVED", "CANCELLED", "ACCEPTED"].includes(status) &&
-    !item?.resolvedAt &&
-    !item?.adminDecision
-  );
-};
-
-const isActionableReportedReview = (item: any) => {
-  const status = String(item?.reportStatus ?? "PENDING").toUpperCase();
-  return status !== "RESOLVED" && status !== "DISMISSED";
-};
 
 export interface NotificationsPageProps {
   hideBreadcrumb?: boolean;
@@ -114,6 +92,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     }
     setLoading(true);
     try {
+      if (variant === "admin") {
+        const feed = await loadAdminAttentionFeed({ includeCampaigns: true });
+        setCampaignCount(feed.campaignCount);
+        setNotifications(feed.notifications);
+        return;
+      }
+
       const userNotis = await httpClient
         .request<NotificationItem[]>("/notifications")
         .catch(() => []);
@@ -121,107 +106,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         ? [...userNotis]
         : [];
 
-      if (variant === "admin") {
-        const [
-          verificationResult,
-          disputeResult,
-          reviewResult,
-          campaignResult,
-          readStateResult,
-        ] = await Promise.allSettled([
-          adminVerificationApi.list(),
-          adminDisputesApi.list(),
-          adminReportedReviewsApi.list(),
-          httpClient.get<AdminNotificationCampaign[]>(
-            "/notifications/admin/campaigns",
-          ),
-          httpClient.get<DerivedNotificationReadState>(
-            "/notifications/read-state",
-          ),
-        ]);
-
-        const derivedReadIds = new Set(
-          readStateResult.status === "fulfilled" &&
-            Array.isArray(readStateResult.value?.ids)
-            ? readStateResult.value.ids
-            : [],
-        );
-
-        if (campaignResult.status === "fulfilled") {
-          setCampaignCount(
-            Array.isArray(campaignResult.value)
-              ? campaignResult.value.length
-              : 0,
-          );
-        }
-
-        if (
-          verificationResult.status === "fulfilled" &&
-          Array.isArray(verificationResult.value)
-        ) {
-          verificationResult.value
-            .filter(
-              (item: any) =>
-                item.status === "SUBMITTED" || item.status === "UNDER_REVIEW",
-            )
-            .forEach((item: any) => {
-              const id = `verif-${item.verificationId}`;
-              allNotis.push({
-                _id: id,
-                title: `Phê duyệt hồ sơ: ${item.businessProfile?.businessName || "Đối tác mới"}`,
-                content: `Hồ sơ đăng ký nhà cung cấp đang ở trạng thái ${getVerificationStatusMeta(item.status).label}. Cần Admin thẩm định & phê duyệt.`,
-                type: "VERIFICATION",
-                isRead: derivedReadIds.has(id),
-                createdAt: item.createdAt || new Date().toISOString(),
-                metadata: { tab: "verifications" },
-              });
-            });
-        }
-
-        if (
-          disputeResult.status === "fulfilled" &&
-          Array.isArray(disputeResult.value)
-        ) {
-          disputeResult.value
-            .filter(isActionableDispute)
-            .forEach((item: any) => {
-              const id = `dispute-${item._id}`;
-              allNotis.push({
-                _id: id,
-                title: `Tranh chấp đơn ${item.bookingId?.bookingCode || "cần xử lý"}`,
-                content:
-                  item.description ||
-                  "Hệ thống ghi nhận sự cố / khiếu nại từ người dùng. Cần Admin đưa ra quyết định.",
-                type: "DISPUTE",
-                isRead: derivedReadIds.has(id),
-                createdAt: item.createdAt || new Date().toISOString(),
-                metadata: { tab: "disputes" },
-              });
-            });
-        }
-
-        if (
-          reviewResult.status === "fulfilled" &&
-          Array.isArray(reviewResult.value)
-        ) {
-          reviewResult.value
-            .filter(isActionableReportedReview)
-            .forEach((item: any) => {
-              const id = `review-${item._id}`;
-              allNotis.push({
-                _id: id,
-                title: "Báo cáo vi phạm đánh giá (Spam)",
-                content:
-                  item.reportReason ||
-                  "Đánh giá bị người dùng báo cáo vi phạm nội dung. Cần Admin kiểm duyệt.",
-                type: "SYSTEM",
-                isRead: derivedReadIds.has(id),
-                createdAt: item.reportedAt || new Date().toISOString(),
-                metadata: { tab: "reported-reviews" },
-              });
-            });
-        }
-      } else if (variant === "provider") {
+      if (variant === "provider") {
         const providerBookings = await httpClient
           .get<any[]>("/bookings/provider")
           .catch(() => []);
@@ -306,9 +191,25 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     fetchNotifications();
   }, [fetchNotifications]);
 
+  useEffect(() => {
+    if (variant !== "admin") return;
+    const handleSync = (event: Event) => {
+      const source = (event as CustomEvent<{ source?: string }>).detail?.source;
+      if (source === "page") return;
+      void fetchNotifications();
+    };
+    window.addEventListener(ADMIN_NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    return () => {
+      window.removeEventListener(ADMIN_NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    };
+  }, [variant, fetchNotifications]);
+
   const handleRefresh = useCallback(() => {
     void fetchNotifications();
-    if (variant === "admin") setCampaignRefreshKey((value) => value + 1);
+    if (variant === "admin") {
+      setCampaignRefreshKey((value) => value + 1);
+      notifyAdminNotificationsUpdated("page");
+    }
   }, [fetchNotifications, variant]);
 
   const handleAdminNotificationSent = useCallback(async () => {
@@ -324,7 +225,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
   const handleMarkAsRead = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     try {
-      if (isAdminDerivedNotification(id)) {
+      if (isAdminDerivedNotificationId(id)) {
         await httpClient.request("/notifications/read-state", {
           method: "POST",
           body: JSON.stringify({ ids: [id] }),
@@ -341,6 +242,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             : n,
         ),
       );
+      if (variant === "admin") {
+        notifyAdminNotificationsUpdated("page");
+      }
     } catch (err) {
       console.error("Failed to mark notification as read:", err);
     }
@@ -352,7 +256,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     try {
       const derivedIds = notifications
         .map((notification) => notification._id)
-        .filter(isAdminDerivedNotification);
+        .filter(isAdminDerivedNotificationId);
       await httpClient.request("/notifications/read-all", {
         method: "POST",
         body: JSON.stringify({ derivedIds }),
@@ -364,6 +268,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           readAt: new Date().toISOString(),
         })),
       );
+      if (variant === "admin") {
+        notifyAdminNotificationsUpdated("page");
+      }
       toast.success("Đã đánh dấu tất cả thông báo là đã đọc");
     } catch (err) {
       console.error("Failed to mark all as read:", err);
@@ -407,6 +314,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           color: "#E11D48",
           border: "#FECDD3",
           label: "Tranh chấp",
+        };
+      case "OVERDUE":
+        return {
+          icon: <Clock size={20} strokeWidth={2.2} />,
+          bg: "#FFF7ED",
+          color: "#C2410C",
+          border: "#FED7AA",
+          label: "Quá hạn trả áo",
         };
       case "BOOKING":
         return {
@@ -512,10 +427,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         {
           id: "disputes",
           label: "Tranh chấp & Khiếu nại",
-          count: notifications.filter(
-            (n) =>
-              !n.isRead &&
-              (n.type === "DISPUTE" || n.metadata?.tab === "disputes"),
+          count: unreadNotifications.filter(
+            (n) => n.type === "DISPUTE" || n.metadata?.tab === "disputes",
+          ).length,
+        },
+        {
+          id: "overdue",
+          label: "Quá hạn",
+          count: unreadNotifications.filter(
+            (n) => n.type === "OVERDUE" || n.metadata?.category === "overdue",
           ).length,
         },
         {
@@ -523,7 +443,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           label: "Hệ thống",
           count: unreadNotifications.filter(
             (n) =>
-              n.type === "SYSTEM" || n.metadata?.tab === "reported-reviews",
+              n.type !== "OVERDUE" &&
+              (n.type === "SYSTEM" || n.metadata?.tab === "reported-reviews"),
           ).length,
         },
         { id: "sent", label: "Đã gửi", count: campaignCount },
@@ -631,9 +552,16 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         )
           return false;
         if (
+          activeTab === "overdue" &&
+          noti.type !== "OVERDUE" &&
+          noti.metadata?.category !== "overdue"
+        )
+          return false;
+        if (
           activeTab === "system" &&
-          noti.type !== "SYSTEM" &&
-          noti.metadata?.tab !== "reported-reviews"
+          (noti.type === "OVERDUE" ||
+            (noti.type !== "SYSTEM" &&
+              noti.metadata?.tab !== "reported-reviews"))
         )
           return false;
       } else if (variant === "provider") {
@@ -1034,11 +962,19 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
               </p>
             </div>
           ) : paginatedNotifications.length === 0 ? (
-            <div style={{ padding: "80px 20px", textAlign: "center" }}>
+            <div
+              style={{
+                padding: "80px 20px",
+                textAlign: "center",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+              }}
+            >
               <Inbox
                 size={48}
                 color="#D4C5A9"
-                style={{ marginBottom: "16px" }}
+                style={{ margin: "0 auto 16px" }}
               />
               <h3
                 style={{

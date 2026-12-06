@@ -7,7 +7,7 @@ import {
   MaxLength,
 } from 'class-validator';
 
-const DERIVED_NOTIFICATION_ID = /^(verif|dispute|review)-[A-Za-z0-9_-]+$/;
+const DERIVED_NOTIFICATION_ID = /^(verif|dispute|review|overdue)-[A-Za-z0-9_-]+$/;
 
 export class DerivedNotificationReadStateDto {
   @IsArray()

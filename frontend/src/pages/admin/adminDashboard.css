@@ -692,6 +692,16 @@
   color: #991b1b;
 }
 
+.admin-refactor-notification__type--overdue {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.admin-refactor-notification__type--system {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
 .admin-refactor-content {
   container-name: admin-content;
   container-type: inline-size;
