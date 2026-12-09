@@ -76,11 +76,11 @@ export const ComboDealsSection: React.FC = () => {
             ))}
           </div>
         ) : error ? (
-          <div className="py-12 text-center text-xs font-semibold text-stone-500">
+          <div className="py-12 text-center text-xs font-semibold text-[#6B5C60]">
             {error}
           </div>
         ) : combos.length === 0 ? (
-          <div className="py-12 text-center text-xs font-semibold text-stone-500">
+          <div className="py-12 text-center text-xs font-semibold text-[#6B5C60]">
             Hiện chưa có combo ưu đãi nào.
           </div>
         ) : (

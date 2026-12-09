@@ -48,12 +48,12 @@
   gap: 8px;
   font-size: 12px;
   font-weight: 650;
-  color: #9A858A;
+  color: #6D5D61;
   margin-bottom: 18px;
 }
 
 .unified-hero-breadcrumb a {
-  color: #9A858A;
+  color: #6D5D61;
   text-decoration: none;
   transition: color 0.15s ease;
 }
@@ -142,7 +142,7 @@
 .unified-hero-stat-label {
   font-size: 11px;
   font-weight: 650;
-  color: #9A858A;
+  color: #6D5D61;
 }
 
 /* Traveloka-style Cinematic Hero with Background Banner */
@@ -354,7 +354,7 @@
 
 .unified-category-tab__count {
   font-size: 11px;
-  color: #9A858A;
+  color: #6D5D61;
   font-weight: 600;
 }
 
@@ -426,7 +426,7 @@
 }
 
 .unified-active-filter-chip-x {
-  color: #9A858A;
+  color: #6D5D61;
   flex-shrink: 0;
   transition: color 0.15s ease;
 }
@@ -600,7 +600,7 @@
 }
 
 .unified-empty-filter-chip-x {
-  color: #9A858A;
+  color: #6D5D61;
   flex-shrink: 0;
 }
 
@@ -753,7 +753,7 @@
 }
 
 .unified-empty-fallback-sparkle {
-  color: #C28E3A;
+  color: #946619;
   flex-shrink: 0;
 }
 

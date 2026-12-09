@@ -247,7 +247,7 @@ button {
   animation: pulse 2.5s ease-in-out infinite;
 }
 
-.animate-bounce {
+.vh-animate-float {
   animation: float 4s ease-in-out infinite;
 }
 
@@ -632,7 +632,7 @@ button {
   position: absolute;
   top: 0;
   left: 0;
-  animation: bounce 2.0s infinite ease-in-out;
+  animation: vh-ripple-pulse 2.0s infinite ease-in-out;
 }
 
 .vh-loading-double-bounce2 {
@@ -640,7 +640,7 @@ button {
   animation-delay: -1.0s;
 }
 
-@keyframes bounce {
+@keyframes vh-ripple-pulse {
 
   0%,
   100% {
@@ -907,10 +907,7 @@ button {
 }
 
 .vh-text-gradient {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-gold));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--color-primary, #8E1B2E);
 }
 
 .vh-hero-subtitle {
@@ -1910,10 +1907,7 @@ button {
 .vh-404-card h1 {
   font-size: 80px;
   line-height: 1;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-gold));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--color-primary, #8E1B2E);
 }
 
 .vh-404-card h2 {
@@ -3664,7 +3658,7 @@ button {
   display: flex;
   flex-direction: column;
   padding: 28px;
-  animation: scaleIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes scaleIn {
@@ -4891,7 +4885,7 @@ button {
 
 /* Dropdown Animation */
 .animate-scale-up-fade {
-  animation: scaleUpFade 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: scaleUpFade 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes scaleUpFade {

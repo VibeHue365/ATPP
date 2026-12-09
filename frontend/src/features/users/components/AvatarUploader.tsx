@@ -104,7 +104,7 @@ export const AvatarUploader: React.FC<AvatarUploaderProps> = ({ user: _user, onS
             </div>
           ) : (
             <div className="vh-drop-zone-placeholder">
-              <Upload size={48} className="vh-txt-purple opacity-60 animate-bounce" />
+              <Upload size={48} className="vh-txt-purple opacity-60 vh-animate-float" />
               <p>Kéo và thả tệp ảnh vào đây, hoặc</p>
               <label className="vh-file-select-label">
                 <span>Chọn ảnh từ máy tính</span>

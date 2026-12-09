@@ -114,7 +114,7 @@ export const AoDaiCard: React.FC<AoDaiCardProps> = ({ item }) => {
               {item.customTags.slice(0, 2).map((tag) => (
                 <span
                   key={tag.normalizedLabel}
-                  className="rounded-full border px-2 py-0.5 text-[10px] font-medium"
+                  className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
                   style={{
                     borderColor: 'var(--landing-border)',
                     color: 'var(--landing-text-muted)',
@@ -134,7 +134,7 @@ export const AoDaiCard: React.FC<AoDaiCardProps> = ({ item }) => {
         >
           <div className="flex flex-col">
             <span 
-              className="lume-rental-card__price-label text-[10px] font-bold uppercase tracking-wider"
+              className="lume-rental-card__price-label text-[11px] font-bold uppercase tracking-wider"
               style={{ color: 'var(--landing-text-muted)' }}
             >
               Giá thuê

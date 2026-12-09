@@ -20,19 +20,19 @@ export const PromotionalBannersSection: React.FC = () => {
           <div className="flex flex-col justify-between gap-3 flex-1 min-w-0">
             <div className="flex flex-col gap-2">
               <span 
-                className="text-[10px] font-bold uppercase tracking-wider"
+                className="text-[11px] font-bold uppercase tracking-wider"
                 style={{ color: 'var(--landing-primary)' }}
               >
                 ÁO DÀI THEO DỊP
               </span>
               <h3 
-                className="text-xl md:text-2xl font-bold font-header leading-snug"
+                className="text-xl md:text-2xl font-bold font-header leading-snug text-balance"
                 style={{ color: 'var(--landing-text-primary)' }}
               >
                 Kỷ yếu, lễ hội, du lịch và sự kiện
               </h3>
               <p 
-                className="text-xs leading-relaxed line-clamp-2"
+                className="text-xs leading-relaxed text-pretty"
                 style={{ color: 'var(--landing-text-secondary)' }}
               >
                 Bộ sưu tập trang phục phong phú phù hợp cho mọi nhu cầu trải nghiệm văn hóa.
@@ -70,14 +70,14 @@ export const PromotionalBannersSection: React.FC = () => {
           <div className="flex flex-col justify-between gap-3 flex-1 min-w-0">
             <div className="flex flex-col gap-2">
               <span 
-                className="text-[10px] font-bold uppercase tracking-wider text-rose-200"
+                className="text-[11px] font-bold uppercase tracking-wider text-rose-100"
               >
                 CHỤP THEO CONCEPT
               </span>
-              <h3 className="text-xl md:text-2xl font-bold font-header leading-snug text-white">
+              <h3 className="text-xl md:text-2xl font-bold font-header leading-snug text-white text-balance">
                 Studio, ngoại cảnh và chụp theo nhóm
               </h3>
-              <p className="text-xs leading-relaxed text-stone-200 line-clamp-2">
+              <p className="text-xs leading-relaxed text-stone-200 text-pretty">
                 Đội ngũ nhiếp ảnh gia sáng tạo, đồng hành cùng bạn trong từng góc máy.
               </p>
             </div>

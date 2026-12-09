@@ -99,7 +99,7 @@ export const ServiceFinderBar: React.FC = () => {
       >
         {/* Field 1: DỊCH VỤ */}
         <div className="flex flex-col justify-center rounded-xl px-3.5 py-2 min-w-0 relative h-[62px]">
-          <label htmlFor="finder-service" className="text-[10px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
+          <label htmlFor="finder-service" className="text-[11px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
             Dịch vụ
           </label>
           <CustomSelect
@@ -116,7 +116,7 @@ export const ServiceFinderBar: React.FC = () => {
 
         {/* Field 2: TỪ KHÓA TÌM KIẾM */}
         <div className="flex flex-col justify-center rounded-xl px-3.5 py-2 min-w-0 relative h-[62px]">
-          <label htmlFor="finder-keyword" className="text-[10px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
+          <label htmlFor="finder-keyword" className="text-[11px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
             Từ khóa
           </label>
           <input
@@ -125,13 +125,13 @@ export const ServiceFinderBar: React.FC = () => {
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Tên áo, thợ ảnh, phong cách..."
-            className="h-[24px] text-[13.5px] font-semibold bg-transparent border-none outline-none p-0 text-[#292324] w-full truncate placeholder:text-stone-400 placeholder:font-normal leading-[24px]"
+            className="h-[24px] text-[13.5px] font-semibold bg-transparent border-none outline-none p-0 text-[#292324] w-full truncate placeholder:text-[#6B5C60] placeholder:font-normal leading-[24px]"
           />
         </div>
 
         {/* Field 3: NHU CẦU */}
         <div className="flex flex-col justify-center rounded-xl px-3.5 py-2 min-w-0 relative h-[62px]">
-          <label htmlFor="finder-concept" className="text-[10px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
+          <label htmlFor="finder-concept" className="text-[11px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
             Nhu cầu
           </label>
           <CustomSelect
@@ -152,7 +152,7 @@ export const ServiceFinderBar: React.FC = () => {
         {/* Field 4: NGÀY CHỤP/THUÊ (Traveloka Dual Month & Hourly) */}
         <div className="flex flex-col justify-center rounded-xl px-3.5 py-2 min-w-0 relative h-[62px]">
           <div className="sfb-field-header flex items-center justify-between gap-2 mb-1 min-w-0">
-            <label htmlFor="finder-date" className="text-[10px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none whitespace-nowrap">
+            <label htmlFor="finder-date" className="text-[11px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none whitespace-nowrap">
               {serviceType === 'photographer'
                 ? 'Ngày & Ca chụp'
                 : serviceType === 'combo'
@@ -162,7 +162,7 @@ export const ServiceFinderBar: React.FC = () => {
                     : 'Ngày nhận - trả'}
             </label>
             {dateModeBadge && (
-              <span className="sfb-field-badge text-[10px] font-semibold leading-none text-[#8E1B2E]/75 whitespace-nowrap shrink-0">
+              <span className="sfb-field-badge text-[11px] font-semibold leading-none text-[#8E1B2E]/75 whitespace-nowrap shrink-0">
                 {dateModeBadge}
               </span>
             )}
@@ -178,7 +178,7 @@ export const ServiceFinderBar: React.FC = () => {
 
         {/* Field 5: ĐỊA ĐIỂM */}
         <div className="flex flex-col justify-center rounded-xl px-3.5 py-2 min-w-0 relative h-[62px]">
-          <label htmlFor="finder-location" className="text-[10px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
+          <label htmlFor="finder-location" className="text-[11px] font-bold uppercase tracking-wider text-[#8E1B2E] leading-none mb-1 whitespace-nowrap">
             Địa điểm
           </label>
           <CustomSelect

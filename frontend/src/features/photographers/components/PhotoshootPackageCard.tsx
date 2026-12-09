@@ -60,7 +60,7 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
         {item.badge && (
           <div className="lume-photoshoot-card__badge absolute z-10">
             <span 
-              className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-white shadow-sm"
+              className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-white shadow-sm"
               style={{ backgroundColor: 'var(--landing-primary)' }}
             >
               {item.badge}
@@ -132,7 +132,7 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
         >
           <div className="flex flex-col">
             <span 
-              className="lume-photoshoot-card__price-label text-[10px] font-bold uppercase tracking-wider"
+              className="lume-photoshoot-card__price-label text-[11px] font-bold uppercase tracking-wider"
               style={{ color: 'var(--landing-text-muted)' }}
             >
               Giá gói

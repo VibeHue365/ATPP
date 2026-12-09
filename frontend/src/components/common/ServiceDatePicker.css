@@ -45,7 +45,7 @@
 }
 
 .sdp-trigger-sub {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #8E1B2E;
   font-weight: 600;
   line-height: 1.25;
@@ -57,7 +57,7 @@
 .sdp-trigger-placeholder {
   font-size: 12px;
   font-weight: 500;
-  color: #a8a29e;
+  color: #6B5C60;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

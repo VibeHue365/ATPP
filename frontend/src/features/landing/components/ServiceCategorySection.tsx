@@ -322,7 +322,7 @@ export const ServiceCategorySection: React.FC = () => {
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 via-black/15 to-transparent" />
                 {card.countLabel && (
-                  <span className="pointer-events-none absolute left-2.5 bottom-2.5 inline-flex items-center rounded-full bg-black/55 backdrop-blur-[2px] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
+                  <span className="pointer-events-none absolute left-2.5 bottom-2.5 inline-flex items-center rounded-full bg-black/55 backdrop-blur-[2px] px-2.5 py-0.5 text-[11px] font-semibold text-white">
                     {card.countLabel}
                   </span>
                 )}

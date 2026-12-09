@@ -209,7 +209,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
             {/* Headline H1 */}
             <h1
-              className="text-3xl sm:text-4xl lg:text-[42px] font-black font-header tracking-tight leading-[1.14]"
+              className="text-3xl sm:text-4xl lg:text-[42px] font-black font-header tracking-[-0.02em] leading-[1.14]"
               style={{ color: '#292324' }}
             >
               Chọn áo dài.
@@ -226,8 +226,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
             {/* Supporting Description */}
             <p
-              className="text-sm md:text-[15px] leading-relaxed mt-1 text-[#5C4F52]"
-              style={{ maxWidth: '360px' }}
+              className="text-sm md:text-[15px] leading-relaxed mt-1 text-[#5C4F52] text-pretty"
+              style={{ maxWidth: '380px' }}
             >
               Nền tảng kết nối người yêu nét đẹp truyền thống với các nhà may áo dài tinh tế và nhiếp ảnh gia tài năng.
             </p>
@@ -356,7 +356,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           {/* Bottom Gradient Overlay */}
           <div className="absolute bottom-0 inset-x-0 p-5 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white flex flex-col justify-end gap-1.5 z-10">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-200">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-200">
                 NỔI BẬT TUẦN NÀY
               </span>
 
@@ -379,9 +379,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
 
             <div key={currentSlide} className="lume-hero-caption-animate flex flex-col gap-1">
-              <h3 className="text-base md:text-lg font-bold font-header text-white line-clamp-1">
+              <h2 className="text-base md:text-lg font-bold font-header text-white line-clamp-1">
                 {activeBanner.title || 'Bộ Sưu Tập Gấm Mới'}
-              </h3>
+              </h2>
               <p className="text-xs text-stone-200 line-clamp-1">
                 {activeBanner.subtitle || 'Khám phá các mẫu áo dài truyền thống & nghệ thuật'}
               </p>
@@ -413,18 +413,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div className="flex flex-col justify-between flex-1 py-1 min-w-0">
               <div>
                 <span
-                  className="text-[10px] font-bold uppercase tracking-wider block"
+                  className="text-[11px] font-bold uppercase tracking-wider block"
                   style={{ color: '#8E1B2E' }}
                 >
                   GÓI PHỔ BIẾN
                 </span>
-                <h4
+                <h3
                   className="text-base font-bold font-header mt-1 line-clamp-1 group-hover:opacity-80 transition-opacity"
                   style={{ color: '#292324' }}
                   title={topPackage ? topPackage.name : 'Chụp kỷ yếu'}
                 >
                   {topPackage ? topPackage.name : 'Chụp kỷ yếu'}
-                </h4>
+                </h3>
                 <p
                   className="text-xs font-medium mt-1 line-clamp-1 text-[#746568]"
                 >
@@ -477,18 +477,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <div className="flex flex-col justify-between flex-1 py-1 min-w-0">
                 <div>
                   <span
-                    className="text-[10px] font-bold uppercase tracking-wider block"
+                    className="text-[11px] font-bold uppercase tracking-wider block"
                     style={{ color: '#8E1B2E' }}
                   >
                     COMBO TIẾT KIỆM {topCombo.discountPercent ? `-${topCombo.discountPercent}%` : ''}
                   </span>
-                  <h4
+                  <h3
                     className="text-base font-bold font-header mt-1 line-clamp-1 group-hover:opacity-80 transition-opacity"
                     style={{ color: '#292324' }}
                     title={topCombo.name}
                   >
                     {topCombo.name}
-                  </h4>
+                  </h3>
                   <p
                     className="text-xs font-medium mt-1 line-clamp-1 text-[#746568]"
                   >
@@ -547,18 +547,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <div className="flex flex-col justify-between flex-1 py-1 min-w-0">
                 <div>
                   <span
-                    className="text-[10px] font-bold uppercase tracking-wider block"
+                    className="text-[11px] font-bold uppercase tracking-wider block"
                     style={{ color: '#8E1B2E' }}
                   >
                     {topProduct ? 'ÁO DÀI NỔI BẬT' : 'GÓI CHỤP ĐỀ XUẤT'}
                   </span>
-                  <h4
+                  <h3
                     className="text-base font-bold font-header mt-1 line-clamp-1 group-hover:opacity-80 transition-opacity"
                     style={{ color: '#292324' }}
                     title={topProduct?.name || secondPackage?.name || 'Áo dài truyền thống'}
                   >
                     {topProduct?.name || secondPackage?.name || 'Áo dài truyền thống'}
-                  </h4>
+                  </h3>
                   <p
                     className="text-xs font-medium mt-1 line-clamp-1 text-[#746568]"
                   >

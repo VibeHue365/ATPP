@@ -1008,7 +1008,7 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                 background: '#8E1B2E',
                 borderRadius: '50%',
                 display: 'inline-block',
-                animation: 'bounce 1.4s infinite ease-in-out',
+                animation: 'vh-ripple-pulse 1.4s infinite ease-in-out',
                 animationDelay: '0ms',
               }}
             />
@@ -1019,7 +1019,7 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                 background: '#8E1B2E',
                 borderRadius: '50%',
                 display: 'inline-block',
-                animation: 'bounce 1.4s infinite ease-in-out',
+                animation: 'vh-ripple-pulse 1.4s infinite ease-in-out',
                 animationDelay: '180ms',
               }}
             />
@@ -1030,7 +1030,7 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
                 background: '#8E1B2E',
                 borderRadius: '50%',
                 display: 'inline-block',
-                animation: 'bounce 1.4s infinite ease-in-out',
+                animation: 'vh-ripple-pulse 1.4s infinite ease-in-out',
                 animationDelay: '360ms',
               }}
             />

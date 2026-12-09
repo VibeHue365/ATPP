@@ -45,14 +45,14 @@ export const LandingFooter: React.FC = () => {
               </div>
             </Link>
 
-            <p className="text-xs md:text-sm text-stone-200 leading-relaxed max-w-sm mt-1">
+            <p className="text-xs md:text-sm text-white/92 leading-relaxed max-w-sm mt-1">
               Trải nghiệm văn hóa Áo Dài và đặt lịch chụp ảnh nghệ thuật chuyên nghiệp với quy trình tinh gọn, minh bạch trong một nền tảng.
             </p>
           </div>
 
           {/* Navigation Column 1: DỊCH VỤ (~25%) */}
           <div className="md:col-span-3 flex flex-col gap-3">
-            <span className="font-header font-bold text-xs uppercase tracking-wider text-stone-200">
+            <span className="font-header font-bold text-xs uppercase tracking-wider text-white/92">
               Dịch vụ
             </span>
             <ul className="flex flex-col gap-2 p-0 m-0 list-none text-xs md:text-sm">
@@ -85,7 +85,7 @@ export const LandingFooter: React.FC = () => {
 
           {/* Navigation Column 2: KHÁM PHÁ & HỖ TRỢ (~20%) */}
           <div className="md:col-span-2 flex flex-col gap-3">
-            <span className="font-header font-bold text-xs uppercase tracking-wider text-stone-200">
+            <span className="font-header font-bold text-xs uppercase tracking-wider text-white/92">
               Khám phá
             </span>
             <ul className="flex flex-col gap-2 p-0 m-0 list-none text-xs md:text-sm">
@@ -112,7 +112,7 @@ export const LandingFooter: React.FC = () => {
 
           {/* Navigation Column 3: TÀI KHOẢN (~15%) */}
           <div className="md:col-span-2 flex flex-col gap-3">
-            <span className="font-header font-bold text-xs uppercase tracking-wider text-stone-200">
+            <span className="font-header font-bold text-xs uppercase tracking-wider text-white/92">
               Tài khoản
             </span>
             <ul className="flex flex-col gap-2 p-0 m-0 list-none text-xs md:text-sm">
@@ -146,12 +146,12 @@ export const LandingFooter: React.FC = () => {
         </div>
 
         {/* Bottom Bar Divider */}
-        <div className="mt-12 pt-6 border-t border-white/20 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-300">
+        <div className="mt-12 pt-6 border-t border-white/20 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/90">
           <div>
             © {currentYear} TàGo. Tất cả quyền được bảo lưu.
           </div>
           <div className="flex items-center gap-6">
-            <span className="text-stone-300">Trải nghiệm di sản Việt</span>
+            <span className="text-white/90">Trải nghiệm di sản Việt</span>
           </div>
         </div>
       </div>

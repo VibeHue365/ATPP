@@ -411,12 +411,12 @@ export const FeaturedStoresSection: React.FC = () => {
                             aria-hidden="true"
                           />
                           <span>{store.rating!.averageRating!.toFixed(1)}</span>
-                          <span className="text-[12px] font-normal text-[#877B7D]">
+                          <span className="text-[12px] font-normal text-[#6D5F61]">
                             ({store.rating!.totalReviews})
                           </span>
                         </div>
                       ) : (
-                        <span className="shrink-0 pt-0.5 text-[11.5px] font-medium text-[#8E8183]">
+                        <span className="shrink-0 pt-0.5 text-[11.5px] font-medium text-[#6D5F61]">
                           Mới tham gia
                         </span>
                       )}

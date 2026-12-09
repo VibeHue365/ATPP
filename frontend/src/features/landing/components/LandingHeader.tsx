@@ -466,7 +466,7 @@ export const LandingHeader: React.FC = () => {
               <ShoppingBag size={16} />
               {cart.length > 0 && (
                 <span
-                  className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] font-bold text-white flex items-center justify-center"
+                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold text-white flex items-center justify-center"
                   style={{ backgroundColor: 'var(--landing-primary)' }}
                 >
                   {cart.length}

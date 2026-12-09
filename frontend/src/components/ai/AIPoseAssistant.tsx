@@ -236,7 +236,7 @@ export const AIPoseAssistant: React.FC = () => {
               {/* Auto Snap Trigger Flash Indicator */}
               {isAutoSnapped && (
                 <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4">
-                  <CheckCircle className="w-12 h-12 text-emerald-400 animate-bounce mb-2" />
+                  <CheckCircle className="w-12 h-12 text-emerald-400 vh-panel-fade mb-2" />
                   <p className="text-lg font-bold text-white">Đã Tự Động Bấm Chụp!</p>
                   <p className="text-xs text-slate-200 mb-3">Ảnh khớp 95% độ chuẩn dáng Áo Dài.</p>
                   {capturedImage && (

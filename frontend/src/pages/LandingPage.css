@@ -77,7 +77,7 @@
 .lume-landing .lume-hero h1 {
   font-size: clamp(42px, 3.6vw, 58px);
   line-height: 1.08;
-  letter-spacing: -.055em;
+  letter-spacing: -.025em;
 }
 
 .lume-landing .lume-hero h1 span {
@@ -199,7 +199,7 @@
 
 .lume-landing #service-finder label {
   color: #8E1B2E !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.05em !important;
@@ -215,7 +215,7 @@
   justify-content: space-between;
   gap: 6px;
   margin: 0 0 4px 0;
-  min-height: 10px;
+  min-height: 11px;
 }
 
 .lume-landing #service-finder .sfb-field-header label {
@@ -223,7 +223,7 @@
 }
 
 .lume-landing #service-finder .sfb-field-badge {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
   color: rgba(142, 27, 46, 0.72);
@@ -246,7 +246,7 @@
 }
 
 .lume-landing #service-finder input::placeholder {
-  color: #9CA3AF;
+  color: #6B5C60;
   font-weight: 400;
 }
 
@@ -279,7 +279,7 @@
 .lume-landing #service-finder .sdp-trigger-placeholder {
   font-size: 13.5px;
   font-weight: 400;
-  color: #9CA3AF;
+  color: #6B5C60;
   line-height: 24px;
 }
 
@@ -327,13 +327,13 @@
 }
 
 .lume-landing .flex.flex-col.md\:flex-row.md\:items-end.justify-between>div:first-child>span {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .lume-landing .flex.flex-col.md\:flex-row.md\:items-end.justify-between h2 {
   font-size: 30px;
   line-height: 1.2;
-  letter-spacing: -.04em;
+  letter-spacing: -.02em;
 }
 
 .lume-landing .lume-hero+#service-finder+section>.grid {
@@ -374,8 +374,8 @@
 }
 
 .lume-promotions>.grid>div {
-  height: 180px;
-  min-height: 180px;
+  height: auto;
+  min-height: 190px;
   padding: 14px;
   border-radius: 18px;
   flex-direction: row;
@@ -386,11 +386,12 @@
   max-width: 300px;
   font-size: 22px;
   line-height: 1.25;
-  letter-spacing: -.03em;
+  letter-spacing: -.015em;
+  text-wrap: balance;
 }
 
 .lume-promotions>.grid p {
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .lume-promotions>.grid>div>div:last-child {
@@ -1020,7 +1021,7 @@
   font-size: 11px !important; 
   letter-spacing: .06em; 
   font-weight: 700;
-  color: #9A858A !important; 
+  color: #6D5D61 !important; 
   text-transform: uppercase;
 }
 .lume-landing #rentals .lume-rental-card__title { 
@@ -1042,10 +1043,10 @@
 }
 .lume-landing #rentals .lume-rental-card__price-label { 
   display: block !important; 
-  font-size: 9px !important;
+  font-size: 11px !important;
   font-weight: 700;
   letter-spacing: .05em;
-  color: #9A858A !important;
+  color: #6D5D61 !important;
   text-transform: uppercase;
   margin-bottom: 2px;
 }
@@ -1126,7 +1127,7 @@
   background: rgba(142, 27, 46, 0.92) !important;
   backdrop-filter: blur(4px) !important;
   color: #FFFFFF !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   font-weight: 700 !important;
   letter-spacing: .04em !important;
   line-height: 1.2 !important;
@@ -1176,10 +1177,10 @@
 }
 .lume-landing #photographers .lume-photoshoot-card__price-label { 
   display: block !important; 
-  font-size: 9px !important;
+  font-size: 11px !important;
   font-weight: 700;
   letter-spacing: .05em;
-  color: #9A858A !important;
+  color: #6D5D61 !important;
   text-transform: uppercase;
   margin-bottom: 2px;
 }
@@ -1225,7 +1226,7 @@
   --landing-border: #F0DADC;
   --landing-text-primary: #292324;
   --landing-text-secondary: #746568;
-  --landing-text-muted: #9A858A;
+  --landing-text-muted: #6D5D61;
 }
 
 .lume-landing .lume-hero>div>div:nth-child(2)>div:last-child {
@@ -1371,7 +1372,7 @@
   padding: 0;
   overflow: hidden;
   color: #FFFFFF;
-  background: linear-gradient(115deg, #A90F35 0%, #C91E43 48%, #A50D32 100%) !important;
+  background: linear-gradient(115deg, #8E122B 0%, #A91134 48%, #850E27 100%) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
 }
 
@@ -1404,14 +1405,14 @@
 }
 
 .lume-footer .grid>div>span {
-  color: rgba(255, 255, 255, .78) !important;
-  font-size: 10px;
+  color: rgba(255, 255, 255, .92) !important;
+  font-size: 12px;
   letter-spacing: .09em;
 }
 
 .lume-footer a,
 .lume-footer button {
-  color: rgba(255, 255, 255, .88) !important;
+  color: rgba(255, 255, 255, .94) !important;
   transition: color .2s ease, transform .2s ease, opacity .2s ease;
 }
 
@@ -1423,7 +1424,7 @@
 }
 
 .lume-footer p {
-  color: rgba(255, 255, 255, .84) !important;
+  color: rgba(255, 255, 255, .92) !important;
   max-width: 390px;
 }
 
@@ -1437,18 +1438,18 @@
 }
 
 .lume-footer .grid>div:first-child>a span:last-child {
-  color: rgba(255, 255, 255, .72) !important;
+  color: rgba(255, 255, 255, .90) !important;
 }
 
 .lume-footer .border-t {
   margin-top: 34px !important;
   padding-top: 18px !important;
   border-color: rgba(255, 255, 255, .22) !important;
-  color: rgba(255, 255, 255, .74) !important;
+  color: rgba(255, 255, 255, .90) !important;
 }
 
 .lume-footer .border-t span {
-  color: rgba(255, 255, 255, .74) !important;
+  color: rgba(255, 255, 255, .90) !important;
 }
 
 @media (max-width:767px) {
@@ -1723,13 +1724,13 @@
   position: absolute;
   top: -4px;
   right: -4px;
-  min-width: 17px;
-  height: 17px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
   border-radius: 9999px;
   background: linear-gradient(135deg, #741524 0%, #8E1B2E 100%);
   color: #FFFFFF;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1801,7 +1802,7 @@
   border-radius: 9999px;
   background: #FCECEF;
   color: #8E1B2E;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 750;
 }
 
@@ -1858,7 +1859,7 @@
 }
 
 .lume-header .lume-noti__tab-count {
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.85;
 }
 
@@ -1942,7 +1943,7 @@
 }
 
 .lume-header .lume-noti__type-tag {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 4px;
@@ -1951,8 +1952,8 @@
 }
 
 .lume-header .lume-noti__time {
-  font-size: 10.5px;
-  color: #8D7C80;
+  font-size: 11px;
+  color: #6D5D61;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -2040,7 +2041,7 @@
 
 .lume-header .lume-noti__empty-desc {
   font-size: 11.5px;
-  color: #8D7C80;
+  color: #6D5D61;
   max-width: 240px;
   line-height: 1.4;
   margin: 0;
