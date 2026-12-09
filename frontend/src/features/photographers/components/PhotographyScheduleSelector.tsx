@@ -234,7 +234,7 @@ export const PhotographyScheduleSelector: React.FC<PhotographyScheduleSelectorPr
             )}
           </div>
         )}
-        <span style={{ fontSize: '11.5px', fontStyle: 'italic', color: 'var(--color-text-secondary)', display: 'block', marginTop: '14px' }}>
+        <span style={{ fontSize: '12px', fontStyle: 'italic', color: 'var(--color-text-secondary)', display: 'block', marginTop: '14px' }}>
           * Chọn một khung giờ phù hợp với thời lượng gói dịch vụ.
         </span>
       </div>

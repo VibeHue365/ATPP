@@ -605,9 +605,8 @@
   align-items: flex-start;
   margin-top: 14px;
   padding: 14px 16px;
-  background: #fff;
+  background: #FCF9F5;
   border: 1.5px solid #E8E2D5;
-  border-left: 3px solid #4A0E17;
   border-radius: 8px;
 }
 .ai-copilot-answer strong { font-size: 11px; color: #706E3B; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 4px; }

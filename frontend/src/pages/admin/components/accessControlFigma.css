@@ -465,8 +465,7 @@
 }
 
 .ac-table tbody tr.selected {
-  background: #fff1f2;
-  box-shadow: inset 3px 0 0 #881337;
+  background: #FCECEF;
 }
 
 /* User Column cell */
@@ -1302,9 +1301,8 @@
 }
 
 .ac-role-item-card.active {
-  border-color: #fda4af;
+  border-color: #881337;
   background: #fff1f2;
-  box-shadow: inset 3px 0 0 #881337;
 }
 
 .ac-role-item-icon {

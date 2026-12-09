@@ -81,7 +81,7 @@ export function ReviewsPanel({ isLoadingProvider, reviewsData, handleReportRevie
 
                     {/* Reply display */}
                     {r.reply && (
-                      <div style={{ padding: '10px 14px', backgroundColor: 'var(--color-light-bg)', borderRadius: '6px', borderLeft: '3px solid var(--color-primary)', fontSize: '12.5px', color: 'var(--color-text-secondary)' }}>
+                      <div style={{ padding: '10px 14px', backgroundColor: 'var(--color-light-bg)', borderRadius: '8px', border: '1px solid var(--color-light-border)', fontSize: '12.5px', color: 'var(--color-text-secondary)' }}>
                         <strong>Phản hồi của shop: </strong> {r.reply}
                       </div>
                     )}

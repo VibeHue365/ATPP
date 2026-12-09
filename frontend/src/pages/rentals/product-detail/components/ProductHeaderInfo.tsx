@@ -29,7 +29,7 @@ export const ProductHeaderInfo: React.FC<ProductHeaderInfoProps> = ({
         Cửa hàng: {product.providerId?.businessName || 'Đối tác TàGo'} ↗
       </span>
 
-      <h1 className="font-header text-2xl sm:text-3xl lg:text-4xl text-stone-900 font-bold mt-1 leading-tight">
+      <h1 className="font-header text-2xl sm:text-3xl lg:text-4xl text-stone-900 font-bold mt-1 leading-tight text-balance">
         {product.name}
       </h1>
 

@@ -463,7 +463,7 @@ export const ProviderStorePage: React.FC = () => {
                     padding: '4px 10px',
                     borderRadius: 20,
                     background: '#FFF3D6',
-                    color: '#B37D00',
+                    color: '#855A00',
                     fontSize: 13,
                     fontWeight: 700,
                   }}
@@ -905,6 +905,7 @@ export const ProviderStorePage: React.FC = () => {
                   placeholder="Tìm mẫu áo dài trong gian hàng..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
+                  className="placeholder:text-[#645B5E]"
                   style={{
                     width: '100%',
                     padding: '10px 14px 10px 42px',
@@ -1004,9 +1005,9 @@ export const ProviderStorePage: React.FC = () => {
                 }}
               >
                 <Shirt style={{ width: 56, height: 56, color: '#ccc', margin: '0 auto 12px' }} />
-                <h3 style={{ fontSize: 18, fontWeight: 700, color: '#333', marginBottom: 6 }}>
+                <h2 style={{ fontSize: 18, fontWeight: 700, color: '#333', marginBottom: 6 }}>
                   Không tìm thấy sản phẩm nào
-                </h3>
+                </h2>
                 <p style={{ color: '#666', fontSize: 14, marginBottom: 20 }}>
                   Thử thay đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc.
                 </p>
@@ -1106,7 +1107,7 @@ export const ProviderStorePage: React.FC = () => {
 
                         {/* Product Details */}
                         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', flex: 1 }}>
-                          <h4
+                          <h2
                             style={{
                               fontSize: 16,
                               fontWeight: 700,
@@ -1119,7 +1120,7 @@ export const ProviderStorePage: React.FC = () => {
                             }}
                           >
                             {p.name}
-                          </h4>
+                          </h2>
 
                           {/* Badges */}
                           {p.badges && p.badges.length > 0 && (
@@ -1129,7 +1130,7 @@ export const ProviderStorePage: React.FC = () => {
                           )}
 
                           {/* Sizes & Colors Summary */}
-                          <div style={{ fontSize: 12, color: '#777', marginBottom: 12 }}>
+                          <div style={{ fontSize: 12, color: '#5E5E5E', marginBottom: 12 }}>
                             {p.sizes?.length > 0 && <span>Size: {p.sizes.join(', ')}</span>}
                           </div>
 
@@ -1139,11 +1140,11 @@ export const ProviderStorePage: React.FC = () => {
                               {finalPrice.toLocaleString('vi-VN')}đ
                             </span>
                             {hasDiscount && (
-                              <span style={{ fontSize: 12, color: '#999' }}>
+                              <span style={{ fontSize: 12, color: '#5E5E5E' }}>
                                 {formatCampaignPercent(p.activeCampaign!)} ngày {formatCampaignRange(p.activeCampaign!)}
                               </span>
                             )}
-                            <span style={{ fontSize: 12, color: '#888', marginLeft: 'auto' }}>/ ngày</span>
+                            <span style={{ fontSize: 12, color: '#5E5E5E', marginLeft: 'auto' }}>/ ngày</span>
                           </div>
                         </div>
                       </div>
@@ -1266,7 +1267,7 @@ export const ProviderStorePage: React.FC = () => {
                     )}
                   </div>
                   <div style={{ padding: 16 }}>
-                    <h4 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: '#2B181C' }}>{pkg.name}</h4>
+                    <h2 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: '#2B181C' }}>{pkg.name}</h2>
                     {pkg.durationHours ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#666', marginBottom: 10 }}>
                         <Clock style={{ width: 14, height: 14 }} /> {pkg.durationHours} giờ chụp
@@ -1287,7 +1288,7 @@ export const ProviderStorePage: React.FC = () => {
 
             {storePortfolio.length > 0 && (
               <div>
-                <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 14px', color: '#2B181C' }}>Tác phẩm của studio</h3>
+                <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 14px', color: '#2B181C' }}>Tác phẩm của studio</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14 }}>
                   {storePortfolio.flatMap((item: any) =>
                     (item.images || []).slice(0, 4).map((img: string, index: number) => (
@@ -1328,7 +1329,7 @@ export const ProviderStorePage: React.FC = () => {
                     )}
                   </div>
                   <div style={{ padding: 16 }}>
-                    <h4 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: '#2B181C' }}>{combo.name}</h4>
+                    <h2 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: '#2B181C' }}>{combo.name}</h2>
                     {combo.discountPercent ? (
                       <div style={{ fontSize: 13, color: '#B45309', fontWeight: 600, marginBottom: 10 }}>
                         Tiết kiệm {combo.discountPercent}% so với đặt riêng
@@ -1354,7 +1355,7 @@ export const ProviderStorePage: React.FC = () => {
             <div style={{ background: '#fff', borderRadius: 16, padding: 24, border: '1px solid #EAE4DC' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                 <MapPin style={{ width: 22, height: 22, color: '#8E1B2E' }} />
-                <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#2B181C' }}>Địa điểm nhận & thử áo</h3>
+                <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#2B181C' }}>Địa điểm nhận & thử áo</h2>
               </div>
               <p style={{ color: '#444', fontSize: 14, lineHeight: 1.6, marginBottom: 12 }}>
                 {pickupAddressString || addressString || 'Vui lòng liên hệ shop để biết địa chỉ thử đồ chính xác.'}
@@ -1369,7 +1370,7 @@ export const ProviderStorePage: React.FC = () => {
             <div style={{ background: '#fff', borderRadius: 16, padding: 24, border: '1px solid #EAE4DC' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                 <ShieldCheck style={{ width: 22, height: 22, color: '#8E1B2E' }} />
-                <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#2B181C' }}>Chính sách cho thuê</h3>
+                <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#2B181C' }}>Chính sách cho thuê</h2>
               </div>
               {(() => {
                 // Shops upgraded through the capability modal store the policy as a JSON string
@@ -1414,7 +1415,7 @@ export const ProviderStorePage: React.FC = () => {
                         ))}
                       </div>
                       {approvedContractPolicy.cancellationPolicy.cancellationNotes && (
-                        <p style={{ marginTop: 6, fontSize: 11, color: '#888', fontStyle: 'italic', margin: 0 }}>
+                        <p style={{ marginTop: 6, fontSize: 12, color: '#5E5E5E', fontStyle: 'italic', margin: 0 }}>
                           Lưu ý từ Shop: {approvedContractPolicy.cancellationPolicy.cancellationNotes}
                         </p>
                       )}

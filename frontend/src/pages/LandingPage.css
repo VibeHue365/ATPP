@@ -450,9 +450,10 @@
 }
 
 .lume-landing #combos>div {
-  padding: 30px 20px 20px;
-  border-radius: 22px;
-  background: var(--lume-soft) !important;
+  padding: 8px 0;
+  border-radius: 0;
+  background: transparent !important;
+  border: none !important;
 }
 
 .lume-landing #combos .grid {

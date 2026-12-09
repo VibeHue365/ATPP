@@ -519,7 +519,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                       padding: '16px',
                       backgroundColor: '#F5EFEB',
                       borderRadius: '12px',
-                      borderLeft: '4px solid var(--color-primary)',
+                      border: '1px solid #EBD7DB',
                       fontSize: '13px',
                     }}
                   >

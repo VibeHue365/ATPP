@@ -181,7 +181,7 @@ export const AuthLayout: React.FC = () => {
             <Outlet />
 
             {/* Bottom Copyright */}
-            <div className="mt-6 pt-4 border-t border-[#E8DEDF]/60 text-center text-[11px] text-[#988B8D]">
+            <div className="mt-6 pt-4 border-t border-[#E8DEDF]/60 text-center text-xs text-[#6B5C60]">
               © {new Date().getFullYear()} TàGo. Bảo mật và bản quyền được đảm bảo.
             </div>
 

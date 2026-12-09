@@ -45,13 +45,7 @@ export const ComboDealsSection: React.FC = () => {
 
   return (
     <section id="combos" className="w-full">
-      <div 
-        className="rounded-3xl p-6 md:p-8 transition-all"
-        style={{
-          backgroundColor: 'var(--landing-surface-soft)',
-          border: '1px solid var(--landing-border)',
-        }}
-      >
+      <div className="w-full py-2">
         {/* Section Header Reused from Phase 2 */}
         <SectionHeader
           eyebrow="KHUYẾN MÃI & COMBO DỊCH VỤ"

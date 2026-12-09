@@ -6,7 +6,7 @@
 /* --- Backdrop & Overlay --- */
 .swal2-container {
   z-index: 100000 !important;
-  font-family: var(--font-body, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif) !important;
+  font-family: var(--font-body, 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif) !important;
 }
 
 .swal2-container.swal2-backdrop-show,
@@ -32,7 +32,7 @@
   box-sizing: border-box !important;
   overflow: hidden !important;
   position: relative !important;
-  font-family: var(--font-body, 'Inter', sans-serif) !important;
+  font-family: var(--font-body, 'Be Vietnam Pro', sans-serif) !important;
   text-align: center !important;
 }
 
@@ -123,7 +123,7 @@
   font-size: 26px !important;
   font-weight: 700 !important;
   line-height: 1 !important;
-  font-family: var(--font-header, 'Inter', sans-serif) !important;
+  font-family: var(--font-header, 'Be Vietnam Pro', sans-serif) !important;
 }
 
 /* Question Icon */
@@ -271,7 +271,7 @@
 
 /* --- Header & Title --- */
 .swal2-title {
-  font-family: var(--font-header, 'Inter', sans-serif) !important;
+  font-family: var(--font-header, 'Be Vietnam Pro', sans-serif) !important;
   font-size: 1.32rem !important;
   font-weight: 700 !important;
   color: #1E1B19 !important;
@@ -283,7 +283,7 @@
 
 /* --- Content / Message --- */
 .swal2-html-container {
-  font-family: var(--font-body, 'Inter', sans-serif) !important;
+  font-family: var(--font-body, 'Be Vietnam Pro', sans-serif) !important;
   font-size: 0.935rem !important;
   font-weight: 400 !important;
   color: #57534E !important;
@@ -310,7 +310,7 @@
   height: 44px !important;
   min-height: 44px !important;
   border-radius: 12px !important;
-  font-family: var(--font-body, 'Inter', sans-serif) !important;
+  font-family: var(--font-body, 'Be Vietnam Pro', sans-serif) !important;
   font-size: 0.925rem !important;
   font-weight: 600 !important;
   margin: 0 !important;
@@ -418,7 +418,7 @@
   border: 1px solid #E7E5E4 !important;
   background: #FAFAF9 !important;
   color: #1C1917 !important;
-  font-family: var(--font-body, 'Inter', sans-serif) !important;
+  font-family: var(--font-body, 'Be Vietnam Pro', sans-serif) !important;
   font-size: 0.9rem !important;
   padding: 10px 14px !important;
   box-sizing: border-box !important;

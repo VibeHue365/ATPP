@@ -17,7 +17,7 @@
 
   --figma-text-title: #231F20;
   --figma-text-body: #574D4F;
-  --figma-text-muted: #8C827A;
+  --figma-text-muted: #665B54;
 }
 
 /* Base Page */
@@ -609,7 +609,7 @@
 }
 
 .combo-accordion-chevron {
-  color: #9A858A;
+  color: #6D5D61;
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   flex-shrink: 0;
 }
@@ -690,7 +690,7 @@
 
 .checkbox-count-badge {
   font-size: 12px;
-  color: #9A858A;
+  color: #6D5D61;
   font-weight: 500;
   margin-left: 6px;
 }
@@ -939,7 +939,7 @@
   position: absolute;
   top: 10px;
   left: 10px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.04em;
   padding: 4px 10px;
@@ -1004,7 +1004,7 @@
 }
 
 .meta-icon {
-  color: #8C827A;
+  color: #665B54;
 }
 
 .meta-dot {
@@ -1043,7 +1043,7 @@
 
 .card-price-unit {
   font-size: 12px;
-  color: #9A858A;
+  color: #6D5D61;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1051,7 +1051,7 @@
 .card-old-price,
 .combo-price-original {
   font-size: 12px;
-  color: #9A858A;
+  color: #6D5D61;
   text-decoration: line-through;
   white-space: nowrap;
 }
@@ -1118,7 +1118,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #16A34A;
+  color: #15803D;
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -1127,7 +1127,7 @@
 
 .combo-verified-icon {
   flex-shrink: 0;
-  color: #16A34A;
+  color: #15803D;
 }
 
 .combo-meta-dot {

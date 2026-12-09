@@ -15,7 +15,7 @@ export const ProductAiWidget: React.FC<ProductAiWidgetProps> = ({
       <span
         style={{
           fontSize: '11px',
-          color: 'var(--color-gold-dark)',
+          color: '#8A5E14',
           fontWeight: 700,
           letterSpacing: '0.1em',
           display: 'flex',

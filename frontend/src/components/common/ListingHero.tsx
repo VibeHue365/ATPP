@@ -16,7 +16,7 @@ export interface StatItem {
 
 interface ListingHeroProps {
   breadcrumbs: BreadcrumbItem[];
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description: string;
   stats: StatItem[];
@@ -26,7 +26,7 @@ interface ListingHeroProps {
 
 export const ListingHero: React.FC<ListingHeroProps> = ({
   breadcrumbs,
-  eyebrow,
+  eyebrow: _eyebrow,
   title,
   description,
   stats,
@@ -75,7 +75,6 @@ export const ListingHero: React.FC<ListingHeroProps> = ({
         style={heroStyle}
       >
         <div className="unified-hero-left">
-          <span className="unified-hero-eyebrow">{eyebrow}</span>
           <h1 className="unified-hero-title">{displayTitle}</h1>
           <p className="unified-hero-desc">{displayDesc}</p>
         </div>

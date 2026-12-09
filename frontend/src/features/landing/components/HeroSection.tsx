@@ -199,14 +199,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           }}
         >
           <div className="flex flex-col gap-4">
-            {/* Eyebrow */}
-            <span
-              className="text-xs font-bold uppercase tracking-wider inline-block"
-              style={{ color: '#8E1B2E' }}
-            >
-              THUÊ ÁO DÀI & CHỤP ẢNH TRỌN GÓI
-            </span>
-
             {/* Headline H1 */}
             <h1
               className="text-3xl sm:text-4xl lg:text-[42px] font-black font-header tracking-[-0.02em] leading-[1.14]"
@@ -217,7 +209,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               Đặt lịch chụp.
               <br />
               <span
-                className="font-serif italic font-normal"
+                className="font-serif not-italic font-bold"
                 style={{ color: '#8E1B2E' }}
               >
                 Tỏa sáng.

@@ -296,9 +296,9 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
                   <span
                     key={w}
                     style={{
-                      fontSize: '10px',
+                      fontSize: '11px',
                       fontWeight: 800,
-                      color: '#8C827A',
+                      color: '#665B54',
                       padding: '4px 0',
                     }}
                   >
@@ -461,24 +461,24 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  <h3
+                  <h2
                     style={{
                       fontSize: '11px',
                       fontWeight: 800,
-                      color: '#8C827A',
+                      color: '#665B54',
                       textTransform: 'uppercase',
                       letterSpacing: '0.06em',
                       marginBottom: '4px',
                     }}
                   >
                     THỜI GIAN THUÊ
-                  </h3>
+                  </h2>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <span
                         style={{
-                          fontSize: '10px',
+                          fontSize: '11px',
                           fontWeight: 700,
                           color: 'var(--color-text-secondary)',
                         }}
@@ -499,7 +499,7 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <span
                         style={{
-                          fontSize: '10px',
+                          fontSize: '11px',
                           fontWeight: 700,
                           color: 'var(--color-text-secondary)',
                         }}
@@ -520,7 +520,7 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
 
                   <span
                     style={{
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontStyle: 'italic',
                       color: 'var(--color-text-secondary)',
                       marginTop: '8px',
@@ -544,7 +544,7 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
                     return (
                       <span
                         style={{
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontStyle: 'italic',
                           color: '#8C6D1F',
                           marginTop: '4px',

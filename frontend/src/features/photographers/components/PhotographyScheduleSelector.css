@@ -180,8 +180,8 @@
   flex-wrap: wrap;
   gap: 14px;
   margin-top: 14px;
-  color: var(--color-text-secondary, #64748B);
-  font-size: 11px;
+  color: var(--color-text-secondary, #475569);
+  font-size: 12px;
   align-items: center;
 }
 

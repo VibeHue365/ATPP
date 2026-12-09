@@ -993,7 +993,7 @@ export const ComboDetailPage: React.FC = () => {
 
             {/* Live Summary Box */}
             <div className="vh-sidebar-summary-box">
-              <h4 className="vh-sidebar-summary-title">Tóm tắt cấu hình Combo</h4>
+              <h3 className="vh-sidebar-summary-title">Tóm tắt cấu hình Combo</h3>
 
               {/* Áo dài choice */}
               <div className="vh-summary-item">

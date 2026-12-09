@@ -148,7 +148,7 @@
   letter-spacing: -.04em;
 }
 
-.product-detail-rating { display: flex; align-items: center; gap: 8px; color: var(--landing-text-muted, #988b8d); font-size: 13px; }
+.product-detail-rating { display: flex; align-items: center; gap: 8px; color: var(--landing-text-muted, #6D5D61); font-size: 13px; }
 .product-detail-rating__stars { display: inline-flex; gap: 2px; color: #b6915b; }
 .product-detail-rating strong { color: var(--landing-text-primary, #292324); }
 
@@ -208,7 +208,7 @@
 .rental-calendar__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; color: var(--landing-text-primary, #292324); font-size: 13px; }
 .rental-calendar__header button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; color: var(--landing-primary, #7d3543); background: #fff7f8; cursor: pointer; }
 .rental-calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
-.rental-calendar__weekday { padding: 3px 0; color: var(--landing-text-muted, #988b8d); font-size: 10px; font-weight: 800; }
+.rental-calendar__weekday { padding: 3px 0; color: var(--landing-text-muted, #6D5D61); font-size: 11px; font-weight: 800; }
 .rental-calendar__day { aspect-ratio: 1; padding: 0; border: 1px solid transparent; border-radius: 8px; color: var(--landing-text-primary, #292324); background: #fff; font-size: 12px; cursor: pointer; }
 .rental-calendar__day.is-weekend { background: #fffaf7; }
 .rental-calendar__day.is-in-range { color: var(--landing-primary-dark, #642936); background: #fff0f1; }
@@ -216,18 +216,18 @@
 .rental-calendar__day:disabled { color: #c6bfc0; background: #f5f3f3; cursor: not-allowed; }
 
 .rental-picker__summary { min-width: 0; }
-.rental-picker__summary h2 { margin: 0 0 10px; color: var(--landing-text-muted, #988b8d); font-size: 10px; letter-spacing: .08em; }
+.rental-picker__summary h2 { margin: 0 0 10px; color: var(--landing-text-muted, #6D5D61); font-size: 11px; letter-spacing: .08em; }
 .rental-picker__selected-time { display: block; margin: -2px 0 9px; color: var(--landing-primary-dark, #642936); font-size: 13px; font-weight: 800; }
 .rental-picker__slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.rental-picker__slots button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 5px; border: 1px solid rgba(45, 41, 38, .14); border-radius: 8px; color: var(--landing-text-primary, #292324); background: #fff; font-size: 10px; font-weight: 700; cursor: pointer; }
-.rental-picker__slots button small { color: var(--landing-text-muted, #988b8d); font-size: 9px; }
+.rental-picker__slots button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 5px; border: 1px solid rgba(45, 41, 38, .14); border-radius: 8px; color: var(--landing-text-primary, #292324); background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.rental-picker__slots button small { color: var(--landing-text-muted, #6D5D61); font-size: 11px; }
 .rental-picker__slots button.is-selected { color: #fff; background: var(--landing-primary-dark, #642936); border-color: var(--landing-primary-dark, #642936); }
 .rental-picker__slots button.is-selected small { color: #fff; opacity: .82; }
 .rental-picker__slots button.is-disabled { color: #aaa; background: #f1efef; cursor: not-allowed; }
-.rental-picker__summary p { margin: 11px 0 0; color: var(--landing-text-secondary, #6f6264); font-size: 10px; font-style: italic; line-height: 1.45; }
+.rental-picker__summary p { margin: 11px 0 0; color: var(--landing-text-secondary, #6f6264); font-size: 12px; font-style: italic; line-height: 1.45; }
 .rental-picker__dates { display: flex; flex-direction: column; gap: 14px; }
 .rental-picker__dates div { display: flex; flex-direction: column; gap: 4px; }
-.rental-picker__dates span { color: var(--landing-text-muted, #988b8d); font-size: 10px; font-weight: 800; }
+.rental-picker__dates span { color: var(--landing-text-muted, #6D5D61); font-size: 11px; font-weight: 800; }
 .rental-picker__dates strong { color: var(--landing-text-primary, #292324); font-size: 14px; }
 
 .product-detail-actions { display: flex; flex-direction: column; gap: 10px; }
@@ -278,7 +278,7 @@
   padding: 0 0 13px;
   border: 0;
   border-bottom: 2px solid transparent;
-  color: var(--landing-text-muted, #988b8d);
+  color: var(--landing-text-muted, #6D5D61);
   background: transparent;
   font-size: 14px;
   font-weight: 800;
@@ -322,7 +322,7 @@
 .photographer-recommendation-card__body h3 { margin: 0; color: var(--landing-text-primary, #292324); font-size: 18px; }
 .photographer-recommendation-card__body p { min-height: 42px; margin: 8px 0 0; color: var(--landing-text-secondary, #6f6264); font-size: 12px; line-height: 1.6; }
 .photographer-recommendation-card__footer { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--landing-border, #e8dedf); }
-.photographer-recommendation-card__footer span { display: block; color: var(--landing-text-muted, #988b8d); font-size: 10px; text-transform: uppercase; }
+.photographer-recommendation-card__footer span { display: block; color: var(--landing-text-muted, #6D5D61); font-size: 11px; text-transform: uppercase; }
 .photographer-recommendation-card__footer strong { display: block; margin-top: 2px; color: var(--landing-primary-dark, #642936); font-size: 17px; }
 .photographer-recommendation-card__footer button { padding: 8px 12px; border: 1px solid var(--landing-primary, #7d3543); border-radius: 7px; color: var(--landing-primary-dark, #642936); background: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
 
@@ -368,14 +368,14 @@
 .product-review__name > span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; color: #1e7a46; background: #effaf3; font-size: 9px; font-weight: 800; }
 .product-review__stars { display: flex; gap: 2px; margin-top: 4px; color: #b6915b; }
 .product-review__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; color: var(--landing-text-secondary, #6f6264); font-size: 11px; }
-.product-review__meta button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 0; border-radius: 4px; color: #9ca3af; background: transparent; font-size: 10px; cursor: pointer; }
+.product-review__meta button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 0; border-radius: 4px; color: #6B5C60; background: transparent; font-size: 11px; cursor: pointer; }
 .product-review__meta button:hover { color: #dc2626; background: #fee2e2; }
 .product-review__comment { margin: 14px 0 0 51px; color: var(--landing-text-primary, #292324); font-size: 13px; line-height: 1.7; }
 .product-review__images { display: flex; gap: 10px; margin: 14px 0 0 51px; overflow-x: auto; }
 .product-review__images img, .product-review__images span { display: block; flex: 0 0 68px; width: 68px; height: 84px; border-radius: 7px; object-fit: cover; background: #f5eeef; }
-.product-review__reply { margin: 14px 0 0 51px; padding: 13px; border-left: 3px solid var(--landing-primary, #7d3543); border-radius: 0 10px 10px 0; background: #fbf7f1; font-size: 12px; }
+.product-review__reply { margin: 14px 0 0 51px; padding: 13px; border: 1px solid #EFE4E6; border-radius: 10px; background: #fbf7f1; font-size: 12px; }
 .product-review__reply > strong { color: var(--landing-primary-dark, #642936); }
-.product-review__reply > time { float: right; color: var(--landing-text-muted, #988b8d); font-size: 10px; }
+.product-review__reply > time { float: right; color: var(--landing-text-muted, #6D5D61); font-size: 11px; }
 .product-review__reply p { margin: 5px 0 0; color: var(--landing-text-primary, #292324); line-height: 1.6; }
 
 @media (max-width: 780px) {

@@ -200,9 +200,6 @@ export const FeaturedStoresSection: React.FC = () => {
       {/* Editorial Section Header */}
       <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8E1B2E]">
-            Đối tác tiêu biểu
-          </p>
           <h2
             className="text-[28px] font-semibold leading-[1.18] tracking-[-0.015em] text-[#292324] sm:text-[34px]"
             style={{ fontFamily: 'var(--font-display)' }}

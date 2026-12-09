@@ -383,8 +383,8 @@
 /* AI Assistant */
 .onboarding-ai-panel {
   background-color: #FAF8F5;
-  border-left: 4px solid #8E1B2E;
-  border-radius: 0 12px 12px 0;
+  border: 1px solid #EBD7DB;
+  border-radius: 12px;
   padding: 24px;
   margin-bottom: 32px;
   display: flex;

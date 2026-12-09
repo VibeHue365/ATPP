@@ -128,7 +128,7 @@ export const ComboSidebarFilter: React.FC<ComboSidebarFilterProps> = ({
     <aside className="figma-combo-sidebar">
       {/* Sidebar Header */}
       <div className="figma-combo-sidebar-header">
-        <h3 className="sidebar-title">Bộ lọc</h3>
+        <h2 className="sidebar-title">Bộ lọc</h2>
         <button
           type="button"
           className="sidebar-reset-btn"

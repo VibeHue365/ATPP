@@ -120,12 +120,12 @@ export const ProductSuggestedPhotographers: React.FC<ProductSuggestedPhotographe
             </div>
 
             <div style={{ marginTop: '16px' }}>
-              <h4
+              <h3
                 className="font-header font-bold text-stone-900"
                 style={{ fontSize: '18px' }}
               >
                 {photographer.name}
-              </h4>
+              </h3>
               <p
                 style={{
                   fontSize: '13px',
@@ -154,7 +154,7 @@ export const ProductSuggestedPhotographers: React.FC<ProductSuggestedPhotographe
                 <div>
                   <span
                     style={{
-                      fontSize: '10px',
+                      fontSize: '11px',
                       color: 'var(--color-text-secondary)',
                       display: 'block',
                       textTransform: 'uppercase',
