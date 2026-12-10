@@ -163,8 +163,8 @@
 }
 
 .rp-cap-card.draft {
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border: 2px solid #cbd5e1;
+  background: linear-gradient(135deg, #F6F1EA 0%, #F6F1EA 100%);
+  border: 2px solid #D8CEC4;
 }
 
 .rp-cap-header-row {
@@ -216,13 +216,13 @@
 }
 
 .rp-status-badge.draft {
-  background: #475569;
+  background: #5C5052;
   color: #ffffff;
 }
 
 .rp-status-badge.inactive {
-  background: #e5e7eb;
-  color: #6b7280;
+  background: #EAE2D8;
+  color: #665B54;
 }
 
 .rp-cap-name {
@@ -242,7 +242,7 @@
 .rp-feedback-box {
   padding: 12px 14px;
   border-radius: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -388,7 +388,7 @@
   background: #ecfdf5;
   border: 1px solid #a7f3d0;
   color: #047857;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -475,8 +475,8 @@
 }
 
 .cu-inherited-card {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #F6F1EA;
+  border: 1px solid #EAE2D8;
   border-radius: 12px;
   padding: 14px 16px;
 }
@@ -489,7 +489,7 @@
   margin-bottom: 10px;
   font-size: 12px;
   font-weight: 700;
-  color: #475569;
+  color: #5C5052;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -499,17 +499,17 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 8px 16px;
   font-size: 13px;
-  color: #334155;
+  color: #4A3E40;
 }
 
 .cu-inherited-grid span {
-  color: #64748b;
+  color: #665B54;
   font-size: 12px;
   display: block;
 }
 
 .cu-inherited-grid strong {
-  color: #0f172a;
+  color: #231F20;
   font-weight: 600;
 }
 
@@ -565,7 +565,7 @@
 
 .cu-hint {
   font-size: 12px;
-  color: #6b7280;
+  color: #665B54;
 }
 
 .cu-input,
@@ -575,7 +575,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid #d6cec7;
-  font-size: 13.5px;
+  font-size: 14px;
   color: #1f1215;
   background: #ffffff;
   box-sizing: border-box;
@@ -608,7 +608,7 @@
   border: 1px solid #d6cec7;
   background: #ffffff;
   color: #4b3d40;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -687,7 +687,7 @@
   max-width: 100%;
   object-fit: contain;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #EAE2D8;
   background: #ffffff;
 }
 
@@ -706,7 +706,7 @@
   border-radius: 9px;
   background: var(--color-primary, #80182c);
   color: #ffffff;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -749,8 +749,8 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #F6F1EA;
+  border: 1px solid #EAE2D8;
   font-size: 13px;
 }
 

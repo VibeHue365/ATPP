@@ -374,7 +374,7 @@ export function CollectionsPanel({
                 <div>
                   <div className="ps-metric-num">{metrics.totalProd}</div>
                   <div className="ps-metric-title">Tổng sản phẩm</div>
-                  <div className="ps-metric-sub" style={{ color: '#64748B', fontWeight: 600 }}>
+                  <div className="ps-metric-sub" style={{ color: '#665B54', fontWeight: 600 }}>
                     {metrics.activeProd} đang bán · {metrics.hiddenProd} đang ẩn
                     {metrics.pendingProd > 0 ? ` (${metrics.pendingProd} chờ duyệt)` : ''}
                   </div>
@@ -397,7 +397,7 @@ export function CollectionsPanel({
 
               {/* Card 4: Sản phẩm ẩn */}
               <div className="ps-metric-card">
-                <div className="ps-metric-icon" style={{ backgroundColor: '#F3F4F6', color: '#4B5563' }}>
+                <div className="ps-metric-icon" style={{ backgroundColor: '#F6F1EA', color: '#5C5052' }}>
                   <Eye size={20} />
                 </div>
                 <div>
@@ -513,16 +513,16 @@ export function CollectionsPanel({
 
             {/* 5. Products Content Area */}
             {loadingProducts ? (
-              <div style={{ padding: '80px 0', textAlign: 'center', color: '#6B7280', fontWeight: 600 }}>
+              <div style={{ padding: '80px 0', textAlign: 'center', color: '#665B54', fontWeight: 600 }}>
                 Đang tải danh sách áo dài...
               </div>
             ) : displayProducts.length === 0 ? (
               <div style={{ padding: '80px 40px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: 14, border: '1px dashed #E5DFD5' }}>
                 <Layers size={48} style={{ color: '#D1C7B7', marginBottom: 12, margin: '0 auto' }} />
-                <h4 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: '0 0 6px 0' }}>
+                <h4 style={{ fontSize: '16px', fontWeight: 700, color: '#231F20', margin: '0 0 6px 0' }}>
                   Chưa tìm thấy mẫu áo dài nào
                 </h4>
-                <p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 18px 0' }}>
+                <p style={{ fontSize: '13px', color: '#665B54', margin: '0 0 18px 0' }}>
                   Hãy thử thay đổi từ khóa tìm kiếm hoặc nhấn thêm mới áo dài.
                 </p>
                 <button onClick={openAddModal} className="ps-btn-add">
@@ -575,7 +575,7 @@ export function CollectionsPanel({
                           <Heart
                             size={16}
                             fill={isFav ? '#DC2626' : 'none'}
-                            color={isFav ? '#DC2626' : '#6B7280'}
+                            color={isFav ? '#DC2626' : '#665B54'}
                           />
                         </button>
                       </div>
@@ -589,7 +589,7 @@ export function CollectionsPanel({
 
                         {/* Color Swatches */}
                         <div className="ps-card-swatches">
-                          {(p.colors && p.colors.length > 0 ? p.colors : ['#DC2626', '#E11D48', '#E5E7EB']).slice(0, 4).map((c, i) => (
+                          {(p.colors && p.colors.length > 0 ? p.colors : ['#DC2626', '#E11D48', '#EAE2D8']).slice(0, 4).map((c, i) => (
                             <span
                               key={i}
                               className="ps-swatch"
@@ -600,7 +600,7 @@ export function CollectionsPanel({
                                   c.toLowerCase() === 'pink' || c === 'Hồng' ? '#EC4899' :
                                   c.toLowerCase() === 'blue' || c === 'Xanh dương' ? '#2563EB' :
                                   c.toLowerCase() === 'white' || c === 'Trắng' ? '#FFFFFF' :
-                                  c.toLowerCase() === 'black' || c === 'Đen' ? '#111827' : c,
+                                  c.toLowerCase() === 'black' || c === 'Đen' ? '#231F20' : c,
                               }}
                             />
                           ))}
@@ -624,7 +624,7 @@ export function CollectionsPanel({
                             <div className="ps-card-deposit">
                               Cọc: {(p.depositAmount ?? 200000).toLocaleString('vi-VN')}đ
                             </div>
-                            <div className="ps-card-deposit" style={{ color: p.replacementValue ? '#047857' : '#9CA3AF', fontSize: '11px', fontWeight: 600 }}>
+                            <div className="ps-card-deposit" style={{ color: p.replacementValue ? '#047857' : '#665B54', fontSize: '11px', fontWeight: 600 }}>
                               Bồi hoàn HĐ: {p.replacementValue ? `${p.replacementValue.toLocaleString('vi-VN')}đ` : 'Chưa có'}
                             </div>
                             {p.rentalPriceSuggestion?.eligible && (
@@ -708,17 +708,17 @@ export function CollectionsPanel({
                                 />
                               )}
                               <div>
-                                <strong style={{ fontSize: '13.5px', color: '#111827', display: 'block' }}>
+                                <strong style={{ fontSize: '14px', color: '#231F20', display: 'block' }}>
                                   {p.name}
                                 </strong>
-                                <span style={{ fontSize: '11.5px', color: '#6B7280' }}>
+                                <span style={{ fontSize: '12px', color: '#665B54' }}>
                                   Mã: #{p._id.slice(-6).toUpperCase()}
                                 </span>
                               </div>
                             </div>
                           </td>
 
-                          <td className="ps-td" style={{ color: '#4B5563', fontWeight: 600 }}>
+                          <td className="ps-td" style={{ color: '#5C5052', fontWeight: 600 }}>
                             {catName}
                           </td>
 
@@ -733,17 +733,17 @@ export function CollectionsPanel({
                           </td>
 
                           <td className="ps-td">
-                            <strong style={{ color: '#111827', fontSize: '13.5px' }}>
+                            <strong style={{ color: '#231F20', fontSize: '14px' }}>
                               {(p.basePrice ?? 500000).toLocaleString('vi-VN')}đ
                             </strong>
                           </td>
 
-                          <td className="ps-td" style={{ color: '#6B7280' }}>
+                          <td className="ps-td" style={{ color: '#665B54' }}>
                             {(p.depositAmount ?? 200000).toLocaleString('vi-VN')}đ
                           </td>
 
                           <td className="ps-td">
-                            <span style={{ color: p.replacementValue ? '#047857' : '#9CA3AF', fontWeight: p.replacementValue ? 700 : 500, fontSize: '13px' }}>
+                            <span style={{ color: p.replacementValue ? '#047857' : '#665B54', fontWeight: p.replacementValue ? 700 : 500, fontSize: '13px' }}>
                               {p.replacementValue ? `${p.replacementValue.toLocaleString('vi-VN')}đ` : 'Chưa có'}
                             </span>
                           </td>
@@ -762,12 +762,12 @@ export function CollectionsPanel({
                               style={{
                                 padding: '6px 12px',
                                 borderRadius: '6px',
-                                border: '1px solid #D1D5DB',
+                                border: '1px solid #D8CEC4',
                                 background: '#FFFFFF',
                                 fontSize: '12px',
                                 fontWeight: 700,
                                 cursor: 'pointer',
-                                color: '#374151',
+                                color: '#4A3E40',
                                 marginRight: 6,
                               }}
                             >
@@ -796,7 +796,7 @@ export function CollectionsPanel({
 
             {/* 6. Pagination Footer */}
             <div className="ps-pagination">
-              <span style={{ color: '#6B7280', fontWeight: 600 }}>
+              <span style={{ color: '#665B54', fontWeight: 600 }}>
                 Hiển thị {displayProducts.length} trên tổng số {prodTotal || displayProducts.length} sản phẩm
               </span>
 
@@ -831,7 +831,7 @@ export function CollectionsPanel({
                 </button>
               </div>
 
-              <span style={{ color: '#6B7280', fontSize: '12px' }}>
+              <span style={{ color: '#665B54', fontSize: '12px' }}>
                 {prodLimit || 8} sản phẩm / trang
               </span>
             </div>
@@ -951,17 +951,17 @@ export function CollectionsPanel({
                       <Star
                         size={14}
                         fill={rawCount > 0 ? '#F59E0B' : 'none'}
-                        color={rawCount > 0 ? '#F59E0B' : '#9CA3AF'}
+                        color={rawCount > 0 ? '#F59E0B' : '#665B54'}
                       />
                       {rawCount > 0 ? (
                         <>
                           <span>{rawAvg.toFixed(1)}</span>
-                          <span style={{ color: '#6B7280', fontWeight: 500 }}>
+                          <span style={{ color: '#665B54', fontWeight: 500 }}>
                             ({rawCount} đánh giá)
                           </span>
                         </>
                       ) : (
-                        <span style={{ color: '#6B7280', fontWeight: 500 }}>
+                        <span style={{ color: '#665B54', fontWeight: 500 }}>
                           Chưa có đánh giá
                         </span>
                       )}
@@ -1035,7 +1035,7 @@ export function CollectionsPanel({
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Tên sản phẩm</span>
-                      <span className="ps-info-value" style={{ fontWeight: 650 }}>{selectedProduct.name}</span>
+                      <span className="ps-info-value" style={{ fontWeight: 600 }}>{selectedProduct.name}</span>
                     </div>
 
                     <div className="ps-info-row">
@@ -1055,7 +1055,7 @@ export function CollectionsPanel({
                           className="ps-info-value"
                           style={{
                             color: '#531320',
-                            fontWeight: 650,
+                            fontWeight: 600,
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '4px',
@@ -1075,11 +1075,11 @@ export function CollectionsPanel({
                         {(() => {
                           const desc = selectedProduct.description?.trim() || '';
                           if (!desc) {
-                            return <span style={{ color: '#9CA3AF' }}>Chưa cập nhật mô tả</span>;
+                            return <span style={{ color: '#665B54' }}>Chưa cập nhật mô tả</span>;
                           }
                           const shouldTruncate = desc.length > 95;
                           return (
-                            <span style={{ color: '#4B5563', lineHeight: 1.5 }}>
+                            <span style={{ color: '#5C5052', lineHeight: 1.5 }}>
                               {isDescExpanded || !shouldTruncate ? desc : `${desc.slice(0, 95)}...`}
                               {shouldTruncate && (
                                 <button
@@ -1089,7 +1089,7 @@ export function CollectionsPanel({
                                     border: 'none',
                                     background: 'none',
                                     color: '#2563EB',
-                                    fontWeight: 650,
+                                    fontWeight: 600,
                                     fontSize: '12px',
                                     cursor: 'pointer',
                                     marginLeft: 6,
@@ -1107,7 +1107,7 @@ export function CollectionsPanel({
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Giá thuê / ngày</span>
-                      <span className="ps-info-value" style={{ fontWeight: 750, color: '#111827', fontSize: '13.5px' }}>
+                      <span className="ps-info-value" style={{ fontWeight: 700, color: '#231F20', fontSize: '14px' }}>
                         {typeof selectedProduct.basePrice === 'number'
                           ? `${selectedProduct.basePrice.toLocaleString('vi-VN')}đ`
                           : 'Chưa thiết lập'}
@@ -1116,7 +1116,7 @@ export function CollectionsPanel({
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Tiền đặt cọc</span>
-                      <span className="ps-info-value" style={{ fontWeight: 750, color: '#111827', fontSize: '13.5px' }}>
+                      <span className="ps-info-value" style={{ fontWeight: 700, color: '#231F20', fontSize: '14px' }}>
                         {typeof selectedProduct.depositAmount === 'number'
                           ? `${selectedProduct.depositAmount.toLocaleString('vi-VN')}đ`
                           : 'Chưa thiết lập'}
@@ -1125,7 +1125,7 @@ export function CollectionsPanel({
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Giá trị bồi hoàn HĐ</span>
-                      <span className="ps-info-value" style={{ fontWeight: 750, color: selectedProduct.replacementValue ? '#047857' : '#9CA3AF', fontSize: '13.5px' }}>
+                      <span className="ps-info-value" style={{ fontWeight: 700, color: selectedProduct.replacementValue ? '#047857' : '#665B54', fontSize: '14px' }}>
                         {selectedProduct.replacementValue ? `${selectedProduct.replacementValue.toLocaleString('vi-VN')}đ` : 'Chưa thiết lập'}
                       </span>
                     </div>
@@ -1174,7 +1174,7 @@ export function CollectionsPanel({
                         >
                           Ghi chú từ quản trị viên:
                         </strong>
-                        <span style={{ color: '#374151' }}>{selectedProduct.moderationReason}</span>
+                        <span style={{ color: '#4A3E40' }}>{selectedProduct.moderationReason}</span>
                       </div>
                     )}
 
@@ -1193,7 +1193,7 @@ export function CollectionsPanel({
                             </span>
                           ))
                         ) : (
-                          <span style={{ color: '#9CA3AF', fontSize: '12.5px' }}>Chưa cập nhật</span>
+                          <span style={{ color: '#665B54', fontSize: '13px' }}>Chưa cập nhật</span>
                         )}
                       </div>
                     </div>
@@ -1216,19 +1216,19 @@ export function CollectionsPanel({
                                   c.toLowerCase() === 'pink' || c === 'Hồng' ? '#EC4899' :
                                   c.toLowerCase() === 'blue' || c === 'Xanh dương' ? '#2563EB' :
                                   c.toLowerCase() === 'white' || c === 'Trắng' ? '#FFFFFF' :
-                                  c.toLowerCase() === 'black' || c === 'Đen' ? '#111827' : c,
+                                  c.toLowerCase() === 'black' || c === 'Đen' ? '#231F20' : c,
                               }}
                             />
                           ))
                         ) : (
-                          <span style={{ color: '#9CA3AF', fontSize: '12.5px' }}>Chưa cập nhật</span>
+                          <span style={{ color: '#665B54', fontSize: '13px' }}>Chưa cập nhật</span>
                         )}
                       </div>
                     </div>
 
                     <div className="ps-info-row">
                       <span className="ps-info-label">Chất liệu</span>
-                      <span className="ps-info-value" style={{ color: selectedProduct.materials?.length ? '#374151' : '#9CA3AF' }}>
+                      <span className="ps-info-value" style={{ color: selectedProduct.materials?.length ? '#4A3E40' : '#665B54' }}>
                         {selectedProduct.materials && selectedProduct.materials.length > 0
                           ? selectedProduct.materials.join(', ')
                           : 'Chưa cập nhật'}
@@ -1245,7 +1245,7 @@ export function CollectionsPanel({
                             </span>
                           ))
                         ) : (
-                          <span style={{ color: '#9CA3AF', fontSize: '12.5px' }}>Chưa cập nhật</span>
+                          <span style={{ color: '#665B54', fontSize: '13px' }}>Chưa cập nhật</span>
                         )}
                       </div>
                     </div>
@@ -1288,20 +1288,20 @@ export function CollectionsPanel({
                                   background: '#FAF8F5',
                                   border: '1px solid #E8E2D5',
                                   borderRadius: 8,
-                                  fontSize: '12.5px',
+                                  fontSize: '13px',
                                 }}
                               >
                                 <div>
                                   <strong>{v.size ? `Size ${v.size}` : 'Mặc định'}</strong>
                                   {v.color ? ` · Màu ${v.color}` : ''}
                                   {v.sku && (
-                                    <span style={{ display: 'block', fontSize: '11px', color: '#6B7280' }}>
+                                    <span style={{ display: 'block', fontSize: '11px', color: '#665B54' }}>
                                       SKU: {v.sku}
                                     </span>
                                   )}
                                 </div>
                                 <div style={{ textAlign: 'right' }}>
-                                  <span style={{ color: typeof qty === 'number' && qty > 0 ? '#059669' : '#6B7280', fontWeight: 700 }}>
+                                  <span style={{ color: typeof qty === 'number' && qty > 0 ? '#059669' : '#665B54', fontWeight: 700 }}>
                                     {typeof qty === 'number' ? `${qty} chiếc` : 'Xem tab Kho'}
                                   </span>
                                 </div>
@@ -1322,7 +1322,7 @@ export function CollectionsPanel({
                                 background: '#FAF8F5',
                                 border: '1px solid #E8E2D5',
                                 borderRadius: 8,
-                                fontSize: '12.5px',
+                                fontSize: '13px',
                               }}
                             >
                               <div>
@@ -1336,7 +1336,7 @@ export function CollectionsPanel({
                           ))}
                         </div>
                       ) : (
-                        <div style={{ fontSize: '12.5px', color: '#6B7280', padding: '12px', background: '#F8FAFC', borderRadius: 8, border: '1px dashed #CBD5E1' }}>
+                        <div style={{ fontSize: '13px', color: '#665B54', padding: '12px', background: '#F6F1EA', borderRadius: 8, border: '1px dashed #D8CEC4' }}>
                           Chưa có dữ liệu tồn kho theo biến thể. Vui lòng kiểm tra hoặc nhập hiện vật trong tab <strong>Kho hiện vật</strong>.
                         </div>
                       )}
@@ -1359,7 +1359,7 @@ export function CollectionsPanel({
                             height: 110,
                             objectFit: 'cover',
                             borderRadius: 8,
-                            border: carouselIdx === i ? '2px solid #881337' : '1px solid #E5E7EB',
+                            border: carouselIdx === i ? '2px solid #881337' : '1px solid #EAE2D8',
                             cursor: 'pointer',
                           }}
                         />
@@ -1386,8 +1386,8 @@ export function CollectionsPanel({
                                 backgroundColor: '#FAF4EB',
                                 color: '#4A0E17',
                                 border: '1px solid #E5DFD5',
-                                fontSize: '11.5px',
-                                fontWeight: 650,
+                                fontSize: '12px',
+                                fontWeight: 600,
                               }}
                             >
                               #{tg}
@@ -1395,7 +1395,7 @@ export function CollectionsPanel({
                           ))}
                         </div>
                       ) : (
-                        <div style={{ fontSize: '12.5px', color: '#6B7280' }}>
+                        <div style={{ fontSize: '13px', color: '#665B54' }}>
                           Sản phẩm chưa gắn thẻ từ khóa nào.
                         </div>
                       )}

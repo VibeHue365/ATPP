@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import {
+  useEffect,
+  useState } from 'react';
 import {
   CalendarDays,
   CalendarClock,
@@ -17,7 +19,6 @@ import {
   Lightbulb,
   CheckCircle2,
   LockOpen,
-  Sparkles,
   ArrowRight,
   ShieldAlert,
   Users,
@@ -498,7 +499,7 @@ export function CalendarPanel({
           <p>{headerDesc}</p>
         </div>
         <div className="cal-header-quote">
-          <Sparkles size={15} style={{ color: '#832738' }} />
+          <CalendarCheck size={15} style={{ color: '#832738' }} />
           <span>Chủ động lịch trình — Đón trọn cơ hội</span>
         </div>
       </div>
@@ -540,7 +541,7 @@ export function CalendarPanel({
       </div>
 
       {isLoadingProvider ? (
-        <div style={{ padding: '80px', textAlign: 'center', color: '#6B7280', fontWeight: 600 }}>
+        <div style={{ padding: '80px', textAlign: 'center', color: '#665B54', fontWeight: 600 }}>
           Đang tải thông tin lịch trình...
         </div>
       ) : (
@@ -591,7 +592,7 @@ export function CalendarPanel({
                       aria-label="Lọc theo thợ chụp"
                       value={selectedStaffId}
                       onChange={(e) => setSelectedStaffId(e.target.value)}
-                      style={{ flex: 1, maxWidth: '240px', border: '1px solid #D8CAB9', borderRadius: '8px', padding: '5px 8px', fontSize: '12.5px', fontWeight: 600, background: '#FFF', color: '#231F20' }}
+                      style={{ flex: 1, maxWidth: '240px', border: '1px solid #D8CAB9', borderRadius: '8px', padding: '5px 8px', fontSize: '13px', fontWeight: 600, background: '#FFF', color: '#231F20' }}
                     >
                       <option value="">Toàn bộ Studio ({staffList.length} thợ)</option>
                       {staffList.map((st) => (
@@ -716,7 +717,7 @@ export function CalendarPanel({
                     </h3>
                     {isSelectedDateToday && (
                       <span className="cal-detail-date-badge">
-                        <Sparkles size={11} />
+                        <CalendarCheck size={11} />
                         <span>Hôm nay</span>
                       </span>
                     )}
@@ -733,7 +734,7 @@ export function CalendarPanel({
                       type="button"
                       onClick={() => setDetailFilter('ALL')}
                       className={`cal-quick-btn ${detailFilter === 'ALL' ? 'active' : ''}`}
-                      style={{ padding: '3px 8px', fontSize: '11px', borderRadius: '6px', background: detailFilter === 'ALL' ? '#832738' : '#F3F4F6', color: detailFilter === 'ALL' ? '#FFF' : '#374151' }}
+                      style={{ padding: '3px 8px', fontSize: '11px', borderRadius: '6px', background: detailFilter === 'ALL' ? '#832738' : '#F6F1EA', color: detailFilter === 'ALL' ? '#FFF' : '#4A3E40' }}
                     >
                       Tất cả ({selectedDateOrders.length})
                     </button>
@@ -741,7 +742,7 @@ export function CalendarPanel({
                       type="button"
                       onClick={() => setDetailFilter('PHOTO')}
                       className={`cal-quick-btn ${detailFilter === 'PHOTO' ? 'active' : ''}`}
-                      style={{ padding: '3px 8px', fontSize: '11px', borderRadius: '6px', background: detailFilter === 'PHOTO' ? '#832738' : '#F3F4F6', color: detailFilter === 'PHOTO' ? '#FFF' : '#374151' }}
+                      style={{ padding: '3px 8px', fontSize: '11px', borderRadius: '6px', background: detailFilter === 'PHOTO' ? '#832738' : '#F6F1EA', color: detailFilter === 'PHOTO' ? '#FFF' : '#4A3E40' }}
                     >
                       Chụp ảnh ({selectedDateOrders.filter((o: any) => o.bookingType === 'PHOTOGRAPHY' || o.items?.some((i: any) => i.itemType === 'PHOTOGRAPHY')).length})
                     </button>
@@ -749,7 +750,7 @@ export function CalendarPanel({
                       type="button"
                       onClick={() => setDetailFilter('AODAI')}
                       className={`cal-quick-btn ${detailFilter === 'AODAI' ? 'active' : ''}`}
-                      style={{ padding: '3px 8px', fontSize: '11px', borderRadius: '6px', background: detailFilter === 'AODAI' ? '#832738' : '#F3F4F6', color: detailFilter === 'AODAI' ? '#FFF' : '#374151' }}
+                      style={{ padding: '3px 8px', fontSize: '11px', borderRadius: '6px', background: detailFilter === 'AODAI' ? '#832738' : '#F6F1EA', color: detailFilter === 'AODAI' ? '#FFF' : '#4A3E40' }}
                     >
                       Thuê áo ({selectedDateOrders.filter((o: any) => o.bookingType === 'AODAI_RENTAL' || o.items?.some((i: any) => i.itemType === 'AODAI_RENTAL')).length})
                     </button>
@@ -759,7 +760,7 @@ export function CalendarPanel({
                 {/* Bookings List */}
                 <div className="cal-detail-orders-list">
                   {filteredSelectedDateOrders.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '28px 0', color: '#9CA3AF' }}>
+                    <div style={{ textAlign: 'center', padding: '28px 0', color: '#665B54' }}>
                       <CalendarDays size={32} style={{ opacity: 0.35, marginBottom: '6px' }} />
                       <p style={{ margin: 0, fontSize: '13px', fontWeight: 500 }}>
                         {isPurePhoto
@@ -985,7 +986,7 @@ export function CalendarPanel({
                         <span
                           style={{
                             fontSize: '12px',
-                            fontWeight: 750,
+                            fontWeight: 700,
                             color: '#8E1B2E',
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -1055,7 +1056,7 @@ export function CalendarPanel({
                                       width: '100px',
                                       height: '5px',
                                       borderRadius: '999px',
-                                      backgroundColor: '#E5E7EB',
+                                      backgroundColor: '#EAE2D8',
                                       overflow: 'hidden',
                                     }}
                                   >
@@ -1074,7 +1075,7 @@ export function CalendarPanel({
                                   {row.unassigned > 0 && (
                                     <span
                                       style={{
-                                        fontSize: '10.5px',
+                                        fontSize: '11px',
                                         fontWeight: 700,
                                         padding: '2px 7px',
                                         borderRadius: '999px',
@@ -1272,7 +1273,7 @@ export function CalendarPanel({
                         </span>
                       ))
                     ) : (
-                      <span style={{ fontSize: '12px', color: '#9CA3AF', fontStyle: 'italic' }}>
+                      <span style={{ fontSize: '12px', color: '#665B54', fontStyle: 'italic' }}>
                         {isPureAodai ? 'Tiệm đóng cửa vào ngày này' : 'Không có ca làm việc cố định'}
                       </span>
                     )}
@@ -1368,7 +1369,7 @@ export function CalendarPanel({
                     </span>
                   </h3>
                   {editingScheduleDay !== null && (
-                    <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', backgroundColor: '#FFF7ED', color: '#9A3412' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', backgroundColor: '#FFF7ED', color: '#9A3412' }}>
                       Đang sửa {daysOfWeekVn[editingScheduleDay]}
                     </span>
                   )}
@@ -1397,7 +1398,7 @@ export function CalendarPanel({
 
                 {/* Day Selection */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#665B54', textTransform: 'uppercase' }}>
                     Chọn các ngày trong tuần
                   </span>
                   <div className="cal-quick-actions">
@@ -1433,7 +1434,7 @@ export function CalendarPanel({
                 </div>
 
                 {/* Working Shifts */}
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', marginBottom: '10px', display: 'block' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#665B54', textTransform: 'uppercase', marginBottom: '10px', display: 'block' }}>
                   {isPurePhoto
                     ? 'Các ca chụp trong ngày'
                     : isPureAodai
@@ -1451,7 +1452,7 @@ export function CalendarPanel({
                         onChange={(e) => updateWorkingHourRange(idx, 'start', e.target.value)}
                         className="cal-time-input"
                       />
-                      <ArrowRight size={14} style={{ color: '#9CA3AF' }} />
+                      <ArrowRight size={14} style={{ color: '#665B54' }} />
                       <input
                         type="time"
                         value={range.end}
@@ -1481,9 +1482,9 @@ export function CalendarPanel({
                 </button>
 
                 {hasAodaiCapability && (
-                  <label style={{ display: 'block', marginTop: 16, fontSize: 13, fontWeight: 600, color: '#4B5563' }}>
+                  <label style={{ display: 'block', marginTop: 16, fontSize: 13, fontWeight: 600, color: '#5C5052' }}>
                     Thời lượng một lượt thuê
-                    <select value={hourlySlotDurationMinutes} onChange={(e) => setHourlySlotDurationMinutes(Number(e.target.value))} style={{ display: 'block', marginTop: 6, width: 220, padding: '8px 10px', borderRadius: 8, border: '1px solid #d1d5db' }}>
+                    <select value={hourlySlotDurationMinutes} onChange={(e) => setHourlySlotDurationMinutes(Number(e.target.value))} style={{ display: 'block', marginTop: 6, width: 220, padding: '8px 10px', borderRadius: 8, border: '1px solid #D8CEC4' }}>
                       <option value={30}>30 phút</option><option value={60}>1 giờ</option><option value={90}>1 giờ 30 phút</option><option value={120}>2 giờ</option><option value={180}>3 giờ</option>
                     </select>
                     <small style={{ display: 'block', marginTop: 5, fontWeight: 400 }}>Khách chọn các mốc liên tiếp trong mỗi ca; phần thời gian lẻ cuối ca vẫn được hiển thị.</small>
@@ -1498,9 +1499,9 @@ export function CalendarPanel({
                       alignItems: 'center',
                       gap: '8px',
                       marginTop: '18px',
-                      fontSize: '12.5px',
+                      fontSize: '13px',
                       fontWeight: 600,
-                      color: '#4B5563',
+                      color: '#5C5052',
                       cursor: 'pointer',
                     }}
                   >
@@ -1529,9 +1530,9 @@ export function CalendarPanel({
                       style={{
                         padding: '10px 16px',
                         borderRadius: '8px',
-                        border: '1px solid #D1D5DB',
+                        border: '1px solid #D8CEC4',
                         background: 'white',
-                        fontWeight: 650,
+                        fontWeight: 600,
                         fontSize: '13px',
                         cursor: 'pointer',
                         display: 'inline-flex',
@@ -1553,7 +1554,7 @@ export function CalendarPanel({
                       background: '#4A0E17',
                       color: 'white',
                       fontWeight: 700,
-                      fontSize: '13.5px',
+                      fontSize: '14px',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1583,7 +1584,7 @@ export function CalendarPanel({
 
                 <div className="cal-configured-items-list">
                   {recurringSchedules.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '40px 0', color: '#9CA3AF', fontSize: '13.5px' }}>
+                    <div style={{ textAlign: 'center', padding: '40px 0', color: '#665B54', fontSize: '14px' }}>
                       {isPurePhoto
                         ? 'Chưa thiết lập khung giờ nhận ca chụp nào.'
                         : isPureAodai
@@ -1614,7 +1615,7 @@ export function CalendarPanel({
                                 <span>Mở lịch</span>
                               </button>
                             ) : (
-                              <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600 }}>Đóng</span>
+                              <span style={{ fontSize: '11px', color: '#665B54', fontWeight: 600 }}>Đóng</span>
                             )}
                           </div>
                         );
@@ -1719,7 +1720,7 @@ export function CalendarPanel({
                       onChange={(e) => setBlockSlotStart(e.target.value)}
                       className="cal-time-input"
                     />
-                    <ArrowRight size={14} style={{ color: '#9CA3AF' }} />
+                    <ArrowRight size={14} style={{ color: '#665B54' }} />
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#991B1B' }}>Đến</label>
                     <input
                       type="time"
@@ -1781,7 +1782,7 @@ export function CalendarPanel({
 
                 <div className="cal-configured-items-list">
                   {blockedDatesMap.size === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '40px 0', color: '#9CA3AF', fontSize: '13.5px' }}>
+                    <div style={{ textAlign: 'center', padding: '40px 0', color: '#665B54', fontSize: '14px' }}>
                       {isPureAodai
                         ? 'Chưa có ngày đóng cửa tiệm nào được thiết lập.'
                         : 'Chưa có ngày nào bị chặn lịch nghỉ.'}
@@ -1817,7 +1818,7 @@ export function CalendarPanel({
                                 : 'Chặn toàn bộ cả ngày'}
                             </div>
                             {sched.reason && (
-                              <div style={{ fontSize: '12.5px', color: '#6B7280', marginTop: '3px', fontStyle: 'italic' }}>
+                              <div style={{ fontSize: '13px', color: '#665B54', marginTop: '3px', fontStyle: 'italic' }}>
                                 Lý do: {sched.reason}
                               </div>
                             )}
@@ -1898,7 +1899,7 @@ export function CalendarPanel({
                               {isPureAodai ? 'Nghỉ (Đóng cửa tiệm)' : 'Nghỉ (Không làm việc)'}
                             </div>
                           </div>
-                          <span style={{ fontSize: '12px', color: '#9CA3AF' }}>Chưa thiết lập</span>
+                          <span style={{ fontSize: '12px', color: '#665B54' }}>Chưa thiết lập</span>
                         </div>
                       );
                     }
@@ -1949,7 +1950,7 @@ export function CalendarPanel({
                   })
                 ) : (
                   blockedDatesMap.size === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '50px 0', color: '#9CA3AF', fontSize: '13.5px' }}>
+                    <div style={{ textAlign: 'center', padding: '50px 0', color: '#665B54', fontSize: '14px' }}>
                       {isPureAodai
                         ? 'Chưa có ngày đóng cửa tiệm nào được thiết lập.'
                         : 'Chưa có ngày nào bị chặn lịch nghỉ.'}
@@ -1985,7 +1986,7 @@ export function CalendarPanel({
                                 : 'Chặn toàn bộ cả ngày'}
                             </div>
                             {sched.reason && (
-                              <div style={{ fontSize: '12.5px', color: '#6B7280', marginTop: '3px', fontStyle: 'italic' }}>
+                              <div style={{ fontSize: '13px', color: '#665B54', marginTop: '3px', fontStyle: 'italic' }}>
                                 Lý do: {sched.reason}
                               </div>
                             )}

@@ -44,7 +44,7 @@
 .pdraft-hint {
   flex: 1;
   min-width: 200px;
-  color: #6b7280;
+  color: #665B54;
   font-size: 12px;
 }
 
@@ -63,7 +63,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   background: #fff;
-  color: #4b5563;
+  color: #5C5052;
   font-size: 13px;
 }
 
@@ -94,7 +94,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: #f3e7e9;
-  color: #4b5563;
+  color: #5C5052;
   font-size: 12px;
 }
 
@@ -103,8 +103,8 @@
 }
 
 .pdraft-chip small {
-  color: #9ca3af;
-  font-size: 10px;
+  color: #665B54;
+  font-size: 11px;
 }
 
 .pdraft-row {
@@ -123,7 +123,7 @@
 .pdraft-label {
   display: block;
   margin-bottom: 3px;
-  color: #9ca3af;
+  color: #665B54;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -132,7 +132,7 @@
 
 .pdraft-value {
   margin: 0;
-  color: #1f2937;
+  color: #231F20;
   font-size: 13px;
   line-height: 1.55;
 }
@@ -159,8 +159,8 @@
 }
 
 .pdraft-apply:disabled {
-  border-color: #d1d5db;
-  color: #6b7280;
+  border-color: #D8CEC4;
+  color: #665B54;
   cursor: default;
 }
 
@@ -174,14 +174,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #1f2937;
+  color: #231F20;
   font-size: 13px;
 }
 
 .pdraft-color i {
   width: 14px;
   height: 14px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #EAE2D8;
   border-radius: 999px;
 }
 

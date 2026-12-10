@@ -1,10 +1,10 @@
 /* Provider Overview Styling - Figma Node 323:7692 Theme */
 
 :root {
-  --po-bg: #F6F7FA;
+  --po-bg: #FAF8F5;
   --po-card-bg: #FFFFFF;
-  --po-border: #F3F4F6;
-  --po-border-subtle: #E5E7EB;
+  --po-border: #F0EAE2;
+  --po-border-subtle: #EAE2D8;
   --po-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
   
   --po-burgundy-900: #531320;
@@ -13,15 +13,15 @@
   --po-burgundy-600: #9E1B32;
   --po-crimson: #D62839;
   
-  --po-rose-light: #FFF1F2;
-  --po-rose-border: #FFE4E6;
+  --po-rose-light: #FBF1F3;
+  --po-rose-border: #F0DCE0;
   --po-rose-bar: #F9A8B8;
   
-  --po-text-title: #111827;
-  --po-text-body: #1F2937;
-  --po-text-secondary: #4B5563;
-  --po-text-muted: #6B7280;
-  --po-text-subtle: #9CA3AF;
+  --po-text-title: #231F20;
+  --po-text-body: #3A3334;
+  --po-text-secondary: #5C5052;
+  --po-text-muted: #665B54;
+  --po-text-subtle: #6D5D61;
   
   --po-green-text: #059669;
   --po-green-bg: #ECFDF5;
@@ -194,7 +194,7 @@
 }
 
 .po-metric-lifetime {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--po-text-muted);
   line-height: 1.35;
 }
@@ -251,7 +251,7 @@
   border-radius: 9999px;
   background: var(--po-rose-border);
   color: var(--po-crimson);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -290,7 +290,7 @@
   justify-content: space-between;
   align-items: center;
   padding-bottom: 16px;
-  border-bottom: 1px solid #F9FAFB;
+  border-bottom: 1px solid #F6F1EA;
 }
 
 .po-card-box-title h3 {
@@ -330,7 +330,7 @@
 .po-period-tabs {
   display: inline-flex;
   padding: 2px;
-  background: #F3F4F6;
+  background: #F6F1EA;
   border-radius: 8px;
 }
 
@@ -358,7 +358,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #F9FAFB;
+  background: #F6F1EA;
   border: 1px solid var(--po-border-subtle);
   border-radius: 8px;
   padding: 2px 4px;
@@ -379,7 +379,7 @@
 }
 
 .po-month-nav-btn:hover:not(:disabled) {
-  background: #E5E7EB;
+  background: #EAE2D8;
   color: var(--po-burgundy-800);
 }
 
@@ -413,7 +413,7 @@
   border-radius: 4px;
   background: var(--po-burgundy-800);
   color: #FFFFFF;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.15s ease;
@@ -438,7 +438,7 @@
   align-items: center;
   gap: 24px;
   padding-top: 16px;
-  border-top: 1px solid #F9FAFB;
+  border-top: 1px solid #F6F1EA;
   margin-top: 16px;
 }
 
@@ -492,7 +492,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px 0;
-  border-bottom: 1px solid #F9FAFB;
+  border-bottom: 1px solid #F6F1EA;
   transition: background-color 0.15s ease;
 }
 
@@ -522,7 +522,7 @@
 }
 
 .po-date-block-month {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 15px;
   text-transform: uppercase;
@@ -534,6 +534,7 @@
   height: 40px;
   border-radius: 12px;
   object-fit: cover;
+  object-position: center 20%;
   box-shadow: 0px 0px 0px 1px rgba(243, 244, 246, 1);
   flex-shrink: 0;
 }
@@ -562,7 +563,7 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 16px;
-  color: #1F2937;
+  color: #231F20;
 }
 
 .po-schedule-service-name {
@@ -572,7 +573,7 @@
 }
 
 .po-schedule-time {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 15px;
   color: var(--po-text-subtle);
 }
@@ -589,7 +590,7 @@
   gap: 4px;
   padding: 4px 10px;
   border-radius: 9999px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -651,7 +652,7 @@
   justify-content: space-between;
   align-items: center;
   padding-bottom: 12px;
-  border-bottom: 1px solid #F9FAFB;
+  border-bottom: 1px solid #F6F1EA;
   margin-bottom: 12px;
 }
 
@@ -669,7 +670,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 0;
-  border-bottom: 1px solid #F9FAFB;
+  border-bottom: 1px solid #F6F1EA;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -719,7 +720,7 @@
 .po-task-badge {
   padding: 2px 7px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   white-space: nowrap;
@@ -748,7 +749,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 0;
-  border-bottom: 1px solid #F9FAFB;
+  border-bottom: 1px solid #F6F1EA;
 }
 
 .po-service-row:last-child {
@@ -773,15 +774,16 @@
 }
 
 .po-rank-badge.rank-1 { background: #FEF3C7; color: #D97706; }
-.po-rank-badge.rank-2 { background: #E5E7EB; color: #4B5563; }
+.po-rank-badge.rank-2 { background: #EAE2D8; color: #5C5052; }
 .po-rank-badge.rank-3 { background: #FFEDD5; color: #C2410C; }
-.po-rank-badge.rank-other { background: #F3F4F6; color: #9CA3AF; }
+.po-rank-badge.rank-other { background: #F6F1EA; color: #665B54; }
 
 .po-product-thumb {
   width: 36px;
   height: 36px;
   border-radius: 8px;
   object-fit: cover;
+  object-position: center 20%;
   flex-shrink: 0;
 }
 
@@ -817,7 +819,7 @@
 .po-product-progress-bar {
   width: 48px;
   height: 4px;
-  background: #F3F4F6;
+  background: #F6F1EA;
   border-radius: 9999px;
   margin-top: 4px;
   overflow: hidden;
@@ -835,7 +837,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 0;
-  border-bottom: 1px solid #F9FAFB;
+  border-bottom: 1px solid #F6F1EA;
 }
 
 .po-activity-row:last-child {
@@ -877,7 +879,7 @@
 }
 
 .po-activity-time {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--po-text-subtle);
   white-space: nowrap;
 }
@@ -899,7 +901,7 @@
   justify-content: space-between;
   align-items: center;
   padding-bottom: 12px;
-  border-bottom: 1px solid #F9FAFB;
+  border-bottom: 1px solid #F6F1EA;
 }
 
 .po-performance-header h3 {
@@ -983,7 +985,7 @@
 }
 
 .po-perf-note {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 15px;
   color: var(--po-text-subtle);
 }
@@ -1038,7 +1040,7 @@
 }
 
 .po-encouragement-desc {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 15px;
   color: var(--po-text-muted);
 }
@@ -1063,7 +1065,7 @@
 }
 
 .po-dot-gray {
-  background-color: #9CA3AF !important;
+  background-color: #665B54 !important;
 }
 
 .po-btn-refresh {
@@ -1107,8 +1109,8 @@
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  background: #F3F4F6;
-  color: #6B7280;
+  background: #F6F1EA;
+  color: #665B54;
   border-radius: 12px;
   font-size: 11px;
   font-weight: 600;
@@ -1249,7 +1251,7 @@
 }
 
 .po-skeleton-line {
-  background: linear-gradient(90deg, #F3F4F6 25%, #E5E7EB 50%, #F3F4F6 75%);
+  background: linear-gradient(90deg, #F6F1EA 25%, #EAE2D8 50%, #F6F1EA 75%);
   background-size: 200% 100%;
   animation: poShimmer 1.5s infinite;
   border-radius: 6px;

@@ -26,7 +26,7 @@ import { getModerationStatusMeta } from '../../../utils/bookingStatus';
 import { validateDisputeResolutionClause } from '../../provider-dashboard/service-profile/disputeTermsGuardrail';
 
 function renderDamageReviewSummary(damageCompensation: any) {
-  if (!damageCompensation) return <span className="text-stone-400 italic">Chưa thiết lập</span>;
+  if (!damageCompensation) return <span className="text-[#665B54] italic">Chưa thiết lập</span>;
   const resolved = resolveDamageCompensationRules(damageCompensation);
 
   const formatTierSummary = (tier: typeof resolved.minorDamage) => {
@@ -51,20 +51,20 @@ function renderDamageReviewSummary(damageCompensation: any) {
         <div>• Mất: <strong>{formatTierSummary(resolved.totalLoss)}</strong></div>
       </div>
       {resolved.incidentNotificationHours && (
-        <p className="text-[10px] text-amber-800">
+        <p className="text-[11px] text-amber-800">
           Thời hạn báo sự cố: {resolved.incidentNotificationHours}h
         </p>
       )}
       {resolved.disputeResolutionTerms ? (
         <div className="mt-1">
-          <p className="text-[10px] text-stone-600">
+          <p className="text-[11px] text-stone-600">
             <strong>Tranh chấp:</strong> {resolved.disputeResolutionTerms}
           </p>
           {(() => {
             const check = validateDisputeResolutionClause(resolved.disputeResolutionTerms);
             if (!check.isValid) {
               return (
-                <span className="inline-block mt-0.5 text-[9px] px-1.5 py-0.5 bg-rose-100 text-rose-800 font-semibold rounded">
+                <span className="inline-block mt-0.5 text-[11px] px-1.5 py-0.5 bg-rose-100 text-rose-800 font-semibold rounded">
                   ⚠️ Vi phạm quy chế hòa giải: Chứa quyền trọng tài/giữ cọc
                 </span>
               );
@@ -73,7 +73,7 @@ function renderDamageReviewSummary(damageCompensation: any) {
           })()}
         </div>
       ) : (
-        <p className="text-[10px] text-stone-400 italic">
+        <p className="text-[11px] text-[#665B54] italic">
           Tranh chấp: Theo Quy chế hòa giải chuẩn của Sàn
         </p>
       )}
@@ -249,7 +249,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
 
         {/* Search Bar */}
         <div className="mt-4 relative">
-          <Search size={15} className="absolute left-3 top-2.5 text-stone-400" />
+          <Search size={15} className="absolute left-3 top-2.5 text-[#665B54]" />
           <input
             type="text"
             placeholder="Tìm theo tên Shop, email, hoặc phiên bản..."
@@ -281,10 +281,10 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
           <p className="font-semibold">{error}</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white border border-stone-200 rounded-xl p-12 text-center text-stone-400 text-xs">
-          <FileCheck2 size={32} className="mx-auto mb-2 text-stone-300" />
+        <div className="bg-white border border-stone-200 rounded-xl p-12 text-center text-[#665B54] text-xs">
+          <FileCheck2 size={32} className="mx-auto mb-2 text-[#665B54]" />
           <p className="font-medium text-stone-600">Hiện tại không có chính sách nào đang chờ phê duyệt.</p>
-          <p className="mt-1 text-stone-400">Các yêu cầu cập nhật điều khoản từ Shop sẽ xuất hiện tại đây.</p>
+          <p className="mt-1 text-[#665B54]">Các yêu cầu cập nhật điều khoản từ Shop sẽ xuất hiện tại đây.</p>
         </div>
       ) : (
         <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-xs">
@@ -306,12 +306,12 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                   <tr key={item._id || item.id} className="hover:bg-amber-50/40 transition-colors">
                     <td className="py-3 px-4 font-medium text-stone-900">
                       <div className="flex items-center gap-2">
-                        <Store size={15} className="text-stone-400 shrink-0" />
+                        <Store size={15} className="text-[#665B54] shrink-0" />
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <p className="font-semibold">{item.providerInfo?.shopName || 'Shop đối tác'}</p>
                             <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${item.scope === 'PHOTOGRAPHY'
+                              className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${item.scope === 'PHOTOGRAPHY'
                                 ? 'bg-rose-50 text-rose-700 border-rose-200'
                                 : 'bg-amber-50 text-amber-800 border-amber-200'
                                 }`}
@@ -319,7 +319,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                               {item.scope === 'PHOTOGRAPHY' ? 'Chụp ảnh' : 'Thuê Áo dài'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-stone-400 font-normal">
+                          <p className="text-[11px] text-[#665B54] font-normal">
                             {item.providerInfo?.email || item.supportContact?.hotline}
                           </p>
                         </div>
@@ -342,7 +342,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                       {item.scope === 'PHOTOGRAPHY' ? (
                         <div>
                           <div>Giao ảnh: {item.photographyTerms?.deliveryDaysMin ?? 3}–{item.photographyTerms?.deliveryDaysMax ?? 5} ngày</div>
-                          <div className="text-[11px] text-stone-400">
+                          <div className="text-[11px] text-[#665B54]">
                             Chờ No-Show: {item.photographyTerms?.customerNoShowGraceMinutes ?? 30} phút
                           </div>
                         </div>
@@ -352,7 +352,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                             {Number(item.lateReturn?.hourlyLateFee || 0).toLocaleString()}đ/h •{' '}
                             {Number(item.lateReturn?.dailyLateFee || 0).toLocaleString()}đ/ngày
                           </div>
-                          <div className="text-[11px] text-stone-400">
+                          <div className="text-[11px] text-[#665B54]">
                             Ân hạn: {item.lateReturn?.gracePeriodHours ?? 0}h
                           </div>
                         </>
@@ -363,14 +363,14 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                       {item.scope === 'PHOTOGRAPHY' ? (
                         <div>
                           <div>Sửa ảnh miễn phí: {item.photographyTerms?.freeRevisionCount ?? 2} lần</div>
-                          <div className="text-[11px] text-stone-400">
+                          <div className="text-[11px] text-[#665B54]">
                             Dời lịch thời tiết: {item.photographyTerms?.weatherRescheduleDays ?? 30} ngày
                           </div>
                         </div>
                       ) : (
                         <>
                           <div>Lỗi nhỏ: {Number(item.damageCompensation?.minorDamageFee || 0).toLocaleString()}đ</div>
-                          <div className="text-[11px] text-stone-400">
+                          <div className="text-[11px] text-[#665B54]">
                             Vừa: {item.damageCompensation?.moderateDamagePercent}% • Mất:{' '}
                             {item.damageCompensation?.severeDamageOrLossPercent}%
                           </div>
@@ -425,7 +425,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={closeDetail}
-                className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition-colors"
+                className="p-1 rounded-lg text-[#665B54] hover:text-stone-700 hover:bg-stone-200 transition-colors"
                 data-testid="close-modal-btn"
               >
                 <XCircle size={20} />
@@ -435,7 +435,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
             {/* Modal Body */}
             <div className="p-5 overflow-y-auto flex-1 space-y-6 text-xs text-stone-800">
               {detailLoading ? (
-                <div className="py-16 text-center text-stone-400 flex items-center justify-center gap-2">
+                <div className="py-16 text-center text-[#665B54] flex items-center justify-center gap-2">
                   <Loader2 size={18} className="animate-spin text-amber-700" />
                   Đang tải đối chiếu phiên bản...
                 </div>
@@ -449,19 +449,19 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                   {/* Shop & Contact Meta */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200">
                     <div>
-                      <span className="text-stone-400 block text-[11px]">Shop đối tác</span>
+                      <span className="text-[#665B54] block text-[11px]">Shop đối tác</span>
                       <strong className="text-stone-900 font-semibold">
                         {detailData.providerInfo.shopName}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-stone-400 block text-[11px]">Hotline liên hệ</span>
+                      <span className="text-[#665B54] block text-[11px]">Hotline liên hệ</span>
                       <strong className="text-stone-900 font-semibold">
                         {detailData.current.supportContact?.hotline} ({detailData.current.supportContact?.supportWorkingHours})
                       </strong>
                     </div>
                     <div>
-                      <span className="text-stone-400 block text-[11px]">Thời gian gửi duyệt</span>
+                      <span className="text-[#665B54] block text-[11px]">Thời gian gửi duyệt</span>
                       <strong className="text-stone-900 font-mono">
                         {detailData.current.submittedAt
                           ? new Date(detailData.current.submittedAt).toLocaleString('vi-VN')
@@ -490,7 +490,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                               v{detailData.activeApproved.versionNumber}
                             </span>
                           ) : (
-                            <span className="text-stone-400 text-[11px] italic">Chưa có bản duyệt</span>
+                            <span className="text-[#665B54] text-[11px] italic">Chưa có bản duyệt</span>
                           )}
                         </div>
 
@@ -535,7 +535,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                             </div>
                           </div>
                         ) : (
-                          <p className="text-stone-400 text-center py-8 italic text-xs">
+                          <p className="text-[#665B54] text-center py-8 italic text-xs">
                             Shop này chưa từng có bản chính sách nào được phê duyệt trước đây.
                           </p>
                         )}
@@ -568,7 +568,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                                   Chờ khách trễ: <strong>{detailData.current.photographyTerms?.customerNoShowGraceMinutes ?? 30} phút</strong> • Dời lịch thời tiết: <strong>{detailData.current.photographyTerms?.weatherRescheduleDays ?? 30} ngày</strong>
                                 </p>
                                 {detailData.current.photographyTerms?.overtimeFeeNote && (
-                                  <p className="text-stone-500 text-[10px] mt-0.5">
+                                  <p className="text-stone-500 text-[11px] mt-0.5">
                                     Overtime: {detailData.current.photographyTerms.overtimeFeeNote}
                                   </p>
                                 )}
@@ -591,7 +591,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                                   {detailData.current.garmentCare?.allowWashing ? 'Cho phép' : 'Cấm'}
                                 </p>
                                 {detailData.current.garmentCare?.prohibitedActions?.length ? (
-                                  <p className="text-rose-700 text-[10px] mt-0.5">
+                                  <p className="text-rose-700 text-[11px] mt-0.5">
                                     Cấm: {detailData.current.garmentCare.prohibitedActions.join(', ')}
                                   </p>
                                 ) : null}
@@ -603,7 +603,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                                   Phí giờ: <strong>{Number(detailData.current.lateReturn?.hourlyLateFee || 0).toLocaleString()}đ/h</strong> •{' '}
                                   Phí ngày: <strong>{Number(detailData.current.lateReturn?.dailyLateFee || 0).toLocaleString()}đ/ngày</strong>
                                 </p>
-                                <p className="text-stone-500 text-[10px]">
+                                <p className="text-stone-500 text-[11px]">
                                   Ân hạn: {detailData.current.lateReturn?.gracePeriodHours}h • Tối đa trễ: {detailData.current.lateReturn?.maxLateDaysAllowed} ngày
                                 </p>
                               </div>
@@ -623,7 +623,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                                     </div>
                                   ))}
                                 </div>
-                                <p className="text-emerald-700 text-[10px] mt-1 font-medium">
+                                <p className="text-emerald-700 text-[11px] mt-1 font-medium">
                                   ✓ Tiền cọc luôn hoàn 100% khi chưa nhận đồ
                                 </p>
                               </div>
@@ -660,7 +660,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                                           </div>
                                         </div>
                                       ) : (
-                                        <div className="p-1.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] flex items-center gap-1.5">
+                                        <div className="p-1.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] flex items-center gap-1.5">
                                           <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
                                           <span>Điều khoản tuân thủ giới hạn hòa giải trung gian thiện chí của Nền tảng.</span>
                                         </div>
@@ -763,7 +763,7 @@ export const AdminContractPolicyReviewPanel: React.FC = () => {
                                 setReviewNote('');
                                 setActionError(null);
                               }}
-                              className="text-stone-400 hover:text-stone-600 text-xs"
+                              className="text-[#665B54] hover:text-stone-600 text-xs"
                             >
                               Hủy bỏ
                             </button>

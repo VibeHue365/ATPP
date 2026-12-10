@@ -34,7 +34,7 @@ export function AddInventoryModal({
             <select
               value={addInvProductId}
               onChange={(e) => setAddInvProductId(e.target.value)}
-              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '13.5px', backgroundColor: 'white' }}
+              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '14px', backgroundColor: 'white' }}
               required
             >
               <option value="">-- Chọn áo dài của shop --</option>
@@ -82,7 +82,7 @@ export function AddInventoryModal({
             <select
               value={addInvMaterial}
               onChange={(e) => setAddInvMaterial(e.target.value)}
-              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '13.5px', backgroundColor: 'white' }}
+              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '14px', backgroundColor: 'white' }}
               required
             >
               <option value="" disabled>— Chọn chất liệu —</option>
@@ -99,7 +99,7 @@ export function AddInventoryModal({
                 value={addInvQuantity}
                 onChange={(e) => setAddInvQuantity(Number(e.target.value))}
                 min={1}
-                style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '13.5px' }}
+                style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '14px' }}
                 required
               />
             </div>
@@ -108,7 +108,7 @@ export function AddInventoryModal({
               <select
                 value={addInvCondition}
                 onChange={(e) => setAddInvCondition(e.target.value)}
-                style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '13.5px', backgroundColor: 'white' }}
+                style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '14px', backgroundColor: 'white' }}
                 required
               >
                 <option value="NEW">Mới (New)</option>
@@ -126,7 +126,7 @@ export function AddInventoryModal({
               value={addInvNotes}
               onChange={(e) => setAddInvNotes(e.target.value)}
               placeholder="Nhập ghi chú hoặc mã lô hàng..."
-              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '13.5px' }}
+              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '14px' }}
             />
           </div>
 

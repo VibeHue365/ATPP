@@ -59,7 +59,7 @@ export const OverviewActionWidgets: React.FC<OverviewActionWidgetsProps> = ({
       case 'dispute':
         return { icon: AlertTriangle, color: '#DC2626', bg: '#FEE2E2' };
       default:
-        return { icon: User, color: '#4B5563', bg: '#F3F4F6' };
+        return { icon: User, color: '#5C5052', bg: '#F6F1EA' };
     }
   };
 

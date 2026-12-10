@@ -46,7 +46,7 @@ export function ReviewsPanel({ isLoadingProvider, reviewsData, handleReportRevie
           </div>
 
           <div style={{ backgroundColor: 'white', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-light-border)', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 750, color: 'var(--color-primary-dark)', margin: '0 0 20px 0', borderBottom: '1px solid var(--color-light-border)', paddingBottom: '8px' }}>DANH SÁCH BÌNH LUẬN NỔI BẬT</h3>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-primary-dark)', margin: '0 0 20px 0', borderBottom: '1px solid var(--color-light-border)', paddingBottom: '8px' }}>DANH SÁCH BÌNH LUẬN NỔI BẬT</h3>
             {!reviewsData?.reviews || reviewsData.reviews.length === 0 ? (
               <p style={{ color: 'var(--color-text-secondary)', textAlign: 'center', padding: '20px 0' }}>Chưa có lượt đánh giá nào cho cửa hàng của bạn.</p>
             ) : (
@@ -81,7 +81,7 @@ export function ReviewsPanel({ isLoadingProvider, reviewsData, handleReportRevie
 
                     {/* Reply display */}
                     {r.reply && (
-                      <div style={{ padding: '10px 14px', backgroundColor: 'var(--color-light-bg)', borderRadius: '8px', border: '1px solid var(--color-light-border)', fontSize: '12.5px', color: 'var(--color-text-secondary)' }}>
+                      <div style={{ padding: '10px 14px', backgroundColor: 'var(--color-light-bg)', borderRadius: '8px', border: '1px solid var(--color-light-border)', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
                         <strong>Phản hồi của shop: </strong> {r.reply}
                       </div>
                     )}

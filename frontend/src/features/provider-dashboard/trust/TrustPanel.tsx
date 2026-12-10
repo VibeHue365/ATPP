@@ -210,9 +210,9 @@ export function TrustPanel({
               style={{
                 fontFamily: 'var(--font-header, inherit)',
                 fontSize: '28px',
-                fontWeight: 750,
+                fontWeight: 700,
                 margin: 0,
-                color: '#1F2937',
+                color: '#231F20',
               }}
             >
               Đánh giá khách hàng & Tín nhiệm
@@ -238,7 +238,7 @@ export function TrustPanel({
           <p
             style={{
               fontSize: '14px',
-              color: 'var(--color-text-secondary, #6B7280)',
+              color: 'var(--color-text-secondary, #665B54)',
               marginTop: '6px',
               maxWidth: '650px',
               lineHeight: 1.5,
@@ -256,7 +256,7 @@ export function TrustPanel({
               padding: '12px 18px',
               backgroundColor: '#FFFFFF',
               borderRadius: '12px',
-              border: '1px solid #E5E7EB',
+              border: '1px solid #EAE2D8',
               boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
               display: 'flex',
               alignItems: 'center',
@@ -281,7 +281,7 @@ export function TrustPanel({
                 style={{
                   fontSize: '11px',
                   fontWeight: 700,
-                  color: '#6B7280',
+                  color: '#665B54',
                   textTransform: 'uppercase',
                 }}
               >
@@ -305,7 +305,7 @@ export function TrustPanel({
               padding: '12px 18px',
               backgroundColor: '#FFFFFF',
               borderRadius: '12px',
-              border: '1px solid #E5E7EB',
+              border: '1px solid #EAE2D8',
               boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
               display: 'flex',
               alignItems: 'center',
@@ -330,7 +330,7 @@ export function TrustPanel({
                 style={{
                   fontSize: '11px',
                   fontWeight: 700,
-                  color: '#6B7280',
+                  color: '#665B54',
                   textTransform: 'uppercase',
                 }}
               >
@@ -356,7 +356,7 @@ export function TrustPanel({
           style={{
             padding: '80px',
             textAlign: 'center',
-            color: 'var(--color-text-secondary, #6B7280)',
+            color: 'var(--color-text-secondary, #665B54)',
             fontWeight: 600,
           }}
         >
@@ -369,7 +369,7 @@ export function TrustPanel({
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: '16px',
-              border: '1px solid #E5E7EB',
+              border: '1px solid #EAE2D8',
               padding: '24px',
               boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
             }}
@@ -379,7 +379,7 @@ export function TrustPanel({
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                borderBottom: '1px solid #F3F4F6',
+                borderBottom: '1px solid #F6F1EA',
                 paddingBottom: '14px',
                 marginBottom: '18px',
               }}
@@ -389,8 +389,8 @@ export function TrustPanel({
                 <h3
                   style={{
                     fontSize: '15px',
-                    fontWeight: 750,
-                    color: '#1F2937',
+                    fontWeight: 700,
+                    color: '#231F20',
                     margin: 0,
                     letterSpacing: '0.02em',
                   }}
@@ -398,7 +398,7 @@ export function TrustPanel({
                   TRA CỨU HỒ SƠ TÍN NHIỆM KHÁCH HÀNG
                 </h3>
               </div>
-              <span style={{ fontSize: '12px', color: '#9CA3AF' }}>
+              <span style={{ fontSize: '12px', color: '#665B54' }}>
                 Nhập User ID hoặc dùng nút "Tra cứu nhanh" bên dưới
               </span>
             </div>
@@ -410,7 +410,7 @@ export function TrustPanel({
               <div style={{ position: 'relative', flex: 1 }}>
                 <Search
                   size={18}
-                  color="#9CA3AF"
+                  color="#665B54"
                   style={{
                     position: 'absolute',
                     left: '14px',
@@ -426,7 +426,7 @@ export function TrustPanel({
                   style={{
                     width: '100%',
                     padding: '12px 16px 12px 42px',
-                    border: '1px solid #D1D5DB',
+                    border: '1px solid #D8CEC4',
                     borderRadius: '10px',
                     fontSize: '14px',
                     outline: 'none',
@@ -442,7 +442,7 @@ export function TrustPanel({
                   padding: '12px 24px',
                   border: 'none',
                   borderRadius: '10px',
-                  fontSize: '13.5px',
+                  fontSize: '14px',
                   fontWeight: 700,
                   backgroundColor: 'var(--color-primary, #8B1D24)',
                   color: '#FFFFFF',
@@ -495,7 +495,7 @@ export function TrustPanel({
                       style={{
                         fontSize: '15px',
                         fontWeight: 800,
-                        color: '#1F2937',
+                        color: '#231F20',
                         marginTop: '2px',
                       }}
                     >
@@ -514,8 +514,8 @@ export function TrustPanel({
                         style={{
                           margin: 0,
                           fontSize: '16px',
-                          fontWeight: 750,
-                          color: '#1F2937',
+                          fontWeight: 700,
+                          color: '#231F20',
                         }}
                       >
                         ĐIỂM TÍN NHIỆM TRUNG BÌNH
@@ -565,11 +565,11 @@ export function TrustPanel({
                       style={{
                         margin: '4px 0 0 0',
                         fontSize: '13px',
-                        color: '#6B7280',
+                        color: '#665B54',
                       }}
                     >
                       Khách hàng nhận được{' '}
-                      <strong style={{ color: '#1F2937' }}>
+                      <strong style={{ color: '#231F20' }}>
                         {trustScoreResult.totalReviews} lượt đánh giá hành vi
                       </strong>{' '}
                       từ các đối tác trên nền tảng TàGo.
@@ -582,8 +582,8 @@ export function TrustPanel({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
-                    fontSize: '12.5px',
-                    color: '#6B7280',
+                    fontSize: '13px',
+                    color: '#665B54',
                   }}
                 >
                   <Award size={18} color="#D97706" />
@@ -598,7 +598,7 @@ export function TrustPanel({
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: '16px',
-              border: '1px solid #E5E7EB',
+              border: '1px solid #EAE2D8',
               boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
               overflow: 'hidden',
             }}
@@ -607,7 +607,7 @@ export function TrustPanel({
             <div
               style={{
                 padding: '20px 24px',
-                borderBottom: '1px solid #E5E7EB',
+                borderBottom: '1px solid #EAE2D8',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -620,7 +620,7 @@ export function TrustPanel({
                 style={{
                   display: 'flex',
                   gap: '8px',
-                  backgroundColor: '#F3F4F6',
+                  backgroundColor: '#F6F1EA',
                   padding: '4px',
                   borderRadius: '12px',
                 }}
@@ -640,7 +640,7 @@ export function TrustPanel({
                     color:
                       activeTab === 'pending'
                         ? 'var(--color-primary, #8B1D24)'
-                        : '#4B5563',
+                        : '#5C5052',
                     boxShadow:
                       activeTab === 'pending'
                         ? '0 1px 3px rgba(0,0,0,0.1)'
@@ -658,10 +658,10 @@ export function TrustPanel({
                       padding: '2px 7px',
                       borderRadius: '10px',
                       fontSize: '11px',
-                      fontWeight: 750,
+                      fontWeight: 700,
                       backgroundColor:
-                        activeTab === 'pending' ? '#FEF3C7' : '#E5E7EB',
-                      color: activeTab === 'pending' ? '#B45309' : '#6B7280',
+                        activeTab === 'pending' ? '#FEF3C7' : '#EAE2D8',
+                      color: activeTab === 'pending' ? '#B45309' : '#665B54',
                     }}
                   >
                     {pendingBookings.length}
@@ -683,7 +683,7 @@ export function TrustPanel({
                     color:
                       activeTab === 'reviewed'
                         ? 'var(--color-primary, #8B1D24)'
-                        : '#4B5563',
+                        : '#5C5052',
                     boxShadow:
                       activeTab === 'reviewed'
                         ? '0 1px 3px rgba(0,0,0,0.1)'
@@ -701,10 +701,10 @@ export function TrustPanel({
                       padding: '2px 7px',
                       borderRadius: '10px',
                       fontSize: '11px',
-                      fontWeight: 750,
+                      fontWeight: 700,
                       backgroundColor:
-                        activeTab === 'reviewed' ? '#D1FAE5' : '#E5E7EB',
-                      color: activeTab === 'reviewed' ? '#047857' : '#6B7280',
+                        activeTab === 'reviewed' ? '#D1FAE5' : '#EAE2D8',
+                      color: activeTab === 'reviewed' ? '#047857' : '#665B54',
                     }}
                   >
                     {reviewedBookings.length}
@@ -726,7 +726,7 @@ export function TrustPanel({
                     color:
                       activeTab === 'all'
                         ? 'var(--color-primary, #8B1D24)'
-                        : '#4B5563',
+                        : '#5C5052',
                     boxShadow:
                       activeTab === 'all'
                         ? '0 1px 3px rgba(0,0,0,0.1)'
@@ -743,9 +743,9 @@ export function TrustPanel({
                       padding: '2px 7px',
                       borderRadius: '10px',
                       fontSize: '11px',
-                      fontWeight: 750,
-                      backgroundColor: '#E5E7EB',
-                      color: '#6B7280',
+                      fontWeight: 700,
+                      backgroundColor: '#EAE2D8',
+                      color: '#665B54',
                     }}
                   >
                     {completedBookings.length}
@@ -757,7 +757,7 @@ export function TrustPanel({
               <div style={{ position: 'relative', width: '280px' }}>
                 <Search
                   size={15}
-                  color="#9CA3AF"
+                  color="#665B54"
                   style={{
                     position: 'absolute',
                     left: '12px',
@@ -773,9 +773,9 @@ export function TrustPanel({
                   style={{
                     width: '100%',
                     padding: '8px 12px 8px 34px',
-                    border: '1px solid #E5E7EB',
+                    border: '1px solid #EAE2D8',
                     borderRadius: '8px',
-                    fontSize: '12.5px',
+                    fontSize: '13px',
                     outline: 'none',
                     boxSizing: 'border-box',
                     backgroundColor: '#FAFAFA',
@@ -791,7 +791,7 @@ export function TrustPanel({
                   style={{
                     textAlign: 'center',
                     padding: '60px 20px',
-                    color: '#6B7280',
+                    color: '#665B54',
                   }}
                 >
                   <div
@@ -799,20 +799,20 @@ export function TrustPanel({
                       width: '56px',
                       height: '56px',
                       borderRadius: '50%',
-                      backgroundColor: '#F3F4F6',
+                      backgroundColor: '#F6F1EA',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       margin: '0 auto 16px auto',
                     }}
                   >
-                    <CheckCircle2 size={28} color="#9CA3AF" />
+                    <CheckCircle2 size={28} color="#665B54" />
                   </div>
                   <h4
                     style={{
                       fontSize: '16px',
                       fontWeight: 700,
-                      color: '#374151',
+                      color: '#4A3E40',
                       margin: '0 0 6px 0',
                     }}
                   >
@@ -822,7 +822,7 @@ export function TrustPanel({
                       ? 'Chưa có đơn hàng nào được gửi đánh giá.'
                       : 'Không có đơn hoàn thành nào phù hợp.'}
                   </h4>
-                  <p style={{ fontSize: '13px', margin: 0, color: '#9CA3AF' }}>
+                  <p style={{ fontSize: '13px', margin: 0, color: '#665B54' }}>
                     {activeTab === 'pending'
                       ? 'Tất cả các đơn đã hoàn thành đều đã được ghi nhận đánh giá tín nhiệm.'
                       : 'Khi hoàn tất các đơn thuê hoặc gói chụp, hãy đánh giá hành vi khách để tích lũy dữ liệu tín nhiệm hai chiều.'}
@@ -849,7 +849,7 @@ export function TrustPanel({
                           flexDirection: 'column',
                           padding: '20px',
                           border: hasReviewed
-                            ? '1px solid #E5E7EB'
+                            ? '1px solid #EAE2D8'
                             : '1px solid #FCD34D',
                           borderRadius: '14px',
                           backgroundColor: hasReviewed ? '#FFFFFF' : '#FFFEFA',
@@ -923,9 +923,9 @@ export function TrustPanel({
                               >
                                 <strong
                                   style={{
-                                    fontSize: '15.5px',
-                                    fontWeight: 750,
-                                    color: '#1F2937',
+                                    fontSize: '16px',
+                                    fontWeight: 700,
+                                    color: '#231F20',
                                   }}
                                 >
                                   {info.fullName}
@@ -937,8 +937,8 @@ export function TrustPanel({
                                     borderRadius: '10px',
                                     fontSize: '11px',
                                     fontWeight: 700,
-                                    backgroundColor: '#F3F4F6',
-                                    color: '#4B5563',
+                                    backgroundColor: '#F6F1EA',
+                                    color: '#5C5052',
                                     letterSpacing: '0.03em',
                                   }}
                                 >
@@ -951,8 +951,8 @@ export function TrustPanel({
                                   display: 'flex',
                                   alignItems: 'center',
                                   gap: '14px',
-                                  fontSize: '12.5px',
-                                  color: '#6B7280',
+                                  fontSize: '13px',
+                                  color: '#665B54',
                                   marginTop: '4px',
                                   flexWrap: 'wrap',
                                 }}
@@ -964,7 +964,7 @@ export function TrustPanel({
                                     gap: '4px',
                                   }}
                                 >
-                                  <Phone size={13} color="#9CA3AF" />
+                                  <Phone size={13} color="#665B54" />
                                   <span>{info.phone}</span>
                                 </span>
                                 <span>•</span>
@@ -975,8 +975,8 @@ export function TrustPanel({
                                     gap: '4px',
                                   }}
                                 >
-                                  <ShoppingBag size={13} color="#9CA3AF" />
-                                  <strong style={{ color: '#4B5563' }}>
+                                  <ShoppingBag size={13} color="#665B54" />
+                                  <strong style={{ color: '#5C5052' }}>
                                     {info.serviceName}
                                   </strong>
                                 </span>
@@ -988,7 +988,7 @@ export function TrustPanel({
                                     gap: '4px',
                                   }}
                                 >
-                                  <Calendar size={13} color="#9CA3AF" />
+                                  <Calendar size={13} color="#665B54" />
                                   <span>
                                     {formatDate(
                                       booking.completedAt || booking.updatedAt || booking.createdAt
@@ -1016,12 +1016,12 @@ export function TrustPanel({
                               title="Tra cứu hồ sơ tín nhiệm của khách này"
                               style={{
                                 padding: '8px 14px',
-                                border: '1px solid #D1D5DB',
+                                border: '1px solid #D8CEC4',
                                 borderRadius: '8px',
                                 fontSize: '12px',
-                                fontWeight: 650,
+                                fontWeight: 600,
                                 backgroundColor: '#FFFFFF',
-                                color: '#374151',
+                                color: '#4A3E40',
                                 cursor: 'pointer',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1029,7 +1029,7 @@ export function TrustPanel({
                                 transition: 'all 0.15s ease',
                               }}
                             >
-                              <Eye size={14} color="#6B7280" />
+                              <Eye size={14} color="#665B54" />
                               <span>Tra cứu tín nhiệm</span>
                             </button>
 
@@ -1045,7 +1045,7 @@ export function TrustPanel({
                                   backgroundColor: '#ECFDF5',
                                   border: '1px solid #A7F3D0',
                                   color: '#065F46',
-                                  fontSize: '12.5px',
+                                  fontSize: '13px',
                                   fontWeight: 700,
                                 }}
                               >
@@ -1068,7 +1068,7 @@ export function TrustPanel({
                                   padding: '8px 18px',
                                   border: 'none',
                                   borderRadius: '8px',
-                                  fontSize: '12.5px',
+                                  fontSize: '13px',
                                   fontWeight: 700,
                                   backgroundColor: 'var(--color-primary, #8B1D24)',
                                   color: '#FFFFFF',
@@ -1093,9 +1093,9 @@ export function TrustPanel({
                             style={{
                               marginTop: '2px',
                               padding: '12px 16px',
-                              backgroundColor: '#F9FAFB',
+                              backgroundColor: '#F6F1EA',
                               borderRadius: '10px',
-                              border: '1px dashed #E5E7EB',
+                              border: '1px dashed #EAE2D8',
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
@@ -1125,12 +1125,12 @@ export function TrustPanel({
                                     fill={
                                       s <= (review.rating || 5)
                                         ? '#F59E0B'
-                                        : '#E5E7EB'
+                                        : '#EAE2D8'
                                     }
                                     color={
                                       s <= (review.rating || 5)
                                         ? '#F59E0B'
-                                        : '#E5E7EB'
+                                        : '#EAE2D8'
                                     }
                                   />
                                 ))}
@@ -1138,7 +1138,7 @@ export function TrustPanel({
                                   style={{
                                     fontSize: '13px',
                                     marginLeft: '6px',
-                                    color: '#1F2937',
+                                    color: '#231F20',
                                   }}
                                 >
                                   {review.rating}/5 sao
@@ -1149,7 +1149,7 @@ export function TrustPanel({
                               <div
                                 style={{
                                   fontSize: '13px',
-                                  color: '#4B5563',
+                                  color: '#5C5052',
                                   fontStyle: 'italic',
                                 }}
                               >
@@ -1162,8 +1162,8 @@ export function TrustPanel({
 
                             <span
                               style={{
-                                fontSize: '11.5px',
-                                color: '#9CA3AF',
+                                fontSize: '12px',
+                                color: '#665B54',
                               }}
                             >
                               Gửi lúc: {formatDateTime(review.createdAt)}

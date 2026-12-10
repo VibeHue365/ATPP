@@ -151,7 +151,7 @@ export const RefundManagement: React.FC = () => {
           <h2 style={{ fontFamily: 'var(--font-header)', fontSize: '24px', fontWeight: 800, color: '#4A0E17', margin: 0 }}>
             Quản Lý Hoàn Tiền (Refunds)
           </h2>
-          <p style={{ fontSize: '13.5px', color: '#7A7A7A', marginTop: '6px', margin: 0 }}>
+          <p style={{ fontSize: '14px', color: '#7A7A7A', marginTop: '6px', margin: 0 }}>
             Theo dõi, phê duyệt và thực thi yêu cầu hoàn tiền cọc & hủy đơn hàng cho khách hàng qua cổng PayOS.
           </p>
         </div>
@@ -204,7 +204,7 @@ export const RefundManagement: React.FC = () => {
         </div>
 
         <div style={{ position: 'relative', minWidth: '260px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF' }} />
+          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#665B54' }} />
           <input
             type="text"
             placeholder="Tìm theo Mã hoàn tiền / Mã đơn..."
@@ -224,7 +224,7 @@ export const RefundManagement: React.FC = () => {
           <div style={{ padding: '60px', textAlign: 'center', color: '#7A7A7A', fontWeight: 600 }}>Đang tải danh sách hoàn tiền...</div>
         ) : filteredItems.length === 0 ? (
           <div style={{ padding: '60px', textAlign: 'center', color: '#7A7A7A' }}>
-            <AlertTriangle size={36} style={{ color: '#D1D5DB', marginBottom: '12px' }} />
+            <AlertTriangle size={36} style={{ color: '#665B54', marginBottom: '12px' }} />
             <p style={{ margin: 0, fontWeight: 600, fontSize: '14px' }}>Không có yêu cầu hoàn tiền nào phù hợp.</p>
           </div>
         ) : (

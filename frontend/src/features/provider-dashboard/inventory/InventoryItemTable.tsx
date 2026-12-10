@@ -28,7 +28,7 @@ export function InventoryConditionBadge({ item }: { item: InventoryItem }) {
     <span style={{
       padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700,
       backgroundColor: item.conditionStatus === 'NEW' ? '#EEF2F6' : item.conditionStatus === 'GOOD' ? '#F0FDF4' : item.conditionStatus === 'MINOR_DAMAGE' ? '#FFFBEB' : item.conditionStatus === 'LOCKED' ? '#FEF2F2' : '#F4F4F5',
-      color: item.conditionStatus === 'NEW' ? '#475569' : item.conditionStatus === 'GOOD' ? '#166534' : item.conditionStatus === 'MINOR_DAMAGE' ? '#B45309' : item.conditionStatus === 'LOCKED' ? '#991B1B' : '#71717A',
+      color: item.conditionStatus === 'NEW' ? '#5C5052' : item.conditionStatus === 'GOOD' ? '#166534' : item.conditionStatus === 'MINOR_DAMAGE' ? '#B45309' : item.conditionStatus === 'LOCKED' ? '#991B1B' : '#71717A',
     }}>
       {item.conditionStatus === 'NEW' ? 'Mới (New)' : item.conditionStatus === 'GOOD' ? 'Tốt (Good)' : item.conditionStatus === 'MINOR_DAMAGE' ? 'Hỏng nhẹ' : item.conditionStatus === 'LOCKED' ? 'Khóa (Locked)' : 'Ngừng cho thuê'}
     </span>
@@ -53,7 +53,7 @@ export function InventoryStatusControl({ item, disabled, isUpdating, onStatusCha
       </span>
     ) : isLocked ? (
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 10px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, backgroundColor: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' }} title="Hiện vật đang bị khóa nghiệp vụ">
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, backgroundColor: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' }} title="Hiện vật đang bị khóa nghiệp vụ">
           <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
           Đang khóa
         </span>
@@ -68,7 +68,7 @@ export function InventoryStatusControl({ item, disabled, isUpdating, onStatusCha
         </button>
       </div>
     ) : item.status === 'RENTED' ? (
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 10px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, backgroundColor: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, backgroundColor: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}>
         <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2563EB' }} />
         Đang thuê
       </div>

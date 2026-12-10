@@ -9,7 +9,6 @@ import {
   Search,
   Calculator,
   Calendar,
-  Sparkles,
 } from 'lucide-react';
 import { Modal } from '../../../../components/common/Modal';
 import { getImageUrl } from '../../shared/mediaHelpers';
@@ -213,7 +212,7 @@ export const ComboDrawer: React.FC<ComboDrawerProps> = ({
           {/* Section 1: Thông tin cơ bản */}
           <div className="cb-form-section">
             <h4 className="cb-section-title">
-              <Sparkles size={14} color="var(--cb-primary)" />
+              <Layers size={14} color="var(--cb-primary)" />
               1. Thông tin cơ bản
             </h4>
 

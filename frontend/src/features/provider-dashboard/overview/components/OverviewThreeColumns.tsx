@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import type {
   ProviderOverviewRecentActivity,
@@ -64,7 +63,7 @@ export const OverviewThreeColumns: React.FC<ThreeColumnsProps> = ({
       case 'UNREAD_NOTIFICATIONS':
         return <MessageSquare size={16} />;
       default:
-        return <Sparkles size={16} />;
+        return <CheckCircle2 size={16} />;
     }
   };
 

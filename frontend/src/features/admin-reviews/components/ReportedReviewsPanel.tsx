@@ -272,7 +272,7 @@ export function ReportedReviewsPanel() {
       icon: action === 'HIDE' || action === 'DELETE' ? 'warning' : 'question',
       showCancelButton: true,
       confirmButtonColor: '#881337',
-      cancelButtonColor: '#64748b',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận thực hiện',
       cancelButtonText: 'Hủy',
     });
@@ -453,7 +453,7 @@ export function ReportedReviewsPanel() {
       <div className="rr-filter-bar">
         {/* Search */}
         <div className="rr-search-box">
-          <Search size={15} color="#94a3b8" />
+          <Search size={15} color="#665B54" />
           <input
             type="text"
             placeholder="Tìm kiếm theo nội dung, tên khách, đối tác..."
@@ -466,7 +466,7 @@ export function ReportedReviewsPanel() {
           {searchTerm && (
             <button
               type="button"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#665B54' }}
               onClick={() => setSearchTerm('')}
             >
               <X size={14} />
@@ -592,9 +592,9 @@ export function ReportedReviewsPanel() {
             <tbody>
               {paginatedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '48px 20px', color: '#94a3b8' }}>
-                    <AlertCircle size={32} style={{ margin: '0 auto 8px', color: '#cbd5e1' }} />
-                    <p style={{ margin: 0, fontWeight: 600, color: '#64748b' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '48px 20px', color: '#665B54' }}>
+                    <AlertCircle size={32} style={{ margin: '0 auto 8px', color: '#665B54' }} />
+                    <p style={{ margin: 0, fontWeight: 600, color: '#665B54' }}>
                       Không tìm thấy báo cáo đánh giá nào phù hợp với bộ lọc.
                     </p>
                   </td>
@@ -617,7 +617,7 @@ export function ReportedReviewsPanel() {
                         setIsDetailOpen(true);
                       }}
                     >
-                      <td style={{ color: '#64748b', fontWeight: 600, textAlign: 'center' }}>{stt}</td>
+                      <td style={{ color: '#665B54', fontWeight: 600, textAlign: 'center' }}>{stt}</td>
 
                       {/* Nội dung đánh giá + Sao vàng */}
                       <td>
@@ -631,7 +631,7 @@ export function ReportedReviewsPanel() {
                                 key={sIdx}
                                 size={12}
                                 fill={sIdx < rating ? '#f59e0b' : 'none'}
-                                color={sIdx < rating ? '#f59e0b' : '#cbd5e1'}
+                                color={sIdx < rating ? '#f59e0b' : '#D8CEC4'}
                               />
                             ))}
                           </div>
@@ -657,7 +657,7 @@ export function ReportedReviewsPanel() {
                             return (
                               <div
                                 className="rr-party-avatar"
-                                style={{ background: '#F3F4F6' }}
+                                style={{ background: '#F6F1EA' }}
                                 aria-hidden="true"
                               />
                             );
@@ -688,7 +688,7 @@ export function ReportedReviewsPanel() {
                             return (
                               <div
                                 className="rr-party-avatar"
-                                style={{ background: '#F3F4F6' }}
+                                style={{ background: '#F6F1EA' }}
                                 aria-hidden="true"
                               />
                             );
@@ -709,7 +709,7 @@ export function ReportedReviewsPanel() {
                           {(review as any).reviewKind === 'CUSTOMER_REVIEW' && (
                             <span
                               style={{
-                                fontSize: '10.5px',
+                                fontSize: '11px',
                                 fontWeight: 700,
                                 padding: '2px 7px',
                                 borderRadius: '999px',
@@ -725,7 +725,7 @@ export function ReportedReviewsPanel() {
                       </td>
 
                       {/* Ngày báo cáo */}
-                      <td style={{ color: '#64748b', fontSize: '12px' }}>
+                      <td style={{ color: '#665B54', fontSize: '12px' }}>
                         {formatReportedTime(review.reportedAt)}
                       </td>
 
@@ -753,7 +753,7 @@ export function ReportedReviewsPanel() {
                         <button
                           type="button"
                           className="rr-filter-btn"
-                          style={{ padding: '5px 12px', fontSize: '11.5px', margin: 0, display: 'inline-flex' }}
+                          style={{ padding: '5px 12px', fontSize: '12px', margin: 0, display: 'inline-flex' }}
                           title="Xem chi tiết báo cáo"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -810,11 +810,11 @@ export function ReportedReviewsPanel() {
                 style={{
                   marginLeft: '8px',
                   background: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid #EAE2D8',
                   borderRadius: '6px',
                   padding: '4px 8px',
                   fontSize: '12px',
-                  color: '#334155',
+                  color: '#4A3E40',
                   outline: 'none',
                 }}
                 value={pageSize}
@@ -941,19 +941,19 @@ export function ReportedReviewsPanel() {
                           return (
                             <div
                               className="rr-party-avatar"
-                              style={{ background: '#F3F4F6' }}
+                              style={{ background: '#F6F1EA' }}
                               aria-hidden="true"
                             />
                           );
                         })()}
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 800, color: '#231F20' }}>
                               {getCustomerName(selected)}
                             </span>
                             <span className="rr-customer-tag">Khách hàng</span>
                           </div>
-                          <span style={{ fontSize: '11px', color: '#64748b' }}>
+                          <span style={{ fontSize: '11px', color: '#665B54' }}>
                             {formatReportedTime(selected.createdAt || selected.reportedAt)}
                           </span>
                         </div>
@@ -965,7 +965,7 @@ export function ReportedReviewsPanel() {
                             key={sIdx}
                             size={14}
                             fill={sIdx < (selected.rating ?? 0) ? '#f59e0b' : 'none'}
-                            color={sIdx < (selected.rating ?? 0) ? '#f59e0b' : '#cbd5e1'}
+                            color={sIdx < (selected.rating ?? 0) ? '#f59e0b' : '#D8CEC4'}
                           />
                         ))}
                       </div>
@@ -977,7 +977,7 @@ export function ReportedReviewsPanel() {
 
                     {selected.images && selected.images.length > 0 && (
                       <div style={{ marginTop: '4px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#665B54', display: 'block', marginBottom: '6px' }}>
                           Ảnh đính kèm từ khách hàng:
                         </span>
                         <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
@@ -991,7 +991,7 @@ export function ReportedReviewsPanel() {
                                 height: '70px',
                                 borderRadius: '8px',
                                 objectFit: 'cover',
-                                border: '1px solid #e2e8f0',
+                                border: '1px solid #EAE2D8',
                               }}
                             />
                           ))}
@@ -1020,14 +1020,14 @@ export function ReportedReviewsPanel() {
                           }
                           return (
                             <div
-                              style={{ width: '40px', height: '40px', borderRadius: '6px', background: '#F3F4F6', flexShrink: 0 }}
+                              style={{ width: '40px', height: '40px', borderRadius: '6px', background: '#F6F1EA', flexShrink: 0 }}
                               aria-hidden="true"
                             />
                           );
                         })()}
                         <div>
                           <div className="rr-mini-card-title">{getProviderName(selected)}</div>
-                          <div style={{ fontSize: '10.5px', color: '#64748b' }}>{getProviderCode(selected)}</div>
+                          <div style={{ fontSize: '11px', color: '#665B54' }}>{getProviderCode(selected)}</div>
                           <a href="/admin/dashboard?tab=product-moderation" target="_blank" rel="noreferrer" className="rr-mini-card-link">
                             Xem sản phẩm
                           </a>
@@ -1055,7 +1055,7 @@ export function ReportedReviewsPanel() {
                         </div>
                         <div>
                           <div className="rr-mini-card-title">{getBookingCode(selected)}</div>
-                          <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                          <div style={{ fontSize: '11px', color: '#665B54' }}>
                             {formatDateOnly(selected.bookingId?.createdAt || selected.createdAt)}
                           </div>
                           <a href="/admin/dashboard?tab=disputes" target="_blank" rel="noreferrer" className="rr-mini-card-link">
@@ -1072,7 +1072,7 @@ export function ReportedReviewsPanel() {
 
                     <div className="rr-report-meta-row">
                       <div>
-                        <span style={{ fontSize: '10.5px', color: '#64748b', display: 'block', fontWeight: 700 }}>
+                        <span style={{ fontSize: '11px', color: '#665B54', display: 'block', fontWeight: 700 }}>
                           Người báo cáo:
                         </span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
@@ -1091,18 +1091,18 @@ export function ReportedReviewsPanel() {
                             }
                             return (
                               <div
-                                style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#F3F4F6', flexShrink: 0 }}
+                                style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#F6F1EA', flexShrink: 0 }}
                                 aria-hidden="true"
                               />
                             );
                           })()}
-                          <strong style={{ fontSize: '12px', color: '#0f172a' }}>{getReporterName(selected)}</strong>
-                          <span style={{ fontSize: '10.5px', color: '#64748b' }}>{getReporterCode(selected)}</span>
+                          <strong style={{ fontSize: '12px', color: '#231F20' }}>{getReporterName(selected)}</strong>
+                          <span style={{ fontSize: '11px', color: '#665B54' }}>{getReporterCode(selected)}</span>
                         </div>
                       </div>
 
                       <div>
-                        <span style={{ fontSize: '10.5px', color: '#64748b', display: 'block', fontWeight: 700 }}>
+                        <span style={{ fontSize: '11px', color: '#665B54', display: 'block', fontWeight: 700 }}>
                           Lý do báo cáo:
                         </span>
                         <span className="rr-reason-badge" style={{ marginTop: '2px' }}>
@@ -1112,7 +1112,7 @@ export function ReportedReviewsPanel() {
                     </div>
 
                     <div>
-                      <span style={{ fontSize: '10.5px', color: '#64748b', display: 'block', fontWeight: 700, marginBottom: '4px' }}>
+                      <span style={{ fontSize: '11px', color: '#665B54', display: 'block', fontWeight: 700, marginBottom: '4px' }}>
                         Mô tả thêm từ người báo cáo:
                       </span>
                       <div className="rr-report-desc-box">
@@ -1125,11 +1125,11 @@ export function ReportedReviewsPanel() {
                 {/* Right Column */}
                 <div className="rr-drawer-col">
                   {/* Card: Guide / Policy */}
-                  <div className="rr-card-box" style={{ background: '#f8fafc', borderColor: '#e2e8f0' }}>
+                  <div className="rr-card-box" style={{ background: '#F6F1EA', borderColor: '#EAE2D8' }}>
                     <h4 className="rr-card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <HelpCircle size={15} color="#be123c" /> Hướng dẫn phán quyết kiểm duyệt
                     </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', color: '#334155' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', color: '#4A3E40' }}>
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <strong style={{ color: '#059669', minWidth: '85px' }}>Bỏ qua:</strong>
                         <span>Nếu đánh giá phản ánh đúng trải nghiệm của khách, không chứa ngôn từ thô tục/xúc phạm.</span>
@@ -1266,7 +1266,7 @@ export function ReportedReviewsPanel() {
               <h3>Quy trình chuẩn kiểm duyệt &amp; xử lý báo cáo đánh giá</h3>
               <button
                 type="button"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#665B54' }}
                 onClick={() => setShowGuideModal(false)}
               >
                 <X size={20} />

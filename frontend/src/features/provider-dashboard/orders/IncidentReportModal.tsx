@@ -182,9 +182,9 @@ export function IncidentReportModal({
                 <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)' }}>{isReportingPhotoOrder ? 'ẢNH CHỤP BẰNG CHỨNG *' : 'ẢNH CHỤP BẰNG CHỨNG HỎNG HÓC *'}</span>
 
                 <label htmlFor="incident-photo-file" style={{
-                  border: '2px dashed #D1D5DB',
+                  border: '2px dashed #D8CEC4',
                   borderRadius: '12px',
-                  backgroundColor: '#F9FAFB',
+                  backgroundColor: '#F6F1EA',
                   padding: '20px',
                   display: 'flex',
                   flexDirection: 'column',
@@ -199,13 +199,13 @@ export function IncidentReportModal({
                     e.currentTarget.style.backgroundColor = '#FFFDF9';
                   }}
                   onMouseOut={(e) => {
-                    e.currentTarget.style.borderColor = '#D1D5DB';
-                    e.currentTarget.style.backgroundColor = '#F9FAFB';
+                    e.currentTarget.style.borderColor = '#D8CEC4';
+                    e.currentTarget.style.backgroundColor = '#F6F1EA';
                   }}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8C827A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#4B5563' }}>Tải ảnh bằng chứng lên</span>
-                  <span style={{ fontSize: '11px', color: '#9CA3AF' }}>{isReportingPhotoOrder ? 'Chọn ảnh bằng chứng (tin nhắn, lịch sử gọi...)' : 'Chọn một hoặc nhiều hình ảnh vết bẩn, rách'}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#5C5052' }}>Tải ảnh bằng chứng lên</span>
+                  <span style={{ fontSize: '11px', color: '#665B54' }}>{isReportingPhotoOrder ? 'Chọn ảnh bằng chứng (tin nhắn, lịch sử gọi...)' : 'Chọn một hoặc nhiều hình ảnh vết bẩn, rách'}</span>
                   <input
                     id="incident-photo-file"
                     type="file"
@@ -217,11 +217,11 @@ export function IncidentReportModal({
                 </label>
 
                 {incidentPhotos.length > 0 && (
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px', padding: '8px', backgroundColor: '#F3F4F6', borderRadius: '8px' }}>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px', padding: '8px', backgroundColor: '#F6F1EA', borderRadius: '8px' }}>
                     {incidentPhotos.map((photo, index) => {
                       const url = photo.startsWith('http') ? photo : `${API_BASE_URL}${photo}`;
                       return (
-                        <div key={index} style={{ position: 'relative', width: '56px', height: '56px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #D1D5DB' }}>
+                        <div key={index} style={{ position: 'relative', width: '56px', height: '56px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #D8CEC4' }}>
                           <PrivateEvidenceImage
                             reference={photo}
                             legacyUrl={url}
@@ -242,7 +242,7 @@ export function IncidentReportModal({
                               backgroundColor: 'rgba(0,0,0,0.6)',
                               color: 'white',
                               border: 'none',
-                              fontSize: '10px',
+                              fontSize: '11px',
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',

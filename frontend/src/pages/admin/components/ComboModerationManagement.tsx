@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AdminReloadButton } from './AdminReloadButton';
+import {
+  AdminReloadButton } from './AdminReloadButton';
 import { httpClient } from '../../../services/httpClient';
 import { useToast } from '../../../components/feedback/Toast';
 import { API_BASE_URL } from '../../../config/env';
@@ -20,7 +21,6 @@ import {
   X,
   MoreHorizontal,
   HelpCircle,
-  Sparkles,
   Camera,
   Shirt,
   Scissors,
@@ -734,7 +734,7 @@ export const ComboModerationManagement: React.FC = () => {
                 right: 10,
                 background: 'transparent',
                 border: 'none',
-                color: '#94a3b8',
+                color: '#665B54',
                 cursor: 'pointer',
               }}
             >
@@ -929,15 +929,15 @@ export const ComboModerationManagement: React.FC = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={10} style={{ textAlign: 'center', padding: '48px 20px', color: '#64748b' }}>
+                    <td colSpan={10} style={{ textAlign: 'center', padding: '48px 20px', color: '#665B54' }}>
                       <RefreshCw size={24} className="spin-animation" style={{ margin: '0 auto 8px', display: 'block', color: '#881337' }} />
                       Đang tải danh sách combo từ hệ thống...
                     </td>
                   </tr>
                 ) : combos.length === 0 ? (
                   <tr>
-                    <td colSpan={10} style={{ textAlign: 'center', padding: '56px 20px', color: '#64748b' }}>
-                      <Layers size={32} style={{ margin: '0 auto 8px', display: 'block', color: '#cbd5e1' }} />
+                    <td colSpan={10} style={{ textAlign: 'center', padding: '56px 20px', color: '#665B54' }}>
+                      <Layers size={32} style={{ margin: '0 auto 8px', display: 'block', color: '#665B54' }} />
                       Không tìm thấy combo nào phù hợp với bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -957,7 +957,7 @@ export const ComboModerationManagement: React.FC = () => {
                       >
 
                         {/* Row Index */}
-                        <td style={{ textAlign: 'center', color: '#64748b', fontWeight: 600 }}>{rowNum}</td>
+                        <td style={{ textAlign: 'center', color: '#665B54', fontWeight: 600 }}>{rowNum}</td>
 
                         {/* Thumbnail */}
                         <td>
@@ -1010,7 +1010,7 @@ export const ComboModerationManagement: React.FC = () => {
                         </td>
 
                         {/* Date Registered */}
-                        <td style={{ fontSize: 12, color: '#475569', whiteSpace: 'nowrap' }}>
+                        <td style={{ fontSize: 12, color: '#5C5052', whiteSpace: 'nowrap' }}>
                           {formatDate(combo.createdAt)}
                         </td>
 
@@ -1024,15 +1024,15 @@ export const ComboModerationManagement: React.FC = () => {
                               type="button"
                               onClick={() => setActionMenuOpenId(actionMenuOpenId === combo._id ? null : combo._id)}
                               style={{
-                                background: '#f8fafc',
-                                border: '1px solid #e2e8f0',
+                                background: '#F6F1EA',
+                                border: '1px solid #EAE2D8',
                                 borderRadius: 6,
                                 width: 28,
                                 height: 28,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                color: '#64748b',
+                                color: '#665B54',
                                 cursor: 'pointer',
                               }}
                             >
@@ -1048,7 +1048,7 @@ export const ComboModerationManagement: React.FC = () => {
                                     ? { bottom: '100%', marginBottom: 4 }
                                     : { top: '100%', marginTop: 4 }),
                                   background: '#ffffff',
-                                  border: '1px solid #e2e8f0',
+                                  border: '1px solid #EAE2D8',
                                   borderRadius: 8,
                                   boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
                                   width: 170,
@@ -1072,11 +1072,11 @@ export const ComboModerationManagement: React.FC = () => {
                                     alignItems: 'center',
                                     gap: 8,
                                     fontSize: 12,
-                                    color: '#0f172a',
+                                    color: '#231F20',
                                     cursor: 'pointer',
                                   }}
                                 >
-                                  <Eye size={14} color="#64748b" />
+                                  <Eye size={14} color="#665B54" />
                                   <span>Xem chi tiết</span>
                                 </button>
 
@@ -1246,7 +1246,7 @@ export const ComboModerationManagement: React.FC = () => {
                 <h2 className="lume-combo-drawer-title" title={selectedCombo.name}>
                   {selectedCombo.name}
                 </h2>
-                <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>
+                <span style={{ fontSize: 13, color: '#665B54', fontWeight: 600 }}>
                   ({selectedCombo.code || `CB${selectedCombo._id.slice(-6).toUpperCase()}`})
                 </span>
                 {renderStatusPill(selectedCombo.status)}
@@ -1266,7 +1266,7 @@ export const ComboModerationManagement: React.FC = () => {
                       <ChevronLeft size={14} />
                       <span>Trước</span>
                     </button>
-                    <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600, padding: '0 4px' }}>
+                    <span style={{ fontSize: 11, color: '#665B54', fontWeight: 600, padding: '0 4px' }}>
                       {currentIndex + 1} / {combos.length}
                     </span>
                     <button
@@ -1369,42 +1369,42 @@ export const ComboModerationManagement: React.FC = () => {
                     <div className="lume-combo-inc-card">
                       <div className="lume-combo-inc-icon"><Shirt size={16} /></div>
                       <div>
-                        <div style={{ color: '#0f172a' }}>Áo dài truyền thống</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>{selectedCombo.aoDaiQuantity || 1} bộ cao cấp</div>
+                        <div style={{ color: '#231F20' }}>Áo dài truyền thống</div>
+                        <div style={{ fontSize: 11, color: '#665B54' }}>{selectedCombo.aoDaiQuantity || 1} bộ cao cấp</div>
                       </div>
                     </div>
 
                     <div className="lume-combo-inc-card">
                       <div className="lume-combo-inc-icon"><Camera size={16} /></div>
                       <div>
-                        <div style={{ color: '#0f172a' }}>Chụp ảnh nghệ thuật</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>
+                        <div style={{ color: '#231F20' }}>Chụp ảnh nghệ thuật</div>
+                        <div style={{ fontSize: 11, color: '#665B54' }}>
                           {selectedCombo.photographyPackageId?.editedPhotosCount ? `${selectedCombo.photographyPackageId.editedPhotosCount}+` : '100+'} ảnh gốc
                         </div>
                       </div>
                     </div>
 
                     <div className="lume-combo-inc-card">
-                      <div className="lume-combo-inc-icon"><Sparkles size={16} /></div>
+                      <div className="lume-combo-inc-icon"><CheckCircle size={16} /></div>
                       <div>
-                        <div style={{ color: '#0f172a' }}>Makeup & Làm tóc</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>Phong cách nhẹ nhàng tự nhiên</div>
+                        <div style={{ color: '#231F20' }}>Makeup & Làm tóc</div>
+                        <div style={{ fontSize: 11, color: '#665B54' }}>Phong cách nhẹ nhàng tự nhiên</div>
                       </div>
                     </div>
 
                     <div className="lume-combo-inc-card">
                       <div className="lume-combo-inc-icon"><Layers size={16} /></div>
                       <div>
-                        <div style={{ color: '#0f172a' }}>Chỉnh sửa ảnh</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>20 ảnh Photoshop hoàn thiện</div>
+                        <div style={{ color: '#231F20' }}>Chỉnh sửa ảnh</div>
+                        <div style={{ fontSize: 11, color: '#665B54' }}>20 ảnh Photoshop hoàn thiện</div>
                       </div>
                     </div>
 
                     <div className="lume-combo-inc-card" style={{ gridColumn: 'span 2' }}>
                       <div className="lume-combo-inc-icon"><Scissors size={16} /></div>
                       <div>
-                        <div style={{ color: '#0f172a' }}>Hỗ trợ tạo dáng & Stylist</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>Kèm đạo cụ nón lá, hoa sen theo concept</div>
+                        <div style={{ color: '#231F20' }}>Hỗ trợ tạo dáng & Stylist</div>
+                        <div style={{ fontSize: 11, color: '#665B54' }}>Kèm đạo cụ nón lá, hoa sen theo concept</div>
                       </div>
                     </div>
                   </div>
@@ -1505,7 +1505,7 @@ export const ComboModerationManagement: React.FC = () => {
                           return (
                             <div
                               className="lume-combo-partner-profile-avatar"
-                              style={{ backgroundColor: '#F3F4F6' }}
+                              style={{ backgroundColor: '#F6F1EA' }}
                               aria-hidden="true"
                             />
                           );
@@ -1605,7 +1605,7 @@ export const ComboModerationManagement: React.FC = () => {
                           {selectedCombo.moderationReason}
                         </div>
                         {selectedCombo.moderatedAt && (
-                          <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                          <span style={{ fontSize: 11, color: '#665B54' }}>
                             Xử lý lúc: {formatDate(selectedCombo.moderatedAt)}
                           </span>
                         )}
@@ -1632,9 +1632,9 @@ export const ComboModerationManagement: React.FC = () => {
                       </div>
                     </div>
 
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '16px 18px' }}>
-                      <h4 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 700, color: '#0f172a' }}>Mô tả lịch trình combo</h4>
-                      <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                    <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 12, padding: '16px 18px' }}>
+                      <h4 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 700, color: '#231F20' }}>Mô tả lịch trình combo</h4>
+                      <div style={{ fontSize: 13, color: '#5C5052', lineHeight: 1.6 }}>
                         {(selectedCombo as any).scheduleDescription || selectedCombo.description || 'Đối tác chưa khai báo lịch trình chi tiết cho combo này.'}
                       </div>
                     </div>
@@ -1644,11 +1644,11 @@ export const ComboModerationManagement: React.FC = () => {
                 {/* Subtab 3: Điều khoản */}
                 {detailSubtab === 'terms' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px' }}>
-                      <strong style={{ display: 'block', color: '#0f172a', marginBottom: 4 }}>
+                    <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 10, padding: '12px 16px' }}>
+                      <strong style={{ display: 'block', color: '#231F20', marginBottom: 4 }}>
                         Quy chế áp dụng
                       </strong>
-                      <span style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                      <span style={{ fontSize: 13, color: '#5C5052', lineHeight: 1.6 }}>
                         {(selectedCombo as any).terms || 'Áp dụng theo hợp đồng chính sách thuê áo dài, chụp ảnh và quy chế ký quỹ Escrow của sàn TàGo.'}
                       </span>
                     </div>
@@ -1663,16 +1663,16 @@ export const ComboModerationManagement: React.FC = () => {
                   const hasRating = avg > 0 || totalRev > 0;
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
+                      <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
                         <div style={{ textAlign: 'center', minWidth: 96 }}>
                           <div style={{ fontSize: 30, fontWeight: 800, color: '#881337', lineHeight: 1 }}>
                             {hasRating ? avg.toFixed(1) : '—'}
                           </div>
-                          <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>
+                          <div style={{ fontSize: 12, color: '#665B54', marginTop: 6 }}>
                             {totalRev > 0 ? `${totalRev} đánh giá` : 'Chưa có đánh giá'}
                           </div>
                         </div>
-                        <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6, borderLeft: '1px solid #e2e8f0', paddingLeft: 18 }}>
+                        <div style={{ fontSize: 13, color: '#5C5052', lineHeight: 1.6, borderLeft: '1px solid #EAE2D8', paddingLeft: 18 }}>
                           {hasRating
                             ? 'Điểm đánh giá được tổng hợp trực tiếp từ hồ sơ đối tác trên hệ thống.'
                             : 'Đối tác / combo này chưa ghi nhận đánh giá từ khách hàng.'}
@@ -1687,7 +1687,7 @@ export const ComboModerationManagement: React.FC = () => {
             {/* Fixed Bottom Action Footer */}
             <div className="lume-combo-drawer-footer">
               <div className="lume-combo-drawer-footer-left">
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                <span style={{ fontWeight: 700, color: '#231F20' }}>
                   {selectedCombo.code || `CB${selectedCombo._id.slice(-6).toUpperCase()}`}
                 </span>
                 <span>•</span>
@@ -1695,7 +1695,7 @@ export const ComboModerationManagement: React.FC = () => {
                   const p: any = selectedCombo.providerId || {};
                   const isKyc = Boolean(p.isVerified || p.verificationStatus === 'APPROVED');
                   return (
-                    <span style={{ color: isKyc ? '#059669' : '#64748b', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                    <span style={{ color: isKyc ? '#059669' : '#665B54', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
                       <ShieldCheck size={15} /> {isKyc ? 'Đối tác đã xác thực KYC' : 'Chưa rõ trạng thái KYC'}
                     </span>
                   );
@@ -1770,31 +1770,31 @@ export const ComboModerationManagement: React.FC = () => {
             </div>
 
             <div className="lume-modal-body" style={{ maxHeight: 420 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13, color: '#334155' }}>
-                <div style={{ borderLeft: '3px solid #881337', paddingLeft: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13, color: '#4A3E40' }}>
+                <div style={{ padding: '10px 12px', borderRadius: 10, background: '#FAF8F5', border: '1px solid #EAE2D8' }}>
                   <strong style={{ color: '#881337' }}>1. Yêu cầu về hình ảnh sản phẩm & chụp mẫu:</strong>
-                  <p style={{ margin: '4px 0 0', color: '#64748b' }}>
+                  <p style={{ margin: '4px 0 0', color: '#5C5052' }}>
                     Tối thiểu 3 hình ảnh độ phân giải tối thiểu 1200x800px. Phải là ảnh chụp thực tế tại các địa danh Huế hoặc studio được chứng thực, không dùng ảnh mạng watermark mờ.
                   </p>
                 </div>
 
-                <div style={{ borderLeft: '3px solid #059669', paddingLeft: 10 }}>
-                  <strong style={{ color: '#059669' }}>2. Quy chuẩn chiết khấu & giá combo:</strong>
-                  <p style={{ margin: '4px 0 0', color: '#64748b' }}>
+                <div style={{ padding: '10px 12px', borderRadius: 10, background: '#FAF8F5', border: '1px solid #EAE2D8' }}>
+                  <strong style={{ color: '#047857' }}>2. Quy chuẩn chiết khấu & giá combo:</strong>
+                  <p style={{ margin: '4px 0 0', color: '#5C5052' }}>
                     Giá bán combo phải thấp hơn ít nhất 5% và không vượt quá 80% tổng giá niêm yết của áo dài và gói chụp riêng lẻ để đảm bảo quyền lợi khuyến mãi cho khách hàng.
                   </p>
                 </div>
 
-                <div style={{ borderLeft: '3px solid #d97706', paddingLeft: 10 }}>
-                  <strong style={{ color: '#d97706' }}>3. Cam kết dịch vụ đi kèm:</strong>
-                  <p style={{ margin: '4px 0 0', color: '#64748b' }}>
+                <div style={{ padding: '10px 12px', borderRadius: 10, background: '#FAF8F5', border: '1px solid #EAE2D8' }}>
+                  <strong style={{ color: '#B45309' }}>3. Cam kết dịch vụ đi kèm:</strong>
+                  <p style={{ margin: '4px 0 0', color: '#5C5052' }}>
                     Phải nêu rõ số lượng áo dài cung cấp, phong cách trang điểm, thời lượng buổi chụp, số lượng ảnh gốc và số ảnh chỉnh sửa chi tiết.
                   </p>
                 </div>
 
-                <div style={{ borderLeft: '3px solid #dc2626', paddingLeft: 10 }}>
-                  <strong style={{ color: '#dc2626' }}>4. Xử lý vi phạm:</strong>
-                  <p style={{ margin: '4px 0 0', color: '#64748b' }}>
+                <div style={{ padding: '10px 12px', borderRadius: 10, background: '#FAF8F5', border: '1px solid #EAE2D8' }}>
+                  <strong style={{ color: '#B91C1C' }}>4. Xử lý vi phạm:</strong>
+                  <p style={{ margin: '4px 0 0', color: '#5C5052' }}>
                     Combo bị từ chối 3 lần do vi phạm thông tin sai sự thật sẽ dẫn đến việc đình chỉ quyền đăng combo của đối tác trong vòng 14 ngày.
                   </p>
                 </div>
@@ -1838,7 +1838,7 @@ export const ComboModerationManagement: React.FC = () => {
             </div>
 
             <div className="lume-modal-body">
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#4A3E40' }}>
                 Chọn lý do vi phạm phổ biến:
               </label>
               <select
@@ -1854,7 +1854,7 @@ export const ComboModerationManagement: React.FC = () => {
                 <option value="Đối tác chưa hoàn thiện hồ sơ xác thực danh tính">Đối tác chưa hoàn thiện hồ sơ xác thực</option>
               </select>
 
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginTop: 8 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#4A3E40', marginTop: 8 }}>
                 Ghi chú chi tiết cho đối tác (tùy chọn):
               </label>
               <textarea
@@ -1912,7 +1912,7 @@ export const ComboModerationManagement: React.FC = () => {
             </div>
 
             <div className="lume-modal-body">
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#4A3E40' }}>
                 Chọn các danh mục cần đối tác cập nhật:
               </label>
 
@@ -1963,7 +1963,7 @@ export const ComboModerationManagement: React.FC = () => {
                 </label>
               </div>
 
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginTop: 10 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#4A3E40', marginTop: 10 }}>
                 Tin nhắn hướng dẫn chi tiết gửi đối tác:
               </label>
               <textarea
@@ -2040,13 +2040,13 @@ export const ComboModerationManagement: React.FC = () => {
                 </div>
                 <div className="lume-combo-dock-info-row">
                   <span className="lume-combo-dock-info-label">Điểm đánh giá uy tín</span>
-                  <span className="lume-combo-dock-info-val" style={{ color: partnerProfileModal.rating > 0 ? '#d97706' : '#64748b', fontWeight: 700 }}>
+                  <span className="lume-combo-dock-info-val" style={{ color: partnerProfileModal.rating > 0 ? '#d97706' : '#665B54', fontWeight: 700 }}>
                     {partnerProfileModal.rating > 0 ? `★ ${partnerProfileModal.rating.toFixed(1)} / 5.0` : 'Chưa có đánh giá'}
                   </span>
                 </div>
                 <div className="lume-combo-dock-info-row">
                   <span className="lume-combo-dock-info-label">Tình trạng kiểm định</span>
-                  <span className="lume-combo-dock-info-val" style={{ color: '#475569', fontSize: 12.5 }}>
+                  <span className="lume-combo-dock-info-val" style={{ color: '#5C5052', fontSize: 13 }}>
                     Xem tại mục Quản lý Đối tác
                   </span>
                 </div>

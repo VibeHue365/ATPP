@@ -3,7 +3,6 @@ import {
   Star,
   CheckCircle2,
   RotateCcw,
-  Sparkles,
   ChevronRight,
 } from 'lucide-react';
 import type { ProviderOverviewPerformance } from '../types';
@@ -152,7 +151,7 @@ export const OverviewPerformanceSection: React.FC<PerformanceSectionProps> = ({
             className="po-perf-icon-box"
             style={{ background: '#FFF1F2', color: '#881337' }}
           >
-            <Sparkles size={20} />
+            <Star size={20} />
           </div>
           <div className="po-perf-details">
             <span className="po-perf-label">Hồ sơ đối tác</span>

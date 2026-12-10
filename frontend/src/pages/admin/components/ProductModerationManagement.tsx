@@ -242,7 +242,7 @@ export const ProductModerationManagement: React.FC = () => {
                 border: "none",
                 background: "none",
                 padding: "10px 12px",
-                fontSize: "13.5px",
+                fontSize: "14px",
                 width: "100%",
                 outline: "none",
                 color: "#2A2A2A",
@@ -527,7 +527,7 @@ export const ProductModerationManagement: React.FC = () => {
                   <strong
                     style={{
                       color: "#2A2A2A",
-                      fontSize: "15.5px",
+                      fontSize: "16px",
                       lineHeight: 1.45,
                       fontWeight: 800,
                       fontFamily: "serif",
@@ -547,7 +547,7 @@ export const ProductModerationManagement: React.FC = () => {
                       display: "flex",
                       alignItems: "center",
                       gap: "6px",
-                      fontSize: "12.5px",
+                      fontSize: "13px",
                       color: "#7A7A7A",
                     }}
                   >
@@ -588,7 +588,7 @@ export const ProductModerationManagement: React.FC = () => {
                     >
                       <span
                         style={{
-                          fontSize: "10px",
+                          fontSize: "11px",
                           textTransform: "uppercase",
                           color: "#7A7A7A",
                           fontWeight: 700,
@@ -607,7 +607,7 @@ export const ProductModerationManagement: React.FC = () => {
                         {item.basePrice.toLocaleString("vi-VN")}đ
                         <span
                           style={{
-                            fontSize: "10px",
+                            fontSize: "11px",
                             fontWeight: 500,
                             color: "#7A7A7A",
                           }}
@@ -627,7 +627,7 @@ export const ProductModerationManagement: React.FC = () => {
                     >
                       <span
                         style={{
-                          fontSize: "10px",
+                          fontSize: "11px",
                           textTransform: "uppercase",
                           color: "#7A7A7A",
                           fontWeight: 700,
@@ -657,7 +657,7 @@ export const ProductModerationManagement: React.FC = () => {
                     >
                       <span
                         style={{
-                          fontSize: "10px",
+                          fontSize: "11px",
                           textTransform: "uppercase",
                           color: "#7A7A7A",
                           fontWeight: 700,
@@ -669,7 +669,7 @@ export const ProductModerationManagement: React.FC = () => {
                       <strong
                         style={{
                           fontSize: "14px",
-                          color: item.replacementValue ? "#047857" : "#6B7280",
+                          color: item.replacementValue ? "#047857" : "#665B54",
                           fontWeight: 800,
                         }}
                       >
@@ -684,7 +684,7 @@ export const ProductModerationManagement: React.FC = () => {
                   {item.moderationReason && (
                     <div
                       style={{
-                        fontSize: "12.5px",
+                        fontSize: "13px",
                         color: "#991B1B",
                         background: "#FEF2F2",
                         padding: "10px 12px",
@@ -758,7 +758,7 @@ export const ProductModerationManagement: React.FC = () => {
                             background: "#166534",
                             fontWeight: 700,
                             cursor: "pointer",
-                            fontSize: "12.5px",
+                            fontSize: "13px",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -788,7 +788,7 @@ export const ProductModerationManagement: React.FC = () => {
                             background: "#991B1B",
                             fontWeight: 700,
                             cursor: "pointer",
-                            fontSize: "12.5px",
+                            fontSize: "13px",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -822,7 +822,7 @@ export const ProductModerationManagement: React.FC = () => {
                           background: "#FFEBEE",
                           fontWeight: 700,
                           cursor: "pointer",
-                          fontSize: "12.5px",
+                          fontSize: "13px",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -945,7 +945,7 @@ export const ProductModerationManagement: React.FC = () => {
                 display: "flex",
                 flexDirection: "column",
                 gap: "8px",
-                fontSize: "13.5px",
+                fontSize: "14px",
                 color: "#4A4A4A",
                 borderTop: "1px solid #E8E2D5",
                 paddingTop: "16px",
@@ -972,7 +972,7 @@ export const ProductModerationManagement: React.FC = () => {
             <div
               style={{ display: "flex", flexDirection: "column", gap: "8px" }}
             >
-              <strong style={{ fontSize: "13.5px", color: "#2A2A2A" }}>
+              <strong style={{ fontSize: "14px", color: "#2A2A2A" }}>
                 Hình ảnh sản phẩm ({preview.images?.length || 0}):
               </strong>
               <div
@@ -1066,7 +1066,7 @@ export const ProductModerationManagement: React.FC = () => {
                         />
                         {tag.label}
                         {tag.status !== "PENDING" && (
-                          <span style={{ fontSize: "10px", color: tag.status === "APPROVED" ? "#166534" : "#991b1b" }}>
+                          <span style={{ fontSize: "11px", color: tag.status === "APPROVED" ? "#166534" : "#991b1b" }}>
                             {tag.status === "APPROVED" ? "Đã duyệt" : "Đã từ chối"}
                           </span>
                         )}
@@ -1099,7 +1099,7 @@ export const ProductModerationManagement: React.FC = () => {
                     fontWeight: 700,
                     border: "none",
                     cursor: "pointer",
-                    fontSize: "13.5px",
+                    fontSize: "14px",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -1119,7 +1119,7 @@ export const ProductModerationManagement: React.FC = () => {
                     fontWeight: 700,
                     border: "none",
                     cursor: "pointer",
-                    fontSize: "13.5px",
+                    fontSize: "14px",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",

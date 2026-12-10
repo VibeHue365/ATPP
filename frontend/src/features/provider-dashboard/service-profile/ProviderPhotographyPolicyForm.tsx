@@ -400,7 +400,7 @@ export const ProviderPhotographyPolicyForm: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowHistory(false)}
-              className="text-stone-400 hover:text-stone-700"
+              className="text-[#665B54] hover:text-stone-700"
             >
               <X size={14} />
             </button>
@@ -419,7 +419,7 @@ export const ProviderPhotographyPolicyForm: React.FC = () => {
                     <span className="font-mono">{v.status}</span>
                     {v.reviewNote ? ` — ${v.reviewNote}` : ''}
                   </div>
-                  <span className="text-stone-400">
+                  <span className="text-[#665B54]">
                     {v.createdAt ? new Date(v.createdAt).toLocaleDateString('vi-VN') : ''}
                   </span>
                 </div>

@@ -206,7 +206,7 @@ export const ProviderContractStatusCard: React.FC<{
       )}
 
       {loading ? (
-        <div className="py-6 text-center text-stone-400 text-sm flex items-center justify-center gap-2">
+        <div className="py-6 text-center text-[#665B54] text-sm flex items-center justify-center gap-2">
           <Loader2 size={16} className="animate-spin text-amber-600" />
           Đang xác thực thông tin cam kết quy chế hợp đồng…
         </div>
@@ -219,35 +219,35 @@ export const ProviderContractStatusCard: React.FC<{
           {/* Metadata Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs">
             <div className="bg-white p-3 rounded-lg border border-stone-200">
-              <span className="text-stone-400 block mb-0.5">Phạm vi chấp thuận</span>
+              <span className="text-[#665B54] block mb-0.5">Phạm vi chấp thuận</span>
               <strong className="text-stone-800 font-mono">
                 {status?.scope || scope}
               </strong>
             </div>
 
             <div className="bg-white p-3 rounded-lg border border-stone-200">
-              <span className="text-stone-400 block mb-0.5">Mã quy chế áp dụng</span>
+              <span className="text-[#665B54] block mb-0.5">Mã quy chế áp dụng</span>
               <strong className="text-stone-800 font-mono">
                 {mechanism?.regulationCode || 'QC-TAGO-2026-V1'}
               </strong>
             </div>
 
             <div className="bg-white p-3 rounded-lg border border-stone-200">
-              <span className="text-stone-400 block mb-0.5">Phiên bản cơ chế</span>
+              <span className="text-[#665B54] block mb-0.5">Phiên bản cơ chế</span>
               <strong className="text-stone-800 font-mono">
                 {status?.active?.mechanismVersion || mechanism?.version || 'v1.0'}
               </strong>
             </div>
 
             <div className="bg-white p-3 rounded-lg border border-stone-200">
-              <span className="text-stone-400 block mb-0.5">Phiên bản mẫu</span>
+              <span className="text-[#665B54] block mb-0.5">Phiên bản mẫu</span>
               <strong className="text-stone-800 font-mono">
                 {status?.active?.templateVersion || 'ao-dai-rental-v2'}
               </strong>
             </div>
 
             <div className="bg-white p-3 rounded-lg border border-stone-200">
-              <span className="text-stone-400 block mb-0.5">Trạng thái phê duyệt</span>
+              <span className="text-[#665B54] block mb-0.5">Trạng thái phê duyệt</span>
               <strong
                 className={`font-mono font-semibold ${
                   isDraftMechanism ? 'text-amber-700' : 'text-emerald-700'
@@ -388,7 +388,7 @@ export const ProviderContractStatusCard: React.FC<{
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-stone-400 hover:text-stone-600 p-1 rounded-lg hover:bg-stone-200/60"
+                className="text-[#665B54] hover:text-stone-600 p-1 rounded-lg hover:bg-stone-200/60"
                 aria-label="Đóng"
                 data-testid="close-mechanism-modal-btn"
               >
@@ -518,7 +518,7 @@ export const ProviderContractStatusCard: React.FC<{
                 <label
                   htmlFor="provider-accept-agreement-checkbox"
                   className={`text-xs cursor-pointer select-none leading-relaxed ${
-                    isDraftMechanism ? 'text-stone-400' : 'text-stone-800'
+                    isDraftMechanism ? 'text-[#665B54]' : 'text-stone-800'
                   }`}
                 >
                   Tôi là người đại diện hợp pháp của Nhà cung cấp, cam kết đã đọc, hiểu rõ toàn bộ nội dung Quy chế và tự nguyện chấp thuận cơ chế giao kết hợp đồng điện tử tự động trên sàn TàGo.

@@ -232,7 +232,7 @@ export const OverviewMetricCards: React.FC<MetricCardsProps> = ({
         <div className="po-metric-card-top">
           <div
             className="po-metric-icon-box"
-            style={{ background: '#F8FAFC', color: '#475569' }}
+            style={{ background: '#F6F1EA', color: '#5C5052' }}
           >
             <Package size={20} />
           </div>

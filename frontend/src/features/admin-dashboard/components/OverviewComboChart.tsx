@@ -132,7 +132,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
       <span
         className="lume-chart-summary-item__trend"
         style={{
-          color: isNegative ? '#DC2626' : isZero ? '#6B7280' : '#059669',
+          color: isNegative ? '#DC2626' : isZero ? '#665B54' : '#059669',
         }}
       >
         {isNegative ? '▼' : isZero ? '•' : '▲'} {Math.abs(safePct).toFixed(1)}%
@@ -215,7 +215,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#9CA3AF',
+              color: '#665B54',
               fontSize: '13px',
             }}
           >
@@ -240,7 +240,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
                     y1={y}
                     x2={width - padRight}
                     y2={y}
-                    stroke="#F3F4F6"
+                    stroke="#F6F1EA"
                     strokeDasharray="3 3"
                   />
                   {!revenueOnly && <text
@@ -248,7 +248,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
                     y={y + 4}
                     textAnchor="end"
                     fontSize="10"
-                    fill="#9CA3AF"
+                    fill="#665B54"
                     fontWeight="600"
                   >
                     {new Intl.NumberFormat('vi-VN').format(leftVal)}
@@ -258,7 +258,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
                     y={y + 4}
                     textAnchor="start"
                     fontSize="10"
-                    fill="#9CA3AF"
+                    fill="#665B54"
                     fontWeight="600"
                   >
                     {formatCompactVnd(rightVal)}
@@ -314,7 +314,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
                       y={height - 10}
                       textAnchor="middle"
                       fontSize="10"
-                      fill={isHovered ? '#4A121A' : '#9CA3AF'}
+                      fill={isHovered ? '#4A121A' : '#665B54'}
                       fontWeight={isHovered ? '700' : '500'}
                     >
                       {p.displayLabel}

@@ -123,7 +123,7 @@
 .ai-kpi-icon--green { background: #F0FDF4; color: #166534; }
 .ai-kpi-label {
   font-size: 11px;
-  color: #6B7280;
+  color: #665B54;
   font-weight: 500;
   margin: 0 0 4px;
   text-transform: uppercase;
@@ -132,7 +132,7 @@
 .ai-kpi-value {
   font-size: 22px;
   font-weight: 700;
-  color: #1F2937;
+  color: #231F20;
   margin: 0;
 }
 .ai-kpi-value--danger { color: #991B1B; }
@@ -180,7 +180,7 @@
   border-radius: 20px;
   margin-left: 4px;
 }
-.ai-count-badge { background: #F3F4F6; color: #374151; }
+.ai-count-badge { background: #F6F1EA; color: #4A3E40; }
 .ai-source-badge { background: #FEF3C7; color: #92400E; }
 
 /* Summary card */
@@ -198,8 +198,8 @@
   margin: 0 0 6px;
 }
 .ai-summary-block p {
-  font-size: 13.5px;
-  color: #374151;
+  font-size: 14px;
+  color: #4A3E40;
   line-height: 1.65;
   margin: 0;
 }
@@ -216,7 +216,7 @@
   align-items: flex-start;
   gap: 7px;
   font-size: 13px;
-  color: #374151;
+  color: #4A3E40;
   line-height: 1.5;
 }
 
@@ -249,9 +249,9 @@
   height: 100%;
   border: 0;
   outline: 0;
-  color: #1F2937;
+  color: #231F20;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .ai-filter-search button {
   width: 24px;
@@ -261,23 +261,23 @@
   justify-content: center;
   flex-shrink: 0;
   padding: 0;
-  color: #6B7280;
+  color: #665B54;
   background: transparent;
   border: 0;
   border-radius: 5px;
   cursor: pointer;
 }
-.ai-filter-search button:hover { background: #F3F4F6; }
+.ai-filter-search button:hover { background: #F6F1EA; }
 .ai-filter-bar select {
   width: 100%;
   height: 38px;
   padding: 0 32px 0 11px;
-  color: #374151;
+  color: #4A3E40;
   background: #fff;
   border: 1px solid #E8E2D5;
   border-radius: 8px;
   outline: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 .ai-filter-bar select:focus {
@@ -311,7 +311,7 @@
   padding: 10px 12px;
   font-size: 11px;
   font-weight: 700;
-  color: #6B7280;
+  color: #665B54;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -321,7 +321,7 @@
 .ai-table td {
   padding: 10px 12px;
   border-bottom: 1px solid #F3F0EA;
-  color: #374151;
+  color: #4A3E40;
   vertical-align: middle;
 }
 .ai-table tbody tr:last-child td { border-bottom: none; }
@@ -337,7 +337,7 @@
 .ai-td-right  { text-align: right; }
 .ai-td-issues { max-width: 200px; }
 .ai-bold { font-weight: 700; }
-.ai-expand-btn { text-align: center; color: #9CA3AF; }
+.ai-expand-btn { text-align: center; color: #665B54; }
 
 .ai-shop-cell, .ai-user-cell {
   display: flex;
@@ -349,6 +349,7 @@
   height: 30px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center 20%;
   flex-shrink: 0;
 }
 .ai-avatar--placeholder {
@@ -360,11 +361,11 @@
   align-items: center;
   justify-content: center;
 }
-.ai-shop-name { font-weight: 600; color: #1F2937; }
-.ai-cell-name { font-weight: 600; color: #1F2937; font-size: 13px; }
-.ai-cell-email { font-size: 11px; color: #9CA3AF; }
+.ai-shop-name { font-weight: 600; color: #231F20; }
+.ai-cell-name { font-weight: 600; color: #231F20; font-size: 13px; }
+.ai-cell-email { font-size: 11px; color: #665B54; }
 .ai-bad-count { font-weight: 700; color: #991B1B; }
-.ai-bad-pct   { color: #9CA3AF; font-size: 12px; }
+.ai-bad-pct   { color: #665B54; font-size: 12px; }
 .ai-no-data   { color: #D1C5B4; }
 
 .ai-issue-tag {
@@ -378,7 +379,7 @@
   margin: 2px 2px 2px 0;
   white-space: nowrap;
 }
-.ai-issue-tag--more { background: #F3F4F6; color: #6B7280; }
+.ai-issue-tag--more { background: #F6F1EA; color: #665B54; }
 
 /* Expanded comments */
 .ai-comments-block {
@@ -389,7 +390,7 @@
 }
 .ai-comments-block > strong {
   font-size: 12px;
-  color: #6B7280;
+  color: #665B54;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -403,13 +404,13 @@
   padding: 8px 12px;
   border: 1px solid #E8E2D5;
 }
-.ai-comment-author { font-weight: 600; font-size: 12px; color: #374151; }
-.ai-comment-date   { font-size: 11px; color: #9CA3AF; }
+.ai-comment-author { font-weight: 600; font-size: 12px; color: #4A3E40; }
+.ai-comment-date   { font-size: 11px; color: #665B54; }
 .ai-comment-text {
   width: 100%;
   margin: 4px 0 0;
   font-size: 13px;
-  color: #4B5563;
+  color: #5C5052;
   font-style: italic;
 }
 
@@ -447,7 +448,7 @@
 }
 .ai-sent-badge--pos { background: #F0FDF4; color: #166534; }
 .ai-sent-badge--neg { background: #FEE2E2; color: #991B1B; }
-.ai-sent-badge--neu { background: #F9FAFB; color: #6B7280; }
+.ai-sent-badge--neu { background: #F6F1EA; color: #665B54; }
 
 .ai-star-rating {
   display: inline-flex;
@@ -466,10 +467,10 @@
   gap: 12px;
   margin-top: 12px;
   font-size: 13px;
-  color: #374151;
+  color: #4A3E40;
 }
 .ai-pagination__summary {
-  color: #6B7280;
+  color: #665B54;
   font-size: 12px;
 }
 .ai-pagination__controls,
@@ -528,7 +529,7 @@
 }
 .ai-sentiment-card--positive { background: #F0FDF4; border-color: #A7F3D0; }
 .ai-sentiment-card--negative { background: #FFF5F5; border-color: #FECACA; }
-.ai-sentiment-card--neutral  { background: #F9FAFB; border-color: #E5E7EB; }
+.ai-sentiment-card--neutral  { background: #F6F1EA; border-color: #EAE2D8; }
 .ai-sentiment-card__header {
   display: flex;
   align-items: center;
@@ -537,8 +538,8 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.ai-sentiment-card__header strong { font-size: 13px; color: #1F2937; }
-.ai-sentiment-count { font-size: 11px; color: #9CA3AF; }
+.ai-sentiment-card__header strong { font-size: 13px; color: #231F20; }
+.ai-sentiment-count { font-size: 11px; color: #665B54; }
 .ai-sentiment-quotes {
   list-style: none;
   padding: 0;
@@ -549,7 +550,7 @@
 }
 .ai-sentiment-quotes li {
   font-size: 12px;
-  color: #4B5563;
+  color: #5C5052;
   font-style: italic;
   line-height: 1.45;
   border-left: 2px solid #E8E2D5;
@@ -559,8 +560,8 @@
 /* Co-pilot */
 .ai-copilot-section { background: linear-gradient(135deg, #FAF6F0 0%, #FFF8F0 100%); }
 .ai-copilot-hint {
-  font-size: 12.5px;
-  color: #6B7280;
+  font-size: 13px;
+  color: #665B54;
   margin: -10px 0 14px;
   line-height: 1.5;
 }
@@ -574,7 +575,7 @@
   border: 1.5px solid #E8E2D5;
   border-radius: 8px;
   font-size: 13px;
-  color: #1F2937;
+  color: #231F20;
   background: #fff;
   transition: border-color 0.15s;
   outline: none;
@@ -610,7 +611,7 @@
   border-radius: 8px;
 }
 .ai-copilot-answer strong { font-size: 11px; color: #706E3B; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 4px; }
-.ai-copilot-answer p { font-size: 13.5px; color: #1F2937; line-height: 1.65; margin: 0; }
+.ai-copilot-answer p { font-size: 14px; color: #231F20; line-height: 1.65; margin: 0; }
 
 /* Spinner */
 .ai-spin { animation: aiRotate 0.8s linear infinite; }
@@ -620,7 +621,7 @@
 .ai-empty {
   text-align: center;
   padding: 32px;
-  color: #9CA3AF;
+  color: #665B54;
   font-size: 13px;
 }
 .ai-empty--full {

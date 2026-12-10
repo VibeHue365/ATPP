@@ -645,7 +645,7 @@ export function CustomerManagementPanel() {
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#881337',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Khóa tài khoản',
       cancelButtonText: 'Hủy bỏ',
     });
@@ -679,7 +679,7 @@ export function CustomerManagementPanel() {
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Mở khóa',
       cancelButtonText: 'Hủy bỏ',
     });
@@ -717,7 +717,7 @@ export function CustomerManagementPanel() {
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Gỡ hạn chế',
       cancelButtonText: 'Hủy bỏ',
     });
@@ -766,7 +766,7 @@ export function CustomerManagementPanel() {
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#D97706',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Tạm ngưng',
       cancelButtonText: 'Hủy bỏ',
     });
@@ -1106,13 +1106,13 @@ export function CustomerManagementPanel() {
                 <tbody>
                   {isLoading ? (
                     <tr>
-                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#6B7280' }}>
+                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#665B54' }}>
                         Đang tải danh sách khách hàng từ hệ thống...
                       </td>
                     </tr>
                   ) : paginatedCustomers.length === 0 ? (
                     <tr>
-                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#6B7280' }}>
+                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#665B54' }}>
                         {searchQuery.trim()
                           ? 'Không tìm thấy khách hàng nào phù hợp với từ khóa tìm kiếm.'
                           : 'Không có dữ liệu khách hàng nào trong hệ thống.'}
@@ -1165,7 +1165,7 @@ export function CustomerManagementPanel() {
                             ) : (
                               <div
                                 className="lume-cust-avatar-initials"
-                                style={{ background: '#F3F4F6' }}
+                                style={{ background: '#F6F1EA' }}
                                 aria-hidden="true"
                               />
                             )}
@@ -1185,7 +1185,7 @@ export function CustomerManagementPanel() {
                         </td>
 
                         {/* Ngày tham gia */}
-                        <td style={{ color: '#4B5563' }}>{cust.date}</td>
+                        <td style={{ color: '#5C5052' }}>{cust.date}</td>
 
                         {/* Booking */}
                         <td className="lume-cust-stat-num">{cust.bookings}</td>
@@ -1315,7 +1315,7 @@ export function CustomerManagementPanel() {
                   ))}
                   {totalPages > 5 && (
                     <>
-                      <span style={{ padding: '0 4px', color: '#9CA3AF' }}>...</span>
+                      <span style={{ padding: '0 4px', color: '#665B54' }}>...</span>
                       <button
                         type="button"
                         className={`lume-cust-pbtn ${currentPage === totalPages ? 'active' : ''}`}
@@ -1391,7 +1391,7 @@ export function CustomerManagementPanel() {
                 ) : (
                   <div
                     className="lume-cust-avatar-initials"
-                    style={{ width: 50, height: 50, background: '#F3F4F6' }}
+                    style={{ width: 50, height: 50, background: '#F6F1EA' }}
                     aria-hidden="true"
                   />
                 )}
@@ -1450,7 +1450,7 @@ export function CustomerManagementPanel() {
                         ? 'needs_check'
                         : 'suspended'
                     }`}
-                    style={{ fontSize: 10, padding: '2px 7px' }}
+                    style={{ fontSize: 11, padding: '2px 7px' }}
                   >
                     {selectedCustomer.statusLabel}
                   </span>
@@ -1472,11 +1472,11 @@ export function CustomerManagementPanel() {
                   gap: '8px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#B45309', fontWeight: 700, fontSize: '12.5px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#B45309', fontWeight: 700, fontSize: '13px' }}>
                   <AlertTriangle size={14} />
                   <span>Đang bị hạn chế quyền đặt đơn mới</span>
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#78350F', lineHeight: 1.45 }}>
+                <div style={{ fontSize: '12px', color: '#78350F', lineHeight: 1.45 }}>
                   {selectedCustomer.restrictedReason || 'Khách hàng trễ hạn trả trang phục quá 2 giờ.'}
                 </div>
                 <button
@@ -1489,7 +1489,7 @@ export function CustomerManagementPanel() {
                     border: 'none',
                     borderRadius: '7px',
                     padding: '6px 12px',
-                    fontSize: '11.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     display: 'inline-flex',
@@ -1731,12 +1731,12 @@ export function CustomerManagementPanel() {
                   {/* Expanded system details */}
                   {isExpandedMore && (
                     <>
-                      <div className="lume-cust-additional-row" style={{ paddingTop: 4, borderTop: '1px dashed #E5E7EB' }}>
+                      <div className="lume-cust-additional-row" style={{ paddingTop: 4, borderTop: '1px dashed #EAE2D8' }}>
                         <div className="lume-cust-additional-row-left">
                           <User size={13} color="#881337" />
                           <span>Mã hệ thống (ID)</span>
                         </div>
-                        <strong style={{ fontSize: 10.5, fontFamily: 'monospace' }}>{selectedCustomer.id}</strong>
+                        <strong style={{ fontSize: 11, fontFamily: 'monospace' }}>{selectedCustomer.id}</strong>
                       </div>
 
                       <div className="lume-cust-additional-row">
@@ -1794,7 +1794,7 @@ export function CustomerManagementPanel() {
             {activePanelTab === 'booking' && (
               <div className="lume-cust-tab-list">
                 {isLoadingDetail ? (
-                  <div style={{ textAlign: 'center', padding: '24px 0', color: '#6B7280', fontSize: 12 }}>
+                  <div style={{ textAlign: 'center', padding: '24px 0', color: '#665B54', fontSize: 12 }}>
                     Đang tải dữ liệu đơn thuê thực tế...
                   </div>
                 ) : customerDetail && customerDetail.bookings.length > 0 ? (
@@ -1808,14 +1808,14 @@ export function CustomerManagementPanel() {
                           {getBookingStatusLabel(b.status)}
                         </span>
                       </div>
-                      <div style={{ fontSize: 11, color: '#6B7280', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ fontSize: 11, color: '#665B54', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span>Ngày tạo: {b.createdAt ? new Date(b.createdAt).toLocaleDateString('vi-VN') : selectedCustomer.date}</span>
-                        <strong style={{ color: '#111827' }}>
+                        <strong style={{ color: '#231F20' }}>
                           {(b.totalAmount || 0).toLocaleString('vi-VN')} đ
                         </strong>
                       </div>
                       {b.items && b.items.length > 0 && (
-                        <div style={{ marginTop: 4, fontSize: 10.5, color: '#4B5563' }}>
+                        <div style={{ marginTop: 4, fontSize: 11, color: '#5C5052' }}>
                           {b.items.map((item: any) => item.productName || item.title).filter(Boolean).join(', ')}
                         </div>
                       )}
@@ -1837,7 +1837,7 @@ export function CustomerManagementPanel() {
             {activePanelTab === 'refund' && (
               <div className="lume-cust-tab-list">
                 {isLoadingDetail ? (
-                  <div style={{ textAlign: 'center', padding: '24px 0', color: '#6B7280', fontSize: 12 }}>
+                  <div style={{ textAlign: 'center', padding: '24px 0', color: '#665B54', fontSize: 12 }}>
                     Đang tải yêu cầu hoàn tiền...
                   </div>
                 ) : customerDetail && customerDetail.refunds.length > 0 ? (
@@ -1849,7 +1849,7 @@ export function CustomerManagementPanel() {
                           {getRefundStatusMeta(r.status === 'SUCCESS' ? 'COMPLETED' : r.status).label}
                         </span>
                       </div>
-                      <div style={{ fontSize: 11, color: '#6B7280', display: 'flex', justifyContent: 'space-between' }}>
+                      <div style={{ fontSize: 11, color: '#665B54', display: 'flex', justifyContent: 'space-between' }}>
                         <span>Thời gian: {r.createdAt ? new Date(r.createdAt).toLocaleDateString('vi-VN') : selectedCustomer.lastActive}</span>
                         <strong style={{ color: '#D97706' }}>{(r.amount || 0).toLocaleString('vi-VN')} đ</strong>
                       </div>
@@ -1871,7 +1871,7 @@ export function CustomerManagementPanel() {
             {activePanelTab === 'dispute' && (
               <div className="lume-cust-tab-list">
                 {isLoadingDetail ? (
-                  <div style={{ textAlign: 'center', padding: '24px 0', color: '#6B7280', fontSize: 12 }}>
+                  <div style={{ textAlign: 'center', padding: '24px 0', color: '#665B54', fontSize: 12 }}>
                     Đang tải khiếu nại & tranh chấp...
                   </div>
                 ) : customerDetail && customerDetail.disputes.length > 0 ? (
@@ -1883,7 +1883,7 @@ export function CustomerManagementPanel() {
                           {getDisputeStatusMeta(d.status).label}
                         </span>
                       </div>
-                      <p style={{ margin: '4px 0 0 0', fontSize: 11, color: '#4B5563' }}>
+                      <p style={{ margin: '4px 0 0 0', fontSize: 11, color: '#5C5052' }}>
                         Ngày tạo: {d.createdAt ? new Date(d.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'}
                       </p>
                     </div>
@@ -1934,7 +1934,7 @@ export function CustomerManagementPanel() {
                 <div className="lume-cust-timeline-item">
                   <div
                     className="lume-cust-timeline-dot"
-                    style={{ background: '#4B5563', boxShadow: '0 0 0 3px rgba(75, 85, 99, 0.15)' }}
+                    style={{ background: '#5C5052', boxShadow: '0 0 0 3px rgba(75, 85, 99, 0.15)' }}
                   />
                   <div className="lume-cust-timeline-content">
                     <span className="lume-cust-timeline-title">Đăng ký tài khoản</span>

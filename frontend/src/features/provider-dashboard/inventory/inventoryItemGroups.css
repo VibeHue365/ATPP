@@ -46,13 +46,13 @@
 .inv-detail-head h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 700;
   color: var(--color-primary-dark);
 }
 
 .inv-detail-head p {
   margin: 4px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-text-secondary);
 }
 
@@ -100,7 +100,7 @@
 }
 
 .inv-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: #92400e;
   background: #fffbeb;
   border: 1px solid #fde68a;
@@ -163,7 +163,7 @@
   background: transparent;
   cursor: pointer;
   text-align: left;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--color-text-primary);
   border-radius: 8px;
 }
@@ -218,7 +218,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 4px 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -480,7 +480,7 @@
   border-radius: 50%;
   background: var(--color-primary);
   color: #fff;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 16px;
 }
 
@@ -500,7 +500,7 @@
 
 .inv-seat-panel-sku {
   color: var(--color-primary);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .inv-seat-panel-actions {
@@ -520,7 +520,7 @@
 
 .inv-seat-panel-note {
   margin: 8px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }

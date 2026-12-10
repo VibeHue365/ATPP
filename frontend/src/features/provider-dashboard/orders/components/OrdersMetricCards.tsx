@@ -97,12 +97,12 @@ export function OrdersMetricCards({
               >
                 {orderGrowthPct >= 0 ? `↑ ${orderGrowthPct}%` : `↓ ${Math.abs(orderGrowthPct)}%`}
               </span>
-              <span style={{ color: '#94A3B8' }}>
+              <span style={{ color: '#665B54' }}>
                 so với tháng trước ({ordersThisMonth} đơn tháng này)
               </span>
             </>
           ) : (
-            <span style={{ color: '#64748B' }}>
+            <span style={{ color: '#665B54' }}>
               {ordersThisMonth > 0 ? `${ordersThisMonth} đơn phát sinh tháng này` : 'Chưa có đơn phát sinh tháng này'}
             </span>
           )}
@@ -126,10 +126,10 @@ export function OrdersMetricCards({
               >
                 {revenueGrowthPct >= 0 ? `↑ ${revenueGrowthPct}%` : `↓ ${Math.abs(revenueGrowthPct)}%`}
               </span>
-              <span style={{ color: '#94A3B8' }}>so với tháng trước</span>
+              <span style={{ color: '#665B54' }}>so với tháng trước</span>
             </>
           ) : (
-            <span style={{ color: '#64748B' }}>
+            <span style={{ color: '#665B54' }}>
               {monthlyRevenue > 0 ? 'Từ đơn đã hoàn tất trong tháng' : 'Chưa có đơn hoàn tất tháng này'}
             </span>
           )}

@@ -584,7 +584,7 @@ export const BookingManagementPanel: React.FC = () => {
             {/* Search row */}
             <div className="lume-booking-search-row">
               <div className="lume-booking-search-input-wrap">
-                <Search size={16} color="#94a3b8" />
+                <Search size={16} color="#665B54" />
                 <input
                   type="text"
                   placeholder="Tìm kiếm theo mã booking, tên khách hàng, đối tác, dịch vụ..."
@@ -603,7 +603,7 @@ export const BookingManagementPanel: React.FC = () => {
                     }}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                   >
-                    <X size={14} color="#94a3b8" />
+                    <X size={14} color="#665B54" />
                   </button>
                 )}
               </div>
@@ -709,7 +709,7 @@ export const BookingManagementPanel: React.FC = () => {
                       ? `${dateRange.start || '...'} - ${dateRange.end || '...'}`
                       : 'Chọn khoảng thời gian'}
                   </span>
-                  <Calendar size={14} color="#94a3b8" />
+                  <Calendar size={14} color="#665B54" />
                 </div>
               </div>
 
@@ -774,13 +774,13 @@ export const BookingManagementPanel: React.FC = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={11} style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                    <td colSpan={11} style={{ textAlign: 'center', padding: '40px 0', color: '#665B54' }}>
                       Đang tải danh sách booking từ MongoDB…
                     </td>
                   </tr>
                 ) : bookings.length === 0 ? (
                   <tr>
-                    <td colSpan={11} style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                    <td colSpan={11} style={{ textAlign: 'center', padding: '40px 0', color: '#665B54' }}>
                       Không tìm thấy đơn đặt lịch nào phù hợp với bộ lọc.
                     </td>
                   </tr>
@@ -950,7 +950,7 @@ export const BookingManagementPanel: React.FC = () => {
 
               {totalPages > 5 && page < totalPages - 2 && (
                 <>
-                  <span style={{ padding: '0 4px', color: '#94a3b8' }}>...</span>
+                  <span style={{ padding: '0 4px', color: '#665B54' }}>...</span>
                   <button
                     type="button"
                     className={`lume-pagination-btn ${page === totalPages ? 'active' : ''}`}
@@ -1035,7 +1035,7 @@ export const BookingManagementPanel: React.FC = () => {
                   return (
                     <div
                       className="lume-detail-avatar"
-                      style={{ background: '#F3F4F6' }}
+                      style={{ background: '#F6F1EA' }}
                       aria-hidden="true"
                     />
                   );
@@ -1081,7 +1081,7 @@ export const BookingManagementPanel: React.FC = () => {
                   return (
                     <div
                       className="lume-detail-avatar"
-                      style={{ background: '#F3F4F6' }}
+                      style={{ background: '#F6F1EA' }}
                       aria-hidden="true"
                     />
                   );
@@ -1291,15 +1291,15 @@ export const BookingManagementPanel: React.FC = () => {
                       >
                         <div>
                           <strong>{getBookingStatusLabel(item.status)}</strong>
-                          <div style={{ color: '#64748b' }}>
+                          <div style={{ color: '#665B54' }}>
                             {new Date(item.changedAt).toLocaleString('vi-VN')}
                           </div>
-                          {item.note && <div style={{ color: '#334155', marginTop: '2px' }}>{item.note}</div>}
+                          {item.note && <div style={{ color: '#4A3E40', marginTop: '2px' }}>{item.note}</div>}
                         </div>
                       </div>
                     ))
                   ) : (
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>Chưa có bản ghi lịch sử timeline.</div>
+                    <div style={{ fontSize: '12px', color: '#665B54' }}>Chưa có bản ghi lịch sử timeline.</div>
                   )}
                 </div>
               )}
@@ -1307,29 +1307,29 @@ export const BookingManagementPanel: React.FC = () => {
               {detailTab === 'payment' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Tổng tiền dịch vụ:</span>
+                    <span style={{ color: '#665B54' }}>Tổng tiền dịch vụ:</span>
                     <strong>{formatVND(activeBooking.financials.total)} VNĐ</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Đặt cọc (nếu có):</span>
+                    <span style={{ color: '#665B54' }}>Đặt cọc (nếu có):</span>
                     <span>{formatVND(activeBooking.deposit)} VNĐ</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Đã thanh toán:</span>
+                    <span style={{ color: '#665B54' }}>Đã thanh toán:</span>
                     <strong style={{ color: '#16a34a' }}>{formatVND(activeBooking.financials.paid)} VNĐ</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Hoàn tiền / đền bù:</span>
+                    <span style={{ color: '#665B54' }}>Hoàn tiền / đền bù:</span>
                     <strong style={{ color: '#dc2626' }}>{formatVND(activeBooking.financials.refunded)} VNĐ</strong>
                   </div>
                 </div>
               )}
 
               {detailTab === 'notes' && (
-                <div style={{ fontSize: '12px', color: '#334155' }}>
+                <div style={{ fontSize: '12px', color: '#4A3E40' }}>
                   <div style={{ marginBottom: '8px' }}>
                     <strong>Ghi chú đơn hàng:</strong>
-                    <div style={{ background: '#f8fafc', padding: '8px', borderRadius: '6px', marginTop: '4px' }}>
+                    <div style={{ background: '#F6F1EA', padding: '8px', borderRadius: '6px', marginTop: '4px' }}>
                       {activeBooking.customerNotes || 'Không có ghi chú bổ sung.'}
                     </div>
                   </div>
@@ -1337,7 +1337,7 @@ export const BookingManagementPanel: React.FC = () => {
               )}
 
               {detailTab === 'contracts' && (
-                <div style={{ fontSize: '12px', color: '#334155' }} data-testid="admin-booking-contracts-content">
+                <div style={{ fontSize: '12px', color: '#4A3E40' }} data-testid="admin-booking-contracts-content">
                   {!canViewContracts ? (
                     <div
                       style={{
@@ -1440,19 +1440,19 @@ export const BookingManagementPanel: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   padding: '12px 16px',
-                  background: '#f8fafc',
+                  background: '#F6F1EA',
                   borderRadius: '10px',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid #EAE2D8',
                   flexWrap: 'wrap',
                   gap: '8px',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Trạng thái:</span>
+                  <span style={{ fontSize: '12px', color: '#665B54', fontWeight: 600 }}>Trạng thái:</span>
                   {renderStatusBadge(detailModalBooking.status || detailModalBooking.statusLabel)}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Thanh toán:</span>
+                  <span style={{ fontSize: '12px', color: '#665B54', fontWeight: 600 }}>Thanh toán:</span>
                   <span className={`lume-badge-dot dot-circle ${detailModalBooking.isPaid ? 'paid' : 'unpaid'}`}>
                     {detailModalBooking.isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
                   </span>
@@ -1650,14 +1650,14 @@ export const BookingManagementPanel: React.FC = () => {
               <div
                 style={{
                   marginTop: '20px',
-                  borderTop: '1px solid #e2e8f0',
+                  borderTop: '1px solid #EAE2D8',
                   paddingTop: '16px',
                 }}
                 data-testid="admin-detail-modal-contracts-section"
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                   <FileText size={18} color="#832145" />
-                  <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>
+                  <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#231F20' }}>
                     Hợp đồng điện tử của đơn hàng
                   </h4>
                 </div>
@@ -1760,7 +1760,7 @@ export const BookingManagementPanel: React.FC = () => {
             </div>
 
             <div className="lume-modal-body">
-              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#4A3E40' }}>
                 Chọn trạng thái vận hành mới cho đơn đặt lịch:
               </p>
 
@@ -1847,7 +1847,7 @@ export const BookingManagementPanel: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#5C5052' }}>
                   Ghi chú điều chỉnh / Lý do (tùy chọn):
                 </label>
                 <textarea
@@ -1858,10 +1858,10 @@ export const BookingManagementPanel: React.FC = () => {
                   style={{
                     width: '100%',
                     padding: '10px 12px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #D8CEC4',
                     borderRadius: '8px',
                     fontSize: '13px',
-                    color: '#0f172a',
+                    color: '#231F20',
                     outline: 'none',
                     fontFamily: 'inherit',
                     resize: 'vertical',
@@ -1963,27 +1963,27 @@ export const BookingManagementPanel: React.FC = () => {
                     <h4 className="lume-modal-block-title">Chi tiết liên quan</h4>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                       <div>
-                        <span style={{ fontSize: '11px', color: '#64748b' }}>Khách hàng khiếu nại:</span>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a' }}>
+                        <span style={{ fontSize: '11px', color: '#665B54' }}>Khách hàng khiếu nại:</span>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#231F20' }}>
                           {disputeModalBooking.customerName}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>
+                        <div style={{ fontSize: '11px', color: '#665B54' }}>
                           {disputeModalBooking.customer?.phone || ''}
                         </div>
                       </div>
                       <div>
-                        <span style={{ fontSize: '11px', color: '#64748b' }}>Đối tác cung cấp:</span>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a' }}>
+                        <span style={{ fontSize: '11px', color: '#665B54' }}>Đối tác cung cấp:</span>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#231F20' }}>
                           {disputeModalBooking.providerName}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>
+                        <div style={{ fontSize: '11px', color: '#665B54' }}>
                           {disputeModalBooking.provider?.phone || ''}
                         </div>
                       </div>
                     </div>
                     <div
                       style={{
-                        borderTop: '1px solid #e2e8f0',
+                        borderTop: '1px solid #EAE2D8',
                         paddingTop: '8px',
                         marginTop: '4px',
                         display: 'flex',
@@ -1991,7 +1991,7 @@ export const BookingManagementPanel: React.FC = () => {
                         alignItems: 'center',
                       }}
                     >
-                      <span style={{ fontSize: '12px', color: '#64748b' }}>Tiền cọc giữ ký quỹ:</span>
+                      <span style={{ fontSize: '12px', color: '#665B54' }}>Tiền cọc giữ ký quỹ:</span>
                       <span style={{ fontSize: '14px', fontWeight: 700, color: '#881337' }}>
                         {formatVND(disputeModalBooking.deposit || 0)} VNĐ
                       </span>
@@ -2011,8 +2011,8 @@ export const BookingManagementPanel: React.FC = () => {
                   <div
                     style={{
                       width: '100%',
-                      background: '#f8fafc',
-                      border: '1px solid #f1f5f9',
+                      background: '#F6F1EA',
+                      border: '1px solid #F6F1EA',
                       borderRadius: '10px',
                       padding: '12px 16px',
                       display: 'flex',
@@ -2024,7 +2024,7 @@ export const BookingManagementPanel: React.FC = () => {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <CheckCircle2 size={16} color="#16a34a" />
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#0f172a' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#231F20' }}>
                         Bảo vệ ký quỹ TàGo
                       </span>
                     </div>

@@ -751,10 +751,10 @@ export default function AdminDashboard() {
                   height: "34px",
                   padding: "0 12px",
                   background: "#FFFFFF",
-                  border: "1px solid #E5E7EB",
+                  border: "1px solid #EAE2D8",
                   borderRadius: "8px",
                   fontSize: "12px",
-                  color: "#374151",
+                  color: "#4A3E40",
                   fontWeight: 500,
                 }}
               >
@@ -893,7 +893,7 @@ export default function AdminDashboard() {
                     width: "34px",
                     height: "34px",
                     borderRadius: "50%",
-                    backgroundColor: "#F3F4F6",
+                    backgroundColor: "#F6F1EA",
                     flexShrink: 0,
                   }}
                   aria-hidden="true"
@@ -909,7 +909,7 @@ export default function AdminDashboard() {
                 <strong
                   style={{
                     fontSize: "13px",
-                    color: "#111827",
+                    color: "#231F20",
                     fontWeight: 700,
                   }}
                 >
@@ -918,7 +918,7 @@ export default function AdminDashboard() {
                 <span
                   style={{
                     fontSize: "11px",
-                    color: "#6B7280",
+                    color: "#665B54",
                     fontWeight: 500,
                   }}
                 >

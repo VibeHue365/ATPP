@@ -64,7 +64,7 @@ export function CampaignModal({
             <option value="DISCOUNT">Giảm giá toàn shop</option>
             <option value="SURCHARGE">Phụ thu dịp lễ (cao điểm)</option>
           </select>
-          <span style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
+          <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
             Áp dụng cho mọi sản phẩm của shop, cả thuê theo ngày và theo giờ, khi <b>ngày thuê</b> của khách nằm trong khoảng ngày bên dưới.
           </span>
         </div>
@@ -112,7 +112,7 @@ export function CampaignModal({
           <button
             type="button"
             onClick={() => setIsCampaignModalOpen(false)}
-            style={{ flex: 1, padding: '10px', backgroundColor: '#F3F4F6', color: '#4B5563', border: 'none', borderRadius: '6px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+            style={{ flex: 1, padding: '10px', backgroundColor: '#F6F1EA', color: '#5C5052', border: 'none', borderRadius: '6px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
           >
             Hủy
           </button>

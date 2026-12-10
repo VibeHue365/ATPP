@@ -568,18 +568,18 @@ export const AccessControl: React.FC = () => {
       html: `
         <div style="text-align: left; font-size: 13px;">
           <div style="margin-bottom: 12px;">
-            <label style="font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">HÌNH THỨC KHÓA</label>
+            <label style="font-weight: 700; color: #5C5052; display: block; margin-bottom: 4px;">HÌNH THỨC KHÓA</label>
             <select id="lock-type" class="swal2-select" style="width: 100%; margin: 0; font-size: 13px; height: 38px;">
               <option value="SUSPENDED">Tạm đình chỉ (Suspended)</option>
               <option value="BANNED">Khóa vĩnh viễn (Banned)</option>
             </select>
           </div>
           <div id="date-box" style="margin-bottom: 12px;">
-            <label style="font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">THỜI HẠN KHÓA</label>
+            <label style="font-weight: 700; color: #5C5052; display: block; margin-bottom: 4px;">THỜI HẠN KHÓA</label>
             <input type="datetime-local" id="lock-until" class="swal2-input" style="width: 100%; margin: 0; height: 38px; font-size: 13px;">
           </div>
           <div>
-            <label style="font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">LÝ DO KHÓA TÀI KHOẢN *</label>
+            <label style="font-weight: 700; color: #5C5052; display: block; margin-bottom: 4px;">LÝ DO KHÓA TÀI KHOẢN *</label>
             <input id="lock-reason" class="swal2-input" style="width: 100%; margin: 0; height: 38px; font-size: 13px;" placeholder="Ví dụ: Vi phạm chính sách bảo mật...">
           </div>
         </div>
@@ -663,7 +663,7 @@ export const AccessControl: React.FC = () => {
       title: `Thay đổi vai trò: ${user.fullName}`,
       html: `
         <div style="text-align: left; font-size: 13px;">
-          <p style="color: #64748b; margin-bottom: 12px;">Chọn các vai trò áp dụng cho tài khoản:</p>
+          <p style="color: #665B54; margin-bottom: 12px;">Chọn các vai trò áp dụng cho tài khoản:</p>
           <div style="margin-bottom: 8px;">
             <input type="checkbox" id="role-cust" ${hasCustomer ? 'checked' : ''} style="accent-color: #881337; margin-right: 6px;">
             <label for="role-cust" style="font-weight: 600;">CUSTOMER (Khách hàng)</label>
@@ -678,10 +678,10 @@ export const AccessControl: React.FC = () => {
           </div>
           <div style="margin-bottom: 14px;">
             <input type="checkbox" id="role-adm" ${hasAdmin ? 'checked' : ''} ${isSelfAdmin ? 'disabled' : ''} style="accent-color: #881337; margin-right: 6px;">
-            <label for="role-adm" style="font-weight: 600; color: ${isSelfAdmin ? '#94a3b8' : '#0f172a'}">ADMIN (Quản trị viên) ${isSelfAdmin ? '(Không thể tự gỡ)' : ''}</label>
+            <label for="role-adm" style="font-weight: 600; color: ${isSelfAdmin ? '#665B54' : '#231F20'}">ADMIN (Quản trị viên) ${isSelfAdmin ? '(Không thể tự gỡ)' : ''}</label>
           </div>
           <div>
-            <label style="font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">LÝ DO THAY ĐỔI *</label>
+            <label style="font-weight: 700; color: #5C5052; display: block; margin-bottom: 4px;">LÝ DO THAY ĐỔI *</label>
             <input id="swal-reason" class="swal2-input" style="width: 100%; margin: 0; height: 38px; font-size: 13px;" placeholder="Nhập lý do thay đổi vai trò...">
           </div>
         </div>
@@ -825,7 +825,7 @@ export const AccessControl: React.FC = () => {
       <div className="ac-breadcrumbs">
         <span>Trang chủ</span>
         <ChevronRight size={14} />
-        <span style={{ color: '#0f172a', fontWeight: 600 }}>Tài khoản & Phân quyền</span>
+        <span style={{ color: '#231F20', fontWeight: 600 }}>Tài khoản & Phân quyền</span>
       </div>
 
       {/* Header */}
@@ -886,7 +886,7 @@ export const AccessControl: React.FC = () => {
               <div className="ac-kpi-info">
                 <span className="ac-kpi-label">Tổng người dùng</span>
                 <span className="ac-kpi-value">{metrics.totalUsers}</span>
-                <span className="ac-kpi-trend" style={{ color: '#64748b' }}>Toàn bộ tài khoản hệ thống</span>
+                <span className="ac-kpi-trend" style={{ color: '#665B54' }}>Toàn bộ tài khoản hệ thống</span>
               </div>
             </div>
 
@@ -898,7 +898,7 @@ export const AccessControl: React.FC = () => {
               <div className="ac-kpi-info">
                 <span className="ac-kpi-label">Khách hàng</span>
                 <span className="ac-kpi-value">{metrics.customers}</span>
-                <span className="ac-kpi-trend" style={{ color: '#64748b' }}>
+                <span className="ac-kpi-trend" style={{ color: '#665B54' }}>
                   {metrics.totalUsers > 0
                     ? `${Math.round((metrics.customers / metrics.totalUsers) * 100)}% tổng người dùng`
                     : 'Chưa có dữ liệu'}
@@ -914,7 +914,7 @@ export const AccessControl: React.FC = () => {
               <div className="ac-kpi-info">
                 <span className="ac-kpi-label">Đối tác (Provider)</span>
                 <span className="ac-kpi-value">{metrics.providers}</span>
-                <span className="ac-kpi-trend" style={{ color: '#64748b' }}>
+                <span className="ac-kpi-trend" style={{ color: '#665B54' }}>
                   {metrics.totalUsers > 0
                     ? `${Math.round((metrics.providers / metrics.totalUsers) * 100)}% tổng người dùng`
                     : 'Chưa có dữ liệu'}
@@ -930,7 +930,7 @@ export const AccessControl: React.FC = () => {
               <div className="ac-kpi-info">
                 <span className="ac-kpi-label">Quản trị viên</span>
                 <span className="ac-kpi-value">{metrics.admins}</span>
-                <span className="ac-kpi-trend" style={{ color: '#64748b' }}>
+                <span className="ac-kpi-trend" style={{ color: '#665B54' }}>
                   {metrics.totalUsers > 0
                     ? `${Math.round((metrics.admins / metrics.totalUsers) * 100)}% tổng người dùng`
                     : 'Chưa có dữ liệu'}
@@ -1094,7 +1094,7 @@ export const AccessControl: React.FC = () => {
                                   return (
                                     <div
                                       className="ac-avatar"
-                                      style={{ background: '#F3F4F6' }}
+                                      style={{ background: '#F6F1EA' }}
                                       aria-hidden="true"
                                     />
                                   );
@@ -1110,7 +1110,7 @@ export const AccessControl: React.FC = () => {
                             <td>
                               <div style={{ display: 'flex', flexDirection: 'column' }}>
                                 <span style={{ fontWeight: 500 }}>{u.email}</span>
-                                <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+                                <span style={{ fontSize: '11px', color: '#665B54' }}>
                                   {u.phone || 'Chưa có SĐT'}
                                 </span>
                               </div>
@@ -1173,7 +1173,7 @@ export const AccessControl: React.FC = () => {
                                 <span
                                   style={{
                                     fontSize: '11px',
-                                    color: isOnline ? '#10b981' : '#94a3b8',
+                                    color: isOnline ? '#10b981' : '#665B54',
                                     fontWeight: isOnline ? 600 : 400,
                                   }}
                                 >
@@ -1189,7 +1189,7 @@ export const AccessControl: React.FC = () => {
                                   cursor: 'pointer',
                                   padding: '6px',
                                   borderRadius: '6px',
-                                  color: '#64748b',
+                                  color: '#665B54',
                                 }}
                                 onClick={() => handleChangeRole(u)}
                                 title="Thay đổi vai trò"
@@ -1309,7 +1309,7 @@ export const AccessControl: React.FC = () => {
                       return (
                         <div
                           className="ac-dock-avatar"
-                          style={{ background: '#F3F4F6' }}
+                          style={{ background: '#F6F1EA' }}
                           aria-hidden="true"
                         />
                       );
@@ -1324,12 +1324,12 @@ export const AccessControl: React.FC = () => {
                             ? 'ac-status-active'
                             : 'ac-status-suspended'
                             }`}
-                          style={{ fontSize: '10px', padding: '2px 6px' }}
+                          style={{ fontSize: '11px', padding: '2px 6px' }}
                         >
                           {selectedUser.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm khóa'}
                         </span>
                       </div>
-                      <div style={{ fontSize: '12px', color: '#94a3b8', margin: '4px 0 6px 0' }}>
+                      <div style={{ fontSize: '12px', color: '#665B54', margin: '4px 0 6px 0' }}>
                         ID: {selectedUser.userCode || `USR${selectedUser.id.slice(-3).toUpperCase()}`}
                       </div>
                       <div style={{ display: 'flex', gap: '6px' }}>
@@ -1339,8 +1339,8 @@ export const AccessControl: React.FC = () => {
                         <span
                           style={{
                             fontSize: '11px',
-                            color: '#64748b',
-                            background: '#f1f5f9',
+                            color: '#665B54',
+                            background: '#F6F1EA',
                             padding: '2px 6px',
                             borderRadius: '4px',
                           }}
@@ -1386,7 +1386,7 @@ export const AccessControl: React.FC = () => {
                           marginBottom: '10px',
                         }}
                       >
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: '#231F20' }}>
                           Vai trò hiện tại
                         </span>
                         <button
@@ -1415,10 +1415,10 @@ export const AccessControl: React.FC = () => {
                             <Store size={20} />
                           </div>
                           <div>
-                            <div style={{ fontWeight: 700, fontSize: '14px', color: '#0f172a' }}>
+                            <div style={{ fontWeight: 700, fontSize: '14px', color: '#231F20' }}>
                               {selectedUser.roles[0] || 'PROVIDER'}
                             </div>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>
+                            <div style={{ fontSize: '11px', color: '#665B54' }}>
                               Đối tác cung cấp dịch vụ (Studio chụp ảnh, Shop áo dài)
                             </div>
                           </div>
@@ -1464,7 +1464,7 @@ export const AccessControl: React.FC = () => {
                           style={{
                             fontSize: '13px',
                             fontWeight: 700,
-                            color: '#0f172a',
+                            color: '#231F20',
                             marginBottom: '8px',
                           }}
                         >
@@ -1513,15 +1513,15 @@ export const AccessControl: React.FC = () => {
 
                   {/* Subtab: Tổng quan */}
                   {dockSubTab === 'OVERVIEW' && (
-                    <div style={{ fontSize: '13px', color: '#334155' }}>
+                    <div style={{ fontSize: '13px', color: '#4A3E40' }}>
                       <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>
+                        <div style={{ fontSize: '11px', color: '#665B54', fontWeight: 600 }}>
                           EMAIL
                         </div>
                         <div style={{ fontWeight: 600 }}>{selectedUser.email}</div>
                       </div>
                       <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>
+                        <div style={{ fontSize: '11px', color: '#665B54', fontWeight: 600 }}>
                           SỐ ĐIỆN THOẠI
                         </div>
                         <div style={{ fontWeight: 600 }}>
@@ -1529,7 +1529,7 @@ export const AccessControl: React.FC = () => {
                         </div>
                       </div>
                       <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>
+                        <div style={{ fontSize: '11px', color: '#665B54', fontWeight: 600 }}>
                           NGÀY TẠO TÀI KHOẢN
                         </div>
                         <div style={{ fontWeight: 600 }}>
@@ -1537,7 +1537,7 @@ export const AccessControl: React.FC = () => {
                         </div>
                       </div>
                       <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>
+                        <div style={{ fontSize: '11px', color: '#665B54', fontWeight: 600 }}>
                           TRẠNG THÁI XÁC THỰC
                         </div>
                         <div
@@ -1564,49 +1564,49 @@ export const AccessControl: React.FC = () => {
                         selectedUser.recentLoginHistory.map((entry) => (
                           <div
                             key={entry.id}
-                            style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}
+                            style={{ padding: '8px 0', borderBottom: '1px solid #F6F1EA' }}
                           >
-                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                            <div style={{ fontWeight: 600, color: '#231F20' }}>
                               {entry.status === 'SUCCESS'
                                 ? 'Đăng nhập thành công'
                                 : 'Đăng nhập thất bại'}
                             </div>
-                            <div style={{ color: '#64748b' }}>
+                            <div style={{ color: '#665B54' }}>
                               Phương thức: {entry.provider}
                               {entry.ipAddress ? ` • IP: ${entry.ipAddress}` : ''}
                             </div>
-                            <div style={{ color: '#94a3b8', fontSize: '11px' }}>
+                            <div style={{ color: '#665B54', fontSize: '11px' }}>
                               {formatDate(entry.loggedInAt)}
                             </div>
                           </div>
                         ))
                       ) : (
                         <>
-                          <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
-                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                          <div style={{ padding: '8px 0', borderBottom: '1px solid #F6F1EA' }}>
+                            <div style={{ fontWeight: 600, color: '#231F20' }}>
                               Đăng nhập gần nhất
                             </div>
-                            <div style={{ color: '#64748b' }}>
+                            <div style={{ color: '#665B54' }}>
                               {selectedUser.lastLoginAt
                                 ? formatDate(selectedUser.lastLoginAt)
                                 : 'Chưa ghi nhận lần đăng nhập'}
                             </div>
                           </div>
-                          <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
-                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                          <div style={{ padding: '8px 0', borderBottom: '1px solid #F6F1EA' }}>
+                            <div style={{ fontWeight: 600, color: '#231F20' }}>
                               Xác thực Email
                             </div>
-                            <div style={{ color: '#64748b' }}>
+                            <div style={{ color: '#665B54' }}>
                               {selectedUser.emailVerified
                                 ? 'Đã xác thực Email'
                                 : 'Chưa xác thực Email'}
                             </div>
                           </div>
-                          <div style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
-                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                          <div style={{ padding: '8px 0', borderBottom: '1px solid #F6F1EA' }}>
+                            <div style={{ fontWeight: 600, color: '#231F20' }}>
                               Ngày tạo tài khoản
                             </div>
-                            <div style={{ color: '#94a3b8', fontSize: '11px' }}>
+                            <div style={{ color: '#665B54', fontSize: '11px' }}>
                               {formatDate(selectedUser.createdAt)}
                             </div>
                           </div>
@@ -1618,7 +1618,7 @@ export const AccessControl: React.FC = () => {
 
                 {/* Drawer Footer */}
                 <div className="ac-drawer-footer">
-                  <div style={{ fontSize: '13px', color: '#64748b' }}>
+                  <div style={{ fontSize: '13px', color: '#665B54' }}>
                     Trạng thái:{' '}
                     <strong style={{ color: selectedUser.status === 'ACTIVE' ? '#10b981' : '#ef4444' }}>
                       {selectedUser.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm khóa'}
@@ -1838,11 +1838,11 @@ export const AccessControl: React.FC = () => {
             {/* 2. ACTIVE ROLE STRIP & ACTIONS */}
             <div className="ac-active-role-strip">
               <div className="ac-active-role-strip-left">
-                <span style={{ color: '#64748b' }}>Đang cấu hình vai trò:</span>
+                <span style={{ color: '#665B54' }}>Đang cấu hình vai trò:</span>
                 <span className="ac-active-role-badge-highlight">
                   {activeRoleItem.name} ({activeRoleItem.code})
                 </span>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>
+                <span style={{ fontSize: '12px', color: '#665B54' }}>
                   • <strong>{activeRoleItem.userCount ?? 0}</strong> tài khoản áp dụng
                 </span>
                 <span style={{ fontSize: '12px', color: '#059669', fontWeight: 600 }}>
@@ -1971,7 +1971,7 @@ export const AccessControl: React.FC = () => {
                         background: 'none',
                         border: 'none',
                         cursor: 'pointer',
-                        color: '#94a3b8',
+                        color: '#665B54',
                       }}
                     >
                       <X size={14} />
@@ -2010,11 +2010,11 @@ export const AccessControl: React.FC = () => {
               {/* Scrollable Table Container */}
               <div className="ac-matrix-scroll-wrap">
                 {loadingMatrix ? (
-                  <div style={{ padding: '60px', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ padding: '60px', textAlign: 'center', color: '#665B54' }}>
                     Đang tải ma trận phân quyền...
                   </div>
                 ) : Object.keys(groupedPermissions).length === 0 ? (
-                  <div style={{ padding: '60px', textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ padding: '60px', textAlign: 'center', color: '#665B54' }}>
                     Không có quyền nào phù hợp với bộ lọc tìm kiếm.
                   </div>
                 ) : (
@@ -2036,7 +2036,7 @@ export const AccessControl: React.FC = () => {
                             >
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
                                 <span style={{ fontWeight: 700 }}>{r.name || r.code}</span>
-                                <span style={{ fontSize: '10px', opacity: 0.85, fontWeight: 500 }}>
+                                <span style={{ fontSize: '11px', opacity: 0.85, fontWeight: 500 }}>
                                   {r.userCount ?? 0} người dùng
                                 </span>
                                 {isCurActive && (
@@ -2099,13 +2099,13 @@ export const AccessControl: React.FC = () => {
                                     key={p.code}
                                     className={`ac-perm-row ${isGrantedForSelected ? 'is-granted' : ''}`}
                                   >
-                                    <td style={{ fontWeight: 600, color: '#0f172a' }}>
+                                    <td style={{ fontWeight: 600, color: '#231F20' }}>
                                       {p.name}
                                     </td>
                                     <td>
                                       <code className="ac-perm-code-tag">{p.code}</code>
                                     </td>
-                                    <td style={{ color: '#64748b', fontSize: '11.5px', lineHeight: '1.45' }}>
+                                    <td style={{ color: '#665B54', fontSize: '12px', lineHeight: '1.45' }}>
                                       {p.description || '-'}
                                     </td>
 
@@ -2164,7 +2164,7 @@ export const AccessControl: React.FC = () => {
                     <div>
                       <strong>Có {changeDiff.total} thay đổi chưa lưu</strong> cho vai trò{' '}
                       <span className="ac-floating-role-tag">{activeRoleItem.name}</span>
-                      <span style={{ fontSize: '12px', color: '#64748b', marginLeft: '6px' }}>
+                      <span style={{ fontSize: '12px', color: '#665B54', marginLeft: '6px' }}>
                         ({changeDiff.added > 0 ? `+${changeDiff.added} cấp mới` : ''}
                         {changeDiff.added > 0 && changeDiff.removed > 0 ? ', ' : ''}
                         {changeDiff.removed > 0 ? `-${changeDiff.removed} thu hồi` : ''})
@@ -2222,17 +2222,17 @@ export const AccessControl: React.FC = () => {
                   <Store size={24} />
                 </div>
                 <div>
-                  <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>
+                  <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#231F20' }}>
                     {activeRoleItem.name} ({activeRoleItem.code})
                   </h4>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#665B54' }}>
                     {activeRoleItem.description}
                   </p>
                 </div>
               </div>
 
               {/* Metadata rows */}
-              <div style={{ fontSize: '12px', borderTop: '1px solid #f1f5f9', paddingTop: '12px' }}>
+              <div style={{ fontSize: '12px', borderTop: '1px solid #F6F1EA', paddingTop: '12px' }}>
                 <div className="ac-dock-meta-row">
                   <span className="ac-dock-meta-label">Mã vai trò:</span>
                   <span className="ac-dock-meta-val">{activeRoleItem.code}</span>
@@ -2271,7 +2271,7 @@ export const AccessControl: React.FC = () => {
 
               {/* Thống kê quyền (Donut Chart) */}
               <div style={{ marginTop: '16px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '8px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#231F20', marginBottom: '8px' }}>
                   Tỷ lệ cấp quyền hệ thống
                 </div>
                 <div className="ac-donut-container">
@@ -2282,7 +2282,7 @@ export const AccessControl: React.FC = () => {
                           a 15.9155 15.9155 0 0 1 0 31.831
                           a 15.9155 15.9155 0 0 1 0 -31.831"
                         fill="none"
-                        stroke="#e2e8f0"
+                        stroke="#EAE2D8"
                         strokeWidth="4"
                       />
                       <path
@@ -2310,19 +2310,19 @@ export const AccessControl: React.FC = () => {
                     <div className="ac-donut-legend-item">
                       <span className="ac-donut-dot" style={{ background: '#10b981' }} />
                       <span>Được cấp:</span>
-                      <strong style={{ marginLeft: 'auto', color: '#0f172a' }}>{grantedCount}</strong>
+                      <strong style={{ marginLeft: 'auto', color: '#231F20' }}>{grantedCount}</strong>
                     </div>
                     <div className="ac-donut-legend-item">
-                      <span className="ac-donut-dot" style={{ background: '#64748b' }} />
+                      <span className="ac-donut-dot" style={{ background: '#665B54' }} />
                       <span>Chưa cấp:</span>
-                      <strong style={{ marginLeft: 'auto', color: '#0f172a' }}>
+                      <strong style={{ marginLeft: 'auto', color: '#231F20' }}>
                         {totalPermsCount - grantedCount}
                       </strong>
                     </div>
                     <div className="ac-donut-legend-item">
                       <span className="ac-donut-dot" style={{ background: '#be123c' }} />
                       <span>Tổng cộng:</span>
-                      <strong style={{ marginLeft: 'auto', color: '#0f172a' }}>
+                      <strong style={{ marginLeft: 'auto', color: '#231F20' }}>
                         {totalPermsCount}
                       </strong>
                     </div>
@@ -2332,7 +2332,7 @@ export const AccessControl: React.FC = () => {
 
               {/* Các quyền nổi bật */}
               <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '8px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#231F20', marginBottom: '8px' }}>
                   Các chức năng quyền tiêu biểu
                 </div>
                 <ul className="ac-perm-checklist">

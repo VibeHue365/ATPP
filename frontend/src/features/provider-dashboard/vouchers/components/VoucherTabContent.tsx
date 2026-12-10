@@ -6,10 +6,9 @@ import {
   Clock,
   Plus,
   Search,
-  Sparkles,
   Ticket,
   TrendingUp,
-  X
+  X,
 } from 'lucide-react';
 import { formatCampaignPercent } from '../../../../shared/pricing/campaignPricing';
 import { VoucherCard } from './VoucherCard';
@@ -216,7 +215,7 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
         <div className="vc-campaign-banner">
           <div className="vc-campaign-left">
             <div className="vc-campaign-icon-badge">
-              <Sparkles size={24} />
+              <Ticket size={24} />
             </div>
             <div className="vc-campaign-title-wrap">
               <div className="vc-campaign-pill">
@@ -345,7 +344,7 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',
-                  color: '#9CA3AF',
+                  color: '#665B54',
                 }}
               >
                 <X size={14} />

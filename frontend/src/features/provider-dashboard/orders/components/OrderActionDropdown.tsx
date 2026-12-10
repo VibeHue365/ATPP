@@ -254,7 +254,7 @@ export function OrderActionDropdown({
           { label: '⏳ Chờ Admin tất toán cọc...', apiStatus: '', icon: <Clock size={14} />, color: '#059669', disabled: true },
         ],
         DISPUTED: [{ label: '⚖️ Đang tranh chấp (Chờ Admin)', apiStatus: '', icon: <Clock size={14} />, color: '#DC2626', disabled: true }],
-        REFUNDED: [{ label: 'Đã hoàn tiền', apiStatus: '', icon: <CheckCircle size={14} />, color: '#6B7280', disabled: true }],
+        REFUNDED: [{ label: 'Đã hoàn tiền', apiStatus: '', icon: <CheckCircle size={14} />, color: '#665B54', disabled: true }],
       }
     : isPhotoOrder
     ? {
@@ -267,7 +267,7 @@ export function OrderActionDropdown({
         IN_PROGRESS: [...photoSessionSteps],
         AWAITING_REVIEW: [{ label: '⏳ Chờ khách duyệt nhận ảnh...', apiStatus: '', icon: <Clock size={14} />, color: '#D97706', disabled: true }],
         DISPUTED: [{ label: '⚖️ Đang tranh chấp (Chờ Admin)', apiStatus: '', icon: <Clock size={14} />, color: '#DC2626', disabled: true }],
-        REFUNDED: [{ label: 'Đã hoàn tiền', apiStatus: '', icon: <CheckCircle size={14} />, color: '#6B7280', disabled: true }],
+        REFUNDED: [{ label: 'Đã hoàn tiền', apiStatus: '', icon: <CheckCircle size={14} />, color: '#665B54', disabled: true }],
       }
     : {
         PENDING_PAYMENT: [
@@ -296,7 +296,7 @@ export function OrderActionDropdown({
           { label: '⏳ Chờ Admin tất toán cọc...', apiStatus: '', icon: <Clock size={14} />, color: '#059669', disabled: true },
         ],
         DISPUTED: [{ label: '⚖️ Đang tranh chấp (Chờ Admin)', apiStatus: '', icon: <Clock size={14} />, color: '#DC2626', disabled: true }],
-        REFUNDED: [{ label: 'Đã hoàn tiền', apiStatus: '', icon: <CheckCircle size={14} />, color: '#6B7280', disabled: true }],
+        REFUNDED: [{ label: 'Đã hoàn tiền', apiStatus: '', icon: <CheckCircle size={14} />, color: '#665B54', disabled: true }],
       };
 
   const rawStat = (order.rawStatus || '') as string;
@@ -369,7 +369,7 @@ export function OrderActionDropdown({
           maxHeight: maxHeightStyle,
           overflowY: 'auto',
           backgroundColor: '#FFFFFF',
-          border: '1px solid #E2E8F0',
+          border: '1px solid #EAE2D8',
           borderRadius: '12px',
           boxShadow: '0 10px 25px -5px rgba(0,0,0,0.14), 0 8px 10px -6px rgba(0,0,0,0.06)',
           padding: '4px 0',
@@ -382,10 +382,10 @@ export function OrderActionDropdown({
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '8px 14px',
-            borderBottom: '1px solid #F1F5F9',
+            borderBottom: '1px solid #F6F1EA',
             fontSize: '11px',
             fontWeight: 700,
-            color: '#64748B',
+            color: '#665B54',
           }}
         >
           <span>CHỌN THAO TÁC</span>
@@ -395,7 +395,7 @@ export function OrderActionDropdown({
               e.stopPropagation();
               onClose();
             }}
-            style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#94A3B8', padding: '2px' }}
+            style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#665B54', padding: '2px' }}
             title="Đóng menu"
           >
             <X size={14} />
@@ -421,14 +421,14 @@ export function OrderActionDropdown({
             alignItems: 'center',
             gap: '8px',
             padding: '9px 14px',
-            fontSize: '12.5px',
+            fontSize: '13px',
             fontWeight: 600,
-            color: '#1E293B',
+            color: '#231F20',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
             textAlign: 'left',
-            borderBottom: '1px solid #F1F5F9',
+            borderBottom: '1px solid #F6F1EA',
           }}
         >
           <Eye size={15} color="#2563EB" />
@@ -452,25 +452,25 @@ export function OrderActionDropdown({
             padding: '8px 14px',
             fontSize: '12px',
             fontWeight: 500,
-            color: '#475569',
+            color: '#5C5052',
             border: 'none',
             background: 'none',
             cursor: 'pointer',
             textAlign: 'left',
-            borderBottom: '1px solid #F1F5F9',
+            borderBottom: '1px solid #F6F1EA',
           }}
         >
-          <FileText size={14} color="#64748B" />
+          <FileText size={14} color="#665B54" />
           <span>Xem hóa đơn đặt lịch</span>
         </button>
 
         {/* Reschedule section if any */}
         {pendingReschedule && (
-          <div style={{ padding: '8px 14px', borderBottom: '1px solid #F1F5F9' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#B45309', marginBottom: '4px' }}>
+          <div style={{ padding: '8px 14px', borderBottom: '1px solid #F6F1EA' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: '#B45309', marginBottom: '4px' }}>
               YÊU CẦU ĐỔI LỊCH
             </div>
-            <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '6px' }}>
+            <div style={{ fontSize: '11px', color: '#665B54', marginBottom: '6px' }}>
               {pendingReschedule.rescheduleRequest.newShootDate
                 ? `${pendingReschedule.rescheduleRequest.newShootDate} • ${pendingReschedule.rescheduleRequest.newShootTimeSlot}`
                 : `${new Date(pendingReschedule.rescheduleRequest.newRentalFrom).toLocaleDateString('vi-VN')} - ${new Date(pendingReschedule.rescheduleRequest.newRentalTo).toLocaleDateString('vi-VN')}`}
@@ -504,7 +504,7 @@ export function OrderActionDropdown({
 
         {/* Next step buttons */}
         {steps.length > 0 && (
-          <div style={{ padding: '6px 14px 2px', fontSize: '10px', fontWeight: 700, color: '#94A3B8' }}>
+          <div style={{ padding: '6px 14px 2px', fontSize: '11px', fontWeight: 700, color: '#665B54' }}>
             CẬP NHẬT TRẠNG THÁI
           </div>
         )}
@@ -531,7 +531,7 @@ export function OrderActionDropdown({
                 border: 'none',
                 background: 'none',
                 cursor: isDisabled ? 'not-allowed' : 'pointer',
-                color: isDisabled ? (a.disabled ? a.color : '#94A3B8') : a.color,
+                color: isDisabled ? (a.disabled ? a.color : '#665B54') : a.color,
                 opacity: isDisabled ? 0.8 : 1,
                 fontWeight: 600,
                 textAlign: 'left',
@@ -575,7 +575,7 @@ export function OrderActionDropdown({
                   color: '#BE123C',
                   fontWeight: 700,
                   textAlign: 'left',
-                  borderTop: steps.length > 0 ? '1px solid #F1F5F9' : 'none',
+                  borderTop: steps.length > 0 ? '1px solid #F6F1EA' : 'none',
                 }}
               >
                 <Flag size={14} /> Báo cáo hỏng đồ (Áo dài)
@@ -610,7 +610,7 @@ export function OrderActionDropdown({
                   color: '#D97706',
                   fontWeight: 700,
                   textAlign: 'left',
-                  borderTop: steps.length > 0 || canReportRental ? '1px solid #F1F5F9' : 'none',
+                  borderTop: steps.length > 0 || canReportRental ? '1px solid #F6F1EA' : 'none',
                 }}
               >
                 <Flag size={14} /> Báo khách vắng mặt / sự cố

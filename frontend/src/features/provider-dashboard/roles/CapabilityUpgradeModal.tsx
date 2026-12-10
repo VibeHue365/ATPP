@@ -656,7 +656,7 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
         )}
 
         {uploaded && !preview && doc?.current?.originalFileName && (
-          <div style={{ fontSize: 12.5, color: '#065f46', fontWeight: 600 }}>
+          <div style={{ fontSize: 13, color: '#065f46', fontWeight: 600 }}>
             Tệp hiện tại: {doc.current.originalFileName}
           </div>
         )}
@@ -692,7 +692,7 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
             <button
               type="button"
               className="rp-btn-secondary"
-              style={{ flex: 'none', padding: '7px 14px', fontSize: 12.5 }}
+              style={{ flex: 'none', padding: '7px 14px', fontSize: 13 }}
               disabled={busyAction === `view-${docType}`}
               onClick={() => void handleViewDocument(docType)}
             >
@@ -913,7 +913,7 @@ export const CapabilityUpgradeModal: React.FC<CapabilityUpgradeModalProps> = ({
               <div className="cu-inherited-card">
                 <div className="cu-inherited-head">
                   <span>Hồ sơ doanh nghiệp kế thừa tự động</span>
-                  <span style={{ color: verification?.status === 'APPROVED' ? '#047857' : '#64748B', textTransform: 'none', fontWeight: 600 }}>
+                  <span style={{ color: verification?.status === 'APPROVED' ? '#047857' : '#665B54', textTransform: 'none', fontWeight: 600 }}>
                     {verification?.status === 'APPROVED' ? 'Đã xác thực' : 'Kế thừa từ hồ sơ gốc'}
                   </span>
                 </div>

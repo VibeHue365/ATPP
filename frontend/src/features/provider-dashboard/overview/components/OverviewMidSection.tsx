@@ -215,7 +215,7 @@ export const OverviewMidSection: React.FC<MidSectionProps> = ({
                       y1={y}
                       x2={svgWidth - padRight}
                       y2={y}
-                      stroke="#E5E7EB"
+                      stroke="#EAE2D8"
                       strokeDasharray={pct === 0 ? 'none' : '4 4'}
                       strokeWidth={pct === 0 ? '1.5' : '1'}
                     />
@@ -224,7 +224,7 @@ export const OverviewMidSection: React.FC<MidSectionProps> = ({
                       x={padLeft - 8}
                       y={y + 4}
                       textAnchor="end"
-                      fill="#9CA3AF"
+                      fill="#665B54"
                       fontSize="10"
                       fontFamily="Inter, sans-serif"
                     >
@@ -235,7 +235,7 @@ export const OverviewMidSection: React.FC<MidSectionProps> = ({
                       x={svgWidth - padRight + 8}
                       y={y + 4}
                       textAnchor="start"
-                      fill="#9CA3AF"
+                      fill="#665B54"
                       fontSize="10"
                       fontFamily="Inter, sans-serif"
                     >
@@ -314,7 +314,7 @@ export const OverviewMidSection: React.FC<MidSectionProps> = ({
                     x={pt.x}
                     y={svgHeight - 6}
                     textAnchor="middle"
-                    fill="#9CA3AF"
+                    fill="#665B54"
                     fontSize="10"
                     fontFamily="Inter, sans-serif"
                   >
@@ -335,7 +335,7 @@ export const OverviewMidSection: React.FC<MidSectionProps> = ({
                     width="110"
                     height="42"
                     rx="6"
-                    fill="#1F2937"
+                    fill="#231F20"
                     opacity="0.95"
                   />
                   <text

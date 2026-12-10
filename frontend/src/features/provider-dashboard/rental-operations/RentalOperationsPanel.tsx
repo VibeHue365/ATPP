@@ -240,7 +240,7 @@ export function RentalOperationsPanel({
         label: getRentalFulfillmentMeta('CANCELLED').label,
         sub: 'Đơn đã hủy',
         className: 'ro-status-returned',
-        dot: '#9CA3AF',
+        dot: '#665B54',
       };
     }
 
@@ -305,7 +305,7 @@ export function RentalOperationsPanel({
         label: getRentalFulfillmentMeta('RETURNED').label,
         sub: 'Chờ giặt ủi / hoàn tất',
         className: 'ro-status-returned',
-        dot: '#4B5563',
+        dot: '#5C5052',
       };
     }
     if (status === 'COMPLETED') {
@@ -320,7 +320,7 @@ export function RentalOperationsPanel({
       label: getRentalFulfillmentMeta(status).label,
       sub: 'Đang cập nhật',
       className: 'ro-status-returned',
-      dot: '#6B7280',
+      dot: '#665B54',
     };
   };
 
@@ -584,15 +584,15 @@ export function RentalOperationsPanel({
             <tbody>
               {loadingOrders ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '48px 0', color: '#6B7280' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '48px 0', color: '#665B54' }}>
                     Đang tải danh sách áo dài...
                   </td>
                 </tr>
               ) : paginatedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '60px 0', color: '#9CA3AF' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '60px 0', color: '#665B54' }}>
                     <Package size={40} style={{ opacity: 0.35, marginBottom: '8px' }} />
-                    <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 600 }}>Không tìm thấy đơn thuê nào phù hợp</p>
+                    <p style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Không tìm thấy đơn thuê nào phù hợp</p>
                   </td>
                 </tr>
               ) : (
@@ -723,7 +723,7 @@ export function RentalOperationsPanel({
 
           {/* Pagination Footer */}
           <div className="ro-pagination">
-            <span style={{ color: '#6B7280', fontWeight: 600 }}>
+            <span style={{ color: '#665B54', fontWeight: 600 }}>
               Hiển thị {paginatedItems.length ? (currentPage - 1) * rowsPerPage + 1 : 0} -{' '}
               {Math.min(currentPage * rowsPerPage, filteredItems.length)} của {filteredItems.length} đơn hàng
             </span>
@@ -759,7 +759,7 @@ export function RentalOperationsPanel({
               </button>
             </div>
 
-            <span style={{ color: '#6B7280', fontSize: '12px' }}>
+            <span style={{ color: '#665B54', fontSize: '12px' }}>
               6 dòng / trang
             </span>
           </div>
@@ -898,20 +898,20 @@ export function RentalOperationsPanel({
                       </div>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <strong style={{ fontSize: '14px', color: '#111827' }}>
+                          <strong style={{ fontSize: '14px', color: '#231F20' }}>
                             {currentItem.order.customerName || 'Khách hàng'}
                           </strong>
                           {(() => {
                             const tierPool = orders.length > 0 ? orders : rentalOperationItems.map((x) => x.order);
                             const tier = computeCustomerTier(currentItem.order, tierPool);
                             return (
-                              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: tier.bg, color: tier.color }}>
+                              <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: tier.bg, color: tier.color }}>
                                 {tier.label}
                               </span>
                             );
                           })()}
                         </div>
-                        <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>
+                        <div style={{ fontSize: '12px', color: '#665B54', marginTop: '2px' }}>
                           📞 {currentItem.order.customerPhone || 'Chưa cập nhật'}<br />
                           ✉️ {currentItem.order.customerEmail || 'Đang cập nhật'}
                         </div>
@@ -958,9 +958,9 @@ export function RentalOperationsPanel({
                       <span>Thông tin lịch thuê</span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '12.5px', marginBottom: '10px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '13px', marginBottom: '10px' }}>
                       <div>
-                        <span style={{ color: '#6B7280', fontSize: '11px', display: 'block' }}>Ngày nhận</span>
+                        <span style={{ color: '#665B54', fontSize: '11px', display: 'block' }}>Ngày nhận</span>
                         <strong>
                           {(() => {
                             const raw = currentItem.item?.rentalFulfillment?.pickupDueAt || currentItem.item?.rentalFrom || currentItem.order.startDate;
@@ -973,7 +973,7 @@ export function RentalOperationsPanel({
                         </strong>
                       </div>
                       <div>
-                        <span style={{ color: '#6B7280', fontSize: '11px', display: 'block' }}>Ngày trả</span>
+                        <span style={{ color: '#665B54', fontSize: '11px', display: 'block' }}>Ngày trả</span>
                         <strong>
                           {(() => {
                             const raw = currentItem.item?.rentalFulfillment?.returnDueAt || currentItem.item?.rentalTo || currentItem.order.endDate;
@@ -987,7 +987,7 @@ export function RentalOperationsPanel({
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: '#4B5563', borderTop: '1px solid #EBE4D8', paddingTop: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: '#5C5052', borderTop: '1px solid #EBE4D8', paddingTop: '8px' }}>
                       <MapPin size={15} style={{ color: '#DC2626', flexShrink: 0, marginTop: 2 }} />
                       <div style={{ flex: 1 }}>
                         <strong>Địa điểm nhận:</strong> {formatLocationAddress(currentItem.item?.pickupReturnLocationSnapshot) || formatLocationAddress(currentItem.order.pickupLocation) || 'Tại cửa hàng đối tác'}
@@ -998,7 +998,7 @@ export function RentalOperationsPanel({
                           setSelectedBookingId(currentItem.order._id);
                           setIsDetailModalOpen(true);
                         }}
-                        style={{ background: 'none', border: 'none', color: '#881337', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                        style={{ background: 'none', border: 'none', color: '#881337', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                       >
                         Xem chi tiết
                       </button>
@@ -1016,7 +1016,7 @@ export function RentalOperationsPanel({
                       const status = currentItem.item.rentalFulfillment?.status || 'PENDING';
                       if (status === 'CANCELLED') {
                         return (
-                          <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', color: '#B91C1C', fontSize: '12.5px', fontWeight: 600 }}>
+                          <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', color: '#B91C1C', fontSize: '13px', fontWeight: 600 }}>
                             Đơn hàng đã hủy — quy trình giao nhận dừng lại.
                           </div>
                         );
@@ -1091,11 +1091,11 @@ export function RentalOperationsPanel({
                           currentItem.item.rentalFulfillment?.issueStatus === 'REPORTED' ||
                           currentItem.item.rentalFulfillment?.issueStatus === 'UNDER_REVIEW') && (
                           <div style={{ backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '8px', padding: '10px 12px', marginTop: '10px' }}>
-                            <div style={{ color: '#991B1B', fontWeight: 600, fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <div style={{ color: '#991B1B', fontWeight: 600, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <AlertTriangle size={15} />
                               Đã gửi đề xuất khấu trừ cọc
                             </div>
-                            <div style={{ color: '#B91C1C', fontSize: '11.5px', marginTop: '4px', lineHeight: 1.4 }}>
+                            <div style={{ color: '#B91C1C', fontSize: '12px', marginTop: '4px', lineHeight: 1.4 }}>
                               Hệ thống tạm khóa hoàn tất tất toán để bảo vệ quyền lợi hai bên trong quá trình giải quyết bồi thường.
                             </div>
                           </div>
@@ -1155,7 +1155,7 @@ export function RentalOperationsPanel({
                         <img
                           src={resolveProductImg(it)}
                           alt="Product"
-                          style={{ width: 44, height: 44, borderRadius: 6, objectFit: 'cover', backgroundColor: '#F3F4F6' }}
+                          style={{ width: 44, height: 44, borderRadius: 6, objectFit: 'cover', backgroundColor: '#F6F1EA' }}
                           onError={(e) => {
                             const el = e.target as HTMLImageElement;
                             if (el.src !== FALLBACK_AODAI_IMAGE) {
@@ -1164,10 +1164,10 @@ export function RentalOperationsPanel({
                           }}
                         />
                         <div style={{ flex: 1 }}>
-                          <strong style={{ fontSize: '13px', color: '#111827', display: 'block' }}>
+                          <strong style={{ fontSize: '13px', color: '#231F20', display: 'block' }}>
                             {typeof it.productId === 'object' ? it.productId?.name : it.name || 'Áo dài'}
                           </strong>
-                          <span style={{ fontSize: '11.5px', color: '#6B7280' }}>
+                          <span style={{ fontSize: '12px', color: '#665B54' }}>
                             Size: {it.selectedSize || it.size || it.inventoryItem?.size || '—'} · Màu: {it.selectedColor || it.color || it.inventoryItem?.color || '—'} · SKU: <strong style={{ color: '#8E1B2E', fontFamily: 'monospace' }}>{it.sku || it.inventoryItem?.sku || it.inventoryItemId?.sku || 'Chưa gán SKU'}</strong>
                           </span>
                         </div>
@@ -1184,7 +1184,7 @@ export function RentalOperationsPanel({
                     <Clock size={14} />
                     <span>Mốc thời gian quan trọng</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
                     <div>
                       <strong>Nhận áo:</strong> {parseSafeDate(currentItem.order.startDate).toLocaleString('vi-VN')}
                     </div>
@@ -1223,7 +1223,7 @@ export function RentalOperationsPanel({
                         const refunded = st === 'REFUNDED' || st === 'PARTIALLY_REFUNDED';
                         const done = st === 'COMPLETED';
                         const txt = cancelled ? 'Đã hủy' : refunded ? 'Đã hoàn tiền' : unpaid ? 'Chờ thanh toán' : done ? 'Đã tất toán' : 'Đang tạm giữ';
-                        const clr = cancelled ? '#B91C1C' : unpaid ? '#B45309' : refunded ? '#475569' : '#059669';
+                        const clr = cancelled ? '#B91C1C' : unpaid ? '#B45309' : refunded ? '#5C5052' : '#059669';
                         return <span style={{ color: clr, fontWeight: 700 }}>{txt}</span>;
                       })()}
                     </div>
@@ -1241,7 +1241,7 @@ export function RentalOperationsPanel({
                       <span>Ảnh minh chứng giao nhận</span>
                     </div>
                   </div>
-                  <p style={{ fontSize: '12px', color: '#6B7280', margin: '0 0 10px 0' }}>
+                  <p style={{ fontSize: '12px', color: '#665B54', margin: '0 0 10px 0' }}>
                     Hình ảnh hiện trạng áo dài được lưu trữ trong quá trình bàn giao và nhận lại để đối soát tiền cọc.
                   </p>
 
@@ -1250,7 +1250,7 @@ export function RentalOperationsPanel({
                     (currentItem.item?.rentalFulfillment?.returnEvidence?.files?.length || 0) > 0 ||
                     (currentItem.order?.handoverPhotos?.length || 0) > 0) ? (
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#4A3E40', marginBottom: '8px' }}>
                         Hình ảnh đã lưu trữ:
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
@@ -1259,7 +1259,7 @@ export function RentalOperationsPanel({
                           ...(currentItem.item?.rentalFulfillment?.returnEvidence?.files || []),
                           ...(currentItem.order?.handoverPhotos || []).map((url: string) => ({ fileId: url }))
                         ].map((ef: any, idx: number) => (
-                          <div key={idx} style={{ aspectRatio: '1', borderRadius: '8px', overflow: 'hidden', border: '1px solid #E5E7EB', position: 'relative' }}>
+                          <div key={idx} style={{ aspectRatio: '1', borderRadius: '8px', overflow: 'hidden', border: '1px solid #EAE2D8', position: 'relative' }}>
                             {ef.fileId?.startsWith('http') ? (
                               <img src={ef.fileId} alt={`Evidence ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             ) : (
@@ -1275,7 +1275,7 @@ export function RentalOperationsPanel({
                       </div>
                     </div>
                   ) : (
-                    <div style={{ padding: '24px 16px', textAlign: 'center', background: '#F9FAFB', borderRadius: '8px', border: '1px dashed #D1D5DB', color: '#6B7280', fontSize: '12.5px' }}>
+                    <div style={{ padding: '24px 16px', textAlign: 'center', background: '#F6F1EA', borderRadius: '8px', border: '1px dashed #D8CEC4', color: '#665B54', fontSize: '13px' }}>
                       <Camera size={28} style={{ opacity: 0.35, marginBottom: '6px' }} />
                       <p style={{ margin: 0, fontWeight: 500 }}>Chưa có ảnh bàn giao nào được lưu trữ cho đơn này.</p>
                     </div>
@@ -1315,9 +1315,9 @@ export function RentalOperationsPanel({
                 style={{
                   padding: '9px 16px',
                   borderRadius: '8px',
-                  border: '1px solid #D1D5DB',
+                  border: '1px solid #D8CEC4',
                   backgroundColor: '#FFFFFF',
-                  color: '#374151',
+                  color: '#4A3E40',
                   fontWeight: 600,
                   fontSize: '13px',
                   cursor: 'pointer'
@@ -1348,20 +1348,20 @@ export function RentalOperationsPanel({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#92400E' }}>
                 <ShieldCheck size={22} />
-                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 750 }}>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>
                   Quy Tắc Vận Hành &amp; Ký Quỹ An Toàn
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsGuidelineModalOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: '#665B54', cursor: 'pointer' }}
               >
                 <X size={20} />
               </button>
             </div>
 
-            <div style={{ fontSize: '13.5px', color: '#374151', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ fontSize: '14px', color: '#4A3E40', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <p style={{ margin: 0 }}>
                 Nhằm bảo vệ quyền lợi của Nhà cung cấp và khách hàng khi thuê áo dài trên TàGo, xin vui lòng tuân thủ các bước sau:
               </p>

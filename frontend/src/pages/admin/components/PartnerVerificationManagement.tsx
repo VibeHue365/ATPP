@@ -13,7 +13,6 @@ import {
   Clock,
   FileText,
   Building,
-  Sparkles,
   X,
   Edit3,
   Camera,
@@ -495,7 +494,7 @@ export function PartnerVerificationManagement() {
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#64748b',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận duyệt',
       cancelButtonText: 'Hủy',
     });
@@ -548,7 +547,7 @@ export function PartnerVerificationManagement() {
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
-      cancelButtonColor: '#64748b',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận từ chối',
       cancelButtonText: 'Hủy',
     });
@@ -616,7 +615,7 @@ export function PartnerVerificationManagement() {
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#64748b',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Đồng ý phê duyệt',
       cancelButtonText: 'Hủy',
     });
@@ -1022,7 +1021,7 @@ export function PartnerVerificationManagement() {
       {/* 4. Search and Filters Bar */}
       <div className="pv-filter-bar">
         <div className="pv-search-box">
-          <Search size={16} color="#94a3b8" />
+          <Search size={16} color="#665B54" />
           <input
             type="text"
             placeholder="Tìm theo tên đối tác, mã ĐT, MST, SĐT..."
@@ -1156,13 +1155,13 @@ export function PartnerVerificationManagement() {
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '40px 0', color: '#665B54' }}>
                   Đang tải danh sách hồ sơ đối tác...
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '40px 0', color: '#665B54' }}>
                   Không tìm thấy hồ sơ đối tác phù hợp với điều kiện lọc.
                 </td>
               </tr>
@@ -1204,7 +1203,7 @@ export function PartnerVerificationManagement() {
                         {!avatar || avatarErrors[id] ? (
                           <div
                             className="pv-partner-avatar-fallback"
-                            style={{ background: '#F3F4F6' }}
+                            style={{ background: '#F6F1EA' }}
                             aria-hidden="true"
                           />
                         ) : (
@@ -1226,7 +1225,7 @@ export function PartnerVerificationManagement() {
                                   border: '1px solid #ddd6fe',
                                   borderRadius: 999,
                                   padding: '1px 8px',
-                                  fontSize: 10.5,
+                                  fontSize: 11,
                                   fontWeight: 700,
                                 }}
                               >
@@ -1256,15 +1255,15 @@ export function PartnerVerificationManagement() {
                           </span>
                         )}
                         {caps.length === 0 && (
-                          <span style={{ color: '#94a3b8', fontSize: '12px' }}>Chưa đăng ký</span>
+                          <span style={{ color: '#665B54', fontSize: '12px' }}>Chưa đăng ký</span>
                         )}
                       </div>
                     </td>
 
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontWeight: 600, color: '#1e293b' }}>{date}</span>
-                        <span style={{ fontSize: '11px', color: '#94a3b8' }}>{time}</span>
+                        <span style={{ fontWeight: 600, color: '#231F20' }}>{date}</span>
+                        <span style={{ fontSize: '11px', color: '#665B54' }}>{time}</span>
                       </div>
                     </td>
 
@@ -1323,8 +1322,8 @@ export function PartnerVerificationManagement() {
                         </span>
                       )}
                       {status === 'DRAFT' && (
-                        <span className="pv-status-pill" style={{ background: '#f1f5f9', color: '#64748b' }}>
-                          <span className="pv-status-dot" style={{ background: '#94a3b8' }}></span>
+                        <span className="pv-status-pill" style={{ background: '#F6F1EA', color: '#665B54' }}>
+                          <span className="pv-status-dot" style={{ background: '#665B54' }}></span>
                           <span>Bản nháp</span>
                         </span>
                       )}
@@ -1454,7 +1453,7 @@ export function PartnerVerificationManagement() {
                       return (
                         <div
                           className="pv-dh-avatar-fallback"
-                          style={{ background: '#F3F4F6' }}
+                          style={{ background: '#F6F1EA' }}
                           aria-hidden="true"
                         />
                       );
@@ -1635,7 +1634,7 @@ export function PartnerVerificationManagement() {
                             <div
                               className="pv-donut-circle"
                               style={{
-                                background: `conic-gradient(#059669 0% ${pct}%, #e2e8f0 ${pct}% 100%)`,
+                                background: `conic-gradient(#059669 0% ${pct}%, #EAE2D8 ${pct}% 100%)`,
                               }}
                             >
                               <div className="pv-donut-inner">
@@ -1747,7 +1746,7 @@ export function PartnerVerificationManagement() {
                     <div className="pv-card-box">
                       <div className="pv-card-header">
                         <h3 className="pv-card-title">
-                          <Sparkles size={16} color="#881337" />
+                          <Building size={16} color="#881337" />
                           <span>Năng lực kinh doanh & cơ sở vật chất</span>
                         </h3>
                       </div>
@@ -1910,7 +1909,7 @@ export function PartnerVerificationManagement() {
                             );
                           })
                         ) : (
-                          <div style={{ color: '#94a3b8', fontSize: 12.5, padding: '8px 0' }}>
+                          <div style={{ color: '#665B54', fontSize: 13, padding: '8px 0' }}>
                             Chưa có tài liệu nào được tải lên.
                           </div>
                         )}
@@ -1942,7 +1941,7 @@ export function PartnerVerificationManagement() {
                               ) : (
                                 <div
                                   className="pv-note-avatar"
-                                  style={{ background: '#F3F4F6' }}
+                                  style={{ background: '#F6F1EA' }}
                                   aria-hidden="true"
                                 />
                               )}
@@ -1959,7 +1958,7 @@ export function PartnerVerificationManagement() {
                             );
                           })
                         ) : (
-                          <div style={{ color: '#94a3b8', fontSize: '12px', fontStyle: 'italic' }}>
+                          <div style={{ color: '#665B54', fontSize: '12px', fontStyle: 'italic' }}>
                             Chưa có ghi chú nội bộ nào cho hồ sơ này.
                           </div>
                         )}
@@ -2125,8 +2124,8 @@ export function PartnerVerificationManagement() {
 
                       let badgeText = 'Chưa tải lên';
                       let badgeStyle: React.CSSProperties = {
-                        background: '#f1f5f9',
-                        color: '#64748b',
+                        background: '#F6F1EA',
+                        color: '#665B54',
                       };
                       if (isUploaded) {
                         if (!isOcrApplicable) {
@@ -2137,7 +2136,7 @@ export function PartnerVerificationManagement() {
                           badgeStyle = { background: '#e0f2fe', color: '#0369a1' };
                         } else if (ocrNotStarted) {
                           badgeText = 'Chưa đối chiếu OCR';
-                          badgeStyle = { background: '#f1f5f9', color: '#475569' };
+                          badgeStyle = { background: '#F6F1EA', color: '#5C5052' };
                         } else if (nameMismatchDetected || cur.ocrStatus === 'MISMATCH_DETECTED') {
                           badgeText = 'Thông tin không khớp';
                           badgeStyle = { background: '#fee2e2', color: '#b91c1c' };
@@ -2171,7 +2170,7 @@ export function PartnerVerificationManagement() {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              background: '#f8fafc',
+                              background: '#F6F1EA',
                             }}
                             onClick={() => {
                               if (isUploaded) {
@@ -2189,7 +2188,7 @@ export function PartnerVerificationManagement() {
                                   flexDirection: 'column',
                                   alignItems: 'center',
                                   gap: 4,
-                                  color: '#64748b',
+                                  color: '#665B54',
                                   fontSize: 11,
                                   padding: 6,
                                   textAlign: 'center',
@@ -2227,7 +2226,7 @@ export function PartnerVerificationManagement() {
                               <span className="pv-doc-name">
                                 {label}{' '}
                                 {cur.versionNo ? (
-                                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 500 }}>
+                                  <span style={{ fontSize: 11, color: '#665B54', fontWeight: 500 }}>
                                     (v{cur.versionNo})
                                   </span>
                                 ) : null}
@@ -2258,7 +2257,7 @@ export function PartnerVerificationManagement() {
                                     <td>{enteredOwnerName || 'Chưa nhập'}</td>
                                     <td>
                                       {ocrNotStarted ? (
-                                        <span style={{ color: '#64748b', fontWeight: 600 }}>
+                                        <span style={{ color: '#665B54', fontWeight: 600 }}>
                                           Chưa đối soát
                                         </span>
                                       ) : nameMismatchDetected ? (
@@ -2287,12 +2286,12 @@ export function PartnerVerificationManagement() {
                                         ? 'Chưa chạy OCR'
                                         : detectedId || 'Không đọc được từ ảnh'}
                                     </td>
-                                    <td style={{ color: '#64748b' }}>
+                                    <td style={{ color: '#665B54' }}>
                                       Ẩn để bảo mật (chỉ đối chiếu qua ảnh)
                                     </td>
                                     <td>
                                       {ocrNotStarted ? (
-                                        <span style={{ color: '#64748b', fontWeight: 600 }}>
+                                        <span style={{ color: '#665B54', fontWeight: 600 }}>
                                           Chưa đối soát
                                         </span>
                                       ) : rawWarnings.includes('ID_NUMBER_INCONSISTENT') ? (
@@ -2314,8 +2313,8 @@ export function PartnerVerificationManagement() {
                                     <tr>
                                       <td>Ngày sinh</td>
                                       <td>{detectedDob}</td>
-                                      <td style={{ color: '#64748b' }}>—</td>
-                                      <td style={{ color: '#475569' }}>Trích xuất OCR</td>
+                                      <td style={{ color: '#665B54' }}>—</td>
+                                      <td style={{ color: '#5C5052' }}>Trích xuất OCR</td>
                                     </tr>
                                   )}
                                   {detectedAddress && (
@@ -2323,7 +2322,7 @@ export function PartnerVerificationManagement() {
                                       <td>Nơi thường trú / Địa chỉ</td>
                                       <td>{detectedAddress}</td>
                                       <td>{enteredAddress || 'Chưa nhập'}</td>
-                                      <td style={{ color: '#475569' }}>Tham khảo</td>
+                                      <td style={{ color: '#5C5052' }}>Tham khảo</td>
                                     </tr>
                                   )}
                                 </tbody>
@@ -2333,10 +2332,10 @@ export function PartnerVerificationManagement() {
                             {isIdentityBack && isUploaded && (
                               <div
                                 style={{
-                                  fontSize: 12.5,
-                                  color: '#475569',
-                                  background: '#f8fafc',
-                                  border: '1px solid #e2e8f0',
+                                  fontSize: 13,
+                                  color: '#5C5052',
+                                  background: '#F6F1EA',
+                                  border: '1px solid #EAE2D8',
                                   borderRadius: 8,
                                   padding: '8px 12px',
                                   margin: '6px 0',
@@ -2364,7 +2363,7 @@ export function PartnerVerificationManagement() {
                                       <td>{detectedId || 'Cần kiểm tra trực tiếp trên file'}</td>
                                       <td>{enteredTaxCode || 'Chưa cung cấp'}</td>
                                       <td>
-                                        <span style={{ color: '#475569', fontWeight: 600 }}>
+                                        <span style={{ color: '#5C5052', fontWeight: 600 }}>
                                           Admin đối chiếu
                                         </span>
                                       </td>
@@ -2376,10 +2375,10 @@ export function PartnerVerificationManagement() {
                             {!isOcrApplicable && isUploaded && (
                               <div
                                 style={{
-                                  fontSize: 12.5,
-                                  color: '#475569',
-                                  background: '#f8fafc',
-                                  border: '1px solid #e2e8f0',
+                                  fontSize: 13,
+                                  color: '#5C5052',
+                                  background: '#F6F1EA',
+                                  border: '1px solid #EAE2D8',
                                   borderRadius: 8,
                                   padding: '8px 12px',
                                   margin: '6px 0',
@@ -2442,7 +2441,7 @@ export function PartnerVerificationManagement() {
                       );
                     })
                   ) : (
-                    <div className="pv-card-box" style={{ color: '#64748b' }}>
+                    <div className="pv-card-box" style={{ color: '#665B54' }}>
                       Chưa có tài liệu nào được tải lên cho hồ sơ này.
                     </div>
                   )}
@@ -2601,7 +2600,7 @@ export function PartnerVerificationManagement() {
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: 8, display: 'block' }}>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: '#5C5052', marginBottom: 8, display: 'block' }}>
                 Chọn lý do từ chối mẫu:
               </label>
               <div className="pv-chips-grid">
@@ -2619,7 +2618,7 @@ export function PartnerVerificationManagement() {
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: 6, display: 'block' }}>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: '#5C5052', marginBottom: 6, display: 'block' }}>
                 Ghi chú chi tiết gửi tới đối tác:
               </label>
               <textarea
@@ -2663,7 +2662,7 @@ export function PartnerVerificationManagement() {
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: 8, display: 'block' }}>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: '#5C5052', marginBottom: 8, display: 'block' }}>
                 Chọn các tài liệu cần yêu cầu tải lại / bổ sung:
               </label>
               <div className="pv-chips-grid">
@@ -2690,7 +2689,7 @@ export function PartnerVerificationManagement() {
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: 6, display: 'block' }}>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: '#5C5052', marginBottom: 6, display: 'block' }}>
                 Hướng dẫn sửa đổi cụ thể:
               </label>
               <textarea

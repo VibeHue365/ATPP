@@ -379,7 +379,7 @@ export const ProviderPolicyForm: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="py-6 text-center text-stone-400 text-sm flex items-center justify-center gap-2">
+      <div className="py-6 text-center text-[#665B54] text-sm flex items-center justify-center gap-2">
         <Loader2 size={16} className="animate-spin text-amber-600" />
         Đang tải thông tin chính sách hợp đồng…
       </div>
@@ -451,7 +451,7 @@ export const ProviderPolicyForm: React.FC = () => {
                 placeholder="Ví dụ: 50000"
                 className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md font-mono text-xs"
               />
-              <span className="absolute right-2.5 top-1.5 text-xs text-stone-400">đ/lỗi</span>
+              <span className="absolute right-2.5 top-1.5 text-xs text-[#665B54]">đ/lỗi</span>
             </div>
           </div>
         )}
@@ -475,9 +475,9 @@ export const ProviderPolicyForm: React.FC = () => {
                 placeholder="1 - 100"
                 className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md font-mono text-xs"
               />
-              <span className="absolute right-2.5 top-1.5 text-xs text-stone-400">%</span>
+              <span className="absolute right-2.5 top-1.5 text-xs text-[#665B54]">%</span>
             </div>
-            <p className="text-[10px] text-amber-700">
+            <p className="text-[11px] text-amber-700">
               * Lưu ý: Áp dụng trên giá trị bồi hoàn đã chốt của trang phục trong đơn hàng.
             </p>
           </div>
@@ -509,13 +509,13 @@ export const ProviderPolicyForm: React.FC = () => {
           />
           {suggestions.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-0.5">
-              <span className="text-[10px] text-stone-400 mr-1 self-center">Gợi ý:</span>
+              <span className="text-[11px] text-[#665B54] mr-1 self-center">Gợi ý:</span>
               {suggestions.map((s, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => updateTier(tierKey, { conditionsAndEvidence: s })}
-                  className="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-amber-100 text-[10px] text-stone-600 hover:text-amber-900 border border-stone-200"
+                  className="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-amber-100 text-[11px] text-stone-600 hover:text-amber-900 border border-stone-200"
                 >
                   {s}
                 </button>
@@ -685,7 +685,7 @@ export const ProviderPolicyForm: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleRemoveProhibitedAction(idx)}
-                    className="text-stone-400 hover:text-stone-700 ml-1"
+                    className="text-[#665B54] hover:text-stone-700 ml-1"
                   >
                     ×
                   </button>
@@ -766,7 +766,7 @@ export const ProviderPolicyForm: React.FC = () => {
                 }
                 className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md font-mono"
               />
-              <span className="text-[10px] text-stone-400 block mt-1">Đề xuất: 2 giờ</span>
+              <span className="text-[11px] text-[#665B54] block mt-1">Đề xuất: 2 giờ</span>
             </div>
 
             <div className="bg-white p-3 rounded-lg border border-stone-200">
@@ -790,7 +790,7 @@ export const ProviderPolicyForm: React.FC = () => {
                 }
                 className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md font-mono"
               />
-              <span className="text-[10px] text-stone-400 block mt-1">Guardrail: ≤ 50.000đ</span>
+              <span className="text-[11px] text-[#665B54] block mt-1">Guardrail: ≤ 50.000đ</span>
             </div>
 
             <div className="bg-white p-3 rounded-lg border border-stone-200">
@@ -814,7 +814,7 @@ export const ProviderPolicyForm: React.FC = () => {
                 }
                 className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md font-mono"
               />
-              <span className="text-[10px] text-stone-400 block mt-1">Guardrail: ≤ 200.000đ</span>
+              <span className="text-[11px] text-[#665B54] block mt-1">Guardrail: ≤ 200.000đ</span>
             </div>
 
             <div className="bg-white p-3 rounded-lg border border-stone-200">
@@ -837,7 +837,7 @@ export const ProviderPolicyForm: React.FC = () => {
                 }
                 className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md font-mono"
               />
-              <span className="text-[10px] text-stone-400 block mt-1">Sau mốc này tính là mất đồ</span>
+              <span className="text-[11px] text-[#665B54] block mt-1">Sau mốc này tính là mất đồ</span>
             </div>
           </div>
         </section>
@@ -928,9 +928,9 @@ export const ProviderPolicyForm: React.FC = () => {
                   }
                   className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md font-mono text-xs"
                 />
-                <span className="absolute right-2.5 top-1.5 text-xs text-stone-400">giờ</span>
+                <span className="absolute right-2.5 top-1.5 text-xs text-[#665B54]">giờ</span>
               </div>
-              <span className="text-[10px] text-stone-400 block mt-1">
+              <span className="text-[11px] text-[#665B54] block mt-1">
                 Shop chủ động thiết lập (ví dụ: trong vòng 24h hoặc 48h kể từ lúc nhận lại áo)
               </span>
             </div>
@@ -1049,7 +1049,7 @@ export const ProviderPolicyForm: React.FC = () => {
                   placeholder="Chọn 1 trong các Mẫu trên hoặc tự nhập điều khoản thỏa thuận thiện chí..."
                   className="w-full px-2.5 py-1.5 border border-stone-300 rounded-md text-xs bg-white text-stone-800"
                 />
-                <span className="text-[10px] text-stone-400 block mt-1">
+                <span className="text-[11px] text-[#665B54] block mt-1">
                   Lưu ý: Nền tảng TàGo chỉ hỗ trợ hòa giải thiện chí dựa trên chứng cứ giao nhận. Shop không tự ý đưa điều khoản ủy quyền cho Sàn làm trọng tài phán quyết hoặc tự ý giữ/khấu trừ tiền cọc.
                 </span>
               </div>
@@ -1216,7 +1216,7 @@ export const ProviderPolicyForm: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowHistoryModal(false)}
-                className="p-1.5 text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-100"
+                className="p-1.5 text-[#665B54] hover:text-stone-700 rounded-lg hover:bg-stone-100"
                 aria-label="Đóng"
               >
                 <X size={18} />
@@ -1234,7 +1234,7 @@ export const ProviderPolicyForm: React.FC = () => {
                   {historyError}
                 </div>
               ) : historyVersions.length === 0 ? (
-                <div className="py-12 text-center text-stone-400 text-xs">
+                <div className="py-12 text-center text-[#665B54] text-xs">
                   Chưa có phiên bản chính sách nào được ghi nhận.
                 </div>
               ) : (
@@ -1382,7 +1382,7 @@ export const ProviderPolicyForm: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedHistoryVersion(null)}
-                className="p-1.5 text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-100 cursor-pointer"
+                className="p-1.5 text-[#665B54] hover:text-stone-700 rounded-lg hover:bg-stone-100 cursor-pointer"
                 aria-label="Đóng chi tiết"
               >
                 <X size={18} />
@@ -1447,19 +1447,19 @@ export const ProviderPolicyForm: React.FC = () => {
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono">
                   <div className="p-2.5 bg-white rounded-lg border border-stone-200">
-                    <span className="text-[10px] text-stone-500 block">Ân hạn:</span>
+                    <span className="text-[11px] text-stone-500 block">Ân hạn:</span>
                     <strong className="text-stone-800 text-xs">{selectedHistoryVersion.lateReturn?.gracePeriodHours ?? 2} giờ</strong>
                   </div>
                   <div className="p-2.5 bg-white rounded-lg border border-stone-200">
-                    <span className="text-[10px] text-stone-500 block">Phí trễ / giờ:</span>
+                    <span className="text-[11px] text-stone-500 block">Phí trễ / giờ:</span>
                     <strong className="text-stone-800 text-xs">{(selectedHistoryVersion.lateReturn?.hourlyLateFee ?? 0).toLocaleString('vi-VN')} đ</strong>
                   </div>
                   <div className="p-2.5 bg-white rounded-lg border border-stone-200">
-                    <span className="text-[10px] text-stone-500 block">Phí trễ / ngày:</span>
+                    <span className="text-[11px] text-stone-500 block">Phí trễ / ngày:</span>
                     <strong className="text-stone-800 text-xs">{(selectedHistoryVersion.lateReturn?.dailyLateFee ?? 0).toLocaleString('vi-VN')} đ</strong>
                   </div>
                   <div className="p-2.5 bg-white rounded-lg border border-stone-200">
-                    <span className="text-[10px] text-stone-500 block">Trễ tối đa:</span>
+                    <span className="text-[11px] text-stone-500 block">Trễ tối đa:</span>
                     <strong className="text-stone-800 text-xs">{selectedHistoryVersion.lateReturn?.maxLateDaysAllowed ?? 3} ngày</strong>
                   </div>
                 </div>
@@ -1514,7 +1514,7 @@ export const ProviderPolicyForm: React.FC = () => {
                 <div className="grid grid-cols-3 gap-2 text-center pt-1">
                   {(selectedHistoryVersion.cancellationPolicy?.refundRules || []).map((r, i) => (
                     <div key={i} className="p-2 bg-white rounded-lg border border-stone-200">
-                      <span className="text-[10px] text-stone-500 block">Trước {r.daysBeforeRental} ngày:</span>
+                      <span className="text-[11px] text-stone-500 block">Trước {r.daysBeforeRental} ngày:</span>
                       <strong className="text-amber-900 text-xs font-mono">{r.refundPercentage}%</strong>
                     </div>
                   ))}

@@ -1,4 +1,8 @@
-import { useState, useMemo, useEffect, type CSSProperties } from 'react';
+import {
+  useState,
+  useMemo,
+  useEffect,
+  type CSSProperties } from 'react';
 import Swal from 'sweetalert2';
 import {
   Search,
@@ -13,13 +17,13 @@ import {
   Maximize2,
   Camera,
   Shirt,
-  Sparkles,
   Send,
   HelpCircle,
   RotateCcw,
   Check,
   ExternalLink,
   Plus,
+  Layers,
 } from 'lucide-react';
 import { PrivateEvidenceImage } from '../../../components/common/PrivateEvidenceImage';
 import { RentalEvidenceImage } from '../../rentals/components/RentalEvidenceImage';
@@ -433,7 +437,7 @@ export function DisputesPanel() {
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#881337',
-      cancelButtonColor: '#64748b',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận phán quyết',
       cancelButtonText: 'Xem lại',
     });
@@ -713,7 +717,7 @@ export function DisputesPanel() {
       <div className="df-filter-bar">
         {/* Search */}
         <div className="df-search-box">
-          <Search size={15} color="#94a3b8" />
+          <Search size={15} color="#665B54" />
           <input
             type="text"
             placeholder="Tìm mã khiếu nại, mã đơn hàng, đối tác..."
@@ -723,7 +727,7 @@ export function DisputesPanel() {
           {searchTerm && (
             <button
               type="button"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#665B54' }}
               onClick={() => setSearchTerm('')}
             >
               <X size={14} />
@@ -853,9 +857,9 @@ export function DisputesPanel() {
             <tbody>
               {filteredDisputes.length === 0 ? (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: '40px 20px', color: '#94a3b8' }}>
-                    <AlertCircle size={32} style={{ margin: '0 auto 8px', color: '#cbd5e1' }} />
-                    <p style={{ margin: 0, fontWeight: 600, color: '#64748b' }}>
+                  <td colSpan={10} style={{ textAlign: 'center', padding: '40px 20px', color: '#665B54' }}>
+                    <AlertCircle size={32} style={{ margin: '0 auto 8px', color: '#665B54' }} />
+                    <p style={{ margin: 0, fontWeight: 600, color: '#665B54' }}>
                       Không có cuộc tranh chấp nào phù hợp với bộ lọc hiện tại.
                     </p>
                   </td>
@@ -889,7 +893,7 @@ export function DisputesPanel() {
                           <div className="df-booking-thumb" style={{ backgroundColor: '#F3EFE8' }} aria-hidden="true" />
                           <div>
                             <div className="df-booking-code">{dCode}</div>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>{bCode}</div>
+                            <div style={{ fontSize: '11px', color: '#665B54' }}>{bCode}</div>
                           </div>
                         </div>
                       </td>
@@ -908,7 +912,7 @@ export function DisputesPanel() {
                         )}
                         {service === 'COMBO' && (
                           <span className="df-badge-combo">
-                            <Sparkles size={12} /> Combo
+                            <Layers size={12} /> Combo
                           </span>
                         )}
                       </td>
@@ -935,7 +939,7 @@ export function DisputesPanel() {
                       </td>
 
                       {/* Thời gian */}
-                      <td style={{ color: '#64748b', fontSize: '12px' }}>{timeRel}</td>
+                      <td style={{ color: '#665B54', fontSize: '12px' }}>{timeRel}</td>
 
                       {/* Trạng thái */}
                       <td>
@@ -974,7 +978,7 @@ export function DisputesPanel() {
                         <button
                           type="button"
                           className="df-filter-btn"
-                          style={{ padding: '4px 8px', fontSize: '11.5px' }}
+                          style={{ padding: '4px 8px', fontSize: '12px' }}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleSelectDispute(item);
@@ -1042,7 +1046,7 @@ export function DisputesPanel() {
                   )}
                   {getServiceType(selected) === 'COMBO' && (
                     <span className="df-badge-combo">
-                      <Sparkles size={12} /> Combo
+                      <Layers size={12} /> Combo
                     </span>
                   )}
 
@@ -1110,7 +1114,7 @@ export function DisputesPanel() {
                   >
                     <ChevronLeft size={14} /> Trước
                   </button>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#5C5052' }}>
                     {selectedIndex + 1} / {filteredDisputes.length}
                   </span>
                   <button
@@ -1270,9 +1274,9 @@ export function DisputesPanel() {
                                   height: '112px',
                                   borderRadius: '8px',
                                   overflow: 'hidden',
-                                  border: '1px solid #e2e8f0',
+                                  border: '1px solid #EAE2D8',
                                   cursor: 'pointer',
-                                  background: '#f8fafc',
+                                  background: '#F6F1EA',
                                 }}
                                 title={entry.label}
                               >
@@ -1288,7 +1292,7 @@ export function DisputesPanel() {
                                     bottom: '6px',
                                     padding: '2px 7px',
                                     borderRadius: '999px',
-                                    fontSize: '10px',
+                                    fontSize: '11px',
                                     fontWeight: 700,
                                     color: '#fff',
                                     background: entry.party === 'SHOP' ? 'rgba(136, 19, 55, 0.88)' : 'rgba(29, 78, 216, 0.88)',
@@ -1300,7 +1304,7 @@ export function DisputesPanel() {
                             ))}
                           </div>
                         ) : (
-                          <div style={{ padding: '20px', textAlign: 'center', background: '#f8fafc', borderRadius: '8px', color: '#64748b', fontSize: '12.5px' }}>
+                          <div style={{ padding: '20px', textAlign: 'center', background: '#F6F1EA', borderRadius: '8px', color: '#665B54', fontSize: '13px' }}>
                             Chưa có ảnh bằng chứng thuộc nhóm này
                           </div>
                         )}
@@ -1474,7 +1478,7 @@ export function DisputesPanel() {
                     <div className="df-mini-card">
                       <div className="df-mini-card-head">
                         <h4>Thông tin hai bên</h4>
-                        <span style={{ fontSize: '11px', color: '#64748b' }}>Hồ sơ</span>
+                        <span style={{ fontSize: '11px', color: '#665B54' }}>Hồ sơ</span>
                       </div>
 
                       {/* Khách hàng */}
@@ -1493,7 +1497,7 @@ export function DisputesPanel() {
                       <div className="df-party-row" style={{ marginBottom: 0 }}>
                         <div
                           className="df-party-avatar-fallback"
-                          style={{ background: 'linear-gradient(135deg, #1e293b, #475569)' }}
+                          style={{ background: 'linear-gradient(135deg, #231F20, #5C5052)' }}
                         >
                           ĐT
                         </div>
@@ -1545,13 +1549,13 @@ export function DisputesPanel() {
                           display: 'flex',
                           alignItems: 'flex-start',
                           gap: '10px',
-                          fontSize: '12.5px',
+                          fontSize: '13px',
                         }}
                       >
                         <CheckCircle2 size={18} style={{ color: '#059669', flexShrink: 0, marginTop: '2px' }} />
                         <div>
                           <strong>Đơn khiếu nại này đã được phán quyết hoàn tất.</strong>
-                          <div style={{ fontSize: '11.5px', color: '#047857', marginTop: '4px' }}>
+                          <div style={{ fontSize: '12px', color: '#047857', marginTop: '4px' }}>
                             Số tiền ký quỹ đã được giải ngân theo đúng biên bản trọng tài.
                           </div>
                           {selected.adminNotes && (
@@ -1616,23 +1620,23 @@ export function DisputesPanel() {
                         {/* Financial Preview Box */}
                         <div
                           style={{
-                            background: '#f8fafc',
-                            border: '1px solid #e2e8f0',
+                            background: '#F6F1EA',
+                            border: '1px solid #EAE2D8',
                             borderRadius: '8px',
                             padding: '10px 14px',
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            fontSize: '12.5px',
+                            fontSize: '13px',
                             marginTop: '2px',
                           }}
                         >
                           <div>
-                            <span style={{ color: '#64748b' }}>Bồi thường Shop: </span>
+                            <span style={{ color: '#665B54' }}>Bồi thường Shop: </span>
                             <strong style={{ color: '#b91c1c' }}>{formatCurrency(calculatedCompensation)}</strong>
                           </div>
                           <div>
-                            <span style={{ color: '#64748b' }}>Hoàn cọc Khách: </span>
+                            <span style={{ color: '#665B54' }}>Hoàn cọc Khách: </span>
                             <strong style={{ color: '#047857' }}>{formatCurrency(calculatedRefund)}</strong>
                           </div>
                         </div>
@@ -1739,9 +1743,9 @@ export function DisputesPanel() {
                           <label
                             style={{
                               display: 'block',
-                              fontSize: '11.5px',
+                              fontSize: '12px',
                               fontWeight: 700,
-                              color: '#334155',
+                              color: '#4A3E40',
                               marginBottom: '6px',
                             }}
                           >
@@ -1771,7 +1775,7 @@ export function DisputesPanel() {
                             alignItems: 'center',
                             gap: '8px',
                             fontSize: '12px',
-                            color: '#475569',
+                            color: '#5C5052',
                             cursor: 'pointer',
                           }}
                         >
@@ -1795,7 +1799,7 @@ export function DisputesPanel() {
               {/* TAB 2: BẰNG CHỨNG */}
               {dockSubTab === 'EVIDENCE' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                  <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 800, color: '#231F20' }}>
                     Tất cả tài liệu và ảnh bằng chứng ({evidenceEntries.length})
                   </h4>
 
@@ -1812,7 +1816,7 @@ export function DisputesPanel() {
                         border: '1px solid #bfdbfe',
                         padding: '10px 14px',
                         borderRadius: '8px',
-                        fontSize: '12.5px',
+                        fontSize: '13px',
                         fontWeight: 600,
                         color: '#1d4ed8',
                         textDecoration: 'none',
@@ -1832,7 +1836,7 @@ export function DisputesPanel() {
                             height: '140px',
                             borderRadius: '8px',
                             overflow: 'hidden',
-                            border: '1px solid #e2e8f0',
+                            border: '1px solid #EAE2D8',
                             cursor: 'pointer',
                           }}
                           onClick={() => setShowComparisonModal(true)}
@@ -1883,11 +1887,11 @@ export function DisputesPanel() {
                           <div>
                             <strong>Báo cáo sự cố:</strong> {selected.description || 'Ghi nhận lỗi sau khi kiểm tra hiện vật trả lại.'}
                           </div>
-                          <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#6d28d9' }}>
+                          <div style={{ marginTop: '6px', fontSize: '12px', color: '#6d28d9' }}>
                             Yêu cầu bồi thường: <strong>{formatCurrency(selected.requestedAmount)}</strong> • Phương án: <strong>{selected.actionType || 'CLEANING'}</strong>
                           </div>
                           {selected.evidencePhotos && selected.evidencePhotos.length > 0 && (
-                            <div style={{ marginTop: '8px', fontSize: '11px', color: '#64748b' }}>
+                            <div style={{ marginTop: '8px', fontSize: '11px', color: '#665B54' }}>
                               Đã đính kèm {selected.evidencePhotos.length} ảnh bằng chứng hư hại.
                             </div>
                           )}
@@ -1903,7 +1907,7 @@ export function DisputesPanel() {
                       <div className="df-dialogue-bubble df-bubble-cust">
                         <div className="df-bubble-meta">
                           <span>{getCustomerName(selected)} (Khách hàng)</span>
-                          <span style={{ color: '#94a3b8' }}>{formatRelativeTime(selected)}</span>
+                          <span style={{ color: '#665B54' }}>{formatRelativeTime(selected)}</span>
                         </div>
                         <div>
                           <strong>{isCustomerOpenedDirect ? 'Khiếu nại của khách hàng:' : 'Ý kiến của khách hàng:'}</strong>{' '}
@@ -2116,7 +2120,7 @@ export function DisputesPanel() {
                       <span>Hợp đồng Ký quỹ TàGo Escrow #{getBookingCode(selected)}</span>
                       <span style={{ fontSize: '11px', color: '#059669' }}>Bảo chứng an toàn</span>
                     </div>
-                    <div style={{ fontSize: '12px', color: '#64748b', lineHeight: '1.6', marginTop: '6px' }}>
+                    <div style={{ fontSize: '12px', color: '#665B54', lineHeight: '1.6', marginTop: '6px' }}>
                       Tiền cọc <strong>{formatCurrency(getDepositTotal(selected))}</strong> được phong tỏa độc lập trong Escrow. Mọi quyết định giải ngân được thực thi trực tiếp bởi Admin Trọng tài và tự động cập nhật vào ví đối tác & hoàn trả tài khoản khách hàng.
                     </div>
                   </div>
@@ -2127,14 +2131,14 @@ export function DisputesPanel() {
             {/* 4. Drawer Fixed Footer */}
             <div className="df-drawer-footer">
               <div className="df-drawer-footer-left">
-                <span style={{ fontSize: '13px', color: '#475569' }}>
+                <span style={{ fontSize: '13px', color: '#5C5052' }}>
                   Tiền ký quỹ tạm giữ:{' '}
                   <strong style={{ color: '#be123c', fontSize: '14px' }}>
                     {formatCurrency(getDepositTotal(selected))}
                   </strong>
                 </span>
-                <span style={{ color: '#cbd5e1' }}>•</span>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>
+                <span style={{ color: '#665B54' }}>•</span>
+                <span style={{ fontSize: '12px', color: '#665B54' }}>
                   Phán quyết: <strong>{decisionLabels[decision]}</strong>
                 </span>
               </div>
@@ -2239,7 +2243,7 @@ export function DisputesPanel() {
                 <div className="df-modal-comp-item">
                   <div className="df-modal-comp-label">
                     <span>1. Trước khi thuê (Ảnh giao đồ của đối tác)</span>
-                    <span style={{ color: '#64748b', fontSize: '11px' }}>
+                    <span style={{ color: '#665B54', fontSize: '11px' }}>
                       {selected.bookingId?.rentalStartDate
                         ? `Lịch giao: ${new Date(selected.bookingId.rentalStartDate).toLocaleDateString('vi-VN')}`
                         : 'Lúc bàn giao'}
@@ -2284,12 +2288,12 @@ export function DisputesPanel() {
 
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F6F1EA',
+                  border: '1px solid #EAE2D8',
                   borderRadius: '8px',
                   padding: '12px 16px',
-                  fontSize: '12.5px',
-                  color: '#334155',
+                  fontSize: '13px',
+                  color: '#4A3E40',
                 }}
               >
                 <strong>Hồ sơ khiếu nại thực tế:</strong> Shop báo cáo: "{selected.description || 'Sự cố hư hại sau khi trả đồ'}" — Yêu cầu bồi thường {formatCurrency(selected.requestedAmount)}.

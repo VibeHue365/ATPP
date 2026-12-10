@@ -265,7 +265,7 @@ export function PayoutsPanel({
                 background: '#FFFBEB',
                 border: '1px solid #FDE68A',
                 color: '#B45309',
-                fontSize: '12.5px',
+                fontSize: '13px',
                 fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -285,7 +285,7 @@ export function PayoutsPanel({
                 padding: '0 15px',
                 borderRadius: '10px',
                 border: 'none',
-                background: payoutLifetimeSummary.pending.count > 0 ? '#460d1d' : '#d1d5db',
+                background: payoutLifetimeSummary.pending.count > 0 ? '#460d1d' : '#D8CEC4',
                 color: '#ffffff',
                 fontSize: '13px',
                 fontWeight: 700,
@@ -648,7 +648,7 @@ export function PayoutsPanel({
                           </div>
                         </td>
 
-                        <td style={{ textAlign: 'right', color: '#4b5563', fontWeight: 600 }}>
+                        <td style={{ textAlign: 'right', color: '#5C5052', fontWeight: 600 }}>
                           {formatVnd(item.grossAmount)}
                         </td>
 

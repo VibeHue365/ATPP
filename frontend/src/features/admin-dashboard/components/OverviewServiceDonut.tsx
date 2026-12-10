@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { Info } from 'lucide-react';
 import type { ServiceShareItem } from '../hooks/useAdminOverviewData';
 
 export interface OverviewServiceDonutProps {
@@ -54,7 +54,7 @@ export const OverviewServiceDonut: React.FC<OverviewServiceDonutProps> = ({
               cy="85"
               r={radius}
               fill="transparent"
-              stroke="#F3F4F6"
+              stroke="#F6F1EA"
               strokeWidth={strokeWidth}
             />
 
@@ -112,7 +112,7 @@ export const OverviewServiceDonut: React.FC<OverviewServiceDonutProps> = ({
       </div>
 
       <div className="lume-donut-footer-note">
-        <Sparkles size={14} color="#B89047" />
+        <Info size={14} color="#B89047" />
         <span>{insightText}</span>
       </div>
     </div>

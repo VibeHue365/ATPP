@@ -286,7 +286,7 @@ export const SettlementManagement: React.FC = () => {
     const confirm = await Swal.fire({
       title: 'Duyệt & Auto-Payout toàn bộ?',
       html: `
-        <div style="text-align: left; font-size: 13.5px;">
+        <div style="text-align: left; font-size: 14px;">
           <p>Hệ thống sẽ tự động chuyển khoản <strong>${req.totalAmount.toLocaleString('vi-VN')}đ</strong> cho <strong>${req.settlementCount} đơn</strong> của đối tác:</p>
           <div style="background: #FAF6F0; border: 1px solid #E2D9CB; border-radius: 8px; padding: 10px 12px; margin-top: 8px;">
             <div>Ngân hàng: <strong>${req.bankSnapshot.bankCode ? `[${req.bankSnapshot.bankCode}] ` : ''}${req.bankSnapshot.bankName}</strong></div>
@@ -391,7 +391,7 @@ export const SettlementManagement: React.FC = () => {
         </div>
       `
       : `
-        <div style="background: #FFFBEB; border: 1px dashed #F59E0B; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 12.5px; color: #92400E;">
+        <div style="background: #FFFBEB; border: 1px dashed #F59E0B; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; color: #92400E;">
           Nhà cung cấp chưa cập nhật STK ngân hàng nên chưa thể chạy <strong>Auto-Payout</strong>. Bạn chỉ có thể nhập mã tham chiếu thủ công nếu đã chuyển khoản ngoài.
         </div>
       `;
@@ -399,7 +399,7 @@ export const SettlementManagement: React.FC = () => {
     const { value: formValues } = await Swal.fire({
       title: hasBank ? 'Tự động Payout cho Đối tác?' : 'Xác nhận Đã quyết toán?',
       html: `
-        <div style="text-align: left; font-size: 13.5px; font-family: inherit;">
+        <div style="text-align: left; font-size: 14px; font-family: inherit;">
           <p style="margin-bottom: 10px;">Số tiền giải ngân: <strong>${payableAmount.toLocaleString()}đ</strong></p>
           ${bankHtml}
           <div style="margin-bottom: 12px;">
@@ -685,7 +685,7 @@ export const SettlementManagement: React.FC = () => {
                   padding: '7px 14px',
                   border: tab.id === 'PAYOUT_REQUESTS' && statusFilter !== tab.id ? '1px solid #C29B56' : '1px solid #E8E2D5',
                   borderRadius: '6px',
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   backgroundColor: statusFilter === tab.id ? '#4A0E17' : tab.id === 'PAYOUT_REQUESTS' && pendingRequestCount > 0 ? '#FFFBEB' : 'white',
@@ -699,7 +699,7 @@ export const SettlementManagement: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '11.5px', color: '#5F5A52', backgroundColor: '#FAF6F0', padding: '6px 10px', borderRadius: '6px', border: '1px solid #E8E2D5', fontWeight: 600 }}>
+          <span style={{ fontSize: '12px', color: '#5F5A52', backgroundColor: '#FAF6F0', padding: '6px 10px', borderRadius: '6px', border: '1px solid #E8E2D5', fontWeight: 600 }}>
             Lịch Auto-Payout: 09:00 Thứ 2 hàng tuần
           </span>
           <button
@@ -709,7 +709,7 @@ export const SettlementManagement: React.FC = () => {
               padding: '7px 14px',
               border: 'none',
               borderRadius: '6px',
-              fontSize: '11.5px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: actionId === 'weekly-auto-payout' ? 'wait' : 'pointer',
               backgroundColor: '#706E3B',
@@ -793,7 +793,7 @@ export const SettlementManagement: React.FC = () => {
                       </td>
                       <td style={{ padding: '16px 20px' }}>
                         <div style={{ fontWeight: 600 }}>{providerLabel(req.providerId)}</div>
-                        <div style={{ fontSize: '11.5px', color: '#2D6A4F' }}>
+                        <div style={{ fontSize: '12px', color: '#2D6A4F' }}>
                           {req.bankSnapshot.bankCode ? `[${req.bankSnapshot.bankCode}] ` : ''}
                           {req.bankSnapshot.bankName} • {req.bankSnapshot.accountNumberMasked}
                         </div>
@@ -827,20 +827,20 @@ export const SettlementManagement: React.FC = () => {
                             <button
                               onClick={() => void handleApproveBulkRequest(req)}
                               disabled={actionId === req._id}
-                              style={{ padding: '6px 12px', border: 'none', borderRadius: '6px', backgroundColor: '#706E3B', color: 'white', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
+                              style={{ padding: '6px 12px', border: 'none', borderRadius: '6px', backgroundColor: '#706E3B', color: 'white', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}
                             >
                               {actionId === req._id ? 'Đang xử lý...' : 'Duyệt & Auto-Payout'}
                             </button>
                             <button
                               onClick={() => void handleRejectBulkRequest(req)}
                               disabled={actionId === req._id}
-                              style={{ padding: '6px 10px', border: '1px solid #FCA5A5', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#991B1B', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
+                              style={{ padding: '6px 10px', border: '1px solid #FCA5A5', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#991B1B', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}
                             >
                               Từ chối
                             </button>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '11.5px', color: '#7A7A7A' }}>
+                          <span style={{ fontSize: '12px', color: '#7A7A7A' }}>
                             {req.status === 'APPROVED'
                               ? `${req.payoutReferences?.length || req.settlementCount} GD`
                               : req.rejectionReason || 'Đã xử lý'}
@@ -907,25 +907,25 @@ export const SettlementManagement: React.FC = () => {
                       <td style={{ padding: '16px 20px', textAlign: 'right', fontWeight: 600 }}>{(s.grossAmount ?? 0).toLocaleString()}đ</td>
                       <td style={{ padding: '16px 20px', textAlign: 'right', color: '#B89047', fontWeight: 600 }}>
                         -{(s.commissionAmount ?? 0).toLocaleString()}đ
-                        <span style={{ display: 'block', fontSize: '10px', color: '#7A7A7A' }}>{((s.commissionRate ?? 0) * 100).toLocaleString('vi-VN')}%</span>
+                        <span style={{ display: 'block', fontSize: '11px', color: '#7A7A7A' }}>{((s.commissionRate ?? 0) * 100).toLocaleString('vi-VN')}%</span>
                       </td>
                       <td
                         style={{
                           padding: '16px 20px',
                           textAlign: 'right',
-                          color: s.status === 'CANCELLED' ? '#6B7280' : '#166534',
+                          color: s.status === 'CANCELLED' ? '#665B54' : '#166534',
                           fontWeight: 800,
                         }}
                       >
                         <div>{(s.payableAmount ?? 0).toLocaleString('vi-VN')}đ</div>
                         {s.status === 'CANCELLED' && (s.payableAmount ?? 0) === 0 && (s.netAmount ?? 0) > 0 && (
-                          <span style={{ display: 'block', fontSize: '10px', color: '#7A7A7A', fontWeight: 600 }}>
+                          <span style={{ display: 'block', fontSize: '11px', color: '#7A7A7A', fontWeight: 600 }}>
                             Gốc: {(s.netAmount ?? 0).toLocaleString('vi-VN')}đ
                             {(s.refundAmount ?? 0) > 0 ? ' (đã hoàn)' : ' (đã hủy)'}
                           </span>
                         )}
                         {(s.compensationAmount ?? 0) > 0 && (
-                          <span style={{ display: 'block', fontSize: '10px', color: '#706E3B', fontWeight: 600 }}>
+                          <span style={{ display: 'block', fontSize: '11px', color: '#706E3B', fontWeight: 600 }}>
                             +{(s.compensationAmount ?? 0).toLocaleString('vi-VN')}đ bồi thường
                           </span>
                         )}
@@ -1033,7 +1033,7 @@ export const SettlementManagement: React.FC = () => {
                 ['Số tiền quyết toán', formatMoney(selectedSettlement.payableAmount)],
               ].map(([label, value]) => (
                 <div key={label} style={{ border: '1px solid #E8E2D5', borderRadius: '7px', padding: '12px', background: '#FCFAF7' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#7A7A7A', marginBottom: '5px' }}>{label.toUpperCase()}</div>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', marginBottom: '5px' }}>{label.toUpperCase()}</div>
                   <div style={{ fontSize: '14px', fontWeight: 700, color: '#2A2A2A' }}>{value}</div>
                 </div>
               ))}

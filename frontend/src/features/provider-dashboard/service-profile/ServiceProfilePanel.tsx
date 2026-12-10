@@ -344,7 +344,7 @@ export function ServiceProfilePanel({
                   <label htmlFor="turnaround-slots-select" style={{ display: 'block', fontWeight: 600, color: '#2b181c', marginBottom: 6 }}>
                     Thời gian vệ sinh & chuẩn bị trang phục (Turnaround)
                   </label>
-                  <p style={{ fontSize: 13, color: '#6b7280', margin: '0 0 10px 0' }}>
+                  <p style={{ fontSize: 13, color: '#665B54', margin: '0 0 10px 0' }}>
                     Tổng thời gian kiểm tra, vệ sinh và chuẩn bị đón khách mới sau mỗi lượt thuê theo giờ (0h, 2h, 4h, 6h).
                   </p>
                   <select
@@ -356,10 +356,10 @@ export function ServiceProfilePanel({
                       maxWidth: 340,
                       padding: '8px 12px',
                       borderRadius: 8,
-                      border: '1px solid #d1d5db',
+                      border: '1px solid #D8CEC4',
                       background: '#fff',
                       fontSize: 14,
-                      color: '#1f2937',
+                      color: '#231F20',
                     }}
                   >
                     <option value={0}>0 slot (0 giờ - sẵn sàng ngay lập tức)</option>
@@ -382,23 +382,23 @@ export function ServiceProfilePanel({
               {/* Turnaround setting card */}
               <div style={{
                 background: '#ffffff',
-                border: '1px solid #e5e7eb',
+                border: '1px solid #EAE2D8',
                 borderRadius: 12,
                 padding: '24px',
                 boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                   <Clock size={22} style={{ color: '#832738' }} />
-                  <h4 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#1f2937' }}>
+                  <h4 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#231F20' }}>
                     Thời gian nghỉ & vệ sinh trang phục sau khi trả (Turnaround Time)
                   </h4>
                 </div>
-                <p style={{ fontSize: 14, color: '#4b5563', lineHeight: 1.6, margin: '0 0 16px 0' }}>
+                <p style={{ fontSize: 14, color: '#5C5052', lineHeight: 1.6, margin: '0 0 16px 0' }}>
                   Khoảng thời gian cần thiết để cửa hàng kiểm tra, xử lý vết bẩn, giặt hấp và đưa trang phục về trạng thái sẵn sàng đón khách mới sau mỗi lượt thuê theo giờ. Trong khoảng thời gian này, hệ thống sẽ tự động khóa lịch (trạng thái CLEANING lease) và không cho phép khách hàng khác đặt trùng.
                 </p>
 
                 <div style={{ maxWidth: 460 }}>
-                  <label htmlFor="turnaround-slots-rental-tab" style={{ display: 'block', fontWeight: 600, color: '#374151', marginBottom: 8, fontSize: 14 }}>
+                  <label htmlFor="turnaround-slots-rental-tab" style={{ display: 'block', fontWeight: 600, color: '#4A3E40', marginBottom: 8, fontSize: 14 }}>
                     Số slot nghỉ / chuẩn bị giữa 2 ca thuê:
                   </label>
                   <select
@@ -409,11 +409,11 @@ export function ServiceProfilePanel({
                       width: '100%',
                       padding: '10px 14px',
                       borderRadius: 8,
-                      border: '1.5px solid #d1d5db',
+                      border: '1.5px solid #D8CEC4',
                       background: '#fff',
                       fontSize: 14,
                       fontWeight: 500,
-                      color: '#111827',
+                      color: '#231F20',
                     }}
                   >
                     <option value={0}>0 slot (0 giờ - Sẵn sàng ngay lập tức sau khi khách trả đồ)</option>
@@ -440,12 +440,12 @@ export function ServiceProfilePanel({
               {/* Pickup location settings card */}
               <div style={{
                 background: '#ffffff',
-                border: '1px solid #e5e7eb',
+                border: '1px solid #EAE2D8',
                 borderRadius: 12,
                 padding: '24px',
                 boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
               }}>
-                <h4 style={{ margin: '0 0 12px 0', fontSize: 17, fontWeight: 700, color: '#1f2937' }}>
+                <h4 style={{ margin: '0 0 12px 0', fontSize: 17, fontWeight: 700, color: '#231F20' }}>
                   Địa điểm nhận và trả trang phục
                 </h4>
                 <label className="provider-service-pickup-toggle" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer', marginBottom: 16 }}>
@@ -456,8 +456,8 @@ export function ServiceProfilePanel({
                     style={{ marginTop: 4 }}
                   />
                   <span>
-                    <strong style={{ display: 'block', color: '#111827' }}>Dùng địa chỉ kinh doanh cho nhận và trả áo dài</strong>
-                    <span style={{ fontSize: 13, color: '#6b7280' }}>Chỉ tắt lựa chọn này nếu điểm giao nhận nằm ở kho hoặc chi nhánh khác với cửa hàng chính.</span>
+                    <strong style={{ display: 'block', color: '#231F20' }}>Dùng địa chỉ kinh doanh cho nhận và trả áo dài</strong>
+                    <span style={{ fontSize: 13, color: '#665B54' }}>Chỉ tắt lựa chọn này nếu điểm giao nhận nằm ở kho hoặc chi nhánh khác với cửa hàng chính.</span>
                   </span>
                 </label>
 
@@ -509,7 +509,7 @@ export function ServiceProfilePanel({
                     borderRadius: '9px',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '13.5px',
+                    fontSize: '14px',
                     fontWeight: 700,
                     background: activePolicyTab === 'aodai' ? '#460d1d' : 'transparent',
                     color: activePolicyTab === 'aodai' ? '#ffffff' : '#5c4b51',
@@ -534,7 +534,7 @@ export function ServiceProfilePanel({
                     borderRadius: '9px',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '13.5px',
+                    fontSize: '14px',
                     fontWeight: 700,
                     background: activePolicyTab === 'photography' ? '#460d1d' : 'transparent',
                     color: activePolicyTab === 'photography' ? '#ffffff' : '#5c4b51',

@@ -1,5 +1,11 @@
-import { useState, type FormEvent } from 'react';
-import { Star, ShieldCheck, User, Sparkles, X } from 'lucide-react';
+import {
+  useState,
+  type FormEvent } from 'react';
+import { Star,
+  ShieldCheck,
+  User,
+  X,
+} from 'lucide-react';
 import type { useProviderTrustState } from './useProviderTrustState';
 
 type CustomerRatingModalProps = Pick<
@@ -193,14 +199,14 @@ export function CustomerRatingModal({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            fontSize: '12.5px',
+            fontSize: '13px',
             flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <User size={15} color="var(--color-primary, #8B1D24)" />
-            <span style={{ color: '#6B7280' }}>Khách:</span>
-            <strong style={{ color: '#1F2937', fontWeight: 700 }}>
+            <span style={{ color: '#665B54' }}>Khách:</span>
+            <strong style={{ color: '#231F20', fontWeight: 700 }}>
               {customerName}
             </strong>
           </div>
@@ -212,7 +218,7 @@ export function CustomerRatingModal({
               fontSize: '11px',
               fontWeight: 700,
               backgroundColor: '#EDE8E1',
-              color: '#4B5563',
+              color: '#5C5052',
             }}
           >
             #{bookingCode}
@@ -224,7 +230,7 @@ export function CustomerRatingModal({
             style={{
               padding: '5px 20px',
               backgroundColor: '#F3EFEA',
-              fontSize: '11.5px',
+              fontSize: '12px',
               color: '#78350F',
               borderBottom: '1px solid #EAE6DF',
               whiteSpace: 'nowrap',
@@ -265,7 +271,7 @@ export function CustomerRatingModal({
               style={{
                 fontSize: '11px',
                 fontWeight: 700,
-                color: '#6B7280',
+                color: '#665B54',
                 letterSpacing: '0.04em',
                 textTransform: 'uppercase',
               }}
@@ -285,7 +291,7 @@ export function CustomerRatingModal({
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: star <= activeRating ? '#F59E0B' : '#E5E7EB',
+                    color: star <= activeRating ? '#F59E0B' : '#EAE2D8',
                     cursor: 'pointer',
                     padding: '2px',
                     transition: 'transform 0.15s ease',
@@ -322,8 +328,8 @@ export function CustomerRatingModal({
               <p
                 style={{
                   margin: '2px 0 0 0',
-                  fontSize: '11.5px',
-                  color: '#6B7280',
+                  fontSize: '12px',
+                  color: '#665B54',
                   lineHeight: 1.35,
                 }}
               >
@@ -339,13 +345,13 @@ export function CustomerRatingModal({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '11.5px',
+                fontSize: '12px',
                 fontWeight: 700,
-                color: '#374151',
+                color: '#4A3E40',
                 marginBottom: '6px',
               }}
             >
-              <Sparkles size={13} color="#D97706" />
+              <Star size={13} color="#D97706" />
               <span>GỢI Ý NHẬN XÉT NHANH:</span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
@@ -363,9 +369,9 @@ export function CustomerRatingModal({
                       fontWeight: 600,
                       border: isSelected
                         ? '1px solid var(--color-primary, #8B1D24)'
-                        : '1px solid #E5E7EB',
-                      backgroundColor: isSelected ? '#FDF2F2' : '#F9FAFB',
-                      color: isSelected ? 'var(--color-primary, #8B1D24)' : '#4B5563',
+                        : '1px solid #EAE2D8',
+                      backgroundColor: isSelected ? '#FDF2F2' : '#F6F1EA',
+                      color: isSelected ? 'var(--color-primary, #8B1D24)' : '#5C5052',
                       cursor: 'pointer',
                       transition: 'all 0.12s ease',
                     }}
@@ -382,9 +388,9 @@ export function CustomerRatingModal({
             <label
               style={{
                 display: 'block',
-                fontSize: '11.5px',
+                fontSize: '12px',
                 fontWeight: 700,
-                color: '#374151',
+                color: '#4A3E40',
                 marginBottom: '5px',
               }}
             >
@@ -395,7 +401,7 @@ export function CustomerRatingModal({
                 width: '100%',
                 padding: '10px 12px',
                 borderRadius: '8px',
-                border: '1px solid #D1D5DB',
+                border: '1px solid #D8CEC4',
                 fontSize: '13px',
                 outline: 'none',
                 resize: 'none',
@@ -409,14 +415,14 @@ export function CustomerRatingModal({
               maxLength={500}
               onChange={(e) => setCComment(e.target.value)}
               onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary, #8B1D24)')}
-              onBlur={(e) => (e.target.style.borderColor = '#D1D5DB')}
+              onBlur={(e) => (e.target.style.borderColor = '#D8CEC4')}
             />
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'flex-end',
-                fontSize: '10.5px',
-                color: '#9CA3AF',
+                fontSize: '11px',
+                color: '#665B54',
                 marginTop: '2px',
               }}
             >
@@ -430,7 +436,7 @@ export function CustomerRatingModal({
           style={{
             padding: '12px 20px',
             backgroundColor: '#FFFFFF',
-            borderTop: '1px solid #E5E7EB',
+            borderTop: '1px solid #EAE2D8',
             display: 'flex',
             gap: '10px',
             flexShrink: 0,
@@ -443,12 +449,12 @@ export function CustomerRatingModal({
             style={{
               flex: 1,
               padding: '10px',
-              backgroundColor: '#F3F4F6',
-              color: '#374151',
-              border: '1px solid #E5E7EB',
+              backgroundColor: '#F6F1EA',
+              color: '#4A3E40',
+              border: '1px solid #EAE2D8',
               borderRadius: '8px',
               fontSize: '13px',
-              fontWeight: 650,
+              fontWeight: 600,
               cursor: 'pointer',
             }}
           >

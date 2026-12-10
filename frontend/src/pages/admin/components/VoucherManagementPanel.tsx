@@ -9,7 +9,6 @@ import {
   PlayCircle,
   Plus,
   Search,
-  Sparkles,
   Store,
   Ticket,
   Trash2,
@@ -546,7 +545,7 @@ export const VoucherManagementPanel: React.FC = () => {
             </div>
           </div>
           <div className="admin-voucher-kpi-icon emerald">
-            <Sparkles size={20} />
+            <Ticket size={20} />
           </div>
         </div>
 
@@ -795,10 +794,10 @@ export const VoucherManagementPanel: React.FC = () => {
                         ) : null}
                       </td>
 
-                      <td style={{ whiteSpace: 'nowrap', fontSize: '12.5px', color: '#4b5563' }}>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: '13px', color: '#5C5052' }}>
                         <div>{new Date(v.startDate).toLocaleDateString('vi-VN')}</div>
-                        <div style={{ color: '#9ca3af' }}>đến</div>
-                        <div style={{ fontWeight: 600, color: '#111827' }}>
+                        <div style={{ color: '#665B54' }}>đến</div>
+                        <div style={{ fontWeight: 600, color: '#231F20' }}>
                           {new Date(v.endDate).toLocaleDateString('vi-VN')}
                         </div>
                       </td>
@@ -914,7 +913,7 @@ export const VoucherManagementPanel: React.FC = () => {
                             className="admin-voucher-btn-secondary"
                             onClick={handleGenerateCode}
                           >
-                            <Sparkles size={14} />
+                            <Ticket size={14} />
                             <span>Ngẫu nhiên</span>
                           </button>
                         )}

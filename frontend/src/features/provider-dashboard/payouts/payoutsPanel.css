@@ -29,8 +29,8 @@
 
 .pp-subtitle {
   margin: 6px 0 0;
-  font-size: 13.5px;
-  color: #6b7280;
+  font-size: 14px;
+  color: #665B54;
   max-width: 640px;
   line-height: 1.5;
 }
@@ -126,7 +126,7 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: #665B54;
 }
 
 .pp-kpi-card--featured .pp-kpi-label {
@@ -168,7 +168,7 @@
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  color: #111827;
+  color: #231F20;
 }
 
 .pp-kpi-card--featured .pp-kpi-value {
@@ -190,7 +190,7 @@
 
 .pp-kpi-sub {
   font-size: 12px;
-  color: #6b7280;
+  color: #665B54;
   line-height: 1.45;
 }
 
@@ -204,7 +204,7 @@
   gap: 8px 14px;
   padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 11.5px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.88);
 }
 
@@ -223,7 +223,7 @@
   background: #faf6f0;
   border: 1px solid #ebe2d2;
   color: #5b3a29;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -288,8 +288,8 @@
   border-radius: 999px;
   border: 1px solid #e5ded2;
   background: #faf8f5;
-  color: #4b5563;
-  font-size: 12.5px;
+  color: #5C5052;
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -339,7 +339,7 @@
   left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: #9ca3af;
+  color: #665B54;
   pointer-events: none;
 }
 
@@ -348,10 +348,10 @@
   height: 36px;
   padding: 0 12px 0 36px;
   border-radius: 9px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #EAE2D8;
   background: #faf8f5;
   font-size: 13px;
-  color: #111827;
+  color: #231F20;
   outline: none;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -376,17 +376,17 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #6b7280;
+  color: #665B54;
 }
 
 .pp-date-field input {
   height: 36px;
   padding: 0 10px;
   border-radius: 9px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #EAE2D8;
   background: #faf8f5;
-  color: #111827;
-  font-size: 12.5px;
+  color: #231F20;
+  font-size: 13px;
   font-weight: 600;
   outline: none;
 }
@@ -403,7 +403,7 @@
   border: none;
   background: #460d1d;
   color: #ffffff;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -420,8 +420,8 @@
   border-radius: 9px;
   border: 1px solid #e2d9cb;
   background: #ffffff;
-  color: #4b5563;
-  font-size: 12.5px;
+  color: #5C5052;
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -446,8 +446,8 @@
   border-radius: 10px;
   background: #fcfaf7;
   border: 1px dashed #d9ccb8;
-  font-size: 12.5px;
-  color: #374151;
+  font-size: 13px;
+  color: #4A3E40;
 }
 
 .pp-range-strip strong {
@@ -479,7 +479,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: #665B54;
   white-space: nowrap;
 }
 
@@ -512,13 +512,13 @@
 }
 
 .pp-code-main {
-  font-weight: 750;
-  color: #111827;
+  font-weight: 700;
+  color: #231F20;
 }
 
 .pp-code-sub {
   font-size: 12px;
-  color: #6b7280;
+  color: #665B54;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -531,7 +531,7 @@
 
 .pp-amount-net {
   font-weight: 800;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .pp-amount-net--settled {
@@ -547,7 +547,7 @@
 }
 
 .pp-amount-net--cancelled {
-  color: #9ca3af;
+  color: #665B54;
   text-decoration: line-through;
   font-weight: 600;
 }
@@ -564,7 +564,7 @@
 }
 
 .pp-amount-note--muted {
-  color: #9ca3af;
+  color: #665B54;
 }
 
 .pp-fee-val {
@@ -576,7 +576,7 @@
   display: block;
   margin-top: 2px;
   font-size: 11px;
-  color: #6b7280;
+  color: #665B54;
 }
 
 /* Status pills */
@@ -593,7 +593,7 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -617,14 +617,14 @@
 }
 
 .pp-status-badge--cancelled {
-  background: #f3f4f6;
-  color: #6b7280;
-  border: 1px solid #e5e7eb;
+  background: #F6F1EA;
+  color: #665B54;
+  border: 1px solid #EAE2D8;
 }
 
 .pp-status-meta {
   font-size: 11px;
-  color: #6b7280;
+  color: #665B54;
   max-width: 220px;
   line-height: 1.35;
 }
@@ -638,31 +638,31 @@
 
 .pp-date-main {
   font-weight: 600;
-  color: #374151;
+  color: #4A3E40;
 }
 
 .pp-date-tag {
-  font-size: 10.5px;
-  color: #9ca3af;
+  font-size: 11px;
+  color: #665B54;
 }
 
 /* Empty & Loading */
 .pp-empty {
   text-align: center;
   padding: 48px 24px;
-  color: #6b7280;
+  color: #665B54;
 }
 
 .pp-empty-title {
   margin: 12px 0 4px;
   font-size: 15px;
   font-weight: 700;
-  color: #1f2937;
+  color: #231F20;
 }
 
 .pp-empty-desc {
   margin: 0 auto;
-  font-size: 12.5px;
+  font-size: 13px;
   max-width: 420px;
   line-height: 1.5;
 }
@@ -670,7 +670,7 @@
 .pp-loading {
   padding: 56px 24px;
   text-align: center;
-  color: #6b7280;
+  color: #665B54;
   font-weight: 600;
   background: #ffffff;
   border-radius: 14px;
@@ -698,8 +698,8 @@
 }
 
 .pp-pagination-info {
-  font-size: 12.5px;
-  color: #6b7280;
+  font-size: 13px;
+  color: #665B54;
 }
 
 .pp-pagination-actions {
@@ -714,8 +714,8 @@
   border-radius: 8px;
   border: 1px solid #e2d9cb;
   background: #ffffff;
-  color: #374151;
-  font-size: 12.5px;
+  color: #4A3E40;
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -802,8 +802,8 @@
 
 .pp-bank-sub {
   margin: 4px 0 0;
-  font-size: 12.5px;
-  color: #6b7280;
+  font-size: 13px;
+  color: #665B54;
 }
 
 .pp-bank-badge {
@@ -812,7 +812,7 @@
   gap: 5px;
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -835,7 +835,7 @@
   border: 1px solid #d5c7b2;
   background: #faf6f0;
   color: #460d1d;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -871,7 +871,7 @@
 }
 
 .pp-bank-field-label {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #7a7a7a;
   font-weight: 600;
   text-transform: uppercase;
@@ -879,7 +879,7 @@
 }
 
 .pp-bank-field-val {
-  font-size: 13.5px;
+  font-size: 14px;
   color: #231f20;
   font-weight: 700;
 }
@@ -897,7 +897,7 @@
   background: #fffbeb;
   border: 1px dashed #f59e0b;
   color: #92400e;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .pp-bank-form {
@@ -956,7 +956,7 @@
   border-radius: 8px;
   border: 1px solid #dfd6c7;
   background: #ffffff;
-  color: #4b5563;
+  color: #5C5052;
   font-size: 13px;
   font-weight: 600;
   display: inline-flex;

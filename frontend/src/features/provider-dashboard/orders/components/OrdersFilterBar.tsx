@@ -102,7 +102,7 @@ export function OrdersFilterBar({
                 >
                   {isPending && <span className="p-tab-dot-alert" />}
                   <span>{t.label}</span>
-                  <span style={{ opacity: 0.85, fontSize: '11.5px' }}>({t.count})</span>
+                  <span style={{ opacity: 0.85, fontSize: '12px' }}>({t.count})</span>
                 </button>
               );
             })}
@@ -150,7 +150,7 @@ export function OrdersFilterBar({
                   type="button"
                 >
                   <span>{tab.label}</span>
-                  <span style={{ opacity: 0.85, fontSize: '11.5px' }}>({tab.count})</span>
+                  <span style={{ opacity: 0.85, fontSize: '12px' }}>({tab.count})</span>
                 </button>
               );
             })}
@@ -196,9 +196,9 @@ export function OrdersFilterBar({
         {/* Functional month filter */}
         <div className="p-filter-actions-group">
           <label className="p-date-trigger-btn p-date-month-picker" title="Chọn tháng đặt đơn">
-            <Calendar size={14} color="#64748B" />
+            <Calendar size={14} color="#665B54" />
             <span>{selectedMonthRange}</span>
-            <span style={{ fontSize: '10px', color: '#94A3B8' }}>⌵</span>
+            <span style={{ fontSize: '11px', color: '#665B54' }}>⌵</span>
             <input
               type="month"
               value={orderMonthFilter}

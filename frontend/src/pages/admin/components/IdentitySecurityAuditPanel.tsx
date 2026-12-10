@@ -64,7 +64,7 @@ function getActionBadgeStyle(action: string): React.CSSProperties {
     return { background: '#FFFBEB', color: '#B45309', border: '1px solid #FDE68A' };
   }
   if (action === 'PURGED_AUTO' || action === 'PURGED_BY_USER') {
-    return { background: '#F1F5F9', color: '#475569', border: '1px solid #CBD5E1' };
+    return { background: '#F6F1EA', color: '#5C5052', border: '1px solid #D8CEC4' };
   }
   return { background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0' };
 }
@@ -205,7 +205,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
       await Swal.fire({
         icon: 'success',
         title: 'Quét lưu trữ ngắn hạn hoàn tất',
-        html: `<div style="font-size:13.5px;line-height:1.7">
+        html: `<div style="font-size:14px;line-height:1.7">
           Đã kiểm tra: <b>${res.checked}</b> hồ sơ<br/>
           Đã tự hủy (Crypto-Shredding): <b>${res.purgedCount}</b> hồ sơ<br/>
           Đang đóng băng (Legal Hold): <b>${res.legalHoldCount}</b> hồ sơ
@@ -223,7 +223,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
   const logTotalPages = Math.max(1, Math.ceil(logTotal / 20));
 
   return (
-    <div style={{ padding: '24px 28px', minHeight: '100%', color: '#0F172A' }}>
+    <div style={{ padding: '24px 28px', minHeight: '100%', color: '#231F20' }}>
       {/* Header */}
       <div
         style={{
@@ -255,7 +255,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
               <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#1E1B2E' }}>
                 Quản trị Bảo mật &amp; Kiểm toán CCCD (NĐ 13/2023/NĐ-CP)
               </h2>
-              <p style={{ margin: '3px 0 0', fontSize: 13, color: '#64748B' }}>
+              <p style={{ margin: '3px 0 0', fontSize: 13, color: '#665B54' }}>
                 Giám sát tập trung kho CCCD mã hóa AES-256-GCM (KEK/DEK tách biệt), nhật ký kiểm toán chuỗi băm SHA-256 và chính sách tự hủy Crypto-Shredding.
               </p>
             </div>
@@ -272,10 +272,10 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
               gap: 6,
               padding: '8px 13px',
               borderRadius: 9,
-              border: '1px solid #CBD5E1',
+              border: '1px solid #D8CEC4',
               background: '#FFFFFF',
-              color: '#334155',
-              fontSize: 12.5,
+              color: '#4A3E40',
+              fontSize: 13,
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -297,7 +297,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
               border: '1px solid #A7F3D0',
               background: '#ECFDF5',
               color: '#065F46',
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: 700,
               cursor: verifyingChain ? 'wait' : 'pointer',
             }}
@@ -321,7 +321,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
               border: 'none',
               background: '#8E1B2E',
               color: '#FFFFFF',
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: 700,
               cursor: runningRetention ? 'wait' : 'pointer',
             }}
@@ -392,7 +392,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
               )}
             </span>
           </div>
-          <span style={{ fontSize: 11.5, opacity: 0.85 }}>
+          <span style={{ fontSize: 12, opacity: 0.85 }}>
             Kiểm tra lúc {new Date(chainResult.checkedAt).toLocaleString('vi-VN')}
           </span>
         </div>
@@ -411,18 +411,18 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           style={{
             background: '#FFFFFF',
             borderRadius: 14,
-            border: '1px solid #E2E8F0',
+            border: '1px solid #EAE2D8',
             padding: 16,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: 12, fontWeight: 600 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#665B54', fontSize: 12, fontWeight: 600 }}>
             <span>ĐANG LƯU MÃ HÓA (ACTIVE)</span>
             <Lock size={16} color="#059669" />
           </div>
           <div style={{ fontSize: 26, fontWeight: 800, color: '#059669', margin: '6px 0 4px' }}>
             {loadingOverview ? '…' : overview?.documents.active ?? 0}
           </div>
-          <div style={{ fontSize: 11.5, color: '#64748B' }}>
+          <div style={{ fontSize: 12, color: '#665B54' }}>
             Thuê cổ phục: {overview?.documents.bookingHandover ?? 0} • KYC: {overview?.documents.providerKyc ?? 0}
           </div>
         </div>
@@ -431,18 +431,18 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           style={{
             background: '#FFFFFF',
             borderRadius: 14,
-            border: '1px solid #E2E8F0',
+            border: '1px solid #EAE2D8',
             padding: 16,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: 12, fontWeight: 600 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#665B54', fontSize: 12, fontWeight: 600 }}>
             <span>ĐÓNG BĂNG (LEGAL HOLD)</span>
             <Clock size={16} color="#D97706" />
           </div>
           <div style={{ fontSize: 26, fontWeight: 800, color: '#B45309', margin: '6px 0 4px' }}>
             {loadingOverview ? '…' : overview?.documents.legalHold ?? 0}
           </div>
-          <div style={{ fontSize: 11.5, color: '#64748B' }}>
+          <div style={{ fontSize: 12, color: '#665B54' }}>
             Tự bảo lưu khi đơn Tranh chấp / Mất đồ
           </div>
         </div>
@@ -451,18 +451,18 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           style={{
             background: '#FFFFFF',
             borderRadius: 14,
-            border: '1px solid #E2E8F0',
+            border: '1px solid #EAE2D8',
             padding: 16,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: 12, fontWeight: 600 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#665B54', fontSize: 12, fontWeight: 600 }}>
             <span>ĐÃ HỦY KHÓA DEK (PURGED)</span>
-            <Trash2 size={16} color="#475569" />
+            <Trash2 size={16} color="#5C5052" />
           </div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: '#334155', margin: '6px 0 4px' }}>
+          <div style={{ fontSize: 26, fontWeight: 800, color: '#4A3E40', margin: '6px 0 4px' }}>
             {loadingOverview ? '…' : overview?.documents.purged ?? 0}
           </div>
-          <div style={{ fontSize: 11.5, color: '#64748B' }}>
+          <div style={{ fontSize: 12, color: '#665B54' }}>
             Cron tự hủy: {overview?.audit.purgedAutoCount ?? 0} • Chủ xóa sớm: {overview?.audit.purgedByUserCount ?? 0}
           </div>
         </div>
@@ -471,18 +471,18 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           style={{
             background: '#FFFFFF',
             borderRadius: 14,
-            border: '1px solid #E2E8F0',
+            border: '1px solid #EAE2D8',
             padding: 16,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: 12, fontWeight: 600 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#665B54', fontSize: 12, fontWeight: 600 }}>
             <span>TRUY CẬP BỊ CHẶN (PBAC)</span>
             <ShieldAlert size={16} color="#DC2626" />
           </div>
           <div style={{ fontSize: 26, fontWeight: 800, color: '#DC2626', margin: '6px 0 4px' }}>
             {loadingOverview ? '…' : overview?.audit.viewDeniedCount ?? 0}
           </div>
-          <div style={{ fontSize: 11.5, color: '#64748B' }}>
+          <div style={{ fontSize: 12, color: '#665B54' }}>
             24h qua: {overview?.audit.last24hDeniedCount ?? 0} • Xem hợp lệ: {overview?.audit.viewGrantedCount ?? 0}
           </div>
         </div>
@@ -498,14 +498,14 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
             alignItems: 'center',
             padding: '10px 14px',
             borderRadius: 10,
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            background: '#F6F1EA',
+            border: '1px solid #EAE2D8',
             fontSize: 12,
-            color: '#475569',
+            color: '#5C5052',
             marginBottom: 18,
           }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, color: '#0F172A' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, color: '#231F20' }}>
             <KeyRound size={14} color="#8E1B2E" />
             Cấu hình quản trị khóa &amp; lưu trữ:
           </span>
@@ -532,7 +532,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
         style={{
           display: 'flex',
           gap: 8,
-          borderBottom: '1px solid #E2E8F0',
+          borderBottom: '1px solid #EAE2D8',
           marginBottom: 16,
         }}
       >
@@ -545,9 +545,9 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
             borderBottom:
               subTab === 'documents' ? '2.5px solid #8E1B2E' : '2.5px solid transparent',
             background: 'transparent',
-            color: subTab === 'documents' ? '#8E1B2E' : '#64748B',
+            color: subTab === 'documents' ? '#8E1B2E' : '#665B54',
             fontWeight: 700,
-            fontSize: 13.5,
+            fontSize: 14,
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
@@ -567,9 +567,9 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
             borderBottom:
               subTab === 'audit-logs' ? '2.5px solid #8E1B2E' : '2.5px solid transparent',
             background: 'transparent',
-            color: subTab === 'audit-logs' ? '#8E1B2E' : '#64748B',
+            color: subTab === 'audit-logs' ? '#8E1B2E' : '#665B54',
             fontWeight: 700,
-            fontSize: 13.5,
+            fontSize: 14,
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
@@ -587,25 +587,25 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           style={{
             background: '#FFFFFF',
             borderRadius: 14,
-            border: '1px solid #E2E8F0',
+            border: '1px solid #EAE2D8',
             overflow: 'hidden',
           }}
         >
           <div
             style={{
               padding: '12px 16px',
-              borderBottom: '1px solid #E2E8F0',
+              borderBottom: '1px solid #EAE2D8',
               display: 'flex',
               flexWrap: 'wrap',
               gap: 10,
               alignItems: 'center',
-              background: '#F8FAFC',
+              background: '#F6F1EA',
             }}
           >
             <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>
               <Search
                 size={14}
-                color="#64748B"
+                color="#665B54"
                 style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
               />
               <input
@@ -620,8 +620,8 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                   width: '100%',
                   padding: '7px 10px 7px 30px',
                   borderRadius: 8,
-                  border: '1px solid #CBD5E1',
-                  fontSize: 12.5,
+                  border: '1px solid #D8CEC4',
+                  fontSize: 13,
                 }}
               />
             </div>
@@ -635,8 +635,8 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
               style={{
                 padding: '7px 10px',
                 borderRadius: 8,
-                border: '1px solid #CBD5E1',
-                fontSize: 12.5,
+                border: '1px solid #D8CEC4',
+                fontSize: 13,
                 background: '#FFFFFF',
               }}
             >
@@ -654,8 +654,8 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
               style={{
                 padding: '7px 10px',
                 borderRadius: 8,
-                border: '1px solid #CBD5E1',
-                fontSize: 12.5,
+                border: '1px solid #D8CEC4',
+                fontSize: 13,
                 background: '#FFFFFF',
               }}
             >
@@ -667,26 +667,26 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           </div>
 
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
-                <tr style={{ background: '#F8FAFC', textAlign: 'left', color: '#475569' }}>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Luồng &amp; Mã ngữ cảnh</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Chủ giấy tờ &amp; Số che</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Mã hóa &amp; OCR</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Vòng đời lưu trữ</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0', textAlign: 'right' }}>Đối soát</th>
+                <tr style={{ background: '#F6F1EA', textAlign: 'left', color: '#5C5052' }}>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Luồng &amp; Mã ngữ cảnh</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Chủ giấy tờ &amp; Số che</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Mã hóa &amp; OCR</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Vòng đời lưu trữ</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8', textAlign: 'right' }}>Đối soát</th>
                 </tr>
               </thead>
               <tbody>
                 {loadingDocs ? (
                   <tr>
-                    <td colSpan={5} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                    <td colSpan={5} style={{ padding: 24, textAlign: 'center', color: '#665B54' }}>
                       Đang tải danh sách hồ sơ CCCD...
                     </td>
                   </tr>
                 ) : docRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                    <td colSpan={5} style={{ padding: 24, textAlign: 'center', color: '#665B54' }}>
                       Chưa có hồ sơ CCCD nào khớp bộ lọc.
                     </td>
                   </tr>
@@ -697,7 +697,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                       IDENTITY_OCR_STATUS_LABELS.NOT_STARTED;
                     const rStatus = row.retention.status;
                     return (
-                      <tr key={row.documentId} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      <tr key={row.documentId} style={{ borderBottom: '1px solid #F6F1EA' }}>
                         <td style={{ padding: '11px 14px' }}>
                           <span
                             style={{
@@ -715,19 +715,19 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                           >
                             {PURPOSE_LABELS[row.purpose]}
                           </span>
-                          <div style={{ fontWeight: 700, color: '#0F172A' }}>
+                          <div style={{ fontWeight: 700, color: '#231F20' }}>
                             {row.contextCode || row.contextId.slice(-8).toUpperCase()}
                           </div>
-                          <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                          <div style={{ fontSize: 11, color: '#665B54' }}>
                             ID: {row.contextId}
                           </div>
                         </td>
                         <td style={{ padding: '11px 14px' }}>
                           <div style={{ fontWeight: 700 }}>{row.fullName || 'Chưa trích xuất'}</div>
-                          <div style={{ color: '#475569', fontFamily: 'monospace' }}>
+                          <div style={{ color: '#5C5052', fontFamily: 'monospace' }}>
                             {row.idNumberMasked || 'Chưa có số che'}
                           </div>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>
+                          <div style={{ fontSize: 11, color: '#665B54' }}>
                             Consent: {row.consentAccepted ? `Đã đồng ý (${row.consentVersion || 'NĐ13'})` : 'Chưa'}
                           </div>
                         </td>
@@ -762,13 +762,13 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                               fontWeight: 700,
                               background:
                                 rStatus === 'PURGED'
-                                  ? '#F1F5F9'
+                                  ? '#F6F1EA'
                                   : rStatus === 'LEGAL_HOLD'
                                     ? '#FFFBEB'
                                     : '#ECFDF5',
                               color:
                                 rStatus === 'PURGED'
-                                  ? '#475569'
+                                  ? '#5C5052'
                                   : rStatus === 'LEGAL_HOLD'
                                     ? '#B45309'
                                     : '#047857',
@@ -776,7 +776,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                           >
                             {rStatus}
                           </span>
-                          <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 4 }}>
+                          <div style={{ fontSize: 12, color: '#665B54', marginTop: 4 }}>
                             {rStatus === 'PURGED'
                               ? `Hủy lúc ${
                                   row.retention.purgedAt
@@ -826,12 +826,12 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           <div
             style={{
               padding: '10px 16px',
-              borderTop: '1px solid #E2E8F0',
+              borderTop: '1px solid #EAE2D8',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               fontSize: 12,
-              color: '#64748B',
+              color: '#665B54',
             }}
           >
             <span>
@@ -842,7 +842,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                 type="button"
                 disabled={docPage <= 1}
                 onClick={() => setDocPage((p) => Math.max(1, p - 1))}
-                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #CBD5E1', background: '#FFFFFF', cursor: docPage <= 1 ? 'not-allowed' : 'pointer' }}
+                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #D8CEC4', background: '#FFFFFF', cursor: docPage <= 1 ? 'not-allowed' : 'pointer' }}
               >
                 Trước
               </button>
@@ -850,7 +850,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                 type="button"
                 disabled={docPage >= docTotalPages}
                 onClick={() => setDocPage((p) => Math.min(docTotalPages, p + 1))}
-                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #CBD5E1', background: '#FFFFFF', cursor: docPage >= docTotalPages ? 'not-allowed' : 'pointer' }}
+                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #D8CEC4', background: '#FFFFFF', cursor: docPage >= docTotalPages ? 'not-allowed' : 'pointer' }}
               >
                 Sau
               </button>
@@ -865,22 +865,22 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           style={{
             background: '#FFFFFF',
             borderRadius: 14,
-            border: '1px solid #E2E8F0',
+            border: '1px solid #EAE2D8',
             overflow: 'hidden',
           }}
         >
           <div
             style={{
               padding: '12px 16px',
-              borderBottom: '1px solid #E2E8F0',
+              borderBottom: '1px solid #EAE2D8',
               display: 'flex',
               flexWrap: 'wrap',
               gap: 10,
               alignItems: 'center',
-              background: '#F8FAFC',
+              background: '#F6F1EA',
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: '#475569' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: '#5C5052' }}>
               <Filter size={14} /> Bộ lọc:
             </span>
 
@@ -890,7 +890,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                 setLogPurpose(e.target.value);
                 setLogPage(1);
               }}
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12.5, background: '#FFFFFF' }}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #D8CEC4', fontSize: 13, background: '#FFFFFF' }}
             >
               <option value="ALL">Tất cả luồng</option>
               <option value="BOOKING_HANDOVER">Thuê cổ phục</option>
@@ -903,7 +903,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                 setLogAction(e.target.value);
                 setLogPage(1);
               }}
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12.5, background: '#FFFFFF' }}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #D8CEC4', fontSize: 13, background: '#FFFFFF' }}
             >
               {ACTION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -918,7 +918,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                 setLogRole(e.target.value);
                 setLogPage(1);
               }}
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12.5, background: '#FFFFFF' }}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #D8CEC4', fontSize: 13, background: '#FFFFFF' }}
             >
               {ROLE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -929,34 +929,34 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           </div>
 
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
-                <tr style={{ background: '#F8FAFC', textAlign: 'left', color: '#475569' }}>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Thời gian</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Hành động</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Tác nhân &amp; IP</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Ngữ cảnh</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Lý do / Chặn</th>
-                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #E2E8F0' }}>Hash SHA-256</th>
+                <tr style={{ background: '#F6F1EA', textAlign: 'left', color: '#5C5052' }}>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Thời gian</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Hành động</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Tác nhân &amp; IP</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Ngữ cảnh</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Lý do / Chặn</th>
+                  <th style={{ padding: '10px 14px', borderBottom: '1px solid #EAE2D8' }}>Hash SHA-256</th>
                 </tr>
               </thead>
               <tbody>
                 {loadingLogs ? (
                   <tr>
-                    <td colSpan={6} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                    <td colSpan={6} style={{ padding: 24, textAlign: 'center', color: '#665B54' }}>
                       Đang tải nhật ký kiểm toán...
                     </td>
                   </tr>
                 ) : logRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                    <td colSpan={6} style={{ padding: 24, textAlign: 'center', color: '#665B54' }}>
                       Không có sự kiện kiểm toán nào khớp bộ lọc.
                     </td>
                   </tr>
                 ) : (
                   logRows.map((entry) => (
-                    <tr key={entry.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#475569' }}>
+                    <tr key={entry.id} style={{ borderBottom: '1px solid #F6F1EA' }}>
+                      <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#5C5052' }}>
                         {new Date(entry.createdAt).toLocaleString('vi-VN')}
                       </td>
                       <td style={{ padding: '10px 14px' }}>
@@ -973,18 +973,18 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                           {IDENTITY_AUDIT_ACTION_LABELS[entry.action] || entry.action}
                         </span>
                         {entry.side && (
-                          <span style={{ marginLeft: 6, fontSize: 11, color: '#64748B' }}>
+                          <span style={{ marginLeft: 6, fontSize: 11, color: '#665B54' }}>
                             ({entry.side === 'front' ? 'Mặt trước' : 'Mặt sau'})
                           </span>
                         )}
                       </td>
                       <td style={{ padding: '10px 14px' }}>
                         <div style={{ fontWeight: 700 }}>{entry.actorRole}</div>
-                        <div style={{ fontSize: 11.5, color: '#475569' }}>
+                        <div style={{ fontSize: 12, color: '#5C5052' }}>
                           {entry.actorLabel || entry.actorUserId || 'SYSTEM'}
                         </div>
                         {entry.ipAddress && (
-                          <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                          <div style={{ fontSize: 11, color: '#665B54' }}>
                             IP: {entry.ipAddress}
                           </div>
                         )}
@@ -993,11 +993,11 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                         <div style={{ fontWeight: 600 }}>
                           {PURPOSE_LABELS[entry.purpose] || entry.purpose}
                         </div>
-                        <div style={{ fontSize: 11, color: '#64748B', fontFamily: 'monospace' }}>
+                        <div style={{ fontSize: 11, color: '#665B54', fontFamily: 'monospace' }}>
                           {entry.contextId}
                         </div>
                         {entry.watermarkApplied && (
-                          <span style={{ fontSize: 10.5, color: '#047857', fontWeight: 600 }}>
+                          <span style={{ fontSize: 11, color: '#047857', fontWeight: 600 }}>
                             ✓ Watermark động
                           </span>
                         )}
@@ -1008,13 +1008,13 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                             {entry.denialReason}
                           </span>
                         ) : entry.reason ? (
-                          <span style={{ color: '#334155', fontSize: 12 }}>{entry.reason}</span>
+                          <span style={{ color: '#4A3E40', fontSize: 12 }}>{entry.reason}</span>
                         ) : (
-                          <span style={{ color: '#94A3B8' }}>—</span>
+                          <span style={{ color: '#665B54' }}>—</span>
                         )}
                       </td>
                       <td
-                        style={{ padding: '10px 14px', fontFamily: 'monospace', fontSize: 11.5, color: '#475569' }}
+                        style={{ padding: '10px 14px', fontFamily: 'monospace', fontSize: 12, color: '#5C5052' }}
                         title={`prevHash: ${entry.prevHash}\nentryHash: ${entry.entryHash}`}
                       >
                         #{entry.entryHash.slice(0, 12)}
@@ -1029,12 +1029,12 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
           <div
             style={{
               padding: '10px 16px',
-              borderTop: '1px solid #E2E8F0',
+              borderTop: '1px solid #EAE2D8',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               fontSize: 12,
-              color: '#64748B',
+              color: '#665B54',
             }}
           >
             <span>
@@ -1045,7 +1045,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                 type="button"
                 disabled={logPage <= 1}
                 onClick={() => setLogPage((p) => Math.max(1, p - 1))}
-                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #CBD5E1', background: '#FFFFFF', cursor: logPage <= 1 ? 'not-allowed' : 'pointer' }}
+                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #D8CEC4', background: '#FFFFFF', cursor: logPage <= 1 ? 'not-allowed' : 'pointer' }}
               >
                 Trước
               </button>
@@ -1053,7 +1053,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                 type="button"
                 disabled={logPage >= logTotalPages}
                 onClick={() => setLogPage((p) => Math.min(logTotalPages, p + 1))}
-                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #CBD5E1', background: '#FFFFFF', cursor: logPage >= logTotalPages ? 'not-allowed' : 'pointer' }}
+                style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #D8CEC4', background: '#FFFFFF', cursor: logPage >= logTotalPages ? 'not-allowed' : 'pointer' }}
               >
                 Sau
               </button>

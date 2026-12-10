@@ -148,7 +148,7 @@ export function ProviderHeader({
                 style={{
                   flexShrink: 0,
                   padding: '14px 18px',
-                  borderBottom: '1px solid #F1F5F9',
+                  borderBottom: '1px solid #F6F1EA',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -160,7 +160,7 @@ export function ProviderHeader({
                     Thông báo
                   </h3>
                   {providerUnreadCount > 0 && (
-                    <span style={{ fontSize: '10px', color: '#D97706', fontWeight: 600 }}>
+                    <span style={{ fontSize: '11px', color: '#D97706', fontWeight: 600 }}>
                       {providerUnreadCount} chưa đọc
                     </span>
                   )}
@@ -173,11 +173,11 @@ export function ProviderHeader({
                       alignItems: 'center',
                       gap: '4px',
                       padding: '4px 8px',
-                      border: '1px solid #E2E8F0',
+                      border: '1px solid #EAE2D8',
                       borderRadius: '6px',
                       backgroundColor: 'white',
                       color: '#531320',
-                      fontSize: '10px',
+                      fontSize: '11px',
                       fontWeight: 600,
                       cursor: 'pointer',
                     }}
@@ -200,13 +200,13 @@ export function ProviderHeader({
                 }}
               >
                 {loadingNoti ? (
-                  <div style={{ padding: '40px', textAlign: 'center', color: '#64748B' }}>
+                  <div style={{ padding: '40px', textAlign: 'center', color: '#665B54' }}>
                     <span style={{ fontSize: '12px', fontWeight: 600 }}>Đang tải...</span>
                   </div>
                 ) : notifications.length === 0 ? (
                   <div style={{ padding: '40px 20px', textAlign: 'center' }}>
-                    <Bell size={28} color="#94A3B8" style={{ marginBottom: '8px' }} />
-                    <p style={{ margin: 0, fontSize: '12px', color: '#64748B', fontWeight: 600 }}>
+                    <Bell size={28} color="#665B54" style={{ marginBottom: '8px' }} />
+                    <p style={{ margin: 0, fontSize: '12px', color: '#665B54', fontWeight: 600 }}>
                       Chưa có thông báo
                     </p>
                   </div>
@@ -220,7 +220,7 @@ export function ProviderHeader({
                         style={{
                           padding: '12px 18px',
                           cursor: 'pointer',
-                          borderBottom: '1px solid #F1F5F9',
+                          borderBottom: '1px solid #F6F1EA',
                           backgroundColor: noti.isRead ? 'white' : '#FFFCF7',
                           transition: 'background 0.15s',
                           display: 'flex',
@@ -260,14 +260,14 @@ export function ProviderHeader({
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '5px', marginBottom: '2px' }}>
-                            <span style={{ fontSize: '12px', fontWeight: noti.isRead ? 600 : 700, color: '#1E293B', minWidth: 0, lineHeight: 1.35 }}>
+                            <span style={{ fontSize: '12px', fontWeight: noti.isRead ? 600 : 700, color: '#231F20', minWidth: 0, lineHeight: 1.35 }}>
                               {noti.title}
                             </span>
                             <span
                               style={{
                                 padding: '1px 4px',
                                 borderRadius: '3px',
-                                fontSize: '8px',
+                                fontSize: '11px',
                                 fontWeight: 700,
                                 backgroundColor: ts.bg,
                                 color: ts.color,
@@ -284,7 +284,7 @@ export function ProviderHeader({
                             style={{
                               margin: 0,
                               fontSize: '11px',
-                              color: '#64748B',
+                              color: '#665B54',
                               lineHeight: '1.4',
                               display: '-webkit-box',
                               WebkitLineClamp: 2,
@@ -294,7 +294,7 @@ export function ProviderHeader({
                           >
                             {noti.content}
                           </p>
-                          <span style={{ fontSize: '9px', color: '#94A3B8', fontWeight: 500, marginTop: '3px', display: 'block' }}>
+                          <span style={{ fontSize: '11px', color: '#665B54', fontWeight: 500, marginTop: '3px', display: 'block' }}>
                             {getNotiTimeAgo(noti.createdAt)}
                           </span>
                         </div>
@@ -330,7 +330,7 @@ export function ProviderHeader({
                   style={{
                     flexShrink: 0,
                     padding: '10px 18px',
-                    borderTop: '1px solid #F1F5F9',
+                    borderTop: '1px solid #F6F1EA',
                     textAlign: 'center',
                     backgroundColor: '#FAF6F0',
                   }}
@@ -409,10 +409,10 @@ export function ProviderHeader({
                   </div>
                 )}
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
-                  <strong style={{ fontSize: '13px', color: '#1E293B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <strong style={{ fontSize: '13px', color: '#231F20', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {businessName}
                   </strong>
-                  <span style={{ fontSize: '11px', color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span style={{ fontSize: '11px', color: '#665B54', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {user?.email || 'Nhà cung cấp'}
                   </span>
                 </div>
@@ -427,7 +427,7 @@ export function ProviderHeader({
                 role="menuitem"
                 type="button"
               >
-                <User size={18} color="#64748B" />
+                <User size={18} color="#665B54" />
                 <span>Thông tin tài khoản</span>
               </button>
 
@@ -441,7 +441,7 @@ export function ProviderHeader({
                 role="menuitem"
                 type="button"
               >
-                <Store size={18} color="#64748B" />
+                <Store size={18} color="#665B54" />
                 <span>Quản lý cửa hàng</span>
               </button>
 
@@ -455,7 +455,7 @@ export function ProviderHeader({
                 role="menuitem"
                 type="button"
               >
-                <Settings size={18} color="#64748B" />
+                <Settings size={18} color="#665B54" />
                 <span>Cài đặt</span>
               </button>
 
@@ -471,7 +471,7 @@ export function ProviderHeader({
                 role="menuitem"
                 type="button"
               >
-                <HelpCircle size={18} color="#64748B" />
+                <HelpCircle size={18} color="#665B54" />
                 <span>Trợ giúp & Hỗ trợ</span>
               </button>
 

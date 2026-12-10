@@ -479,7 +479,7 @@ export const CategoryManagement: React.FC = () => {
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#881337',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận xóa',
       cancelButtonText: 'Hủy bỏ',
     });
@@ -540,7 +540,7 @@ export const CategoryManagement: React.FC = () => {
       inputPlaceholder: 'Nhập tên tag...',
       showCancelButton: true,
       confirmButtonColor: '#881337',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Thêm',
       cancelButtonText: 'Hủy',
     });
@@ -690,7 +690,7 @@ export const CategoryManagement: React.FC = () => {
                   {isOpen && (
                     <div className="lume-category-tree-sublist">
                       {group.items.length === 0 ? (
-                        <span style={{ fontSize: '11.5px', color: '#9CA3AF', padding: '4px 8px' }}>
+                        <span style={{ fontSize: '12px', color: '#665B54', padding: '4px 8px' }}>
                           (Chưa có mục con)
                         </span>
                       ) : (
@@ -708,7 +708,7 @@ export const CategoryManagement: React.FC = () => {
                                 setCurrentPage(1);
                               }}
                             >
-                              <Folder size={13} color="#6B7280" />
+                              <Folder size={13} color="#665B54" />
                               <span>{sub.name}</span>
                               <span className="lume-category-tree-sub-count">({pCount})</span>
                             </button>
@@ -861,15 +861,15 @@ export const CategoryManagement: React.FC = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={9} style={{ padding: '36px', textAlign: 'center', color: '#6B7280' }}>
+                    <td colSpan={9} style={{ padding: '36px', textAlign: 'center', color: '#665B54' }}>
                       <RefreshCw size={20} className="animate-spin" style={{ margin: '0 auto 6px auto' }} color="#881337" />
                       <span>Đang tải danh sách danh mục...</span>
                     </td>
                   </tr>
                 ) : paginatedCategories.length === 0 ? (
                   <tr>
-                    <td colSpan={9} style={{ padding: '36px', textAlign: 'center', color: '#9CA3AF' }}>
-                      <Folder size={28} style={{ margin: '0 auto 6px auto' }} color="#D1D5DB" />
+                    <td colSpan={9} style={{ padding: '36px', textAlign: 'center', color: '#665B54' }}>
+                      <Folder size={28} style={{ margin: '0 auto 6px auto' }} color="#D8CEC4" />
                       <span>Không tìm thấy danh mục nào phù hợp</span>
                     </td>
                   </tr>
@@ -946,7 +946,7 @@ export const CategoryManagement: React.FC = () => {
 
                         {/* Số sản phẩm */}
                         <td className="center">
-                          <span style={{ fontWeight: 600, color: '#374151' }}>{pCount}</span>
+                          <span style={{ fontWeight: 600, color: '#4A3E40' }}>{pCount}</span>
                         </td>
 
                         {/* Hiển thị (Switch Toggle) */}
@@ -964,7 +964,7 @@ export const CategoryManagement: React.FC = () => {
 
                         {/* Thứ tự */}
                         <td className="center">
-                          <span style={{ fontWeight: 600, color: '#4B5563' }}>
+                          <span style={{ fontWeight: 600, color: '#5C5052' }}>
                             {cat.displayOrder || idx + 1}
                           </span>
                         </td>
@@ -1028,7 +1028,7 @@ export const CategoryManagement: React.FC = () => {
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '6px',
-                                    color: '#374151',
+                                    color: '#4A3E40',
                                   }}
                                   onClick={() => {
                                     selectCategoryForDetail(cat);
@@ -1049,7 +1049,7 @@ export const CategoryManagement: React.FC = () => {
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '6px',
-                                    color: '#374151',
+                                    color: '#4A3E40',
                                   }}
                                   onClick={() => {
                                     handleOpenEditModal(cat);
@@ -1193,7 +1193,7 @@ export const CategoryManagement: React.FC = () => {
                 <div>
                   <span
                     className={`lume-status-pill ${selectedCategory.status === 'ACTIVE' ? 'active' : 'hidden'}`}
-                    style={{ fontSize: '10.5px', padding: '2px 6px' }}
+                    style={{ fontSize: '11px', padding: '2px 6px' }}
                   >
                     {selectedCategory.status === 'ACTIVE' ? 'Đang dùng' : 'Ẩn'}
                   </span>
@@ -1256,7 +1256,7 @@ export const CategoryManagement: React.FC = () => {
               <div className="lume-detail-field">
                 <label className="lume-detail-label">Số sản phẩm liên kết</label>
                 <div className="lume-detail-row-inline">
-                  <span style={{ fontSize: '15px', fontWeight: 800, color: '#111827' }}>
+                  <span style={{ fontSize: '15px', fontWeight: 800, color: '#231F20' }}>
                     {getProductCount(selectedCategory.id)}
                   </span>
                   <button
@@ -1281,7 +1281,7 @@ export const CategoryManagement: React.FC = () => {
                     />
                     <span className="lume-switch-slider" />
                   </label>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: selectedCategory.status === 'ACTIVE' ? '#059669' : '#6B7280' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: selectedCategory.status === 'ACTIVE' ? '#059669' : '#665B54' }}>
                     {selectedCategory.status === 'ACTIVE' ? 'Đang hiển thị' : 'Đang ẩn'}
                   </span>
                 </div>
@@ -1386,7 +1386,7 @@ export const CategoryManagement: React.FC = () => {
                 type="button"
                 onClick={() => setIsModalOpen(false)}
                 disabled={submitting}
-                style={{ background: 'none', border: 'none', color: '#6B7280', cursor: submitting ? 'not-allowed' : 'pointer' }}
+                style={{ background: 'none', border: 'none', color: '#665B54', cursor: submitting ? 'not-allowed' : 'pointer' }}
               >
                 <X size={18} />
               </button>

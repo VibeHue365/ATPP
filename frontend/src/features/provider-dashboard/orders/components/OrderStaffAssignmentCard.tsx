@@ -159,13 +159,13 @@ export const OrderStaffAssignmentCard: React.FC<
   const handleRejectCheckIn = async () => {
     const result = await Swal.fire({
       title: 'Yêu cầu thợ check-in lại',
-      html: `<p style="font-size:13px;color:#475569;margin:0;text-align:left;line-height:1.5;">Ảnh check-in hiện tại sẽ được thu hồi và mở khóa lại nút Check-in để thợ chụp lại đúng tại điểm hẹn.</p>`,
+      html: `<p style="font-size:13px;color:#5C5052;margin:0;text-align:left;line-height:1.5;">Ảnh check-in hiện tại sẽ được thu hồi và mở khóa lại nút Check-in để thợ chụp lại đúng tại điểm hẹn.</p>`,
       input: 'textarea',
       inputLabel: 'Lý do yêu cầu check-in lại (bắt buộc)',
       inputPlaceholder: 'VD: Ảnh không rõ bối cảnh điểm hẹn / sai vị trí...',
       showCancelButton: true,
       confirmButtonColor: '#D97706',
-      cancelButtonColor: '#9CA3AF',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Gửi yêu cầu check-in lại',
       cancelButtonText: 'Hủy',
       inputValidator: (value) => {
@@ -362,7 +362,7 @@ export const OrderStaffAssignmentCard: React.FC<
               {assignedSnap.name?.charAt(0)?.toUpperCase() || 'T'}
             </div>
             <div>
-              <div style={{ fontSize: '13.5px', fontWeight: 750, color: '#231F20' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#231F20' }}>
                 {assignedSnap.name}
                 {assignedSnap.specialty ? ` · ${assignedSnap.specialty}` : ''}
               </div>
@@ -372,7 +372,7 @@ export const OrderStaffAssignmentCard: React.FC<
                 </div>
               )}
               {execMode === 'OWNER_SELF' && (
-                <div style={{ fontSize: '11px', color: '#B45309', fontWeight: 650, marginTop: '2px' }}>
+                <div style={{ fontSize: '11px', color: '#B45309', fontWeight: 600, marginTop: '2px' }}>
                   Chưa có TK Cổng Thợ · Studio xác nhận thay khi chụp
                 </div>
               )}
@@ -535,10 +535,10 @@ export const OrderStaffAssignmentCard: React.FC<
               C
             </div>
             <div>
-              <div style={{ fontSize: '13.5px', fontWeight: 750, color: '#1E3A8A' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#1E3A8A' }}>
                 Chủ Studio trực tiếp chụp ca này
               </div>
-              <div style={{ fontSize: '12px', color: '#475569' }}>
+              <div style={{ fontSize: '12px', color: '#5C5052' }}>
                 Chế độ tự thực hiện — Chủ Studio check-in ảnh &amp; bắt đầu buổi chụp
               </div>
             </div>
@@ -628,7 +628,7 @@ export const OrderStaffAssignmentCard: React.FC<
       ) : (
         <div
           style={{
-            fontSize: '12.5px',
+            fontSize: '13px',
             color: '#92400E',
             background: '#FFFBEB',
             padding: '8px 12px',
@@ -711,7 +711,7 @@ export const OrderStaffAssignmentCard: React.FC<
           </div>
 
           {loadingStaff ? (
-            <div style={{ fontSize: '12.5px', color: '#7D736B' }}>
+            <div style={{ fontSize: '13px', color: '#7D736B' }}>
               Đang kiểm tra lịch rảnh/bận từng thợ...
             </div>
           ) : (
@@ -732,10 +732,10 @@ export const OrderStaffAssignmentCard: React.FC<
                         selectedStaffId === st.staffId
                           ? '1.5px solid #8E1B2E'
                           : '1px solid #ECE5DB',
-                      background: disabled ? '#F9FAFB' : '#FFFFFF',
+                      background: disabled ? '#F6F1EA' : '#FFFFFF',
                       opacity: disabled ? 0.65 : 1,
                       cursor: disabled ? 'not-allowed' : 'pointer',
-                      fontSize: '12.5px',
+                      fontSize: '13px',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -749,7 +749,7 @@ export const OrderStaffAssignmentCard: React.FC<
                       <div>
                         <strong>{st.name}</strong>
                         {st.specialty ? ` · ${st.specialty}` : ''}
-                        <div style={{ fontSize: '11.5px', color: '#6B5E54' }}>
+                        <div style={{ fontSize: '12px', color: '#6B5E54' }}>
                           {st.phone}
                         </div>
                         {st.hasLinkedAccount === false && (
@@ -803,10 +803,10 @@ export const OrderStaffAssignmentCard: React.FC<
                     selectedStaffId === '__OWNER_SELF__'
                       ? '1.5px solid #8E1B2E'
                       : '1px solid #DBEAFE',
-                  background: !ownerSelfAvailable ? '#F9FAFB' : '#F8FAFF',
+                  background: !ownerSelfAvailable ? '#F6F1EA' : '#F8FAFF',
                   opacity: !ownerSelfAvailable ? 0.65 : 1,
                   cursor: !ownerSelfAvailable ? 'not-allowed' : 'pointer',
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -819,7 +819,7 @@ export const OrderStaffAssignmentCard: React.FC<
                   />
                   <div>
                     <strong>Chủ Studio trực tiếp chụp ca này</strong>
-                    <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                    <div style={{ fontSize: '12px', color: '#5C5052' }}>
                       Tự check-in ảnh &amp; thực hiện buổi chụp
                     </div>
                   </div>
@@ -864,7 +864,7 @@ export const OrderStaffAssignmentCard: React.FC<
               border: '1px solid #D8CAB9',
               borderRadius: '8px',
               padding: '7px 10px',
-              fontSize: '12.5px',
+              fontSize: '13px',
             }}
           />
 
@@ -1017,7 +1017,7 @@ export const OrderStaffAssignmentCard: React.FC<
                     >
                       <div
                         style={{
-                          fontSize: '10.5px',
+                          fontSize: '11px',
                           fontWeight: 700,
                           opacity: 0.8,
                           marginBottom: '3px',
@@ -1040,7 +1040,7 @@ export const OrderStaffAssignmentCard: React.FC<
                       <div>{msg.messageText}</div>
                       <div
                         style={{
-                          fontSize: '10px',
+                          fontSize: '11px',
                           opacity: 0.72,
                           marginTop: '4px',
                           textAlign: 'right',

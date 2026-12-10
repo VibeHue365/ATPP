@@ -227,7 +227,7 @@ export function PhotographyPackageCard({
         </div>
       ) : (
         <div className="photography-package-card__actions" style={{ justifyContent: 'center' }}>
-          <span style={{ fontSize: '11.5px', color: 'var(--pkg-text-muted)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span style={{ fontSize: '12px', color: 'var(--pkg-text-muted)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
             <Eye size={13} /> Khách hàng sẽ nhìn thấy thẻ như thế này
           </span>
         </div>

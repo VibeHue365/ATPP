@@ -26,7 +26,7 @@
   overflow: hidden;
   animation: pwmScaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   font-family: var(--font-body);
-  color: #1F2937;
+  color: #231F20;
 }
 
 @keyframes pwmFadeIn {
@@ -78,15 +78,15 @@
 
 .pwm-title-wrap h3 {
   font-size: 17px;
-  font-weight: 750;
-  color: #111827;
+  font-weight: 700;
+  color: #231F20;
   margin: 0 0 2px 0;
   line-height: 1.3;
 }
 
 .pwm-title-wrap p {
-  font-size: 12.5px;
-  color: #6B7280;
+  font-size: 13px;
+  color: #665B54;
   margin: 0;
   line-height: 1.3;
 }
@@ -120,11 +120,11 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 1.5px solid #D1D5DB;
+  border: 1.5px solid #D8CEC4;
   background-color: #FFFFFF;
-  color: #6B7280;
+  color: #665B54;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,9 +150,9 @@
 }
 
 .pwm-step-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  color: #4B5563;
+  color: #5C5052;
   line-height: 1.25;
 }
 
@@ -162,7 +162,7 @@
 
 .pwm-step-sub {
   font-size: 11px;
-  color: #9CA3AF;
+  color: #665B54;
   line-height: 1.2;
 }
 
@@ -173,7 +173,7 @@
 .pwm-step-line {
   flex: 1;
   height: 1px;
-  background-color: #E5E7EB;
+  background-color: #EAE2D8;
   min-width: 24px;
 }
 
@@ -187,7 +187,7 @@
   border-radius: 8px;
   border: none;
   background: transparent;
-  color: #9CA3AF;
+  color: #665B54;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -197,8 +197,8 @@
 }
 
 .pwm-close-btn:hover {
-  background-color: #F3F4F6;
-  color: #111827;
+  background-color: #F6F1EA;
+  color: #231F20;
 }
 
 /* Modal Body */
@@ -234,8 +234,8 @@
 
 .pwm-section-title {
   font-size: 16px;
-  font-weight: 750;
-  color: #111827;
+  font-weight: 700;
+  color: #231F20;
   margin: 0;
 }
 
@@ -260,7 +260,7 @@
 .pwm-label {
   font-size: 12px;
   font-weight: 700;
-  color: #374151;
+  color: #4A3E40;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -273,10 +273,10 @@
 .pwm-input {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   border-radius: 8px;
-  font-size: 13.5px;
-  color: #111827;
+  font-size: 14px;
+  color: #231F20;
   background-color: #FFFFFF;
   outline: none;
   transition: all 0.15s ease;
@@ -291,10 +291,10 @@
 .pwm-select {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   border-radius: 8px;
-  font-size: 13.5px;
-  color: #111827;
+  font-size: 14px;
+  color: #231F20;
   background-color: #FFFFFF;
   outline: none;
   cursor: pointer;
@@ -318,14 +318,14 @@
   position: absolute;
   right: 12px;
   font-size: 12px;
-  font-weight: 750;
-  color: #6B7280;
+  font-weight: 700;
+  color: #665B54;
   pointer-events: none;
 }
 
 /* Rich Text / Description Editor */
 .pwm-editor-card {
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   border-radius: 8px;
   overflow: hidden;
   background-color: #FFFFFF;
@@ -352,24 +352,24 @@
   border-radius: 4px;
   border: none;
   background: transparent;
-  color: #4B5563;
+  color: #5C5052;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .pwm-tool-btn:hover {
   background-color: #F0ECE4;
-  color: #111827;
+  color: #231F20;
 }
 
 .pwm-tool-sep {
   width: 1px;
   height: 16px;
-  background-color: #D1D5DB;
+  background-color: #D8CEC4;
   margin: 0 4px;
 }
 
@@ -378,8 +378,8 @@
   padding: 12px 14px;
   border: none;
   outline: none;
-  font-size: 13.5px;
-  color: #111827;
+  font-size: 14px;
+  color: #231F20;
   resize: vertical;
   line-height: 1.5;
   box-sizing: border-box;
@@ -391,7 +391,7 @@
   justify-content: flex-end;
   padding: 4px 12px 6px;
   font-size: 11px;
-  color: #9CA3AF;
+  color: #665B54;
 }
 
 /* Input with Inline Counter */
@@ -405,7 +405,7 @@
   position: absolute;
   right: 12px;
   font-size: 11px;
-  color: #9CA3AF;
+  color: #665B54;
   pointer-events: none;
 }
 
@@ -430,8 +430,8 @@
   border-radius: 8px;
   position: relative;
   overflow: hidden;
-  border: 1px solid #E5E7EB;
-  background-color: #F9FAFB;
+  border: 1px solid #EAE2D8;
+  background-color: #F6F1EA;
   flex-shrink: 0;
 }
 
@@ -439,6 +439,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   display: block;
 }
 
@@ -448,7 +449,7 @@
   left: 4px;
   background-color: rgba(17, 24, 39, 0.78);
   color: #FFFFFF;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 5px;
   border-radius: 4px;
@@ -482,7 +483,7 @@
   width: 90px;
   height: 90px;
   border-radius: 8px;
-  border: 1.5px dashed #D1D5DB;
+  border: 1.5px dashed #D8CEC4;
   background-color: #FAF8F5;
   display: flex;
   flex-direction: column;
@@ -504,12 +505,12 @@
 .pwm-add-box-title {
   font-size: 11px;
   font-weight: 700;
-  color: #374151;
+  color: #4A3E40;
 }
 
 .pwm-add-box-sub {
-  font-size: 9.5px;
-  color: #9CA3AF;
+  font-size: 11px;
+  color: #665B54;
 }
 
 .pwm-video-duration {
@@ -518,7 +519,7 @@
   left: 4px;
   background-color: rgba(17, 24, 39, 0.78);
   color: #FFFFFF;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 4px;
   border-radius: 4px;
@@ -534,15 +535,15 @@
 }
 
 .pwm-preview-header h4 {
-  font-size: 14.5px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 700;
   color: #881337;
   margin: 0 0 2px 0;
 }
 
 .pwm-preview-header p {
   font-size: 12px;
-  color: #6B7280;
+  color: #665B54;
   margin: 0;
 }
 
@@ -563,7 +564,7 @@
   border-radius: 10px;
   position: relative;
   overflow: hidden;
-  background-color: #F3F4F6;
+  background-color: #F6F1EA;
   border: 1px solid #F0ECE4;
 }
 
@@ -571,6 +572,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   display: block;
 }
 
@@ -586,7 +588,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #374151;
+  color: #4A3E40;
   cursor: pointer;
   transition: all 0.15s ease;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
@@ -594,7 +596,7 @@
 
 .pwm-preview-arrow:hover {
   background: #FFFFFF;
-  color: #111827;
+  color: #231F20;
   transform: translateY(-50%) scale(1.06);
 }
 
@@ -619,7 +621,7 @@
   border: 2px solid transparent;
   padding: 0;
   overflow: hidden;
-  background-color: #F3F4F6;
+  background-color: #F6F1EA;
   cursor: pointer;
   flex-shrink: 0;
   transition: all 0.15s ease;
@@ -633,6 +635,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   display: block;
 }
 
@@ -651,8 +654,8 @@
 
 .pwm-preview-prod-title {
   font-size: 16px;
-  font-weight: 750;
-  color: #111827;
+  font-weight: 700;
+  color: #231F20;
   margin: 0;
 }
 
@@ -679,32 +682,32 @@
 }
 
 .pwm-preview-status-pill.inactive {
-  background-color: #F3F4F6;
-  color: #6B7280;
-  border-color: #E5E7EB;
+  background-color: #F6F1EA;
+  color: #665B54;
+  border-color: #EAE2D8;
 }
 
 .pwm-preview-pricing {
   font-size: 13px;
-  color: #4B5563;
+  color: #5C5052;
 }
 
 .pwm-preview-pricing strong {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
-  color: #111827;
+  color: #231F20;
 }
 
 .pwm-preview-desc {
   font-size: 12px;
-  color: #6B7280;
+  color: #665B54;
   line-height: 1.45;
   margin: 0;
 }
 
 .pwm-preview-see-more {
   color: #881337;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   margin-left: 4px;
 }
@@ -718,7 +721,7 @@
 }
 
 .pwm-preview-attr-label {
-  color: #6B7280;
+  color: #665B54;
   width: 55px;
   flex-shrink: 0;
 }
@@ -731,12 +734,12 @@
 
 .pwm-preview-pill {
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   padding: 2px 7px;
   border-radius: 4px;
-  border: 1px solid #E5E7EB;
-  background-color: #F9FAFB;
-  color: #374151;
+  border: 1px solid #EAE2D8;
+  background-color: #F6F1EA;
+  color: #4A3E40;
 }
 
 .pwm-preview-swatches {
@@ -765,42 +768,42 @@
 
 .pwm-btn-cancel {
   padding: 9px 20px;
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   border-radius: 8px;
   font-size: 13px;
-  font-weight: 650;
-  color: #374151;
+  font-weight: 600;
+  color: #4A3E40;
   background-color: #FFFFFF;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .pwm-btn-cancel:hover {
-  background-color: #F9FAFB;
-  border-color: #9CA3AF;
+  background-color: #F6F1EA;
+  border-color: #665B54;
 }
 
 .pwm-btn-back {
   padding: 9px 20px;
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   border-radius: 8px;
   font-size: 13px;
-  font-weight: 650;
-  color: #374151;
+  font-weight: 600;
+  color: #4A3E40;
   background-color: #FFFFFF;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .pwm-btn-back:hover {
-  background-color: #F9FAFB;
+  background-color: #F6F1EA;
 }
 
 .pwm-btn-next {
   padding: 10px 26px;
   border: none;
   border-radius: 8px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   color: #FFFFFF;
   background-color: #881337;
@@ -863,19 +866,20 @@
   height: 220px;
   border-radius: 10px;
   overflow: hidden;
-  background-color: #F3F4F6;
+  background-color: #F6F1EA;
 }
 
 .pwm-step2-summary-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .pwm-step2-summary-title {
-  font-size: 14.5px;
-  font-weight: 750;
-  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+  color: #231F20;
   text-align: center;
   margin: 12px 0 6px;
   line-height: 1.3;
@@ -911,16 +915,16 @@
   gap: 10px;
   font-size: 12px;
   font-weight: 600;
-  color: #6B7280;
+  color: #665B54;
 }
 
 .pwm-step2-vert-step.done {
-  color: #374151;
+  color: #4A3E40;
 }
 
 .pwm-step2-vert-step.active {
   color: #881337;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .pwm-step2-vert-circle {
@@ -931,7 +935,7 @@
   align-items: center;
   justify-content: center;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
   flex-shrink: 0;
 }
 
@@ -947,8 +951,8 @@
 
 .pwm-step2-vert-step.pending .pwm-step2-vert-circle {
   background-color: #FFFFFF;
-  border: 1.5px solid #D1D5DB;
-  color: #9CA3AF;
+  border: 1.5px solid #D8CEC4;
+  color: #665B54;
 }
 
 /* Hint Card "Mẹo nhỏ" */
@@ -966,15 +970,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: 13px;
+  font-weight: 700;
   color: #881337;
 }
 
 .pwm-step2-hint-body {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
-  color: #4B5563;
+  color: #5C5052;
   margin: 0;
 }
 
@@ -987,14 +991,14 @@
 
 .pwm-step2-heading h4 {
   font-size: 17px;
-  font-weight: 750;
-  color: #111827;
+  font-weight: 700;
+  color: #231F20;
   margin: 0 0 4px;
 }
 
 .pwm-step2-heading p {
-  font-size: 12.5px;
-  color: #6B7280;
+  font-size: 13px;
+  color: #665B54;
   margin: 0;
 }
 
@@ -1052,14 +1056,14 @@
 
 .pwm-attr-card-title {
   font-size: 14px;
-  font-weight: 750;
-  color: #111827;
+  font-weight: 700;
+  color: #231F20;
   margin: 0 0 2px;
 }
 
 .pwm-attr-card-sub {
   font-size: 12px;
-  color: #6B7280;
+  color: #665B54;
   margin: 0 0 16px;
 }
 
@@ -1078,9 +1082,9 @@
 }
 
 .pwm-attr-col-label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  color: #1F2937;
+  color: #231F20;
   margin-bottom: 10px;
   display: flex;
   align-items: center;
@@ -1099,10 +1103,10 @@
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1.5px solid #E5E7EB;
+  border: 1.5px solid #EAE2D8;
   background-color: #FFFFFF;
-  color: #374151;
-  font-size: 12.5px;
+  color: #4A3E40;
+  font-size: 13px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -1113,8 +1117,8 @@
 }
 
 .pwm-size-pill:hover {
-  border-color: #CBD5E1;
-  background-color: #F8FAFC;
+  border-color: #D8CEC4;
+  background-color: #F6F1EA;
 }
 
 .pwm-size-pill.active {
@@ -1128,11 +1132,11 @@
   height: 34px;
   padding: 0 12px;
   border-radius: 8px;
-  border: 1.5px solid #E5E7EB;
+  border: 1.5px solid #EAE2D8;
   background-color: #FFFFFF;
-  color: #374151;
+  color: #4A3E40;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1141,8 +1145,8 @@
 }
 
 .pwm-color-pill:hover {
-  border-color: #CBD5E1;
-  background-color: #F8FAFC;
+  border-color: #D8CEC4;
+  background-color: #F6F1EA;
 }
 
 .pwm-color-pill.active {
@@ -1170,8 +1174,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
-  color: #374151;
+  font-size: 13px;
+  color: #4A3E40;
   font-weight: 600;
   cursor: pointer;
   user-select: none;
@@ -1181,7 +1185,7 @@
   width: 18px;
   height: 18px;
   border-radius: 5px;
-  border: 1.5px solid #D1D5DB;
+  border: 1.5px solid #D8CEC4;
   background-color: #FFFFFF;
   display: flex;
   align-items: center;
@@ -1216,15 +1220,15 @@
 }
 
 .pwm-matrix-header-info h4 {
-  font-size: 14.5px;
-  font-weight: 750;
-  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+  color: #231F20;
   margin: 0 0 2px;
 }
 
 .pwm-matrix-header-info p {
   font-size: 12px;
-  color: #6B7280;
+  color: #665B54;
   margin: 0;
 }
 
@@ -1234,25 +1238,25 @@
   gap: 6px;
   padding: 7px 14px;
   border-radius: 8px;
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   background-color: #FFFFFF;
-  color: #374151;
-  font-size: 12.5px;
-  font-weight: 650;
+  color: #4A3E40;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .pwm-matrix-regen-btn:hover {
-  background-color: #F9FAFB;
-  border-color: #9CA3AF;
-  color: #111827;
+  background-color: #F6F1EA;
+  border-color: #665B54;
+  color: #231F20;
 }
 
 /* Table */
 .pwm-matrix-table-wrap {
   overflow-x: auto;
-  border: 1px solid #E5E7EB;
+  border: 1px solid #EAE2D8;
   border-radius: 10px;
   background-color: #FFFFFF;
 }
@@ -1266,13 +1270,13 @@
 
 .pwm-matrix-th {
   background-color: #FAF8F5;
-  color: #6B7280;
+  color: #665B54;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.02em;
   padding: 9px 8px;
-  border-bottom: 1px solid #E5E7EB;
+  border-bottom: 1px solid #EAE2D8;
   white-space: nowrap;
 }
 
@@ -1292,7 +1296,7 @@
 
 .pwm-matrix-td {
   padding: 7px 8px;
-  color: #374151;
+  color: #4A3E40;
   vertical-align: middle;
 }
 
@@ -1301,7 +1305,8 @@
   height: 32px;
   border-radius: 6px;
   object-fit: cover;
-  border: 1px solid #E5E7EB;
+  object-position: center 20%;
+  border: 1px solid #EAE2D8;
   display: block;
   margin: 0 auto;
 }
@@ -1317,12 +1322,12 @@
 .pwm-matrix-qty-input {
   width: 48px;
   padding: 3px 4px;
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   border-radius: 6px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  color: #111827;
+  color: #231F20;
   outline: none;
   transition: border-color 0.15s ease;
 }
@@ -1349,11 +1354,11 @@
 .pwm-matrix-select {
   appearance: auto;
   padding: 3px 5px;
-  border: 1px solid #D1D5DB;
+  border: 1px solid #D8CEC4;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #1F2937;
+  color: #231F20;
   background-color: #FFFFFF;
   cursor: pointer;
   outline: none;
@@ -1388,7 +1393,7 @@
   background-color: #EFF6FF;
   color: #2563EB;
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   border-radius: 6px;
   transition: all 0.15s ease;
@@ -1432,7 +1437,7 @@
   background-color: #FEF2F2;
   color: #DC2626;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -1457,7 +1462,7 @@
   gap: 6px;
   color: #881337;
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 700;
   background: none;
   border: none;
   cursor: pointer;
@@ -1475,19 +1480,19 @@
 }
 
 .pwm-matrix-total-label {
-  font-size: 12.5px;
-  color: #6B7280;
+  font-size: 13px;
+  color: #665B54;
 }
 
 .pwm-matrix-total-val {
   font-size: 20px;
   font-weight: 800;
-  color: #111827;
+  color: #231F20;
 }
 
 .pwm-matrix-total-unit {
-  font-size: 12.5px;
-  color: #6B7280;
+  font-size: 13px;
+  color: #665B54;
   font-weight: 600;
 }
 
@@ -1498,15 +1503,15 @@
 }
 
 .pwm-step2-preview-header h4 {
-  font-size: 14.5px;
-  font-weight: 750;
-  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+  color: #231F20;
   margin: 0 0 2px;
 }
 
 .pwm-step2-preview-header p {
   font-size: 12px;
-  color: #6B7280;
+  color: #665B54;
   margin: 0 0 14px;
 }
 
@@ -1525,13 +1530,14 @@
   height: 250px;
   border-radius: 10px;
   overflow: hidden;
-  background-color: #F3F4F6;
+  background-color: #F6F1EA;
 }
 
 .pwm-step2-preview-hero-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .pwm-step2-preview-hero-arrow {
@@ -1542,7 +1548,7 @@
   height: 28px;
   border-radius: 50%;
   background-color: rgba(255, 255, 255, 0.9);
-  color: #1F2937;
+  color: #231F20;
   border: none;
   display: flex;
   align-items: center;
@@ -1590,12 +1596,13 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .pwm-step2-preview-prod-title {
   font-size: 15px;
-  font-weight: 750;
-  color: #111827;
+  font-weight: 700;
+  color: #231F20;
   margin: 14px 0 6px;
 }
 
@@ -1605,7 +1612,7 @@
   color: #881337;
   border-radius: 6px;
   padding: 5px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   margin-bottom: 12px;
 }
@@ -1622,7 +1629,7 @@
   justify-content: space-between;
   padding: 9px 0;
   border-bottom: 1px solid #F0ECE4;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .pwm-step2-spec-row:last-child {
@@ -1630,11 +1637,11 @@
 }
 
 .pwm-step2-spec-label {
-  color: #6B7280;
+  color: #665B54;
 }
 
 .pwm-step2-spec-val {
-  color: #111827;
+  color: #231F20;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -1642,7 +1649,7 @@
 }
 
 .pwm-step2-spec-val.sku {
-  color: #4B5563;
+  color: #5C5052;
   font-family: var(--font-mono);
   font-size: 11px;
 }
@@ -1669,13 +1676,13 @@
   height: 290px;
   border-radius: 10px;
   background-color: #FAF8F5;
-  border: 1.5px dashed #E5E7EB;
+  border: 1.5px dashed #EAE2D8;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #9CA3AF;
+  color: #665B54;
   text-align: center;
   padding: 16px;
 }
@@ -1710,15 +1717,15 @@
 }
 
 .pwm-step3-ai-banner-content h4 {
-  font-size: 14.5px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 700;
   color: #881337;
   margin: 0 0 3px;
 }
 
 .pwm-step3-ai-banner-content p {
-  font-size: 12.5px;
-  color: #4B5563;
+  font-size: 13px;
+  color: #5C5052;
   margin: 0;
   line-height: 1.45;
 }
@@ -1761,13 +1768,13 @@
   margin: 0 0 4px;
   color: #2f292a;
   font-size: 14px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .pwm-custom-tags-heading p,
 .pwm-custom-tags-note {
   margin: 0;
-  color: #6b7280;
+  color: #665B54;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1775,8 +1782,8 @@
 .pwm-custom-tags-error {
   margin: 7px 0 0;
   color: #b42318;
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .pwm-price-history-card {
@@ -1820,14 +1827,14 @@
 
 .pwm-price-history-toggle-label strong {
   color: #3f242a;
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .pwm-price-history-toggle-label small {
   overflow: hidden;
   color: #7b6f71;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1898,7 +1905,7 @@
   width: 100%;
   min-width: 690px;
   border-collapse: collapse;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .pwm-price-history-table th,
@@ -1914,14 +1921,14 @@
 .pwm-price-history-table th {
   color: #766a6c;
   background: #faf8f5;
-  font-size: 10.5px;
-  font-weight: 750;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
 .pwm-price-history-table td.numeric {
   color: #3f242a;
-  font-weight: 750;
+  font-weight: 700;
   text-align: right;
 }
 
@@ -1936,8 +1943,8 @@
   border-radius: 999px;
   color: #6b6163;
   background: #f1f0ee;
-  font-size: 10px;
-  font-weight: 750;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .pwm-price-version-status.current {
@@ -1948,7 +1955,7 @@
 .pwm-price-history-note {
   margin: 10px 0 0;
   color: #75696b;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -1980,7 +1987,7 @@
   color: #2f292a;
   background: #fff;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .pwm-custom-tags-input-row input:focus {
@@ -1989,7 +1996,7 @@
 }
 
 .pwm-custom-tags-input-row input:disabled {
-  color: #9ca3af;
+  color: #665B54;
   background: #faf8f5;
 }
 
@@ -2005,7 +2012,7 @@
   color: #881337;
   background: #fff;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -2035,7 +2042,7 @@
   border-radius: 999px;
   color: #642936;
   background: #fff8f8;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -2076,7 +2083,7 @@
   border: 1px solid #FFE4E6;
   border-radius: 999px;
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   transition: all 0.15s ease;
 }

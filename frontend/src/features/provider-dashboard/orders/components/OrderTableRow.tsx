@@ -138,7 +138,7 @@ export function OrderTableRow({
       onClick={() => onSelectOrder(order)}
     >
       {/* 1. STT */}
-      <td style={{ width: '40px', color: '#94A3B8', fontSize: '12px' }}>
+      <td style={{ width: '40px', color: '#665B54', fontSize: '12px' }}>
         {index + 1}
       </td>
 
@@ -157,7 +157,7 @@ export function OrderTableRow({
           </div>
           <div>
             <div className="p-cust-name">{order.customerName || 'Khách vãng lai'}</div>
-            <div style={{ fontSize: '11px', color: '#94A3B8' }}>{order.customerEmail || ''}</div>
+            <div style={{ fontSize: '11px', color: '#665B54' }}>{order.customerEmail || ''}</div>
           </div>
         </div>
       </td>
@@ -181,7 +181,7 @@ export function OrderTableRow({
       </td>
 
       {/* 5. Ngày đặt */}
-      <td style={{ color: '#64748B', whiteSpace: 'nowrap' }}>
+      <td style={{ color: '#665B54', whiteSpace: 'nowrap' }}>
         {order.orderDate}
       </td>
 

@@ -479,7 +479,7 @@ export function UserGrowthPanel() {
                             {row.dau.toLocaleString("vi-VN")}
                           </span>
                         </td>
-                        <td style={{ textAlign: "right", color: "#6b7280", fontWeight: 600 }}>
+                        <td style={{ textAlign: "right", color: "#665B54", fontWeight: 600 }}>
                           {ratio}%
                         </td>
                       </tr>

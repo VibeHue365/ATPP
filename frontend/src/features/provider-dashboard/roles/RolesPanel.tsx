@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -12,7 +16,6 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
@@ -278,7 +281,7 @@ export function RolesPanel({
           {hasBothRoles && (
             <div className="rp-banner success">
               <div className="rp-banner-left">
-                <Sparkles size={20} style={{ flexShrink: 0 }} />
+                <ShieldCheck size={20} style={{ flexShrink: 0 }} />
                 <span>
                   Bạn đã kích hoạt đầy đủ cả 2 vai trò <strong>Cho thuê Áo dài</strong> và{' '}
                   <strong>Thợ chụp ảnh</strong> — bạn có thể tạo gói Combo ưu đãi ngay bây giờ!
@@ -412,7 +415,7 @@ export function RolesPanel({
                     {capActiveUpgrade && upgradeStage === 'DRAFT' && (
                       <div
                         className="rp-feedback-box info"
-                        style={{ borderColor: '#cbd5e1', color: '#334155' }}
+                        style={{ borderColor: '#D8CEC4', color: '#4A3E40' }}
                       >
                         Bạn có bản nháp yêu cầu mở rộng chưa gửi duyệt. Hãy hoàn thiện và gửi để
                         Admin kích hoạt vai trò mới.
@@ -514,7 +517,7 @@ export function RolesPanel({
                 gap: '8px',
               }}
             >
-              <Sparkles size={18} style={{ color: '#D97706' }} />
+              <ShieldCheck size={18} style={{ color: '#D97706' }} />
               Lợi ích khi kết hợp nhiều vai trò
             </h4>
             <div
@@ -593,7 +596,7 @@ export function RolesPanel({
                     alignItems: 'flex-start',
                     padding: '16px',
                     borderRadius: '12px',
-                    background: '#F9FAFB',
+                    background: '#F6F1EA',
                   }}
                 >
                   <div

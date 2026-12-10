@@ -21,10 +21,10 @@ export function InventorySummaryTable({
     <div style={{ backgroundColor: 'white', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-light-border)', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid var(--color-light-border)', paddingBottom: '12px' }}>
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 750, color: 'var(--color-primary-dark)', margin: 0, textTransform: 'uppercase' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-primary-dark)', margin: 0, textTransform: 'uppercase' }}>
             TỒN KHO THEO BIẾN THỂ — TẤT CẢ SẢN PHẨM
           </h3>
-          <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: 'var(--color-text-secondary)' }}>
+          <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
             Tổng hợp số lượng hiện vật theo kích cỡ, màu sắc và trạng thái khả dụng.
           </p>
         </div>
@@ -59,7 +59,7 @@ export function InventorySummaryTable({
                     <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 600 }}>{materialLabels[item.material] || item.material || '—'}</td>
                     <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700 }}>
                       {item.total > 0 ? item.total : (
-                        <span style={{ padding: '3px 8px', borderRadius: '999px', fontSize: '10.5px', fontWeight: 800, backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}>
+                        <span style={{ padding: '3px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}>
                           HẾT HÀNG
                         </span>
                       )}

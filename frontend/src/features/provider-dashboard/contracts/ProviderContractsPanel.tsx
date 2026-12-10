@@ -10,7 +10,6 @@ import {
   Layers,
   RefreshCw,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { CONTRACTS_V2_ENABLED } from '../../../config/features';
@@ -127,11 +126,11 @@ export const ProviderContractsPanel: React.FC = () => {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#1e293b', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#231F20', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FileText size={22} color="#76141c" />
             Hợp đồng Điện tử của Cửa hàng
           </h2>
-          <p style={{ margin: 0, fontSize: '13.5px', color: '#64748b' }}>
+          <p style={{ margin: 0, fontSize: '14px', color: '#665B54' }}>
             Tra cứu, đối soát và tải bản PDF các hợp đồng điện tử đã ký với khách hàng theo từng đơn đặt lịch.
           </p>
         </div>
@@ -146,9 +145,9 @@ export const ProviderContractsPanel: React.FC = () => {
             gap: '6px',
             padding: '8px 14px',
             borderRadius: '8px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #EAE2D8',
             backgroundColor: '#ffffff',
-            color: '#475569',
+            color: '#5C5052',
             fontSize: '13px',
             fontWeight: 600,
             cursor: loading ? 'not-allowed' : 'pointer',
@@ -160,7 +159,7 @@ export const ProviderContractsPanel: React.FC = () => {
       </div>
 
       {/* Sub-tabs + Search */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #EAE2D8', paddingBottom: '10px' }}>
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
             type="button"
@@ -171,9 +170,9 @@ export const ProviderContractsPanel: React.FC = () => {
               gap: '8px',
               padding: '8px 16px',
               borderRadius: '8px',
-              border: activeSubTab === 'active' ? '1px solid #76141c' : '1px solid #e2e8f0',
+              border: activeSubTab === 'active' ? '1px solid #76141c' : '1px solid #EAE2D8',
               backgroundColor: activeSubTab === 'active' ? '#fdf2f2' : '#ffffff',
-              color: activeSubTab === 'active' ? '#76141c' : '#64748b',
+              color: activeSubTab === 'active' ? '#76141c' : '#665B54',
               fontWeight: 700,
               fontSize: '13px',
               cursor: 'pointer',
@@ -192,9 +191,9 @@ export const ProviderContractsPanel: React.FC = () => {
               gap: '8px',
               padding: '8px 16px',
               borderRadius: '8px',
-              border: activeSubTab === 'history' ? '1px solid #76141c' : '1px solid #e2e8f0',
+              border: activeSubTab === 'history' ? '1px solid #76141c' : '1px solid #EAE2D8',
               backgroundColor: activeSubTab === 'history' ? '#fdf2f2' : '#ffffff',
-              color: activeSubTab === 'history' ? '#76141c' : '#64748b',
+              color: activeSubTab === 'history' ? '#76141c' : '#665B54',
               fontWeight: 700,
               fontSize: '13px',
               cursor: 'pointer',
@@ -206,7 +205,7 @@ export const ProviderContractsPanel: React.FC = () => {
         </div>
 
         <div style={{ position: 'relative', minWidth: '260px' }}>
-          <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+          <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#665B54' }} />
           <input
             type="text"
             value={searchTerm}
@@ -216,7 +215,7 @@ export const ProviderContractsPanel: React.FC = () => {
               width: '100%',
               padding: '8px 12px 8px 32px',
               borderRadius: '8px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid #EAE2D8',
               fontSize: '13px',
               outline: 'none',
             }}
@@ -226,9 +225,9 @@ export const ProviderContractsPanel: React.FC = () => {
 
       {/* Loading / Error / Empty / List */}
       {loading && (
-        <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#64748b' }}>
+        <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#665B54' }}>
           <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 8px', color: '#76141c' }} />
-          <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 600 }}>Đang tải hợp đồng điện tử...</p>
+          <p style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Đang tải hợp đồng điện tử...</p>
         </div>
       )}
 
@@ -244,7 +243,7 @@ export const ProviderContractsPanel: React.FC = () => {
       )}
 
       {!loading && !error && displayedGroups.length === 0 && (
-        <div style={{ padding: '3rem 1.5rem', textAlign: 'center', backgroundColor: '#ffffff', borderRadius: '12px', border: '1px dashed #cbd5e1', color: '#64748b', fontSize: '13.5px' }}>
+        <div style={{ padding: '3rem 1.5rem', textAlign: 'center', backgroundColor: '#ffffff', borderRadius: '12px', border: '1px dashed #D8CEC4', color: '#665B54', fontSize: '14px' }}>
           Chưa có hợp đồng điện tử nào trong mục này.
         </div>
       )}
@@ -268,24 +267,24 @@ export const ProviderContractsPanel: React.FC = () => {
                 key={group.key}
                 style={{
                   backgroundColor: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid #EAE2D8',
                   borderRadius: '12px',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
                   overflow: 'hidden',
                 }}
               >
-                <div style={{ padding: '12px 16px', backgroundColor: '#f8fafc', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ padding: '12px 16px', backgroundColor: '#F6F1EA', borderBottom: '1px solid #F6F1EA', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 750, color: '#1e293b' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#231F20' }}>
                       Đơn hàng {group.isGrouped ? group.bookingCodesLabel : `#${c.bookingCode || c.bookingId.slice(-6).toUpperCase()}`}
                     </span>
                     {group.isGrouped && (
-                      <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#fef2f2', color: '#8e1b2e', border: '1px solid #fecdd3' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', backgroundColor: '#fef2f2', color: '#8e1b2e', border: '1px solid #fecdd3' }}>
                         Hợp đồng tổng hợp ({group.items.length} dịch vụ)
                       </span>
                     )}
                     {c.bookingCreatedAt && (
-                      <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      <span style={{ fontSize: '12px', color: '#665B54' }}>
                         Ngày tạo: {new Date(c.bookingCreatedAt).toLocaleDateString('vi-VN')}
                       </span>
                     )}
@@ -299,34 +298,34 @@ export const ProviderContractsPanel: React.FC = () => {
                 <div style={{ padding: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flex: 1, minWidth: '280px' }}>
                     <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: isAccepted ? '#ecfdf5' : '#fffbeb', color: isAccepted ? '#059669' : '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {isQuick ? <Sparkles size={20} /> : <FileText size={20} />}
+                      {isQuick ? <CheckCircle2 size={20} /> : <FileText size={20} />}
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '15px', fontWeight: 800, color: '#1e293b' }}>
+                        <span style={{ fontSize: '15px', fontWeight: 800, color: '#231F20' }}>
                           {isQuick ? 'Thỏa thuận thuê nhanh' : 'Hợp đồng điện tử'}
                         </span>
-                        <span style={{ fontSize: '10.5px', padding: '2px 7px', borderRadius: '4px', backgroundColor: isQuick ? '#ffedd5' : '#f1f5f9', color: isQuick ? '#c2410c' : '#475569', fontWeight: 700 }}>
+                        <span style={{ fontSize: '11px', padding: '2px 7px', borderRadius: '4px', backgroundColor: isQuick ? '#ffedd5' : '#F6F1EA', color: isQuick ? '#c2410c' : '#5C5052', fontWeight: 700 }}>
                           {isQuick ? 'QUICK' : 'A4 CHI TIẾT'}
                         </span>
                       </div>
 
                       <ContractCodeDisplay code={c.contractCode || c.contractId} />
 
-                      <div style={{ fontSize: '12.5px', color: '#64748b', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                      <div style={{ fontSize: '13px', color: '#665B54', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                         <span>Phiên bản <strong>{c.version || 1}</strong></span>
                         <span>·</span>
-                        <span>Khách hàng: <strong style={{ color: '#334155' }}>{c.customerName || 'Khách hàng TàGo'}</strong></span>
+                        <span>Khách hàng: <strong style={{ color: '#4A3E40' }}>{c.customerName || 'Khách hàng TàGo'}</strong></span>
                       </div>
 
                       <div>
                         {isAccepted ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, color: '#059669', backgroundColor: '#ecfdf5', padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: '#059669', backgroundColor: '#ecfdf5', padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
                             <CheckCircle2 size={13} /> Khách hàng đã ký chấp thuận
                           </span>
                         ) : (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, color: '#d97706', backgroundColor: '#fffbeb', padding: '2px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: '#d97706', backgroundColor: '#fffbeb', padding: '2px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
                             <Clock size={13} /> Chờ khách hàng chấp thuận
                           </span>
                         )}
@@ -341,7 +340,7 @@ export const ProviderContractsPanel: React.FC = () => {
                         setSelectedContractIds(group.contractIds);
                         setSelectedContractId(c.contractId);
                       }}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 13px', borderRadius: '7px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', color: '#334155', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 13px', borderRadius: '7px', border: '1px solid #EAE2D8', backgroundColor: '#ffffff', color: '#4A3E40', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
                     >
                       <Eye size={14} /> Xem chi tiết
                     </button>
@@ -351,7 +350,7 @@ export const ProviderContractsPanel: React.FC = () => {
                         type="button"
                         onClick={() => void handleDownloadPdf(group.contractIds)}
                         disabled={downloadingId === c.contractId}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 13px', borderRadius: '7px', border: '1px solid #76141c', backgroundColor: '#76141c', color: '#ffffff', fontSize: '12.5px', fontWeight: 600, cursor: downloadingId === c.contractId ? 'not-allowed' : 'pointer' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 13px', borderRadius: '7px', border: '1px solid #76141c', backgroundColor: '#76141c', color: '#ffffff', fontSize: '13px', fontWeight: 600, cursor: downloadingId === c.contractId ? 'not-allowed' : 'pointer' }}
                       >
                         {downloadingId === c.contractId ? (
                           <><RefreshCw size={13} className="animate-spin" /> Đang tải...</>

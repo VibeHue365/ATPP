@@ -14,7 +14,7 @@
    ADMIN DASHBOARD SIDEBAR - LUMÉ SPECIFICATIONS
    Expanded: 240px | Collapsed: 76px
    Colors: Primary #6B0F1A, Hover #831D2A, Active Bg #FDE7EA, Active Text #BE123C
-   Text Main: #FFFFEF, Text Sub: #E5E7EB
+   Text Main: #FFFFEF, Text Sub: #EAE2D8
    ========================================================================== */
 
 .admin-refactor-sidebar {
@@ -96,8 +96,8 @@
 }
 
 .admin-brand-text span {
-  color: #E5E7EB;
-  font-size: 9px;
+  color: #F1ECE7;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -108,7 +108,7 @@
 .admin-sidebar-toggle-btn {
   background: rgba(255, 255, 255, 0.08);
   border: none;
-  color: #E5E7EB;
+  color: #F1ECE7;
   width: 26px;
   height: 26px;
   border-radius: 6px;
@@ -142,6 +142,7 @@
   height: 32px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center 20%;
   border: 1.5px solid rgba(255, 255, 255, 0.2);
   flex-shrink: 0;
 }
@@ -170,7 +171,7 @@
 
 .admin-profile-info strong {
   color: #FFFFEF;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -179,8 +180,8 @@
 }
 
 .admin-profile-info span {
-  color: #E5E7EB;
-  font-size: 10px;
+  color: #F1ECE7;
+  font-size: 11px;
   margin-top: 1px;
   font-weight: 500;
   white-space: nowrap;
@@ -204,7 +205,7 @@
   height: 38px;
   width: 100%;
   border-radius: 7px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -276,7 +277,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #E5E7EB;
+  color: #F1ECE7;
   padding: 0 6px;
   cursor: pointer;
   background: transparent;
@@ -293,7 +294,7 @@
 }
 
 .admin-nav-group__header svg {
-  color: #E5E7EB;
+  color: #F1ECE7;
   flex-shrink: 0;
 }
 
@@ -508,7 +509,7 @@
   background: transparent;
   outline: none;
   font-size: 13px;
-  color: #111827;
+  color: #231F20;
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -516,17 +517,17 @@
 }
 
 .admin-global-search input::placeholder {
-  color: #9CA3AF;
-  font-size: 12.5px;
+  color: #665B54;
+  font-size: 13px;
 }
 
 .admin-search-kbd {
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
-  color: #9CA3AF;
+  color: #665B54;
   background: #FFFFFF;
-  border: 1px solid #E5E7EB;
+  border: 1px solid #EAE2D8;
   border-radius: 6px;
   padding: 2px 7px;
   line-height: 16px;
@@ -591,7 +592,7 @@
   background: #4a0e17;
   box-shadow: 0 1px 4px rgba(74, 14, 23, .4);
   color: #fff;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -660,7 +661,7 @@
 
 .admin-refactor-notification__list strong {
   color: #4a0e17;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .admin-refactor-notification__list small {
@@ -673,7 +674,7 @@
   justify-self: start;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -712,7 +713,7 @@
 }
 
 .admin-refactor-content--overview {
-  background: #f8fafc;
+  background: #F6F1EA;
 }
 
 /* Full-page tabs (FULL_BLEED_TABS in AdminDashboard.tsx) bring their own padding.
@@ -727,7 +728,7 @@
   min-height: 520px;
 }
 
-/* Their root container paints its own page colour (several used slate #F8FAFC or #FCFBF9),
+/* Their root container paints its own page colour (several used slate #F6F1EA or #FCFBF9),
    which showed as a differently coloured box. Use the shared admin page background instead.
    Each tab is wrapped in <div data-admin-tab> with display: contents. */
 .admin-refactor-content--full-bleed > [data-admin-tab] > :first-child {
@@ -775,7 +776,7 @@
 
 .admin-refactor-notification__list time {
   color: #a0a0a0;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 @media (max-width: 900px) {

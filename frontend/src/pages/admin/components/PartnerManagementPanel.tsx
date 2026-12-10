@@ -1,4 +1,9 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef } from 'react';
 import {
   Store,
   UserPlus,
@@ -23,7 +28,6 @@ import {
   MapPin,
   Star,
   Camera,
-  Sparkles,
   Activity,
   Ban,
   CalendarCheck,
@@ -513,7 +517,7 @@ export function PartnerManagementPanel() {
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#D97706',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận tạm ngưng',
       cancelButtonText: 'Hủy bỏ',
     });
@@ -542,7 +546,7 @@ export function PartnerManagementPanel() {
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Mở lại đối tác',
       cancelButtonText: 'Hủy bỏ',
     });
@@ -743,7 +747,7 @@ export function PartnerManagementPanel() {
               {searchQuery && (
                 <button
                   type="button"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: '#9CA3AF' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: '#665B54' }}
                   onClick={() => setSearchQuery('')}
                 >
                   <X size={14} />
@@ -942,13 +946,13 @@ export function PartnerManagementPanel() {
                 <tbody>
                   {isLoading ? (
                     <tr>
-                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#6B7280' }}>
+                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#665B54' }}>
                         Đang tải danh sách đối tác từ hệ thống...
                       </td>
                     </tr>
                   ) : paginatedPartners.length === 0 ? (
                     <tr>
-                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#6B7280' }}>
+                      <td colSpan={12} style={{ textAlign: 'center', padding: '36px 0', color: '#665B54' }}>
                         {searchQuery.trim()
                           ? 'Không tìm thấy đối tác nào phù hợp với từ khóa tìm kiếm.'
                           : 'Chưa có đối tác nào trong hệ thống.'}
@@ -1032,7 +1036,7 @@ export function PartnerManagementPanel() {
                                 if (cUpper.includes('COMBO')) {
                                   return (
                                     <span key={i} className="lume-partner-capability-badge combo">
-                                      <Sparkles size={11} /> Combo
+                                      <BadgeCheck size={11} /> Combo
                                     </span>
                                   );
                                 }
@@ -1054,7 +1058,7 @@ export function PartnerManagementPanel() {
                           </td>
 
                           {/* Ngày tham gia */}
-                          <td style={{ color: '#4B5563' }}>{partner.date}</td>
+                          <td style={{ color: '#5C5052' }}>{partner.date}</td>
 
                           {/* Sản phẩm */}
                           <td style={{ textAlign: 'center', fontWeight: 600 }}>{partner.totalProducts}</td>
@@ -1337,7 +1341,7 @@ export function PartnerManagementPanel() {
                       <div className="lume-partner-kpi-subcard-top">
                         <Star
                           size={18}
-                          color={selectedPartner.rating > 0 ? '#EAB308' : '#D1D5DB'}
+                          color={selectedPartner.rating > 0 ? '#EAB308' : '#D8CEC4'}
                           fill={selectedPartner.rating > 0 ? '#EAB308' : 'none'}
                         />
                         <span className="lume-partner-kpi-subcard-val">
@@ -1361,19 +1365,19 @@ export function PartnerManagementPanel() {
                     <h4 className="lume-partner-section-heading">Thông tin liên hệ</h4>
                     <div className="lume-partner-contact-list-modern">
                       <div className="lume-partner-contact-item-modern">
-                        <Mail size={15} color="#9CA3AF" />
+                        <Mail size={15} color="#665B54" />
                         <span>{selectedPartner.email || 'Chưa cập nhật'}</span>
                       </div>
                       <div className="lume-partner-contact-item-modern">
-                        <Phone size={15} color="#9CA3AF" />
+                        <Phone size={15} color="#665B54" />
                         <span>{selectedPartner.phone || 'Chưa cập nhật'}</span>
                       </div>
                       <div className="lume-partner-contact-item-modern">
-                        <MapPin size={15} color="#9CA3AF" />
+                        <MapPin size={15} color="#665B54" />
                         <span>{selectedPartner.address || 'Chưa cập nhật'}</span>
                       </div>
                       <div className="lume-partner-contact-item-modern">
-                        <Globe size={15} color="#9CA3AF" />
+                        <Globe size={15} color="#665B54" />
                         {selectedPartner.website ? (
                           <a
                             href={selectedPartner.website.startsWith('http') ? selectedPartner.website : `https://${selectedPartner.website}`}
@@ -1383,7 +1387,7 @@ export function PartnerManagementPanel() {
                             {selectedPartner.website}
                           </a>
                         ) : (
-                          <span style={{ color: '#9CA3AF' }}>Chưa cập nhật website</span>
+                          <span style={{ color: '#665B54' }}>Chưa cập nhật website</span>
                         )}
                       </div>
                     </div>
@@ -1451,7 +1455,7 @@ export function PartnerManagementPanel() {
                       className="lume-partner-btn-neutral"
                       onClick={() => toast.show(`Đã gửi thông báo đến đối tác ${selectedPartner.businessName}`, 'info')}
                     >
-                      <AlertTriangle size={14} color="#6B7280" />
+                      <AlertTriangle size={14} color="#665B54" />
                       Gửi thông báo
                     </button>
 
@@ -1492,44 +1496,44 @@ export function PartnerManagementPanel() {
               {activePanelTab === 'info' && (
                 <div className="lume-partner-tab-list" style={{ gap: 10 }}>
                   <div className="lume-partner-tab-card" style={{ padding: '12px 14px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11.5 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Chủ sở hữu:</span>
-                        <strong style={{ color: '#111827' }}>{selectedPartner.ownerName}</strong>
+                        <span style={{ color: '#665B54' }}>Chủ sở hữu:</span>
+                        <strong style={{ color: '#231F20' }}>{selectedPartner.ownerName}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Mã số thuế / GPKD:</span>
-                        <strong style={{ color: '#111827' }}>{selectedPartner.taxCode || 'Chưa cập nhật'}</strong>
+                        <span style={{ color: '#665B54' }}>Mã số thuế / GPKD:</span>
+                        <strong style={{ color: '#231F20' }}>{selectedPartner.taxCode || 'Chưa cập nhật'}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Tài khoản ngân hàng:</span>
-                        <strong style={{ color: '#111827' }}>{selectedPartner.bankAccount}</strong>
+                        <span style={{ color: '#665B54' }}>Tài khoản ngân hàng:</span>
+                        <strong style={{ color: '#231F20' }}>{selectedPartner.bankAccount}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Ngân hàng thụ hưởng:</span>
-                        <strong style={{ color: '#111827' }}>{selectedPartner.bankName}</strong>
+                        <span style={{ color: '#665B54' }}>Ngân hàng thụ hưởng:</span>
+                        <strong style={{ color: '#231F20' }}>{selectedPartner.bankName}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Địa chỉ cơ sở:</span>
-                        <strong style={{ color: '#111827', textAlign: 'right', maxWidth: '60%' }}>
+                        <span style={{ color: '#665B54' }}>Địa chỉ cơ sở:</span>
+                        <strong style={{ color: '#231F20', textAlign: 'right', maxWidth: '60%' }}>
                           {selectedPartner.address || 'Chưa cập nhật'}
                         </strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Trạng thái ký quỹ:</span>
+                        <span style={{ color: '#665B54' }}>Trạng thái ký quỹ:</span>
                         <strong style={{ color: selectedPartner.isVerified ? '#059669' : '#D97706' }}>
                           {selectedPartner.isVerified ? 'Đã hoàn tất (Ký quỹ đầy đủ)' : 'Chưa hoàn tất'}
                         </strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Doanh thu lũy kế:</span>
+                        <span style={{ color: '#665B54' }}>Doanh thu lũy kế:</span>
                         <strong style={{ color: '#881337' }}>
                           {selectedPartner.totalEarnings.toLocaleString('vi-VN')} đ
                         </strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#6B7280' }}>Hoạt động gần nhất:</span>
-                        <strong style={{ color: '#111827' }}>{selectedPartner.lastActive}</strong>
+                        <span style={{ color: '#665B54' }}>Hoạt động gần nhất:</span>
+                        <strong style={{ color: '#231F20' }}>{selectedPartner.lastActive}</strong>
                       </div>
                     </div>
                   </div>
@@ -1575,9 +1579,9 @@ export function PartnerManagementPanel() {
                               {prod.status === 'ACTIVE' ? 'Đã duyệt' : 'Chờ duyệt'}
                             </span>
                           </div>
-                          <div style={{ fontSize: 11, color: '#6B7280', display: 'flex', justifyContent: 'space-between' }}>
+                          <div style={{ fontSize: 11, color: '#665B54', display: 'flex', justifyContent: 'space-between' }}>
                             <span>Trạng thái: {prod.status === 'ACTIVE' ? 'Đang hiển thị' : 'Tạm ẩn'}</span>
-                            <strong style={{ color: '#111827' }}>
+                            <strong style={{ color: '#231F20' }}>
                               {prod.price ? `${prod.price.toLocaleString('vi-VN')} đ` : 'Liên hệ'}
                             </strong>
                           </div>
@@ -1586,7 +1590,7 @@ export function PartnerManagementPanel() {
                       );
                     })
                   ) : (
-                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#9CA3AF' }}>
+                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#665B54' }}>
                       <ShoppingBag size={32} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
                       <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>Đối tác chưa đăng sản phẩm nào</p>
                     </div>
@@ -1599,7 +1603,7 @@ export function PartnerManagementPanel() {
                 <div className="lume-partner-tab-list">
                   <div className="lume-partner-tab-card" style={{ padding: '12px 14px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 24, fontWeight: 800, color: selectedPartner.rating > 0 ? '#111827' : '#9CA3AF' }}>
+                      <span style={{ fontSize: 24, fontWeight: 800, color: selectedPartner.rating > 0 ? '#231F20' : '#665B54' }}>
                         {selectedPartner.rating > 0 ? selectedPartner.rating.toFixed(1) : 'Chưa có'}
                       </span>
                       <div>
@@ -1608,7 +1612,7 @@ export function PartnerManagementPanel() {
                             <Star
                               key={idx}
                               size={14}
-                              color={selectedPartner.rating > 0 ? '#F59E0B' : '#D1D5DB'}
+                              color={selectedPartner.rating > 0 ? '#F59E0B' : '#D8CEC4'}
                               fill={
                                 selectedPartner.rating > 0 && idx < Math.round(selectedPartner.rating)
                                   ? '#F59E0B'
@@ -1617,7 +1621,7 @@ export function PartnerManagementPanel() {
                             />
                           ))}
                         </div>
-                        <span style={{ fontSize: 10.5, color: '#6B7280' }}>
+                        <span style={{ fontSize: 11, color: '#665B54' }}>
                           {selectedPartner.totalReviews > 0
                             ? `Dựa trên ${selectedPartner.totalReviews} lượt đánh giá thực tế`
                             : 'Chưa có đánh giá thực tế'}
@@ -1644,9 +1648,9 @@ export function PartnerManagementPanel() {
                                 onError={() => markImageFailed(revAvatarKey)}
                               />
                             ) : null}
-                            <strong style={{ fontSize: 11.5, color: '#111827' }}>{rev.customerName}</strong>
+                            <strong style={{ fontSize: 12, color: '#231F20' }}>{rev.customerName}</strong>
                           </div>
-                          <span style={{ fontSize: 10, color: '#9CA3AF' }}>{rev.date}</span>
+                          <span style={{ fontSize: 11, color: '#665B54' }}>{rev.date}</span>
                         </div>
                         <div style={{ display: 'flex', gap: 2, marginBottom: 4 }}>
                           {Array.from({ length: 5 }).map((_, idx) => (
@@ -1658,14 +1662,14 @@ export function PartnerManagementPanel() {
                             />
                           ))}
                         </div>
-                        <p style={{ margin: 0, fontSize: 11, color: '#4B5563', lineHeight: 1.35 }}>
+                        <p style={{ margin: 0, fontSize: 11, color: '#5C5052', lineHeight: 1.35 }}>
                           {rev.comment}
                         </p>
                       </div>
                       );
                     })
                   ) : (
-                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#9CA3AF' }}>
+                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#665B54' }}>
                       <Star size={32} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
                       <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>Chưa có đánh giá nào từ khách hàng</p>
                     </div>

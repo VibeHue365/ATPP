@@ -370,8 +370,8 @@ export const PolicyManagement: React.FC = () => {
                 transition: 'all 0.15s'
               }}
             >
-              <span style={{ fontSize: '12.5px', fontWeight: 700 }}>{p.label.split('(')[0].trim()}</span>
-              <span style={{ fontSize: '10px', opacity: isActive ? 0.8 : 0.6, marginTop: '2px' }}>{p.code}</span>
+              <span style={{ fontSize: '13px', fontWeight: 700 }}>{p.label.split('(')[0].trim()}</span>
+              <span style={{ fontSize: '11px', opacity: isActive ? 0.8 : 0.6, marginTop: '2px' }}>{p.code}</span>
             </button>
           );
         })}
@@ -390,7 +390,7 @@ export const PolicyManagement: React.FC = () => {
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
-              <span style={{ fontSize: '10px', fontWeight: 800, color: '#B89047', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Cấu hình hiện hành</span>
+              <span style={{ fontSize: '11px', fontWeight: 800, color: '#B89047', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Cấu hình hiện hành</span>
               <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#4A0E17', margin: '4px 0' }}>
                 {policyCodes.find(p => p.code === selectedCode)?.label}
               </h2>
@@ -413,7 +413,7 @@ export const PolicyManagement: React.FC = () => {
             justifyContent: 'space-between',
             alignItems: 'center'
           }}>
-            <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 750, color: '#4A0E17', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#4A0E17', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Settings size={15} /> BIÊN TẬP PHIÊN BẢN CẤU HÌNH MỚI
             </h3>
 
@@ -560,7 +560,7 @@ export const PolicyManagement: React.FC = () => {
         {/* Timeline / version history section */}
         <div style={{ backgroundColor: 'white', border: '1px solid #E8E2D5', borderRadius: '12px', overflow: 'hidden' }}>
           <div style={{ padding: '16px 20px', backgroundColor: '#FAF6F0', borderBottom: '1px solid #E8E2D5' }}>
-            <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 750, color: '#4A0E17', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#4A0E17', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <History size={15} /> LỊCH SỬ CÁC PHIÊN BẢN CHÍNH SÁCH
             </h3>
           </div>
@@ -604,16 +604,16 @@ export const PolicyManagement: React.FC = () => {
                         </div>
                         <div>
                           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                            <strong style={{ fontSize: '14.5px', color: '#2A2A2A' }}>{v.name}</strong>
+                            <strong style={{ fontSize: '14px', color: '#2A2A2A' }}>{v.name}</strong>
                             <span style={{
-                              padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 700,
-                              backgroundColor: isActive ? '#F0FDF4' : isDraft ? '#FEF3C7' : '#F3F4F6',
+                              padding: '2px 6px', borderRadius: '4px', fontSize: '11px', fontWeight: 700,
+                              backgroundColor: isActive ? '#F0FDF4' : isDraft ? '#FEF3C7' : '#F6F1EA',
                               color: isActive ? '#166534' : isDraft ? '#92400E' : '#7A7A7A'
                             }}>
                               {v.status === 'ACTIVE' ? 'ĐANG CHẠY' : v.status === 'DRAFT' ? 'DRAFT' : 'ARCHIVED'}
                             </span>
                           </div>
-                          <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: '#7A7A7A' }}>
+                          <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#7A7A7A' }}>
                             {v.description || 'Không có mô tả chi tiết'}
                           </p>
                           <span style={{ display: 'block', fontSize: '11px', color: '#B89047', marginTop: '6px', fontWeight: 600 }}>
@@ -631,7 +631,7 @@ export const PolicyManagement: React.FC = () => {
                             window.scrollTo({ top: 120, behavior: 'smooth' });
                           }}
                           style={{
-                            padding: '6px 12px', border: '1px solid #E8E2D5', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700,
+                            padding: '6px 12px', border: '1px solid #E8E2D5', borderRadius: '6px', fontSize: '12px', fontWeight: 700,
                             cursor: 'pointer', backgroundColor: 'white', color: '#4A0E17'
                           }}
                         >
@@ -643,7 +643,7 @@ export const PolicyManagement: React.FC = () => {
                               onClick={() => handleActivateVersion(v.id, v.version)}
                               disabled={actionVersionId === v.id}
                               style={{
-                                padding: '6px 12px', border: 'none', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700,
+                                padding: '6px 12px', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700,
                                 cursor: 'pointer', backgroundColor: '#706E3B', color: 'white'
                               }}
                             >
@@ -653,7 +653,7 @@ export const PolicyManagement: React.FC = () => {
                               onClick={() => handleArchiveDraft(v.id)}
                               disabled={actionVersionId === v.id}
                               style={{
-                                padding: '6px 12px', border: 'none', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700,
+                                padding: '6px 12px', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700,
                                 cursor: 'pointer', backgroundColor: '#4A0E17', color: 'white'
                               }}
                             >

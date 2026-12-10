@@ -1,4 +1,9 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useCallback } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -23,7 +28,6 @@ import {
   Printer,
   ShieldCheck,
   Shirt,
-  Sparkles,
   Star,
   User,
   X,
@@ -537,7 +541,7 @@ function OrderDetailDrawerContent({
         { label: 'Xác nhận', key: 'CONFIRMED', time: formatShortTime(order.rawOrderDate || order.createdAt, order.orderDate || 'Đã xác nhận') },
         { label: 'Đang chụp', key: 'IN_PROGRESS', time: shootDate ? formatShortTime(shootDate) : 'Chụp ảnh', icon: Camera },
         { label: 'Bàn giao ảnh', key: 'AWAITING_REVIEW', time: (order.deliveredPhotos?.length || order.deliveryDriveUrl || rawStatus === 'AWAITING_REVIEW' || isOrderCompleted) ? 'Đã giao' : 'Trả ảnh' },
-        { label: 'Khách duyệt ảnh', key: 'COMBO_PHOTOS_APPROVED', time: (order.photosApproved || isOrderCompleted) ? 'Đã duyệt' : 'Chờ duyệt', icon: Sparkles },
+        { label: 'Khách duyệt ảnh', key: 'COMBO_PHOTOS_APPROVED', time: (order.photosApproved || isOrderCompleted) ? 'Đã duyệt' : 'Chờ duyệt', icon: CheckCircle },
         { label: 'Hoàn tất', key: 'COMPLETED', time: rawStatus === 'COMPLETED' ? (formatShortTime(order.updatedDate, 'Hoàn tất')) : 'Dự kiến' },
       ];
     }
@@ -549,7 +553,7 @@ function OrderDetailDrawerContent({
       { label: 'Khách nhận áo', key: 'PICKUP_PENDING', time: rf?.pickedUpAt ? formatShortTime(rf.pickedUpAt) : (rf?.pickupDueAt ? formatShortTime(rf.pickupDueAt) : 'Nhận đồ') },
       { label: 'Đang chụp', key: 'IN_PROGRESS', time: shootDate ? formatShortTime(shootDate) : 'Chụp ảnh', icon: Camera },
       { label: 'Bàn giao ảnh', key: 'AWAITING_REVIEW', time: (order.deliveredPhotos?.length || order.deliveryDriveUrl || ['AWAITING_REVIEW', 'COMBO_PHOTOS_APPROVED', 'COMPLETED'].includes(rawStatus) || isOrderCompleted) ? 'Đã giao' : 'Trả ảnh' },
-      { label: 'Khách duyệt ảnh', key: 'COMBO_PHOTOS_APPROVED', time: (order.photosApproved || isOrderCompleted) ? 'Đã duyệt' : 'Chờ duyệt', icon: Sparkles },
+      { label: 'Khách duyệt ảnh', key: 'COMBO_PHOTOS_APPROVED', time: (order.photosApproved || isOrderCompleted) ? 'Đã duyệt' : 'Chờ duyệt', icon: CheckCircle },
       { label: 'Khách trả áo', key: 'RETURN_PENDING', time: rf?.returnedAt ? formatShortTime(rf.returnedAt) : (rf?.returnDueAt ? formatShortTime(rf.returnDueAt) : 'Trả đồ') },
       { label: 'Hoàn tất', key: 'COMPLETED', time: rawStatus === 'COMPLETED' ? (formatShortTime(rf?.completedAt, order.updatedDate || 'Hoàn tất')) : 'Dự kiến' },
     ];
@@ -666,10 +670,10 @@ function OrderDetailDrawerContent({
         const name = escapeHtml(it.productName || it.name || it.productId?.name || it.photographyPackageId?.name || order.productName || 'Dịch vụ');
         const qty = Number(it.quantity || 1);
         const amt = Number(it.totalPrice ?? it.subtotal ?? it.unitPrice ?? 0);
-        return `<tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;">${name}</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:center;">${qty}</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${amt.toLocaleString('vi-VN')}đ</td></tr>`;
+        return `<tr><td style="padding:8px;border-bottom:1px solid #EAE2D8;">${name}</td><td style="padding:8px;border-bottom:1px solid #EAE2D8;text-align:center;">${qty}</td><td style="padding:8px;border-bottom:1px solid #EAE2D8;text-align:right;">${amt.toLocaleString('vi-VN')}đ</td></tr>`;
       })
       .join('');
-    const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận đơn ${escapeHtml(code)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:28px;color:#0f172a;max-width:700px;margin:0 auto}h1{font-size:20px;margin:0 0 4px;color:#881337}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#f8fafc;padding:8px;text-align:left;border-bottom:2px solid #cbd5e1;font-size:12px}.meta{font-size:13px;line-height:1.7;margin:12px 0;color:#334155}.totals{margin-top:12px;font-size:13.5px;line-height:1.8;text-align:right}.foot{margin-top:28px;font-size:11.5px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:10px}</style></head><body><h1>BIÊN NHẬN ĐƠN ĐẶT LỊCH TÀGO</h1><div class="meta"><div><strong>Mã đơn:</strong> ${escapeHtml(code)}</div><div><strong>Ngày đặt:</strong> ${escapeHtml(order.orderDate || '—')}</div><div><strong>Khách hàng:</strong> ${escapeHtml(order.customerName || 'Khách hàng')}${order.customerPhone ? ` • ${escapeHtml(order.customerPhone)}` : ''}</div><div><strong>Trạng thái:</strong> ${escapeHtml(order.status || order.rawStatus || '—')}</div></div><table><thead><tr><th>Hạng mục</th><th style="text-align:center;">SL</th><th style="text-align:right;">Thành tiền</th></tr></thead><tbody>${itemsRows}</tbody></table><div class="totals">${deposit > 0 ? `<div>Cọc tài sản trang phục: <strong>${deposit.toLocaleString('vi-VN')}đ</strong></div>` : ''}<div>Tổng giá trị đơn: <strong>${grandTotal.toLocaleString('vi-VN')}đ</strong></div><div>Đã ghi nhận thanh toán: <strong>${paid.toLocaleString('vi-VN')}đ</strong></div></div><div class="foot">In lúc ${escapeHtml(new Date().toLocaleString('vi-VN'))} từ hệ thống TàGo. Chọn "Lưu dưới dạng PDF / Save as PDF" trong hộp thoại in nếu cần lưu tệp PDF.</div></body></html>`;
+    const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận đơn ${escapeHtml(code)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:28px;color:#231F20;max-width:700px;margin:0 auto}h1{font-size:20px;margin:0 0 4px;color:#881337}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#F6F1EA;padding:8px;text-align:left;border-bottom:2px solid #D8CEC4;font-size:12px}.meta{font-size:13px;line-height:1.7;margin:12px 0;color:#4A3E40}.totals{margin-top:12px;font-size:14px;line-height:1.8;text-align:right}.foot{margin-top:28px;font-size:12px;color:#665B54;border-top:1px dashed #D8CEC4;padding-top:10px}</style></head><body><h1>BIÊN NHẬN ĐƠN ĐẶT LỊCH TÀGO</h1><div class="meta"><div><strong>Mã đơn:</strong> ${escapeHtml(code)}</div><div><strong>Ngày đặt:</strong> ${escapeHtml(order.orderDate || '—')}</div><div><strong>Khách hàng:</strong> ${escapeHtml(order.customerName || 'Khách hàng')}${order.customerPhone ? ` • ${escapeHtml(order.customerPhone)}` : ''}</div><div><strong>Trạng thái:</strong> ${escapeHtml(order.status || order.rawStatus || '—')}</div></div><table><thead><tr><th>Hạng mục</th><th style="text-align:center;">SL</th><th style="text-align:right;">Thành tiền</th></tr></thead><tbody>${itemsRows}</tbody></table><div class="totals">${deposit > 0 ? `<div>Cọc tài sản trang phục: <strong>${deposit.toLocaleString('vi-VN')}đ</strong></div>` : ''}<div>Tổng giá trị đơn: <strong>${grandTotal.toLocaleString('vi-VN')}đ</strong></div><div>Đã ghi nhận thanh toán: <strong>${paid.toLocaleString('vi-VN')}đ</strong></div></div><div class="foot">In lúc ${escapeHtml(new Date().toLocaleString('vi-VN'))} từ hệ thống TàGo. Chọn "Lưu dưới dạng PDF / Save as PDF" trong hộp thoại in nếu cần lưu tệp PDF.</div></body></html>`;
     const popup = window.open('', '_blank', 'width=760,height=640');
     if (popup) {
       popup.document.write(html);
@@ -805,34 +809,34 @@ function OrderDetailDrawerContent({
       const result = await Swal.fire({
         title: 'Xác nhận mất trang phục (LOST_ITEM)?',
         html: `
-          <div style="text-align: left; font-size: 13px; color: #374151;">
+          <div style="text-align: left; font-size: 13px; color: #4A3E40;">
             <p style="color: #991B1B; font-weight: 600; margin-bottom: 10px;">
               ⚠️ Cảnh báo: Thao tác này sẽ áp dụng chế tài nghiêm ngặt đối với khách thuê:
             </p>
-            <ul style="padding-left: 18px; margin-bottom: 12px; line-height: 1.6; color: #4B5563;">
+            <ul style="padding-left: 18px; margin-bottom: 12px; line-height: 1.6; color: #5C5052;">
               <li>Tịch thu toàn bộ tiền cọc chuyển vào ví thanh toán của Shop.</li>
               <li>Khóa vĩnh viễn tài khoản của khách (Blacklist).</li>
               <li>Trang phục sẽ được ẩn khỏi kho để không nhận đơn mới.</li>
               <li>Hồ sơ CCCD và hợp đồng điện tử có chữ ký SHA-256 được lưu vết để chuyển cơ quan chức năng theo Điều 175 BLHS nếu cần thiết.</li>
             </ul>
             <div style="margin-bottom: 10px;">
-              <label style="display: block; font-weight: 700; font-size: 12px; margin-bottom: 4px; color: #1E293B;">
+              <label style="display: block; font-weight: 700; font-size: 12px; margin-bottom: 4px; color: #231F20;">
                 Số lần đã liên hệ khách thất bại (tối thiểu 3 lần):
               </label>
-              <input id="lost-contact-count" type="number" min="3" value="3" style="width: 100%; padding: 6px 10px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; box-sizing: border-box;" />
+              <input id="lost-contact-count" type="number" min="3" value="3" style="width: 100%; padding: 6px 10px; border: 1px solid #D8CEC4; border-radius: 6px; font-size: 13px; box-sizing: border-box;" />
             </div>
             <div>
-              <label style="display: block; font-weight: 700; font-size: 12px; margin-bottom: 4px; color: #1E293B;">
+              <label style="display: block; font-weight: 700; font-size: 12px; margin-bottom: 4px; color: #231F20;">
                 Ghi chú / Lý do mất đồ:
               </label>
-              <textarea id="lost-reason-note" placeholder="Ví dụ: Gọi 3 lần thuê bao không liên lạc được, quá 24h không trả áo." rows="3" style="width: 100%; padding: 6px 10px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 12px; box-sizing: border-box;"></textarea>
+              <textarea id="lost-reason-note" placeholder="Ví dụ: Gọi 3 lần thuê bao không liên lạc được, quá 24h không trả áo." rows="3" style="width: 100%; padding: 6px 10px; border: 1px solid #D8CEC4; border-radius: 6px; font-size: 12px; box-sizing: border-box;"></textarea>
             </div>
           </div>
         `,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#DC2626',
-        cancelButtonColor: '#6B7280',
+        cancelButtonColor: '#665B54',
         confirmButtonText: 'Xác nhận Mất đồ & Tịch thu cọc',
         cancelButtonText: 'Hủy',
         preConfirm: () => {
@@ -891,18 +895,18 @@ function OrderDetailDrawerContent({
       const res = await Swal.fire({
         title: '⚡ Demo: Giả lập đơn quá hạn',
         html: `
-          <div style="text-align: left; font-size: 13px; color: #374151; line-height: 1.5;">
+          <div style="text-align: left; font-size: 13px; color: #4A3E40; line-height: 1.5;">
             <p style="margin: 0 0 12px;">Chọn mốc thời gian trễ để kiểm thử ngay luồng phạt quá hạn (+10% tiền cọc / 30 phút, trần 50% cọc) trước Hội đồng:</p>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <label style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #E5E7EB; border-radius: 8px; cursor: pointer; background: #FFFBEB;">
+              <label style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #EAE2D8; border-radius: 8px; cursor: pointer; background: #FFFBEB;">
                 <input type="radio" name="sim-hours" value="1" checked />
                 <span><strong>Trễ 1 giờ (T+1h)</strong> — Tính phạt quá hạn, chưa khóa tài khoản</span>
               </label>
-              <label style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #E5E7EB; border-radius: 8px; cursor: pointer; background: #FEF2F2;">
+              <label style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #EAE2D8; border-radius: 8px; cursor: pointer; background: #FEF2F2;">
                 <input type="radio" name="sim-hours" value="3" />
                 <span><strong>Trễ 3 giờ (T+3h)</strong> — Phạt chạm trần + Khóa quyền đặt đơn mới</span>
               </label>
-              <label style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #E5E7EB; border-radius: 8px; cursor: pointer; background: #FEF2F2;">
+              <label style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #EAE2D8; border-radius: 8px; cursor: pointer; background: #FEF2F2;">
                 <input type="radio" name="sim-hours" value="25" />
                 <span><strong>Trễ 25 giờ (T+25h)</strong> — Kích hoạt đề xuất Mất đồ (LOST_ITEM)</span>
               </label>
@@ -911,7 +915,7 @@ function OrderDetailDrawerContent({
         `,
         showCancelButton: true,
         confirmButtonColor: '#D97706',
-        cancelButtonColor: '#6B7280',
+        cancelButtonColor: '#665B54',
         confirmButtonText: 'Chạy giả lập ngay',
         cancelButtonText: 'Hủy',
         preConfirm: () => {
@@ -985,13 +989,13 @@ function OrderDetailDrawerContent({
       const itemCode = escapeHtml(item?.sku || item?.inventoryItemId?.sku || '');
       return `
         <div class="pickup-evidence-step" data-step-index="${index}" style="display: none; padding: 14px; border: 1px solid #eadde0; border-radius: 12px; background: #fff;">
-          <div style="margin-bottom: 8px; color: #4a2430; font-size: 12.5px; font-weight: 700;">
+          <div style="margin-bottom: 8px; color: #4a2430; font-size: 13px; font-weight: 700;">
             Áo ${index + 1}/${itemsToSubmit.length}: ${itemName}${itemSize ? ` • Size ${itemSize}` : ''}${itemCode ? ` • Mã ${itemCode}` : ''}
           </div>
           <label for="pickup-evidence-input-${index}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 94px; padding: 12px; border: 1.5px dashed #b98a94; border-radius: 10px; background: #fff8f8; cursor: pointer; box-sizing: border-box;">
             <span style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #fbe9ed; color: #8e1b2e;">📷</span>
             <strong style="margin-top: 6px; color: #4a2430; font-size: 12px;">Chọn ảnh riêng cho áo này</strong>
-            <span style="margin-top: 3px; color: #8c827a; font-size: 10.5px;">1–5 ảnh JPG, PNG hoặc WEBP</span>
+            <span style="margin-top: 3px; color: #665B54; font-size: 11px;">1–5 ảnh JPG, PNG hoặc WEBP</span>
             <input id="pickup-evidence-input-${index}" type="file" accept="image/jpeg,image/png,image/webp" multiple style="display: none;" />
           </label>
           <div id="pickup-evidence-summary-${index}" style="min-height: 18px; margin-top: 7px;"></div>
@@ -1038,13 +1042,13 @@ function OrderDetailDrawerContent({
           ${cccdModalBanner}
           ${proxyModalBanner}
 
-          <strong style="color: #1F2937; font-size: 12.5px; display: block; margin-bottom: 6px;">
+          <strong style="color: #231F20; font-size: 13px; display: block; margin-bottom: 6px;">
             👗 Ảnh tình trạng áo dài lúc bàn giao *
           </strong>
-          <p style="margin: -2px 0 10px; color: #6b7280; font-size: 12px; line-height: 1.4;">
+          <p style="margin: -2px 0 10px; color: #665B54; font-size: 12px; line-height: 1.4;">
             Mỗi áo phải có bộ ảnh riêng. Bạn có thể quay lại và chọn ảnh khác trước khi xác nhận gửi ở bước cuối.
           </p>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin: 0 0 9px; color: #6b7280; font-size: 11.5px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin: 0 0 9px; color: #665B54; font-size: 12px;">
             <span id="pickup-evidence-step-label">Áo 1/${itemsToSubmit.length}</span>
             <span id="pickup-evidence-step-status">Chưa chọn ảnh</span>
           </div>
@@ -1060,8 +1064,8 @@ function OrderDetailDrawerContent({
       denyButtonText: '← Quay lại',
       cancelButtonText: 'Hủy',
       confirmButtonColor: '#881337',
-      denyButtonColor: '#64748b',
-      cancelButtonColor: '#6b7280',
+      denyButtonColor: '#665B54',
+      cancelButtonColor: '#665B54',
       reverseButtons: true,
       focusConfirm: true,
       buttonsStyling: true,
@@ -1222,7 +1226,7 @@ function OrderDetailDrawerContent({
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#881337',
-      cancelButtonColor: '#9CA3AF',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận đã nhận & Kiểm tra',
       cancelButtonText: 'Đóng',
       background: 'white',
@@ -1266,7 +1270,7 @@ function OrderDetailDrawerContent({
       confirmButtonText: '✓ Xác nhận hoàn cọc',
       cancelButtonText: 'Kiểm tra lại',
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
     });
 
     if (!res.isConfirmed) return;
@@ -1315,7 +1319,7 @@ function OrderDetailDrawerContent({
     const res = await Swal.fire({
       title: 'Đối soát quá hạn & Hoàn cọc dư',
       html: `
-        <div style="text-align: left; font-size: 13px; color: #374151; line-height: 1.6;">
+        <div style="text-align: left; font-size: 13px; color: #4A3E40; line-height: 1.6;">
           <p style="margin: 0 0 12px;">Đơn hàng này trả áo quá hạn. Hệ thống sẽ tất toán dòng tiền theo quy chế như sau:</p>
           <div style="background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; justify-content: space-between;">
@@ -1337,7 +1341,7 @@ function OrderDetailDrawerContent({
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#D97706',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận đối soát & hoàn cọc dư',
       cancelButtonText: 'Kiểm tra lại',
     });
@@ -1366,7 +1370,7 @@ function OrderDetailDrawerContent({
         icon: 'success',
         title: 'Đã đối soát quá hạn thành công!',
         html: `
-          <div style="font-size: 13px; color: #374151; line-height: 1.6;">
+          <div style="font-size: 13px; color: #4A3E40; line-height: 1.6;">
             <div>• Đã cộng <strong>+${Number(deducted).toLocaleString('vi-VN')}đ</strong> tiền phạt quá hạn vào <strong>Ví &amp; Quyết toán Shop</strong>.</div>
             <div>• Đã hoàn trả <strong>${Number(refunded).toLocaleString('vi-VN')}đ</strong> tiền cọc dư về <strong>Khách hàng</strong>.</div>
           </div>
@@ -1393,7 +1397,7 @@ function OrderDetailDrawerContent({
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#881337',
-      cancelButtonColor: '#9CA3AF',
+      cancelButtonColor: '#665B54',
       confirmButtonText: 'Xác nhận đã nhận & Kiểm tra',
       cancelButtonText: 'Đóng',
       background: 'white',
@@ -1439,7 +1443,7 @@ function OrderDetailDrawerContent({
       confirmButtonText: '✓ Xác nhận hoàn cọc',
       cancelButtonText: 'Kiểm tra lại',
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
     });
 
     if (!res.isConfirmed) return;
@@ -1478,7 +1482,7 @@ function OrderDetailDrawerContent({
       confirmButtonText: '✓ Xác nhận giặt xong',
       cancelButtonText: 'Đóng',
       confirmButtonColor: '#059669',
-      cancelButtonColor: '#6B7280',
+      cancelButtonColor: '#665B54',
     });
 
     if (!res.isConfirmed) return;
@@ -1757,11 +1761,11 @@ function OrderDetailDrawerContent({
           ? `Cửa hàng đã hoàn tất kiểm tra chất lượng trang phục, ủi phẳng và chuẩn bị sẵn phụ kiện đi kèm.`
           : `Nhân viên kiểm tra Áo dài, ủi phẳng và xếp phụ kiện chuẩn bị bàn giao cho khách.`,
         icon: Shirt,
-        color: isReady ? '#15803D' : (isPreparing ? '#D97706' : '#64748B'),
-        bg: isReady ? '#F0FDF4' : (isPreparing ? '#FFFBEB' : '#F8FAFC'),
+        color: isReady ? '#15803D' : (isPreparing ? '#D97706' : '#665B54'),
+        bg: isReady ? '#F0FDF4' : (isPreparing ? '#FFFBEB' : '#F6F1EA'),
         badgeText: isReady ? '✓ Đã sẵn sàng' : (isPreparing ? '● Đang chuẩn bị' : 'Chờ thực hiện'),
-        badgeColor: isReady ? '#15803D' : (isPreparing ? '#D97706' : '#64748B'),
-        badgeBg: isReady ? '#F0FDF4' : (isPreparing ? '#FFFBEB' : '#F1F5F9'),
+        badgeColor: isReady ? '#15803D' : (isPreparing ? '#D97706' : '#665B54'),
+        badgeBg: isReady ? '#F0FDF4' : (isPreparing ? '#FFFBEB' : '#F6F1EA'),
       });
 
       // 3. Mốc 3: Khách nhận áo dài & Bàn giao đồ (Check-in nhận áo)
@@ -1777,11 +1781,11 @@ function OrderDetailDrawerContent({
           ? `Khách đã nhận đồ${pickupEvidenceCount > 0 ? ` (đã lưu ${pickupEvidenceCount} ảnh bằng chứng bàn giao)` : ''}. ${rf?.pickupConditionNote ? `Tình trạng: "${rf.pickupConditionNote}".` : 'Khách hàng thử áo và xác nhận đồ hoàn hảo.'}`
           : `Khách hàng nhận đồ tại điểm hẹn: ${order.pickupLocation || 'Cửa hàng'}. Nhân viên kiểm tra và chụp ảnh bằng chứng bàn giao.`,
         icon: Package,
-        color: isPickedUp ? '#2563EB' : (isAwaitingPickup ? '#D97706' : '#64748B'),
-        bg: isPickedUp ? '#EFF6FF' : (isAwaitingPickup ? '#FFFBEB' : '#F8FAFC'),
+        color: isPickedUp ? '#2563EB' : (isAwaitingPickup ? '#D97706' : '#665B54'),
+        bg: isPickedUp ? '#EFF6FF' : (isAwaitingPickup ? '#FFFBEB' : '#F6F1EA'),
         badgeText: isPickedUp ? '✓ Đã bàn giao' : (isAwaitingPickup ? '● Chờ khách nhận' : 'Chờ thực hiện'),
-        badgeColor: isPickedUp ? '#2563EB' : (isAwaitingPickup ? '#D97706' : '#64748B'),
-        badgeBg: isPickedUp ? '#EFF6FF' : (isAwaitingPickup ? '#FFFBEB' : '#F1F5F9'),
+        badgeColor: isPickedUp ? '#2563EB' : (isAwaitingPickup ? '#D97706' : '#665B54'),
+        badgeBg: isPickedUp ? '#EFF6FF' : (isAwaitingPickup ? '#FFFBEB' : '#F6F1EA'),
       });
     }
 
@@ -1801,11 +1805,11 @@ function OrderDetailDrawerContent({
           title: `Buổi chụp ảnh: ${photoItem?.name || photoItem?.photographyPackageId?.name || order.productName || 'Chụp ảnh ngoại cảnh Cố Đô'}`,
           desc: `Địa điểm: ${shootLocationStr}. ${isShootDone ? 'Buổi chụp ảnh đã hoàn tất thành công.' : (isShooting ? 'Nhiếp ảnh gia đang trong quá trình thực hiện buổi chụp.' : 'Nhiếp ảnh gia có mặt đúng giờ hẹn và chuẩn bị thiết bị.')}`,
           icon: Camera,
-          color: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#64748B'),
-          bg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F8FAFC'),
+          color: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#665B54'),
+          bg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F6F1EA'),
           badgeText: isShootDone ? '✓ Đã chụp xong' : (isShooting ? '● Đang chụp' : 'Chờ thực hiện'),
-          badgeColor: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#64748B'),
-          badgeBg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F1F5F9'),
+          badgeColor: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : '#665B54'),
+          badgeBg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : '#F6F1EA'),
         });
       } else {
         schedulesToShow.forEach((sch: any, sIdx: number) => {
@@ -1879,11 +1883,11 @@ function OrderDetailDrawerContent({
             title: `Buổi chụp ảnh${sessionTitleSuffix}: ${photoItem?.name || photoItem?.photographyPackageId?.name || order.productName || 'Chụp ảnh ngoại cảnh'}`,
             desc: `Địa điểm: ${schLocation}. ${statusDesc}`,
             icon: Camera,
-            color: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : (isCheckedInOnly ? '#D97706' : '#64748B')),
-            bg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : (isCheckedInOnly ? '#FFFBEB' : '#F8FAFC')),
+            color: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : (isCheckedInOnly ? '#D97706' : '#665B54')),
+            bg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : (isCheckedInOnly ? '#FFFBEB' : '#F6F1EA')),
             badgeText: isShootDone ? '✓ Đã chụp xong' : (isShooting ? '● Đang chụp' : (isCheckedInOnly ? '● Đã check-in' : 'Chờ thực hiện')),
-            badgeColor: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : (isCheckedInOnly ? '#B45309' : '#64748B')),
-            badgeBg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : (isCheckedInOnly ? '#FFFBEB' : '#F1F5F9')),
+            badgeColor: isShootDone ? '#10B981' : (isShooting ? '#BE123C' : (isCheckedInOnly ? '#B45309' : '#665B54')),
+            badgeBg: isShootDone ? '#ECFDF5' : (isShooting ? '#FFF1F2' : (isCheckedInOnly ? '#FFFBEB' : '#F6F1EA')),
             checkInPhotoUrl: checkInPhotoFull,
             metaBadges,
           });
@@ -1914,7 +1918,7 @@ function OrderDetailDrawerContent({
         desc: isApproved
           ? 'Khách hàng đã nghiệm thu và duyệt danh sách ảnh hoàn thiện đúng cam kết chất lượng.'
           : 'Đang chờ khách duyệt hoặc thợ ảnh đang tiến hành chỉnh màu/da theo yêu cầu.',
-        icon: Sparkles,
+        icon: CheckCircle,
         color: isApproved ? '#10B981' : '#8B5CF6',
         bg: isApproved ? '#ECFDF5' : '#F5F3FF',
         badgeText: isApproved ? '✓ Đã duyệt ảnh' : 'Chờ duyệt',
@@ -1937,11 +1941,11 @@ function OrderDetailDrawerContent({
           ? `Đã nhận lại áo${returnEvidenceCount > 0 ? ` (đã chụp ${returnEvidenceCount} ảnh kiểm tra)` : ''}. ${rf?.returnConditionNote ? `Ghi chú: "${rf.returnConditionNote}".` : 'Kiểm tra áo không rách, không ố bẩn nặng để hoàn tất hoàn cọc.'}`
           : `Khách hàng hoàn trả áo dài tại cửa hàng. Nhân viên kiểm tra đối soát tình trạng vải, phụ kiện để hoàn cọc.`,
         icon: Shirt,
-        color: isReturned ? '#10B981' : (isAwaitingReturn ? '#6D28D9' : '#64748B'),
-        bg: isReturned ? '#ECFDF5' : (isAwaitingReturn ? '#F5F3FF' : '#F8FAFC'),
+        color: isReturned ? '#10B981' : (isAwaitingReturn ? '#6D28D9' : '#665B54'),
+        bg: isReturned ? '#ECFDF5' : (isAwaitingReturn ? '#F5F3FF' : '#F6F1EA'),
         badgeText: isReturned ? '✓ Đã nhận lại' : (isAwaitingReturn ? '● Chờ trả đồ' : 'Chờ thực hiện'),
-        badgeColor: isReturned ? '#10B981' : (isAwaitingReturn ? '#6D28D9' : '#64748B'),
-        badgeBg: isReturned ? '#ECFDF5' : (isAwaitingReturn ? '#F5F3FF' : '#F1F5F9'),
+        badgeColor: isReturned ? '#10B981' : (isAwaitingReturn ? '#6D28D9' : '#665B54'),
+        badgeBg: isReturned ? '#ECFDF5' : (isAwaitingReturn ? '#F5F3FF' : '#F6F1EA'),
       });
     }
 
@@ -1955,11 +1959,11 @@ function OrderDetailDrawerContent({
         ? `Đơn hàng đã hoàn tất thành công trọn vẹn. Hệ thống TàGo Escrow đã giải ngân doanh thu cho nhà cung cấp${rf?.depositRefundAmount ? ` và hoàn lại ${rf.depositRefundAmount.toLocaleString('vi-VN')}đ cọc cho khách hàng.` : '.'}`
         : 'Khách hàng nghiệm thu dịch vụ và hệ thống TàGo Escrow tự động giải ngân doanh thu cho nhà cung cấp.',
       icon: CheckCircle,
-      color: isOrderCompleted ? '#10B981' : '#64748B',
-      bg: isOrderCompleted ? '#ECFDF5' : '#F8FAFC',
+      color: isOrderCompleted ? '#10B981' : '#665B54',
+      bg: isOrderCompleted ? '#ECFDF5' : '#F6F1EA',
       badgeText: isOrderCompleted ? '✓ Đã hoàn tất' : 'Chờ nghiệm thu',
-      badgeColor: isOrderCompleted ? '#10B981' : '#64748B',
-      badgeBg: isOrderCompleted ? '#ECFDF5' : '#F1F5F9',
+      badgeColor: isOrderCompleted ? '#10B981' : '#665B54',
+      badgeBg: isOrderCompleted ? '#ECFDF5' : '#F6F1EA',
     });
 
     return list;
@@ -2052,7 +2056,7 @@ function OrderDetailDrawerContent({
                         border: 'none',
                         padding: 0,
                         cursor: 'pointer',
-                        color: '#64748b',
+                        color: '#665B54',
                         display: 'inline-flex',
                         alignItems: 'center',
                       }}
@@ -2068,7 +2072,7 @@ function OrderDetailDrawerContent({
                       gap: '5px',
                       padding: '3px 10px',
                       borderRadius: '9999px',
-                      fontSize: '11.5px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       backgroundColor: isCancelled ? '#FEF2F2' : isOrderCompleted ? '#ECFDF5' : '#EFF6FF',
                       color: isCancelled ? '#DC2626' : isOrderCompleted ? '#059669' : '#1D4ED8',
@@ -2209,7 +2213,7 @@ function OrderDetailDrawerContent({
                     <div
                       className="p-donut-circle"
                       style={{
-                        background: `conic-gradient(#059669 0% ${progressInfo.percent}%, #e2e8f0 ${progressInfo.percent}% 100%)`,
+                        background: `conic-gradient(#059669 0% ${progressInfo.percent}%, #EAE2D8 ${progressInfo.percent}% 100%)`,
                       }}
                     >
                       <div className="p-donut-inner">{progressInfo.step}</div>
@@ -2287,7 +2291,7 @@ function OrderDetailDrawerContent({
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '12.5px', color: '#7F1D1D', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ fontSize: '13px', color: '#7F1D1D', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <div>
                         <strong>Đối tượng hủy:</strong>{' '}
                         {cancellationReason?.includes('[KHÁCH VẮNG MẶT - NO SHOW]')
@@ -2319,7 +2323,7 @@ function OrderDetailDrawerContent({
                         style={{
                           margin: 0,
                           fontSize: '13px',
-                          color: '#1F2937',
+                          color: '#231F20',
                           fontStyle: 'italic',
                           lineHeight: 1.5,
                           fontWeight: 500,
@@ -2330,7 +2334,7 @@ function OrderDetailDrawerContent({
                     </div>
 
                     {order.cancellation?.refundAmount !== undefined && order.cancellation.refundAmount !== null && (
-                      <div style={{ fontSize: '12px', color: '#059669', fontWeight: 650 }}>
+                      <div style={{ fontSize: '12px', color: '#059669', fontWeight: 600 }}>
                         ✓ Số tiền hoàn cọc/số dư cho khách: <strong>{Number(order.cancellation.refundAmount).toLocaleString('vi-VN')}đ</strong>
                       </div>
                     )}
@@ -2352,7 +2356,7 @@ function OrderDetailDrawerContent({
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <AlertTriangle size={18} color="#DC2626" />
-                        <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#991B1B' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 700, color: '#991B1B' }}>
                           ĐƠN THUÊ QUÁ HẠN TRẢ ÁO DÀI
                         </span>
                       </div>
@@ -2371,10 +2375,10 @@ function OrderDetailDrawerContent({
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '12.5px', color: '#450A0A', lineHeight: 1.5, marginBottom: '12px' }}>
+                    <div style={{ fontSize: '13px', color: '#450A0A', lineHeight: 1.5, marginBottom: '12px' }}>
                       <div>• <strong>Phí quá hạn đang tính:</strong> +10% tiền cọc / 30 phút. Phạt hiện tại: <span style={{ color: '#DC2626', fontWeight: 700 }}>{((order as any).overdueTracking?.calculatedLateFee || 0).toLocaleString('vi-VN')}đ</span> (trần tối đa 50% cọc: {((order as any).overdueTracking?.maxLateFeeCap || 0).toLocaleString('vi-VN')}đ).</div>
                       <div>• <strong>Khóa quyền tạo đơn (T+2h):</strong> {(order as any).overdueTracking?.accountRestrictedAt ? <span style={{ color: '#DC2626', fontWeight: 600 }}>✓ Đã khóa tài khoản khách</span> : <span style={{ color: '#D97706' }}>Tự động khóa nếu trễ ≥ 2h</span>}</div>
-                      <div>• <strong>Đề xuất mất đồ (T+24h):</strong> {(order as any).overdueTracking?.lostItemProposedAt ? <span style={{ color: '#DC2626', fontWeight: 600 }}>⚠️ Đã kích hoạt đề xuất LOST_ITEM</span> : <span style={{ color: '#6B7280' }}>Chờ kích hoạt nếu trễ ≥ 24h</span>}</div>
+                      <div>• <strong>Đề xuất mất đồ (T+24h):</strong> {(order as any).overdueTracking?.lostItemProposedAt ? <span style={{ color: '#DC2626', fontWeight: 600 }}>⚠️ Đã kích hoạt đề xuất LOST_ITEM</span> : <span style={{ color: '#665B54' }}>Chờ kích hoạt nếu trễ ≥ 24h</span>}</div>
                     </div>
 
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -2387,8 +2391,8 @@ function OrderDetailDrawerContent({
                           border: 'none',
                           padding: '7px 14px',
                           borderRadius: '8px',
-                          fontSize: '12.5px',
-                          fontWeight: 650,
+                          fontSize: '13px',
+                          fontWeight: 600,
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -2433,7 +2437,7 @@ function OrderDetailDrawerContent({
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <AlertTriangle size={17} color="#D97706" />
-                          <span style={{ fontSize: '13.5px', fontWeight: 750, color: '#92400E' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 700, color: '#92400E' }}>
                             {rawStatus === 'COMPLETED'
                               ? 'ĐỐI SOÁT PHÍ QUÁ HẠN (ĐƠN ĐÃ HOÀN TẤT)'
                               : 'ĐỐI SOÁT PHÍ QUÁ HẠN (CHỜ TẤT TOÁN CỌC)'}
@@ -2445,7 +2449,7 @@ function OrderDetailDrawerContent({
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: '12.5px', color: '#78350F', lineHeight: 1.55 }}>
+                      <div style={{ fontSize: '13px', color: '#78350F', lineHeight: 1.55 }}>
                         <div>
                           • Đơn hàng này từng quá hạn trả áo và {rawStatus === 'COMPLETED' ? 'đã được khấu trừ' : 'sẽ khấu trừ'}{' '}
                           <strong style={{ color: '#B45309' }}>-{resolvedLateFee.toLocaleString('vi-VN')}đ</strong> tiền phạt từ tiền cọc của khách {rawStatus === 'COMPLETED' ? '(đã cộng vào ví Shop).' : '(cộng vào ví Shop khi đối soát).'}
@@ -2477,7 +2481,7 @@ function OrderDetailDrawerContent({
                         ĐƠN HÀNG ĐÃ XÁC NHẬN MẤT TRANG PHỤC (LOST_ITEM)
                       </span>
                     </div>
-                    <div style={{ fontSize: '12.5px', color: '#FCA5A5', lineHeight: 1.5 }}>
+                    <div style={{ fontSize: '13px', color: '#FCA5A5', lineHeight: 1.5 }}>
                       Toàn bộ tiền cọc đã được chuyển vào ví Shop để bù đắp giá trị áo dài. Tài khoản khách hàng đã bị khóa vĩnh viễn (Blacklist). Hồ sơ hợp đồng điện tử và CCCD của khách đã được lưu vết đối soát.
                     </div>
                   </div>
@@ -2495,7 +2499,7 @@ function OrderDetailDrawerContent({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <Sparkles size={16} color={(order as any).dominoRecovery?.status === 'SWAPPED' ? '#16A34A' : '#D97706'} />
+                      <CheckCircle size={16} color={(order as any).dominoRecovery?.status === 'SWAPPED' ? '#16A34A' : '#D97706'} />
                       <span style={{ fontSize: '13px', fontWeight: 700, color: (order as any).dominoRecovery?.status === 'SWAPPED' ? '#166534' : '#92400E' }}>
                         DOMINO RECOVERY CHO KHÁCH THUÊ CA TIẾP THEO
                       </span>
@@ -2535,14 +2539,14 @@ function OrderDetailDrawerContent({
 
                     <div className="p-reschedule-details">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ color: '#94A3B8', textDecoration: 'line-through' }}>
+                        <span style={{ color: '#665B54', textDecoration: 'line-through' }}>
                           Lịch cũ: 27/07/2024 • 08:00 - 12:00
                         </span>
-                        <span style={{ fontWeight: 700, color: '#0F172A' }}>
+                        <span style={{ fontWeight: 700, color: '#231F20' }}>
                           Lịch mới: 28/07/2024 • 09:00 - 13:00
                         </span>
                       </div>
-                      <div style={{ marginTop: '5px', fontStyle: 'italic', color: '#475569', fontSize: '11.5px' }}>
+                      <div style={{ marginTop: '5px', fontStyle: 'italic', color: '#5C5052', fontSize: '12px' }}>
                         Lý do: &quot;Em muốn dời sang ngày 28 vì có việc đột xuất. Mong anh/chị hỗ trợ ạ!&quot;
                       </div>
                     </div>
@@ -2614,7 +2618,7 @@ function OrderDetailDrawerContent({
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <PackageCheck size={18} color="#166534" />
-                        <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#166534' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 700, color: '#166534' }}>
                           Khách hàng đã báo trả áo &amp; gửi ảnh bằng chứng
                         </span>
                       </div>
@@ -2625,13 +2629,13 @@ function OrderDetailDrawerContent({
                       )}
                     </div>
                     {customerReturnEvidence.note && (
-                      <div style={{ fontSize: '12.5px', color: '#14532D', fontStyle: 'italic', backgroundColor: '#DCFCE7', padding: '8px 12px', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '13px', color: '#14532D', fontStyle: 'italic', backgroundColor: '#DCFCE7', padding: '8px 12px', borderRadius: '8px' }}>
                         &ldquo;{customerReturnEvidence.note}&rdquo;
                       </div>
                     )}
                     {Array.isArray(customerReturnEvidence.files) && customerReturnEvidence.files.length > 0 && (
                       <div>
-                        <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#166534', marginBottom: '6px' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 600, color: '#166534', marginBottom: '6px' }}>
                           Ảnh tình trạng áo khi khách trả ({customerReturnEvidence.files.length} ảnh):
                         </div>
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -2683,7 +2687,7 @@ function OrderDetailDrawerContent({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <Sparkles size={20} color="#16A34A" />
+                      <CheckCircle size={20} color="#16A34A" />
                       <div>
                         <div style={{ fontSize: '13px', fontWeight: 700, color: '#166534' }}>
                           Áo dài nguyên vẹn — Tiền cọc đã được tạo lệnh hoàn trả
@@ -2696,11 +2700,11 @@ function OrderDetailDrawerContent({
                     <button
                       type="button"
                       className="p-drawer-primary-btn"
-                      style={{ padding: '8px 14px', fontSize: '12.5px', backgroundColor: '#059669', color: '#FFFFFF', whiteSpace: 'nowrap' }}
+                      style={{ padding: '8px 14px', fontSize: '13px', backgroundColor: '#059669', color: '#FFFFFF', whiteSpace: 'nowrap' }}
                       onClick={() => handleCleaningCompleted()}
                       disabled={isCompletingCleaning}
                     >
-                      <Sparkles size={14} />
+                      <CheckCircle size={14} />
                       <span>{isCompletingCleaning ? 'Đang cập nhật...' : '✓ Hoàn tất giặt ủi – mở lịch sớm'}</span>
                     </button>
                   </div>
@@ -2855,11 +2859,11 @@ function OrderDetailDrawerContent({
                     </div>
                   </div>
 
-                  <div style={{ borderTop: '1px dashed #e2e8f0', paddingTop: '10px', marginTop: '4px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+                  <div style={{ borderTop: '1px dashed #EAE2D8', paddingTop: '10px', marginTop: '4px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#665B54', textTransform: 'uppercase' }}>
                       Ghi chú của khách hàng:
                     </span>
-                    <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#334155', fontStyle: 'italic' }}>
+                    <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#4A3E40', fontStyle: 'italic' }}>
                       &quot;{order.customerNotes || 'Không có ghi chú thêm từ khách hàng.'}&quot;
                     </p>
                   </div>
@@ -2869,7 +2873,7 @@ function OrderDetailDrawerContent({
                       <span style={{ fontSize: '11px', fontWeight: 700, color: '#DC2626', textTransform: 'uppercase' }}>
                         Lý do khách hủy đơn:
                       </span>
-                      <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#991B1B', fontStyle: 'italic', fontWeight: 600 }}>
+                      <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#991B1B', fontStyle: 'italic', fontWeight: 600 }}>
                         &quot;{cancellationReason}&quot;
                       </p>
                     </div>
@@ -2888,7 +2892,7 @@ function OrderDetailDrawerContent({
                   {/* Real dynamic items */}
                   {(!order.items || order.items.length === 0) ? (
                     <div className="p-drawer-item-card">
-                      <div className="p-drawer-item-img" style={{ backgroundColor: '#F1F5F9' }} aria-hidden="true" />
+                      <div className="p-drawer-item-img" style={{ backgroundColor: '#F6F1EA' }} aria-hidden="true" />
                       <div className="p-drawer-item-info">
                         <div className="p-drawer-item-name">{order.productName || 'Sản phẩm/Dịch vụ đặt lịch'}</div>
                         <div className="p-drawer-item-specs">Số lượng: 1</div>
@@ -2920,7 +2924,7 @@ function OrderDetailDrawerContent({
                               }}
                             />
                           ) : (
-                            <div className="p-drawer-item-img" style={{ backgroundColor: '#F1F5F9' }} aria-hidden="true" />
+                            <div className="p-drawer-item-img" style={{ backgroundColor: '#F6F1EA' }} aria-hidden="true" />
                           )}
                           <div className="p-drawer-item-info">
                             <div className="p-drawer-item-name">{itemName}</div>
@@ -2940,7 +2944,7 @@ function OrderDetailDrawerContent({
                               )}
                             </div>
                             {isProd && itemRentalFrom && itemRentalTo && (
-                              <div style={{ fontSize: '11px', color: '#475569', marginTop: '3px' }}>
+                              <div style={{ fontSize: '11px', color: '#5C5052', marginTop: '3px' }}>
                                 Thời gian thuê: <strong>{formatBookingDate(itemRentalFrom)}</strong> → <strong>{formatBookingDate(itemRentalTo)}</strong>
                               </div>
                             )}
@@ -2951,7 +2955,7 @@ function OrderDetailDrawerContent({
                               <div className="p-drawer-item-deposit">Cọc: {depositAmt.toLocaleString('vi-VN')}đ</div>
                             )}
                             <span style={{
-                              fontSize: '10.5px',
+                              fontSize: '11px',
                               fontWeight: 600,
                               backgroundColor: isOrderCompleted ? '#DCFCE7' : '#EFF6FF',
                               color: isOrderCompleted ? '#15803D' : '#1D4ED8',
@@ -2968,7 +2972,7 @@ function OrderDetailDrawerContent({
                                   <button
                                     type="button"
                                     className="p-drawer-primary-btn"
-                                    style={{ padding: '5px 10px', fontSize: '11.5px', backgroundColor: '#8E1B2E', color: '#FFFFFF' }}
+                                    style={{ padding: '5px 10px', fontSize: '12px', backgroundColor: '#8E1B2E', color: '#FFFFFF' }}
                                     onClick={() => handleMarkItemReady(item)}
                                     disabled={isMarkingReady}
                                   >
@@ -2982,7 +2986,7 @@ function OrderDetailDrawerContent({
                                   <button
                                     type="button"
                                     className="p-drawer-primary-btn"
-                                    style={{ padding: '5px 10px', fontSize: '11.5px', backgroundColor: '#881337', color: '#FFFFFF' }}
+                                    style={{ padding: '5px 10px', fontSize: '12px', backgroundColor: '#881337', color: '#FFFFFF' }}
                                     onClick={() => handleReceiveReturn(item)}
                                     disabled={isReceivingReturn}
                                   >
@@ -2995,7 +2999,7 @@ function OrderDetailDrawerContent({
                                     <button
                                       type="button"
                                       className="p-drawer-primary-btn"
-                                      style={{ padding: '5px 10px', fontSize: '11.5px', backgroundColor: '#059669', color: '#FFFFFF' }}
+                                      style={{ padding: '5px 10px', fontSize: '12px', backgroundColor: '#059669', color: '#FFFFFF' }}
                                       onClick={() => handleConfirmNoIncident(item)}
                                     >
                                       <CheckCircle size={12} />
@@ -3005,7 +3009,7 @@ function OrderDetailDrawerContent({
                                       <button
                                         type="button"
                                         className="p-drawer-danger-btn"
-                                        style={{ padding: '5px 10px', fontSize: '11.5px' }}
+                                        style={{ padding: '5px 10px', fontSize: '12px' }}
                                         onClick={() => onOpenIncidentReport(order, item)}
                                       >
                                         <AlertTriangle size={12} />
@@ -3023,10 +3027,10 @@ function OrderDetailDrawerContent({
                                   <button
                                     type="button"
                                     className="p-drawer-primary-btn"
-                                    style={{ padding: '5px 10px', fontSize: '11.5px', backgroundColor: '#059669', color: '#FFFFFF' }}
+                                    style={{ padding: '5px 10px', fontSize: '12px', backgroundColor: '#059669', color: '#FFFFFF' }}
                                     onClick={() => handleCleaningCompleted(item)}
                                   >
-                                    <Sparkles size={12} />
+                                    <CheckCircle size={12} />
                                     <span>✓ Giặt xong sớm</span>
                                   </button>
                                 )}
@@ -3072,11 +3076,11 @@ function OrderDetailDrawerContent({
 
                   <div className="p-quick-doc-list">
                     {evidenceItems.length === 0 ? (
-                      <div style={{ padding: '14px', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: '8px', border: '1px dashed #CBD5E1', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '12px', color: '#64748B', display: 'block' }}>
+                      <div style={{ padding: '14px', textAlign: 'center', backgroundColor: '#F6F1EA', borderRadius: '8px', border: '1px dashed #D8CEC4', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '12px', color: '#665B54', display: 'block' }}>
                           Chưa có ảnh bàn giao hoặc kiểm tra đồ được tải lên.
                         </span>
-                        <span style={{ fontSize: '11px', color: '#94A3B8' }}>
+                        <span style={{ fontSize: '11px', color: '#665B54' }}>
                           Ảnh sẽ tự động hiển thị tại đây khi hoàn tất xác nhận giao nhận hoặc khi khách trả đồ.
                         </span>
                       </div>
@@ -3090,7 +3094,7 @@ function OrderDetailDrawerContent({
                           }}
                         >
                           <div className="p-quick-doc-left">
-                            <div className="p-quick-doc-thumb" style={{ overflow: 'hidden', position: 'relative', width: '38px', height: '38px', borderRadius: '6px', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div className="p-quick-doc-thumb" style={{ overflow: 'hidden', position: 'relative', width: '38px', height: '38px', borderRadius: '6px', background: '#F6F1EA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                               {doc.fileId && doc.itemId ? (
                                 <RentalEvidenceImage
                                   bookingId={order._id}
@@ -3102,7 +3106,7 @@ function OrderDetailDrawerContent({
                               ) : doc.imageUrl ? (
                                 <img src={doc.imageUrl} alt={doc.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                               ) : (
-                                <FileText size={16} color="#475569" />
+                                <FileText size={16} color="#5C5052" />
                               )}
                             </div>
                             <div className="p-quick-doc-info">
@@ -3110,7 +3114,7 @@ function OrderDetailDrawerContent({
                               <span className="p-quick-doc-meta">{doc.meta}</span>
                             </div>
                           </div>
-                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: doc.statusColor, background: doc.statusBg, padding: '2px 8px', borderRadius: '4px' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 600, color: doc.statusColor, background: doc.statusBg, padding: '2px 8px', borderRadius: '4px' }}>
                             {doc.statusText}
                           </span>
                         </div>
@@ -3131,7 +3135,7 @@ function OrderDetailDrawerContent({
                       const escrowDocBadge = docCancelled
                         ? { text: 'Đã hủy', color: '#B91C1C', bg: '#FEF2F2' }
                         : docRefunded
-                          ? { text: 'Đã hoàn tiền', color: '#475569', bg: '#F1F5F9' }
+                          ? { text: 'Đã hoàn tiền', color: '#5C5052', bg: '#F6F1EA' }
                           : docUnpaid
                             ? { text: 'Chưa ký quỹ', color: '#B45309', bg: '#FFFBEB' }
                             : docCompleted
@@ -3149,7 +3153,7 @@ function OrderDetailDrawerContent({
                                 <span className="p-quick-doc-meta">Mã xác nhận đơn {order.id || `#TG-${order._id.slice(-5).toUpperCase()}`}</span>
                               </div>
                             </div>
-                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: recordBadge.color, background: recordBadge.bg, padding: '2px 8px', borderRadius: '4px' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 600, color: recordBadge.color, background: recordBadge.bg, padding: '2px 8px', borderRadius: '4px' }}>
                               {recordBadge.text}
                             </span>
                           </div>
@@ -3164,7 +3168,7 @@ function OrderDetailDrawerContent({
                                 <span className="p-quick-doc-meta">Theo dõi tiền cọc và giải ngân của đơn</span>
                               </div>
                             </div>
-                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: escrowDocBadge.color, background: escrowDocBadge.bg, padding: '2px 8px', borderRadius: '4px' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 600, color: escrowDocBadge.color, background: escrowDocBadge.bg, padding: '2px 8px', borderRadius: '4px' }}>
                               {escrowDocBadge.text}
                             </span>
                           </div>
@@ -3188,7 +3192,7 @@ function OrderDetailDrawerContent({
                       : isCancelledOrder
                       ? { text: 'Đơn đã hủy', color: '#B91C1C', background: '#FEF2F2' }
                       : rawCode === 'REFUNDED'
-                      ? { text: 'Đã hoàn tiền', color: '#475569', background: '#F1F5F9' }
+                      ? { text: 'Đã hoàn tiền', color: '#5C5052', background: '#F6F1EA' }
                       : rawCode === 'PARTIALLY_REFUNDED'
                       ? { text: 'Hoàn tiền một phần', color: '#B45309', background: '#FFFBEB' }
                       : isOrderCompleted
@@ -3260,27 +3264,27 @@ function OrderDetailDrawerContent({
                           </span>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#5C5052' }}>
                             <span>Tổng giá trị đơn hàng:</span>
-                            <strong style={{ color: '#0F172A', fontSize: '14px' }}>{grandTotal.toLocaleString('vi-VN')}đ</strong>
+                            <strong style={{ color: '#231F20', fontSize: '14px' }}>{grandTotal.toLocaleString('vi-VN')}đ</strong>
                           </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#5C5052' }}>
                             <span>{isRental ? 'Tiền thuê trang phục:' : 'Đặt cọc dịch vụ trước:'}</span>
-                            <span style={{ fontWeight: 600, color: isPaidStatus ? '#15803D' : '#64748B' }}>
+                            <span style={{ fontWeight: 600, color: isPaidStatus ? '#15803D' : '#665B54' }}>
                               {serviceDepositPaid.toLocaleString('vi-VN')}đ {serviceStatusNote}
                             </span>
                           </div>
                           {assetDeposit > 0 && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#5C5052' }}>
                               <span>Tiền cọc tài sản trang phục:</span>
                               <span style={{ fontWeight: 600, color: '#0284C7' }}>
                                 {assetDeposit.toLocaleString('vi-VN')}đ {depositStatusNote}
                               </span>
                             </div>
                           )}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #e2e8f0', paddingTop: '8px', fontWeight: 700 }}>
-                            <span style={{ color: '#0F172A' }}>Còn lại cần thanh toán:</span>
-                            <span style={{ color: isCancelledOrder || isRefundedOrder ? '#64748B' : remaining === 0 ? '#10B981' : '#D97706', fontSize: '14px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #EAE2D8', paddingTop: '8px', fontWeight: 700 }}>
+                            <span style={{ color: '#231F20' }}>Còn lại cần thanh toán:</span>
+                            <span style={{ color: isCancelledOrder || isRefundedOrder ? '#665B54' : remaining === 0 ? '#10B981' : '#D97706', fontSize: '14px' }}>
                               {isCancelledOrder
                                 ? 'Không thu (Đơn đã hủy)'
                                 : rawCode === 'REFUNDED'
@@ -3302,7 +3306,7 @@ function OrderDetailDrawerContent({
                 <div className="p-card-box">
                   <div className="p-card-header">
                     <h3 className="p-card-title">
-                      <Sparkles size={16} color="#881337" />
+                      <CheckCircle size={16} color="#881337" />
                       <span>Quy trình thực hiện ({currentStepNumber}/{masterSteps.length})</span>
                     </h3>
                   </div>
@@ -3317,7 +3321,7 @@ function OrderDetailDrawerContent({
                         left: `calc(100% / (${masterSteps.length} * 2))`,
                         right: `calc(100% / (${masterSteps.length} * 2))`,
                         height: '3px',
-                        backgroundColor: '#E2E8F0',
+                        backgroundColor: '#EAE2D8',
                         zIndex: 1,
                         overflow: 'hidden',
                         borderRadius: '2px',
@@ -3380,7 +3384,7 @@ function OrderDetailDrawerContent({
                               left: `calc(100% / (${aoDaiSubsteps.length} * 2))`,
                               right: `calc(100% / (${aoDaiSubsteps.length} * 2))`,
                               height: '2px',
-                              backgroundColor: '#E2E8F0',
+                              backgroundColor: '#EAE2D8',
                               zIndex: 1,
                               overflow: 'hidden',
                             }}
@@ -3430,7 +3434,7 @@ function OrderDetailDrawerContent({
                               left: `calc(100% / (${photoSubsteps.length} * 2))`,
                               right: `calc(100% / (${photoSubsteps.length} * 2))`,
                               height: '2px',
-                              backgroundColor: '#E2E8F0',
+                              backgroundColor: '#EAE2D8',
                               zIndex: 1,
                               overflow: 'hidden',
                             }}
@@ -3494,7 +3498,7 @@ function OrderDetailDrawerContent({
                         </div>
                       ))
                     ) : (
-                      <div style={{ fontSize: '12.5px', color: '#64748B', padding: '6px 0' }}>
+                      <div style={{ fontSize: '13px', color: '#665B54', padding: '6px 0' }}>
                         Chưa có bản ghi thay đổi trạng thái nào.
                       </div>
                     )}
@@ -3736,7 +3740,7 @@ function OrderDetailDrawerContent({
                               {assignedSnap.specialty ? ` · ${assignedSnap.specialty}` : ''}
                             </strong>
                             {assignedSnap.phone && (
-                              <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 500 }}>
+                              <span style={{ fontSize: '12px', color: '#665B54', fontWeight: 500 }}>
                                 SĐT: {assignedSnap.phone}
                               </span>
                             )}
@@ -3789,7 +3793,7 @@ function OrderDetailDrawerContent({
                                 rangeLabel = `${fmtT(new Date(sch.startsAt))} – ${fmtT(new Date(sch.endsAt))}`;
                               }
                               return (
-                                <span key={sch._id || sIdx} className="info-val" style={{ fontSize: '12.5px' }}>
+                                <span key={sch._id || sIdx} className="info-val" style={{ fontSize: '13px' }}>
                                   Buổi {sIdx + 1}: {dateLabel} · {rangeLabel || 'Theo lịch hẹn'}
                                 </span>
                               );
@@ -3830,7 +3834,7 @@ function OrderDetailDrawerContent({
                       <span>Chính sách bảo chứng TàGo Escrow</span>
                     </h3>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#475569', lineHeight: 1.65 }}>
+                  <div style={{ fontSize: '13px', color: '#5C5052', lineHeight: 1.65 }}>
                     • <strong>Khoản ký quỹ đơn hàng:</strong>{' '}
                     {totalPaidVal > 0
                       ? `Khách hàng đã thanh toán ${fmtMoney(totalPaidVal)}`
@@ -3869,7 +3873,7 @@ function OrderDetailDrawerContent({
               ============================================================ */}
           {activeTab === 'schedule' && (
             <div className="p-tab-schedule-container">
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#231F20', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
                 <Calendar size={16} />
                 <span>Lịch trình chi tiết các mốc thực hiện &amp; Check-in</span>
               </div>
@@ -3977,7 +3981,7 @@ function OrderDetailDrawerContent({
                   : isCancelledOrder
                   ? { text: 'Đơn đã hủy', color: '#B91C1C', background: '#FEF2F2' }
                   : rawCode === 'REFUNDED'
-                  ? { text: 'Đã hoàn tiền', color: '#475569', background: '#F1F5F9' }
+                  ? { text: 'Đã hoàn tiền', color: '#5C5052', background: '#F6F1EA' }
                   : rawCode === 'PARTIALLY_REFUNDED'
                   ? { text: 'Hoàn tiền một phần', color: '#B45309', background: '#FFFBEB' }
                   : isOrderCompleted
@@ -4041,7 +4045,7 @@ function OrderDetailDrawerContent({
                   <>
                     <div className="p-payment-summary-box">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#0F172A' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 700, color: '#231F20' }}>
                           Bảng kê tài chính chi tiết
                         </span>
                         <span
@@ -4127,7 +4131,7 @@ function OrderDetailDrawerContent({
                     </div>
 
                     <div className="p-payment-summary-box">
-                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#231F20' }}>
                         Trạng thái dòng tiền &amp; Ký quỹ Escrow
                       </span>
 
@@ -4136,7 +4140,7 @@ function OrderDetailDrawerContent({
                           {isPaidStatus ? <CheckCircle size={14} color="#10B981" /> : <Hourglass size={14} color="#D97706" />}
                           <span>{isRental ? 'Tiền thuê dịch vụ đã thu' : 'Tiền cọc dịch vụ đã thu'}</span>
                         </span>
-                        <strong style={{ color: isPaidStatus ? '#10B981' : '#64748B' }}>
+                        <strong style={{ color: isPaidStatus ? '#10B981' : '#665B54' }}>
                           {serviceDepositPaid.toLocaleString('vi-VN')}đ ({serviceFlowNote})
                         </strong>
                       </div>
@@ -4158,7 +4162,7 @@ function OrderDetailDrawerContent({
                           {remaining === 0 && isPaidStatus ? <CheckCircle size={14} color="#10B981" /> : <Hourglass size={14} color="#D97706" />}
                           <span>Số tiền còn lại cần thu</span>
                         </span>
-                        <strong style={{ color: isCancelledOrder || isRefundedOrder ? '#64748B' : remaining === 0 ? '#10B981' : '#D97706' }}>
+                        <strong style={{ color: isCancelledOrder || isRefundedOrder ? '#665B54' : remaining === 0 ? '#10B981' : '#D97706' }}>
                           {isCancelledOrder
                             ? 'Không thu (Đơn đã hủy)'
                             : rawCode === 'REFUNDED'
@@ -4171,7 +4175,7 @@ function OrderDetailDrawerContent({
                         </strong>
                       </div>
 
-                      <div style={{ fontSize: '11px', color: '#64748B', marginTop: '4px' }}>
+                      <div style={{ fontSize: '11px', color: '#665B54', marginTop: '4px' }}>
                         Kênh ký quỹ: <strong>{(order as any).paymentSummary?.paymentMethod || (order as any).paymentMethod || 'Ký quỹ TàGo Escrow'}</strong> &nbsp;|&nbsp; Mã đơn: <strong>{order.id || `#TG-${order._id.slice(-5).toUpperCase()}`}</strong>
                       </div>
                     </div>
@@ -4200,8 +4204,8 @@ function OrderDetailDrawerContent({
             <div className="p-tab-incidents-container">
               {disputeResult && (
                 <div style={{ padding: '14px 16px', background: '#FFFBEA', border: '1px solid #F3C969', borderRadius: '10px', marginBottom: '12px', color: '#5B3A00' }}>
-                  <div style={{ fontWeight: 800, fontSize: '13.5px', marginBottom: '8px' }}>⚖️ Kết quả giải quyết tranh chấp từ Admin</div>
-                  <div style={{ display: 'grid', gap: '5px', fontSize: '12.5px' }}>
+                  <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: '8px' }}>⚖️ Kết quả giải quyết tranh chấp từ Admin</div>
+                  <div style={{ display: 'grid', gap: '5px', fontSize: '13px' }}>
                     <div><strong>Phán quyết:</strong> {disputeResult.decisionLabel || disputeResult.decision || 'Đã xử lý'}</div>
                     {typeof disputeResult.compensationAmount === 'number' && <div><strong>Bồi thường Shop:</strong> {disputeResult.compensationAmount.toLocaleString('vi-VN')}đ</div>}
                     {typeof disputeResult.refundAmount === 'number' && <div><strong>Hoàn tiền khách:</strong> {disputeResult.refundAmount.toLocaleString('vi-VN')}đ</div>}
@@ -4211,7 +4215,7 @@ function OrderDetailDrawerContent({
                 </div>
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: '#231F20' }}>
                   Ảnh bằng chứng giao nhận &amp; Kiểm tra
                 </span>
                 {canReportAnyIncident && (
@@ -4230,7 +4234,7 @@ function OrderDetailDrawerContent({
                       color: '#DC2626',
                       borderRadius: '6px',
                       padding: '4px 10px',
-                      fontSize: '11.5px',
+                      fontSize: '12px',
                       fontWeight: 600,
                       cursor: 'pointer',
                       display: 'flex',
@@ -4269,11 +4273,11 @@ function OrderDetailDrawerContent({
 
               <div className="p-evidence-grid">
                 {evidenceItems.length === 0 ? (
-                  <div style={{ gridColumn: '1 / -1', padding: '36px', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px dashed #CBD5E1' }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <div style={{ gridColumn: '1 / -1', padding: '36px', textAlign: 'center', backgroundColor: '#F6F1EA', borderRadius: '12px', border: '1px dashed #D8CEC4' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#4A3E40', marginBottom: '4px' }}>
                       Chưa có ảnh minh chứng được tải lên
                     </div>
-                    <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+                    <div style={{ fontSize: '12px', color: '#665B54' }}>
                       Các ảnh bàn giao trước giao, ảnh nhận lại sau trả hoặc ảnh báo hỏng đồ sẽ tự động xuất hiện ở đây.
                     </div>
                   </div>
@@ -4286,7 +4290,7 @@ function OrderDetailDrawerContent({
                         if (item.imageUrl) setSelectedEvidenceImage(item.imageUrl);
                       }}
                     >
-                      <div className="p-evidence-thumb-wrap" style={{ position: 'relative', width: '100%', height: '150px', background: '#F1F5F9', overflow: 'hidden' }}>
+                      <div className="p-evidence-thumb-wrap" style={{ position: 'relative', width: '100%', height: '150px', background: '#F6F1EA', overflow: 'hidden' }}>
                         {item.fileId && item.itemId ? (
                           <RentalEvidenceImage
                             bookingId={order._id}
@@ -4299,7 +4303,7 @@ function OrderDetailDrawerContent({
                           <img src={item.imageUrl} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-                            <FileText size={32} color="#94A3B8" />
+                            <FileText size={32} color="#665B54" />
                           </div>
                         )}
                         <span
@@ -4357,8 +4361,8 @@ function OrderDetailDrawerContent({
             {isSingleRentalItem && isSingleInUse && (
               <span
                 style={{
-                  fontSize: '12.5px',
-                  fontWeight: 650,
+                  fontSize: '13px',
+                  fontWeight: 600,
                   color: '#0284C7',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -4379,8 +4383,8 @@ function OrderDetailDrawerContent({
               <>
                 <span
                   style={{
-                    fontSize: '12.5px',
-                    fontWeight: 650,
+                    fontSize: '13px',
+                    fontWeight: 600,
                     color: '#D97706',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -4453,8 +4457,8 @@ function OrderDetailDrawerContent({
             {isSingleRentalItem && hasIncidentPending && (
               <span
                 style={{
-                  fontSize: '12.5px',
-                  fontWeight: 650,
+                  fontSize: '13px',
+                  fontWeight: 600,
                   color: '#D97706',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -4473,8 +4477,8 @@ function OrderDetailDrawerContent({
             {isSingleRentalItem && hasDispute && (
               <span
                 style={{
-                  fontSize: '12.5px',
-                  fontWeight: 650,
+                  fontSize: '13px',
+                  fontWeight: 600,
                   color: '#DC2626',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -4499,7 +4503,7 @@ function OrderDetailDrawerContent({
                 disabled={isCompletingCleaning}
                 title="Đánh dấu trang phục đã giặt ủi xong và sẵn sàng cho thuê sớm"
               >
-                <Sparkles size={14} />
+                <CheckCircle size={14} />
                 <span>{isCompletingCleaning ? 'Đang cập nhật...' : '✓ Hoàn tất giặt ủi – mở lịch sớm'}</span>
               </button>
             )}
@@ -4572,7 +4576,7 @@ function OrderDetailDrawerContent({
                     <button
                       type="button"
                       className="p-card-edit-btn"
-                      style={{ padding: '8px 12px', fontSize: '12.5px' }}
+                      style={{ padding: '8px 12px', fontSize: '13px' }}
                       onClick={() => changeOrderStatus(order._id, 'SESSION_START_OVERRIDE')}
                       title="Dùng trong trường hợp khẩn cấp khi thợ lỗi mạng/hỏng máy"
                     >
@@ -4600,8 +4604,8 @@ function OrderDetailDrawerContent({
                     <>
                       <span
                         style={{
-                          fontSize: '12.5px',
-                          fontWeight: 650,
+                          fontSize: '13px',
+                          fontWeight: 600,
                           color: '#B45309',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -4618,7 +4622,7 @@ function OrderDetailDrawerContent({
                       <button
                         type="button"
                         className="p-card-edit-btn"
-                        style={{ padding: '8px 12px', fontSize: '12.5px' }}
+                        style={{ padding: '8px 12px', fontSize: '13px' }}
                         onClick={() => changeOrderStatus(order._id, 'FINISH_SHOOT_OVERRIDE')}
                       >
                         <span>Báo xong thay (Khẩn cấp)</span>
@@ -4653,7 +4657,7 @@ function OrderDetailDrawerContent({
 
             {rawStatus === 'AWAITING_REVIEW' && (
               <>
-                <span style={{ fontSize: '12.5px', fontWeight: 650, color: '#D97706', display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#FFFBEB', padding: '7px 14px', borderRadius: '8px', border: '1px solid #FDE68A' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#D97706', display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#FFFBEB', padding: '7px 14px', borderRadius: '8px', border: '1px solid #FDE68A' }}>
                   <Clock size={14} />
                   <span>Đã gửi ảnh • Chờ khách hàng duyệt nhận</span>
                 </span>
@@ -4705,8 +4709,8 @@ function OrderDetailDrawerContent({
               <>
                 <span
                   style={{
-                    fontSize: '12.5px',
-                    fontWeight: 650,
+                    fontSize: '13px',
+                    fontWeight: 600,
                     color: '#059669',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -4723,7 +4727,7 @@ function OrderDetailDrawerContent({
                 {allRentalHandoverEvidenceSubmitted ? (
                   <span
                     style={{
-                      fontSize: '12.5px', fontWeight: 650, color: '#92400E', display: 'inline-flex', alignItems: 'center', gap: '6px',
+                      fontSize: '13px', fontWeight: 600, color: '#92400E', display: 'inline-flex', alignItems: 'center', gap: '6px',
                       backgroundColor: '#FFFBEB', padding: '7px 14px', borderRadius: '8px', border: '1px solid #FDE68A',
                     }}
                   >
@@ -4758,8 +4762,8 @@ function OrderDetailDrawerContent({
                 )}
                 <span
                   style={{
-                    fontSize: '12.5px',
-                    fontWeight: 650,
+                    fontSize: '13px',
+                    fontWeight: 600,
                     color: '#0284C7',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -4777,7 +4781,7 @@ function OrderDetailDrawerContent({
             )}
 
             {rawStatus === 'COMBO_PHOTOS_APPROVED' && !isAoDai && (
-              <span style={{ fontSize: '12.5px', fontWeight: 650, color: '#0369A1', display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#E0F2FE', padding: '7px 14px', borderRadius: '8px', border: '1px solid #BAE6FD' }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#0369A1', display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#E0F2FE', padding: '7px 14px', borderRadius: '8px', border: '1px solid #BAE6FD' }}>
                 <CheckCircle size={14} />
                 <span>Khách đã duyệt ảnh</span>
               </span>
@@ -4791,8 +4795,8 @@ function OrderDetailDrawerContent({
               <>
                 <span
                   style={{
-                    fontSize: '12.5px',
-                    fontWeight: 650,
+                    fontSize: '13px',
+                    fontWeight: 600,
                     color: '#D97706',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -4872,7 +4876,7 @@ function OrderDetailDrawerContent({
                   border: '1px solid #FCD34D',
                   padding: '7px 12px',
                   borderRadius: '8px',
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -4900,8 +4904,8 @@ function OrderDetailDrawerContent({
             {rawStatus === 'RETURNED' && !isSingleRentalItem && !isOrderCompleted && !isSingleCleaning && !hasIncidentPending && !hasDispute && (
               <span
                 style={{
-                  fontSize: '12.5px',
-                  fontWeight: 650,
+                  fontSize: '13px',
+                  fontWeight: 600,
                   color: '#059669',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -4989,14 +4993,14 @@ function OrderDetailDrawerContent({
                   right: '16px',
                   background: 'none',
                   border: 'none',
-                  color: '#94A3B8',
+                  color: '#665B54',
                   cursor: 'pointer',
                 }}
               >
                 <X size={18} />
               </button>
 
-              <h4 style={{ fontSize: '16px', fontWeight: 700, color: '#0F172A', margin: '0 0 16px 0' }}>
+              <h4 style={{ fontSize: '16px', fontWeight: 700, color: '#231F20', margin: '0 0 16px 0' }}>
                 Liên hệ khách hàng
               </h4>
 
@@ -5005,10 +5009,10 @@ function OrderDetailDrawerContent({
                   {order.customerInitials || order.customerName?.trim()?.charAt(0)?.toUpperCase() || 'K'}
                 </div>
                 <div>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#231F20' }}>
                     {order.customerName || 'Khách hàng'}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#64748B' }}>
+                  <div style={{ fontSize: '12px', color: '#665B54' }}>
                     {order.customerPhone || 'Chưa cập nhật số điện thoại'}
                   </div>
                 </div>
@@ -5035,8 +5039,8 @@ function OrderDetailDrawerContent({
                     className="p-drawer-primary-btn"
                     style={{
                       justifyContent: 'center',
-                      backgroundColor: '#CBD5E1',
-                      color: '#64748B',
+                      backgroundColor: '#D8CEC4',
+                      color: '#665B54',
                       cursor: 'not-allowed',
                     }}
                   >
@@ -5112,7 +5116,7 @@ function OrderDetailDrawerContent({
                 }}
               >
                 <div>
-                  <h4 style={{ margin: 0, fontSize: '15.5px', fontWeight: 800 }}>
+                  <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
                     Đánh giá tín nhiệm khách hàng: {order.customerName || 'Khách hàng'}
                   </h4>
                   <span style={{ fontSize: '12px', opacity: 0.9 }}>
@@ -5130,7 +5134,7 @@ function OrderDetailDrawerContent({
 
               <div style={{ padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {customerTrustLoading ? (
-                  <div style={{ textAlign: 'center', padding: '28px', color: '#64748B', fontSize: '13.5px' }}>
+                  <div style={{ textAlign: 'center', padding: '28px', color: '#665B54', fontSize: '14px' }}>
                     Đang tải hồ sơ đánh giá khách hàng...
                   </div>
                 ) : (
@@ -5151,7 +5155,7 @@ function OrderDetailDrawerContent({
                         <span
                           style={{
                             fontSize: '22px',
-                            fontWeight: 850,
+                            fontWeight: 800,
                             color: '#B45309',
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -5161,7 +5165,7 @@ function OrderDetailDrawerContent({
                           <Star size={20} fill="#F59E0B" color="#F59E0B" />
                           {(customerTrustData?.averageRating ?? 5).toFixed(1)}
                         </span>
-                        <span style={{ fontSize: '13px', fontWeight: 650, color: '#4A3F35' }}>
+                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#4A3F35' }}>
                           Điểm tín nhiệm trung bình ({customerTrustData?.totalReviews ?? 0} lượt đánh giá từ đối tác)
                         </span>
                       </div>
@@ -5172,10 +5176,10 @@ function OrderDetailDrawerContent({
                         style={{
                           textAlign: 'center',
                           padding: '28px 16px',
-                          backgroundColor: '#F8FAFC',
+                          backgroundColor: '#F6F1EA',
                           borderRadius: '12px',
-                          border: '1px dashed #CBD5E1',
-                          color: '#64748B',
+                          border: '1px dashed #D8CEC4',
+                          color: '#665B54',
                           fontSize: '13px',
                         }}
                       >
@@ -5198,7 +5202,7 @@ function OrderDetailDrawerContent({
                               style={{
                                 padding: '14px',
                                 borderRadius: '12px',
-                                border: '1px solid #E2E8F0',
+                                border: '1px solid #EAE2D8',
                                 backgroundColor: '#FFFFFF',
                                 display: 'flex',
                                 flexDirection: 'column',
@@ -5207,12 +5211,12 @@ function OrderDetailDrawerContent({
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                  <strong style={{ fontSize: '13.5px', color: '#1E293B' }}>{provName}</strong>
-                                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#F1F5F9', color: '#475569' }}>
+                                  <strong style={{ fontSize: '14px', color: '#231F20' }}>{provName}</strong>
+                                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#F6F1EA', color: '#5C5052' }}>
                                     #{bCode}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '11.5px', color: '#64748B' }}>{dateStr}</span>
+                                <span style={{ fontSize: '12px', color: '#665B54' }}>{dateStr}</span>
                               </div>
                               <div style={{ display: 'flex', gap: '2px' }}>
                                 {[1, 2, 3, 4, 5].map((s) => (
@@ -5220,12 +5224,12 @@ function OrderDetailDrawerContent({
                                     key={s}
                                     size={13}
                                     fill={s <= rev.rating ? '#F59E0B' : 'none'}
-                                    color={s <= rev.rating ? '#F59E0B' : '#CBD5E1'}
+                                    color={s <= rev.rating ? '#F59E0B' : '#D8CEC4'}
                                   />
                                 ))}
                               </div>
                               {rev.comment && (
-                                <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#334155', lineHeight: 1.5 }}>
+                                <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#4A3E40', lineHeight: 1.5 }}>
                                   {rev.comment}
                                 </p>
                               )}

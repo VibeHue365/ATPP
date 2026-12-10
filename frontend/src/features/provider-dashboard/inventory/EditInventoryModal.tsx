@@ -31,14 +31,14 @@ export function EditInventoryModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)' }}>TRẠNG THÁI HOẠT ĐỘNG *</label>
             {editInvItem.status === 'RENTED' ? (
-              <div style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', backgroundColor: '#EFF6FF', color: '#1D4ED8', fontSize: '13.5px', fontWeight: 700 }}>
+              <div style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', backgroundColor: '#EFF6FF', color: '#1D4ED8', fontSize: '14px', fontWeight: 700 }}>
                 ĐANG CHO THUÊ (Hệ thống tự động khóa)
               </div>
             ) : (
               <select
                 value={editInvStatus}
                 onChange={(e) => setEditInvStatus(e.target.value)}
-                style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '13.5px', backgroundColor: 'white' }}
+                style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '14px', backgroundColor: 'white' }}
                 required
               >
                 <option value="AVAILABLE">Sẵn sàng (Available)</option>
@@ -54,7 +54,7 @@ export function EditInventoryModal({
             <select
               value={editInvCondition}
               onChange={(e) => setEditInvCondition(e.target.value)}
-              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '13.5px', backgroundColor: 'white' }}
+              style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--color-light-border)', outline: 'none', fontSize: '14px', backgroundColor: 'white' }}
               required
             >
               <option value="NEW">Mới (New)</option>
@@ -69,7 +69,7 @@ export function EditInventoryModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-text-secondary)' }}>GHI CHÚ CHI TIẾT</label>
             <textarea
-              style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-light-border)', fontSize: '13.5px', outline: 'none', resize: 'none', height: '60px', fontFamily: 'inherit' }}
+              style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-light-border)', fontSize: '14px', outline: 'none', resize: 'none', height: '60px', fontFamily: 'inherit' }}
               placeholder="Mô tả sự cố hoặc tình trạng hiện tại..."
               value={editInvNotes}
               onChange={(e) => setEditInvNotes(e.target.value)}

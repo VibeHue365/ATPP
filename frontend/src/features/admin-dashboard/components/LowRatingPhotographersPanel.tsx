@@ -353,7 +353,7 @@ export function LowRatingPhotographersPanel() {
 
                       <td>
                         <div className="lrp-city-cell">
-                          <MapPin size={13} color="#9CA3AF" />
+                          <MapPin size={13} color="#665B54" />
                           <span>{photographer.city || "Chưa cập nhật"}</span>
                         </div>
                       </td>
@@ -428,7 +428,7 @@ export function LowRatingPhotographersPanel() {
           </div>
         ) : (
           <div className="lrp-state-box">
-            <CheckCircle2 size={34} color={hasActiveFilters ? "#9CA3AF" : "#059669"} />
+            <CheckCircle2 size={34} color={hasActiveFilters ? "#665B54" : "#059669"} />
             <h3>
               {hasActiveFilters
                 ? "Không tìm thấy photographer phù hợp bộ lọc"

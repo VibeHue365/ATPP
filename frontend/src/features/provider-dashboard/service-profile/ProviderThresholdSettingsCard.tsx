@@ -120,7 +120,7 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
         padding: 24,
         borderRadius: 14,
         background: '#ffffff',
-        border: '1px solid #e5e7eb',
+        border: '1px solid #EAE2D8',
         boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
       }}
     >
@@ -140,17 +140,17 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
           <Sliders size={20} />
         </div>
         <div>
-          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#111827' }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#231F20' }}>
             Cấu hình Ngưỡng hợp đồng thuê (Tiered Contracts)
           </h3>
-          <p style={{ fontSize: 13, color: '#6b7280', margin: '3px 0 0' }}>
+          <p style={{ fontSize: 13, color: '#665B54', margin: '3px 0 0' }}>
             Phân tầng trải nghiệm khách hàng: Đơn hàng nhỏ, an toàn sẽ thuê nhanh (QUICK); đơn hàng giá trị cao hoặc có rủi ro sẽ ký hợp đồng chi tiết (DETAILED).
           </p>
         </div>
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '24px 0', color: '#6b7280' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '24px 0', color: '#665B54' }}>
           <Loader2 size={18} className="animate-spin" />
           <span>Đang tải cấu hình hiện tại...</span>
         </div>
@@ -165,14 +165,14 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                 flexDirection: 'column',
                 padding: 16,
                 borderRadius: 10,
-                border: contractMode === 'AUTO' ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                border: contractMode === 'AUTO' ? '2px solid #2563eb' : '1px solid #EAE2D8',
                 background: contractMode === 'AUTO' ? '#f0f7ff' : '#ffffff',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, color: '#1e293b' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, color: '#231F20' }}>
                   <Zap size={16} color="#2563eb" /> Tự động (AUTO)
                 </span>
                 <input
@@ -184,7 +184,7 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                   data-testid="radio-mode-auto"
                 />
               </div>
-              <p style={{ fontSize: 12, color: '#64748b', margin: 0, lineHeight: 1.5 }}>
+              <p style={{ fontSize: 12, color: '#665B54', margin: 0, lineHeight: 1.5 }}>
                 Áp dụng linh hoạt theo khuyến nghị và ngưỡng bảo vệ an toàn của hệ thống TàGo.
               </p>
             </label>
@@ -196,14 +196,14 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                 flexDirection: 'column',
                 padding: 16,
                 borderRadius: 10,
-                border: contractMode === 'CUSTOM_ORDER_THRESHOLD' ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                border: contractMode === 'CUSTOM_ORDER_THRESHOLD' ? '2px solid #2563eb' : '1px solid #EAE2D8',
                 background: contractMode === 'CUSTOM_ORDER_THRESHOLD' ? '#f0f7ff' : '#ffffff',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, color: '#1e293b' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, color: '#231F20' }}>
                   <Sliders size={16} color="#059669" /> Ngưỡng đơn hàng
                 </span>
                 <input
@@ -215,7 +215,7 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                   data-testid="radio-mode-custom"
                 />
               </div>
-              <p style={{ fontSize: 12, color: '#64748b', margin: 0, lineHeight: 1.5 }}>
+              <p style={{ fontSize: 12, color: '#665B54', margin: 0, lineHeight: 1.5 }}>
                 Chủ động đặt mức tiền. Đơn dưới ngưỡng được thuê nhanh, đơn từ ngưỡng trở lên ký hợp đồng A4.
               </p>
             </label>
@@ -227,14 +227,14 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                 flexDirection: 'column',
                 padding: 16,
                 borderRadius: 10,
-                border: contractMode === 'ALWAYS_DETAILED' ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                border: contractMode === 'ALWAYS_DETAILED' ? '2px solid #2563eb' : '1px solid #EAE2D8',
                 background: contractMode === 'ALWAYS_DETAILED' ? '#f0f7ff' : '#ffffff',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, color: '#1e293b' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, color: '#231F20' }}>
                   <FileText size={16} color="#d97706" /> Luôn ký chi tiết
                 </span>
                 <input
@@ -246,7 +246,7 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                   data-testid="radio-mode-detailed"
                 />
               </div>
-              <p style={{ fontSize: 12, color: '#64748b', margin: 0, lineHeight: 1.5 }}>
+              <p style={{ fontSize: 12, color: '#665B54', margin: 0, lineHeight: 1.5 }}>
                 Bắt buộc ký xác nhận hợp đồng điện tử chi tiết cho tất cả đơn hàng, bất kể giá trị.
               </p>
             </label>
@@ -259,14 +259,14 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                 marginTop: 18,
                 padding: 16,
                 borderRadius: 10,
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                background: '#F6F1EA',
+                border: '1px solid #EAE2D8',
               }}
               data-testid="threshold-input-section"
             >
               <label
                 htmlFor="orderThresholdAmount"
-                style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginBottom: 6 }}
+                style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#4A3E40', marginBottom: 6 }}
               >
                 Mức ngưỡng giá trị đơn hàng (VNĐ)
               </label>
@@ -290,7 +290,7 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                     flex: 1,
                     padding: '8px 12px',
                     borderRadius: 8,
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #D8CEC4',
                     fontSize: 14,
                     outline: 'none',
                   }}
@@ -300,7 +300,7 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
                   {formattedThresholdPreview()}
                 </span>
               </div>
-              <p style={{ fontSize: 12, color: '#64748b', margin: '6px 0 0' }}>
+              <p style={{ fontSize: 12, color: '#665B54', margin: '6px 0 0' }}>
                 Đơn hàng có tổng tiền thuê & cọc dưới mức này sẽ được kích hoạt thuê nhanh nếu không có cảnh báo rủi ro cao.
               </p>
             </div>
@@ -384,7 +384,7 @@ export const ProviderThresholdSettingsCard: React.FC = () => {
 
           {/* Submit Action */}
           <div style={{ marginTop: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: 12, color: '#94a3b8' }}>
+            <div style={{ fontSize: 12, color: '#665B54' }}>
               {config?.version ? `Cấu hình phiên bản v${config.version}` : 'Chưa lưu cấu hình riêng'}
             </div>
             <button

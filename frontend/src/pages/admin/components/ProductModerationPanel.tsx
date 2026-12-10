@@ -4,7 +4,6 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
-  Sparkles,
   Camera,
   Search,
   SlidersHorizontal,
@@ -401,7 +400,7 @@ export const ProductModerationPanel: React.FC = () => {
     }
     return (
       <span className="lume-type-badge aodai">
-        <Sparkles size={12} />
+        <Shirt size={12} />
         <span>Áo dài</span>
       </span>
     );
@@ -743,7 +742,7 @@ export const ProductModerationPanel: React.FC = () => {
         <div className="lume-mod-metric-card">
           <div className="lume-mod-metric-top">
             <div className="lume-mod-metric-icon aodai">
-              <Sparkles size={20} />
+              <Shirt size={20} />
             </div>
             <div className="lume-mod-metric-info">
               <span className="lume-mod-metric-label">Áo dài chờ duyệt</span>
@@ -905,7 +904,7 @@ export const ProductModerationPanel: React.FC = () => {
             </button>
           </div>
 
-          <div style={{ fontSize: '13px', color: '#64748b' }}>
+          <div style={{ fontSize: '13px', color: '#665B54' }}>
             Tìm thấy <strong>{total}</strong> sản phẩm & dịch vụ
           </div>
         </div>
@@ -958,7 +957,7 @@ export const ProductModerationPanel: React.FC = () => {
             setPage(1);
           }}
         >
-          <Sparkles size={14} style={{ marginRight: 2 }} />
+          <Shirt size={14} style={{ marginRight: 2 }} />
           <span title="Áo dài đang chờ duyệt">Áo dài</span>
           <span className="lume-mod-tab-count">{metrics.pendingAodai}</span>
         </button>
@@ -1058,13 +1057,13 @@ export const ProductModerationPanel: React.FC = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={9} style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                    <td colSpan={9} style={{ textAlign: 'center', padding: '40px 0', color: '#665B54' }}>
                       Đang tải danh sách kiểm duyệt từ cơ sở dữ liệu MongoDB Atlas...
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={9} style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
+                    <td colSpan={9} style={{ textAlign: 'center', padding: '40px 0', color: '#665B54' }}>
                       Không có sản phẩm hoặc gói dịch vụ nào phù hợp với bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -1097,7 +1096,7 @@ export const ProductModerationPanel: React.FC = () => {
                         }}
                       >
                         {/* # index */}
-                        <td style={{ color: '#94a3b8', fontWeight: 600 }}>{rowNumber}</td>
+                        <td style={{ color: '#665B54', fontWeight: 600 }}>{rowNumber}</td>
 
                         {/* Image Thumbnail */}
                         <td>
@@ -1126,7 +1125,7 @@ export const ProductModerationPanel: React.FC = () => {
 
                         {/* Danh mục */}
                         <td>
-                          <span style={{ fontWeight: 500, color: '#334155' }}>
+                          <span style={{ fontWeight: 500, color: '#4A3E40' }}>
                             {item.categoryId?.name || (item.itemType === 'PHOTOGRAPHY' ? 'Gói chụp ảnh' : 'Áo dài')}
                           </span>
                         </td>
@@ -1145,11 +1144,11 @@ export const ProductModerationPanel: React.FC = () => {
                         <td>
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                              <span style={{ fontWeight: 600, color: '#0f172a' }}>{date}</span>
+                              <span style={{ fontWeight: 600, color: '#231F20' }}>{date}</span>
                               {isEdited && (
                                 <span
                                   style={{
-                                    fontSize: '10px',
+                                    fontSize: '11px',
                                     lineHeight: '1',
                                     padding: '2px 5px',
                                     borderRadius: '4px',
@@ -1164,7 +1163,7 @@ export const ProductModerationPanel: React.FC = () => {
                                 </span>
                               )}
                             </div>
-                            <span style={{ fontSize: '11px', color: '#94a3b8' }}>{time}</span>
+                            <span style={{ fontSize: '11px', color: '#665B54' }}>{time}</span>
                           </div>
                         </td>
 
@@ -1261,7 +1260,7 @@ export const ProductModerationPanel: React.FC = () => {
                 <h2 className="lume-product-drawer-title" title={activeProduct.name}>
                   {activeProduct.name}
                 </h2>
-                <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>
+                <span style={{ fontSize: 13, color: '#665B54', fontWeight: 600 }}>
                   ({activeProduct.code})
                 </span>
                 {renderTypeBadge(activeProduct.itemType)}
@@ -1282,7 +1281,7 @@ export const ProductModerationPanel: React.FC = () => {
                       <ChevronLeft size={14} />
                       <span>Trước</span>
                     </button>
-                    <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600, padding: '0 4px' }}>
+                    <span style={{ fontSize: 11, color: '#665B54', fontWeight: 600, padding: '0 4px' }}>
                       {currentIndex + 1} / {items.length}
                     </span>
                     <button
@@ -1342,7 +1341,7 @@ export const ProductModerationPanel: React.FC = () => {
                         alignItems: 'center',
                         justifyContent: 'center',
                         height: '100%',
-                        color: '#94a3b8',
+                        color: '#665B54',
                         fontSize: '13px',
                       }}
                     >
@@ -1394,40 +1393,40 @@ export const ProductModerationPanel: React.FC = () => {
                 <div className="lume-product-card">
                   <h4 className="lume-product-card-title">Hồ sơ thẩm định chất lượng tiêu chuẩn</h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', borderRadius: 8, fontSize: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#334155', fontWeight: 500 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#F6F1EA', borderRadius: 8, fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4A3E40', fontWeight: 500 }}>
                         <ShieldCheck size={16} color="#16a34a" />
                         <span>1. Hình ảnh chất lượng cao, đúng góc & thẩm mỹ</span>
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 700, color: '#16a34a', background: '#dcfce7', padding: '2px 8px', borderRadius: 10 }}>Đạt</span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', borderRadius: 8, fontSize: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#334155', fontWeight: 500 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#F6F1EA', borderRadius: 8, fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4A3E40', fontWeight: 500 }}>
                         <ShieldCheck size={16} color="#16a34a" />
                         <span>2. Giá niêm yết rõ ràng & minh bạch</span>
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 700, color: '#16a34a', background: '#dcfce7', padding: '2px 8px', borderRadius: 10 }}>Đạt</span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', borderRadius: 8, fontSize: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#334155', fontWeight: 500 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#F6F1EA', borderRadius: 8, fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4A3E40', fontWeight: 500 }}>
                         <ShieldCheck size={16} color="#16a34a" />
                         <span>3. Mô tả chi tiết, đúng thuần phong mỹ tục</span>
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 700, color: '#16a34a', background: '#dcfce7', padding: '2px 8px', borderRadius: 10 }}>Đạt</span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', borderRadius: 8, fontSize: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#334155', fontWeight: 500 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#F6F1EA', borderRadius: 8, fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4A3E40', fontWeight: 500 }}>
                         <ShieldCheck size={16} color="#16a34a" />
                         <span>4. Đối tác đã xác thực danh tính (KYC)</span>
                       </div>
                       <span style={{ fontSize: 11, fontWeight: 700, color: '#16a34a', background: '#dcfce7', padding: '2px 8px', borderRadius: 10 }}>Đạt</span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#f8fafc', borderRadius: 8, fontSize: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#334155', fontWeight: 500 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#F6F1EA', borderRadius: 8, fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4A3E40', fontWeight: 500 }}>
                         <ShieldCheck size={16} color="#16a34a" />
                         <span>5. Tuân thủ chính sách TàGo Escrow</span>
                       </div>
@@ -1456,7 +1455,7 @@ export const ProductModerationPanel: React.FC = () => {
                           <span>{activeProduct.durationHours || 2} giờ chụp</span>
                         </div>
                         <div className="lume-product-meta-chip">
-                          <Sparkles size={14} color="#881337" />
+                          <Shirt size={14} color="#881337" />
                           <span>{activeProduct.editedPhotosCount || 80}+ ảnh</span>
                         </div>
                       </>
@@ -1540,7 +1539,7 @@ export const ProductModerationPanel: React.FC = () => {
                           return (
                             <div
                               className="lume-product-partner-profile-avatar"
-                              style={{ background: '#F3F4F6', borderColor: '#e2e8f0' }}
+                              style={{ background: '#F6F1EA', borderColor: '#EAE2D8' }}
                               aria-hidden="true"
                             />
                           );
@@ -1564,7 +1563,7 @@ export const ProductModerationPanel: React.FC = () => {
                         const p: any = activeProduct.providerId || {};
                         const isKyc = Boolean(p.isVerified || p.verificationStatus === 'APPROVED');
                         return (
-                          <span style={{ fontSize: 12, color: isKyc ? '#16a34a' : '#64748b', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <span style={{ fontSize: 12, color: isKyc ? '#16a34a' : '#665B54', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
                             <ShieldCheck size={14} /> {isKyc ? 'Đã KYC' : 'Chưa xác minh KYC'}
                           </span>
                         );
@@ -1588,7 +1587,7 @@ export const ProductModerationPanel: React.FC = () => {
                           </div>
 
                           <div className="lume-product-inc-card">
-                            <div className="lume-product-inc-icon"><Sparkles size={16} /></div>
+                            <div className="lume-product-inc-icon"><Shirt size={16} /></div>
                             <div className="lume-product-inc-card-content">
                               <div className="lume-product-inc-title">
                                 {activeProduct.editedPhotosCount ? `${activeProduct.editedPhotosCount}+ ảnh hoàn thiện` : 'Số ảnh theo mô tả gói'}
@@ -1683,7 +1682,7 @@ export const ProductModerationPanel: React.FC = () => {
                             <div className="lume-product-inc-icon"><ShieldCheck size={16} color="#047857" /></div>
                             <div className="lume-product-inc-card-content">
                               <div className="lume-product-inc-title">Giá trị bồi hoàn HĐ</div>
-                              <div className="lume-product-inc-sub" style={{ color: activeProduct.replacementValue ? '#047857' : '#64748b', fontWeight: 700 }}>
+                              <div className="lume-product-inc-sub" style={{ color: activeProduct.replacementValue ? '#047857' : '#665B54', fontWeight: 700 }}>
                                 {activeProduct.replacementValue ? `${formatVND(activeProduct.replacementValue)} VNĐ` : 'Chưa thiết lập'}
                               </div>
                             </div>
@@ -1750,7 +1749,7 @@ export const ProductModerationPanel: React.FC = () => {
                           </div>
                           <div className="lume-product-spec-row">
                             <span className="lume-product-spec-label">Giá trị bồi hoàn HĐ</span>
-                            <span className="lume-product-spec-val" style={{ color: activeProduct.replacementValue ? '#047857' : '#64748b', fontWeight: 600 }}>
+                            <span className="lume-product-spec-val" style={{ color: activeProduct.replacementValue ? '#047857' : '#665B54', fontWeight: 600 }}>
                               {activeProduct.replacementValue ? `${formatVND(activeProduct.replacementValue)} VNĐ` : 'Chưa thiết lập'}
                             </span>
                           </div>
@@ -1864,11 +1863,11 @@ export const ProductModerationPanel: React.FC = () => {
                       </div>
                     </div>
 
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '16px 18px' }}>
-                      <h4 style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+                    <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 12, padding: '16px 18px' }}>
+                      <h4 style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 700, color: '#231F20' }}>
                         Cam kết chất lượng TàGo Quality Guarantee
                       </h4>
-                      <p style={{ margin: 0, fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                      <p style={{ margin: 0, fontSize: 13, color: '#5C5052', lineHeight: 1.6 }}>
                         Sản phẩm & dịch vụ đăng tải phải tuân thủ nghiêm ngặt bảng giá niêm yết công khai trên TàGo. Đối tác cam kết phục vụ đúng cam kết thời gian, trang phục sạch mới và thái độ chuyên nghiệp, tôn trọng di sản văn hóa xứ Huế.
                       </p>
                     </div>
@@ -1878,29 +1877,29 @@ export const ProductModerationPanel: React.FC = () => {
                 {/* Subtab 3: Điều khoản & Escrow */}
                 {detailSubtab === 'terms' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px' }}>
-                      <strong style={{ display: 'block', color: '#0f172a', marginBottom: 4, fontSize: 13 }}>
+                    <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 10, padding: '12px 16px' }}>
+                      <strong style={{ display: 'block', color: '#231F20', marginBottom: 4, fontSize: 13 }}>
                         1. Thanh toán an toàn qua TàGo Escrow
                       </strong>
-                      <span style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                      <span style={{ fontSize: 13, color: '#5C5052', lineHeight: 1.6 }}>
                         Toàn bộ tiền thuê và dịch vụ được tạm giữ tại cổng thanh toán TàGo Escrow. Khoản tiền chỉ được giải ngân cho đối tác sau khi khách hàng hoàn tất buổi chụp hoặc xác nhận đã hoàn trả trang phục nguyên vẹn.
                       </span>
                     </div>
 
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px' }}>
-                      <strong style={{ display: 'block', color: '#0f172a', marginBottom: 4, fontSize: 13 }}>
+                    <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 10, padding: '12px 16px' }}>
+                      <strong style={{ display: 'block', color: '#231F20', marginBottom: 4, fontSize: 13 }}>
                         2. Chính sách hủy đơn & hoàn tiền
                       </strong>
-                      <span style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                      <span style={{ fontSize: 13, color: '#5C5052', lineHeight: 1.6 }}>
                         Hủy trước 24 giờ được hoàn 100% tiền cọc. Trường hợp thời tiết bất khả kháng (mưa bão), đối tác và khách hàng được hỗ trợ dời lịch miễn phí.
                       </span>
                     </div>
 
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px' }}>
-                      <strong style={{ display: 'block', color: '#0f172a', marginBottom: 4, fontSize: 13 }}>
+                    <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 10, padding: '12px 16px' }}>
+                      <strong style={{ display: 'block', color: '#231F20', marginBottom: 4, fontSize: 13 }}>
                         3. Xử lý tranh chấp & đền bù hư hỏng
                       </strong>
-                      <span style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                      <span style={{ fontSize: 13, color: '#5C5052', lineHeight: 1.6 }}>
                         Nếu có khiếu nại về chất lượng ảnh hoặc hư hại trang phục, bộ phận TàGo Trust & Safety sẽ đứng ra làm trọng tài đối soát căn cứ trên hợp đồng và biên bản bàn giao.
                       </span>
                     </div>
@@ -1916,27 +1915,27 @@ export const ProductModerationPanel: React.FC = () => {
                   const disputeRate = p?.stats?.disputeRate ?? p?.disputeRate;
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
+                      <div style={{ background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: 12, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 20 }}>
                         <div style={{ textAlign: 'center', minWidth: 92 }}>
                           <div style={{ fontSize: 30, fontWeight: 800, color: '#881337', lineHeight: 1 }}>
                             {totalRev > 0 || avg > 0 ? avg.toFixed(1) : '—'}
                           </div>
-                          <span style={{ fontSize: 11, color: '#64748b', display: 'block', marginTop: 6 }}>
+                          <span style={{ fontSize: 11, color: '#665B54', display: 'block', marginTop: 6 }}>
                             {totalRev > 0 ? `${totalRev} đánh giá` : 'Chưa có đánh giá'}
                           </span>
                         </div>
-                        <div style={{ borderLeft: '1px solid #e2e8f0', paddingLeft: 20, flex: 1, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: '#475569' }}>
+                        <div style={{ borderLeft: '1px solid #EAE2D8', paddingLeft: 20, flex: 1, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: '#5C5052' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <span>Tỷ lệ hoàn thành đơn:</span>
-                            <strong style={{ color: '#0f172a' }}>{typeof completion === 'number' ? `${completion}%` : 'Chưa có dữ liệu'}</strong>
+                            <strong style={{ color: '#231F20' }}>{typeof completion === 'number' ? `${completion}%` : 'Chưa có dữ liệu'}</strong>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <span>Tỷ lệ tranh chấp:</span>
-                            <strong style={{ color: '#0f172a' }}>{typeof disputeRate === 'number' ? `${disputeRate}%` : 'Chưa có dữ liệu'}</strong>
+                            <strong style={{ color: '#231F20' }}>{typeof disputeRate === 'number' ? `${disputeRate}%` : 'Chưa có dữ liệu'}</strong>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <span>Trạng thái xác minh KYC:</span>
-                            <strong style={{ color: p?.isVerified || p?.verificationStatus === 'APPROVED' ? '#059669' : '#64748b' }}>
+                            <strong style={{ color: p?.isVerified || p?.verificationStatus === 'APPROVED' ? '#059669' : '#665B54' }}>
                               {p?.isVerified || p?.verificationStatus === 'APPROVED' ? 'Đã xác thực' : 'Chưa xác minh'}
                             </strong>
                           </div>
@@ -1959,7 +1958,7 @@ export const ProductModerationPanel: React.FC = () => {
                   const p: any = activeProduct.providerId || {};
                   const isKyc = Boolean(p.isVerified || p.verificationStatus === 'APPROVED');
                   return (
-                    <span style={{ color: isKyc ? '#059669' : '#64748b', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                    <span style={{ color: isKyc ? '#059669' : '#665B54', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
                       <ShieldCheck size={15} /> {isKyc ? 'Đối tác đã xác thực KYC' : 'Chưa xác minh KYC'}
                     </span>
                   );
@@ -2040,7 +2039,7 @@ export const ProductModerationPanel: React.FC = () => {
             </div>
 
             <div className="lume-modal-body">
-              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#4A3E40' }}>
                 Chọn lý do từ chối để gửi thông báo chi tiết đến đối tác:
               </p>
 
@@ -2053,12 +2052,12 @@ export const ProductModerationPanel: React.FC = () => {
                       alignItems: 'center',
                       gap: '8px',
                       padding: '10px 12px',
-                      border: '1px solid #e2e8f0',
+                      border: '1px solid #EAE2D8',
                       borderRadius: '8px',
                       background: rejectPreset === reason ? '#fef2f2' : '#ffffff',
-                      borderColor: rejectPreset === reason ? '#fca5a5' : '#e2e8f0',
+                      borderColor: rejectPreset === reason ? '#fca5a5' : '#EAE2D8',
                       fontSize: '13px',
-                      color: '#0f172a',
+                      color: '#231F20',
                       cursor: 'pointer',
                     }}
                   >
@@ -2075,7 +2074,7 @@ export const ProductModerationPanel: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#5C5052' }}>
                   Ghi chú giải thích chi tiết cho đối tác:
                 </label>
                 <textarea
@@ -2087,10 +2086,10 @@ export const ProductModerationPanel: React.FC = () => {
                   style={{
                     width: '100%',
                     padding: '10px 12px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #D8CEC4',
                     borderRadius: '8px',
                     fontSize: '13px',
-                    color: '#0f172a',
+                    color: '#231F20',
                     outline: 'none',
                     fontFamily: 'inherit',
                     resize: 'vertical',
@@ -2166,7 +2165,7 @@ export const ProductModerationPanel: React.FC = () => {
             </div>
 
             <div className="lume-modal-body">
-              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#4A3E40' }}>
                 Chọn các hạng mục cần bổ sung hoặc chỉnh sửa:
               </p>
 
@@ -2177,7 +2176,7 @@ export const ProductModerationPanel: React.FC = () => {
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 12px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #EAE2D8',
                     borderRadius: '8px',
                     fontSize: '13px',
                     cursor: 'pointer',
@@ -2199,7 +2198,7 @@ export const ProductModerationPanel: React.FC = () => {
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 12px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #EAE2D8',
                     borderRadius: '8px',
                     fontSize: '13px',
                     cursor: 'pointer',
@@ -2221,7 +2220,7 @@ export const ProductModerationPanel: React.FC = () => {
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 12px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #EAE2D8',
                     borderRadius: '8px',
                     fontSize: '13px',
                     cursor: 'pointer',
@@ -2243,7 +2242,7 @@ export const ProductModerationPanel: React.FC = () => {
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 12px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #EAE2D8',
                     borderRadius: '8px',
                     fontSize: '13px',
                     cursor: 'pointer',
@@ -2261,7 +2260,7 @@ export const ProductModerationPanel: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#5C5052' }}>
                   Ghi chú dặn dò đối tác:
                 </label>
                 <textarea
@@ -2273,10 +2272,10 @@ export const ProductModerationPanel: React.FC = () => {
                   style={{
                     width: '100%',
                     padding: '10px 12px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #D8CEC4',
                     borderRadius: '8px',
                     fontSize: '13px',
-                    color: '#0f172a',
+                    color: '#231F20',
                     outline: 'none',
                     fontFamily: 'inherit',
                     resize: 'vertical',
@@ -2359,44 +2358,44 @@ export const ProductModerationPanel: React.FC = () => {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                <div style={{ background: '#F6F1EA', padding: '14px', borderRadius: '10px', border: '1px solid #F6F1EA' }}>
+                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#231F20' }}>
                     1. Tiêu chuẩn hình ảnh
                   </h4>
-                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#5C5052', lineHeight: 1.6 }}>
                     <li>Tối thiểu 3 ảnh chất lượng cao (độ phân giải từ 1080px trở lên).</li>
                     <li>Ảnh chụp rõ toàn thân, mặt trước, mặt sau và chi tiết hoa văn.</li>
                     <li>Không chèn watermark số điện thoại hoặc liên kết ngoài che khuất áo dài.</li>
                   </ul>
                 </div>
 
-                <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                <div style={{ background: '#F6F1EA', padding: '14px', borderRadius: '10px', border: '1px solid #F6F1EA' }}>
+                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#231F20' }}>
                     2. Tiêu chuẩn giá & tiền cọc
                   </h4>
-                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#5C5052', lineHeight: 1.6 }}>
                     <li>Giá thuê hoặc giá bán phải đúng giá thực tế tại cửa hàng đối tác.</li>
                     <li>Tiền cọc đảm bảo không được vượt quá giá trị thực tế của sản phẩm.</li>
                     <li>Minh bạch chính sách phụ kiện đi kèm khi thuê áo dài hoặc chụp ảnh.</li>
                   </ul>
                 </div>
 
-                <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                <div style={{ background: '#F6F1EA', padding: '14px', borderRadius: '10px', border: '1px solid #F6F1EA' }}>
+                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#231F20' }}>
                     3. Nội dung & Thông số dịch vụ
                   </h4>
-                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#5C5052', lineHeight: 1.6 }}>
                     <li>Tên sản phẩm/dịch vụ thuần Việt, trang nhã.</li>
                     <li>Cung cấp đầy đủ kích thước sẵn có (S, M, L, XL, Free size) hoặc thời lượng chụp ảnh.</li>
                     <li>Mô tả rõ loại vải (Gấm, Tơ tằm, Lụa Hà Đông,...) hoặc số lượng ảnh bàn giao.</li>
                   </ul>
                 </div>
 
-                <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                <div style={{ background: '#F6F1EA', padding: '14px', borderRadius: '10px', border: '1px solid #F6F1EA' }}>
+                  <h4 style={{ margin: '0 0 8px', fontSize: '13px', fontWeight: 700, color: '#231F20' }}>
                     4. Cam kết bảo đảm & Ký quỹ
                   </h4>
-                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#5C5052', lineHeight: 1.6 }}>
                     <li>Đối tác chịu trách nhiệm về tính xác thực của sản phẩm đã đăng.</li>
                     <li>Hệ thống ký quỹ TàGo Escrow bảo vệ cả khách hàng và đối tác đối soát minh bạch.</li>
                   </ul>

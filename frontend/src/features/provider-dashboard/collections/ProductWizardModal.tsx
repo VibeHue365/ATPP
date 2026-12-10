@@ -300,7 +300,7 @@ export function ProductWizardModal({
     { key: 'GOLD', label: 'Vàng', swatch: '#F59E0B' },
     { key: 'BLUE', label: 'Xanh dương', swatch: '#3B82F6' },
     { key: 'GREEN', label: 'Xanh lá', swatch: '#10B981' },
-    { key: 'BLACK', label: 'Đen', swatch: '#1F2937' },
+    { key: 'BLACK', label: 'Đen', swatch: '#231F20' },
   ];
 
   const ALL_MATERIALS: { key: string; label: string }[] = [
@@ -537,7 +537,7 @@ export function ProductWizardModal({
           {/* Header Left: Icon & Title */}
           <div className="pwm-header-left">
             <div className="pwm-icon-box">
-              <Sparkles size={22} />
+              <ImageIcon size={22} />
             </div>
             <div className="pwm-title-wrap">
               <h3>{editingProduct ? 'Chỉnh sửa thông tin Áo Dài' : 'Thêm áo dài mới'}</h3>
@@ -654,7 +654,7 @@ export function ProductWizardModal({
                       />
                       <span className="pwm-input-unit">VND</span>
                     </div>
-                    <small style={{ color: '#64748B', fontSize: '11.5px', display: 'block', marginTop: '4px' }}>
+                    <small style={{ color: '#665B54', fontSize: '12px', display: 'block', marginTop: '4px' }}>
                       Thuê theo giờ mặc định 20%/giờ, trần tối đa bằng giá ngày.
                     </small>
                   </div>
@@ -678,7 +678,7 @@ export function ProductWizardModal({
                       />
                       <span className="pwm-input-unit">VND</span>
                     </div>
-                    <small style={{ color: '#64748B', fontSize: '11.5px', display: 'block', marginTop: '4px' }}>
+                    <small style={{ color: '#665B54', fontSize: '12px', display: 'block', marginTop: '4px' }}>
                       0đ hoặc 20.000đ – 5.000.000đ, và luôn nhỏ hơn giá thuê/ngày (bội số 1.000đ).
                     </small>
                   </div>
@@ -690,7 +690,7 @@ export function ProductWizardModal({
                   return (
                     <div style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 10, border: '1px solid #F59E0B', background: '#FFFBEB', color: '#78350F' }}>
                       <strong>Nhắc giá lần {suggestion.reminderNumber}/3 (TB {suggestion.rentalCount} lượt thuê/áo)</strong>
-                      <p style={{ margin: '5px 0 10px', fontSize: 12.5 }}>
+                      <p style={{ margin: '5px 0 10px', fontSize: 13 }}>
                         Tình trạng kho: {suggestion.condition}. Hệ thống đề xuất giảm {suggestion.discountPercent}% còn {suggestion.suggestedPrice!.toLocaleString('vi-VN')}đ/ngày. Đây chỉ là đề xuất, Shop có thể sửa lại giá trước khi lưu.
                       </p>
                       <button
@@ -733,8 +733,8 @@ export function ProductWizardModal({
                       />
                       <span className="pwm-input-unit">VND</span>
                     </div>
-                    <div style={{ marginTop: '8px', padding: '10px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '12px', color: '#475569', lineHeight: 1.6 }}>
-                      <p style={{ margin: '0 0 4px', fontWeight: 600, color: '#1E293B' }}>
+                    <div style={{ marginTop: '8px', padding: '10px 12px', background: '#F6F1EA', border: '1px solid #EAE2D8', borderRadius: '8px', fontSize: '12px', color: '#5C5052', lineHeight: 1.6 }}>
+                      <p style={{ margin: '0 0 4px', fontWeight: 600, color: '#231F20' }}>
                         Lưu ý quan trọng về Giá trị bồi hoàn:
                       </p>
                       <ul style={{ margin: 0, paddingLeft: '18px' }}>
@@ -929,7 +929,7 @@ export function ProductWizardModal({
                   <label className="pwm-label">
                     Hình ảnh &amp; Video <span className="pwm-req">*</span>
                   </label>
-                  <span style={{ fontSize: '12px', color: '#6B7280' }}>
+                  <span style={{ fontSize: '12px', color: '#665B54' }}>
                     Tải lên hình ảnh chất lượng cao và video ngắn để giới thiệu sản phẩm
                   </span>
 
@@ -1080,9 +1080,9 @@ export function ProductWizardModal({
                     </div>
                   ) : (
                     <div className="pwm-preview-empty-image">
-                      <ImageIcon size={36} strokeWidth={1.5} color="#9CA3AF" />
-                      <span style={{ fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>Chưa có hình ảnh</span>
-                      <span style={{ fontSize: '11px', color: '#9CA3AF' }}>Tải ảnh lên ở form bên trái</span>
+                      <ImageIcon size={36} strokeWidth={1.5} color="#665B54" />
+                      <span style={{ fontSize: '13px', fontWeight: 600, color: '#665B54' }}>Chưa có hình ảnh</span>
+                      <span style={{ fontSize: '11px', color: '#665B54' }}>Tải ảnh lên ở form bên trái</span>
                     </div>
                   )}
 
@@ -1113,7 +1113,7 @@ export function ProductWizardModal({
                         {prodName.trim() ? (
                           prodName
                         ) : (
-                          <span style={{ color: '#9CA3AF', fontStyle: 'italic', fontWeight: 500 }}>
+                          <span style={{ color: '#665B54', fontStyle: 'italic', fontWeight: 500 }}>
                             Chưa nhập tên sản phẩm
                           </span>
                         )}
@@ -1127,7 +1127,7 @@ export function ProductWizardModal({
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '12px', color: selectedCategoryName ? '#6B7280' : '#9CA3AF', marginTop: '-2px' }}>
+                    <div style={{ fontSize: '12px', color: selectedCategoryName ? '#665B54' : '#665B54', marginTop: '-2px' }}>
                       {selectedCategoryName || 'Chưa chọn danh mục'}
                     </div>
 
@@ -1141,7 +1141,7 @@ export function ProductWizardModal({
                           )}
                         </>
                       ) : (
-                        <span style={{ color: '#9CA3AF', fontSize: '12px', fontWeight: 500 }}>
+                        <span style={{ color: '#665B54', fontSize: '12px', fontWeight: 500 }}>
                           Chưa nhập giá thuê
                         </span>
                       )}
@@ -1159,7 +1159,7 @@ export function ProductWizardModal({
                           )}
                         </>
                       ) : (
-                        <span style={{ color: '#9CA3AF', fontStyle: 'italic' }}>
+                        <span style={{ color: '#665B54', fontStyle: 'italic' }}>
                           Chưa có mô tả chi tiết.
                         </span>
                       )}
@@ -1176,7 +1176,7 @@ export function ProductWizardModal({
                             </span>
                           ))
                         ) : (
-                          <span style={{ fontSize: '12px', color: '#9CA3AF', fontStyle: 'italic' }}>
+                          <span style={{ fontSize: '12px', color: '#665B54', fontStyle: 'italic' }}>
                             Chưa chọn
                           </span>
                         )}
@@ -1197,7 +1197,7 @@ export function ProductWizardModal({
                           ))}
                         </div>
                       ) : (
-                        <span style={{ fontSize: '12px', color: '#9CA3AF', fontStyle: 'italic' }}>
+                        <span style={{ fontSize: '12px', color: '#665B54', fontStyle: 'italic' }}>
                           Chưa chọn
                         </span>
                       )}
@@ -1210,7 +1210,7 @@ export function ProductWizardModal({
                           {materialLabels[prodMaterials[0]] || prodMaterials[0]}
                         </span>
                       ) : (
-                        <span style={{ fontSize: '12px', color: '#9CA3AF', fontStyle: 'italic' }}>
+                        <span style={{ fontSize: '12px', color: '#665B54', fontStyle: 'italic' }}>
                           Chưa chọn
                         </span>
                       )}
@@ -1232,7 +1232,7 @@ export function ProductWizardModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ padding: '16px', border: '1px solid #EBE4D8', borderRadius: '12px', backgroundColor: '#FAF8F5', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <p style={{ margin: 0, fontSize: '14px', fontWeight: 750, color: '#111827' }}>
+                    <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#231F20' }}>
                       Biến thể &amp; tồn kho hiện có
                     </p>
                     <button
@@ -1248,7 +1248,7 @@ export function ProductWizardModal({
                         padding: '8px 16px',
                         border: 'none',
                         borderRadius: '8px',
-                        fontSize: '12.5px',
+                        fontSize: '13px',
                         fontWeight: 700,
                         backgroundColor: '#881337',
                         color: 'white',
@@ -1278,10 +1278,10 @@ export function ProductWizardModal({
                       ))}
                     </div>
                   ) : (
-                    <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #E5E7EB', backgroundColor: 'white' }}>
+                    <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid #EAE2D8', backgroundColor: 'white' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                         <thead>
-                          <tr style={{ borderBottom: '1px solid #E5E7EB', backgroundColor: '#FAF8F5', color: '#6B7280' }}>
+                          <tr style={{ borderBottom: '1px solid #EAE2D8', backgroundColor: '#FAF8F5', color: '#665B54' }}>
                             <th style={{ padding: '10px 14px', textAlign: 'left', fontWeight: 700 }}>KÍCH CỠ</th>
                             <th style={{ padding: '10px 14px', textAlign: 'left', fontWeight: 700 }}>MÀU</th>
                             <th style={{ padding: '10px 14px', textAlign: 'left', fontWeight: 700 }}>CHẤT LIỆU</th>
@@ -1293,11 +1293,11 @@ export function ProductWizardModal({
                         <tbody>
                           {editInvSummary.map((row: any, idx: number) => (
                             <tr key={idx} style={{ borderBottom: '1px solid #F0ECE4' }}>
-                              <td style={{ padding: '10px 14px', fontWeight: 650 }}>{row.size}</td>
-                              <td style={{ padding: '10px 14px', fontWeight: 650 }}>{colorLabels[row.color] || row.color}</td>
+                              <td style={{ padding: '10px 14px', fontWeight: 600 }}>{row.size}</td>
+                              <td style={{ padding: '10px 14px', fontWeight: 600 }}>{colorLabels[row.color] || row.color}</td>
                               <td style={{ padding: '10px 14px' }}>{materialLabels[row.material] || row.material || '—'}</td>
-                              <td style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 750 }}>{row.total}</td>
-                              <td style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 750, color: '#059669' }}>{row.available}</td>
+                              <td style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 700 }}>{row.total}</td>
+                              <td style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 700, color: '#059669' }}>{row.available}</td>
                               <td style={{ padding: '10px 14px', textAlign: 'center' }}>
                                 <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
                                   <button
@@ -1309,12 +1309,12 @@ export function ProductWizardModal({
                                     }}
                                     style={{
                                       padding: '5px 10px',
-                                      border: '1px solid #D1D5DB',
+                                      border: '1px solid #D8CEC4',
                                       borderRadius: '6px',
                                       backgroundColor: 'white',
                                       cursor: variantBusy ? 'not-allowed' : 'pointer',
-                                      fontWeight: 650,
-                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      fontSize: '12px',
                                       color: '#881337',
                                     }}
                                   >
@@ -1330,8 +1330,8 @@ export function ProductWizardModal({
                                       borderRadius: '6px',
                                       backgroundColor: '#FEF2F2',
                                       cursor: variantBusy ? 'not-allowed' : 'pointer',
-                                      fontWeight: 650,
-                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      fontSize: '12px',
                                       color: '#DC2626',
                                     }}
                                   >
@@ -1345,7 +1345,7 @@ export function ProductWizardModal({
                       </table>
                     </div>
                   )}
-                  <p style={{ margin: 0, fontSize: '12px', color: '#6B7280' }}>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#665B54' }}>
                     Nhập thêm hàng và sửa/xóa biến thể là thao tác trên KHO — có hiệu lực ngay. Trạng thái giặt / bảo trì quản lý ở tab Tồn kho.
                   </p>
                 </div>
@@ -1364,10 +1364,10 @@ export function ProductWizardModal({
                     }}
                   >
                     <div>
-                      <h5 style={{ margin: 0, fontSize: '13.5px', fontWeight: 750, color: '#111827' }}>
+                      <h5 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#231F20' }}>
                         ẢNH RIÊNG THEO MÀU SẮC
                       </h5>
-                      <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                      <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#665B54' }}>
                         Ảnh được quản lý theo màu, không theo size: tải một lần sẽ tự dùng cho mọi size cùng màu. Màu nào bỏ trống sẽ dùng ảnh chung ở bước 1.
                       </p>
                     </div>
@@ -1384,7 +1384,7 @@ export function ProductWizardModal({
                             gap: '8px',
                             padding: '12px 14px',
                             borderRadius: '8px',
-                            border: '1px solid #E5E7EB',
+                            border: '1px solid #EAE2D8',
                             backgroundColor: 'white',
                           }}
                         >
@@ -1415,7 +1415,7 @@ export function ProductWizardModal({
                                 }}
                               />
                               {colorLabels[color] || color}
-                              <span style={{ fontSize: '11px', fontWeight: 500, color: '#6B7280' }}>
+                              <span style={{ fontSize: '11px', fontWeight: 500, color: '#665B54' }}>
                                 — dùng chung mọi size
                               </span>
                               {shots.length === 0 && (
@@ -1428,7 +1428,7 @@ export function ProductWizardModal({
                             <label
                               style={{
                                 padding: '6px 14px',
-                                border: '1px solid #D1D5DB',
+                                border: '1px solid #D8CEC4',
                                 borderRadius: '6px',
                                 fontSize: '12px',
                                 fontWeight: 700,
@@ -1461,7 +1461,7 @@ export function ProductWizardModal({
                                     height: '64px',
                                     borderRadius: '6px',
                                     overflow: 'hidden',
-                                    border: '1px solid #E5E7EB',
+                                    border: '1px solid #EAE2D8',
                                   }}
                                 >
                                   <img
@@ -1685,11 +1685,11 @@ export function ProductWizardModal({
                         <tbody>
                           {variants.length === 0 ? (
                             <tr>
-                              <td colSpan={9} style={{ textAlign: 'center', padding: '36px 16px', color: '#9CA3AF' }}>
-                                <p style={{ margin: '0 0 6px', fontSize: '13.5px', fontWeight: 650, color: '#4B5563' }}>
+                              <td colSpan={9} style={{ textAlign: 'center', padding: '36px 16px', color: '#665B54' }}>
+                                <p style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 600, color: '#5C5052' }}>
                                   Chưa có biến thể nào
                                 </p>
-                                <p style={{ margin: 0, fontSize: '12px', color: '#9CA3AF' }}>
+                                <p style={{ margin: 0, fontSize: '12px', color: '#665B54' }}>
                                   Vui lòng chọn Kích cỡ và Màu sắc ở phía trên để tự động tạo danh sách biến thể.
                                 </p>
                               </td>
@@ -1729,7 +1729,7 @@ export function ProductWizardModal({
                                       style={{ accentColor: '#881337', cursor: 'pointer' }}
                                     />
                                   </td>
-                                  <td className="pwm-matrix-td" style={{ color: '#6B7280', fontWeight: 650, textAlign: 'center' }}>
+                                  <td className="pwm-matrix-td" style={{ color: '#665B54', fontWeight: 600, textAlign: 'center' }}>
                                     {idx + 1}
                                   </td>
                                   <td className="pwm-matrix-td" onClick={(e) => e.stopPropagation()}>
@@ -1826,8 +1826,8 @@ export function ProductWizardModal({
                                             alignItems: 'center',
                                             justifyContent: 'center',
                                             backgroundColor: '#FAF8F5',
-                                            border: '1px dashed #D1D5DB',
-                                            color: '#9CA3AF',
+                                            border: '1px dashed #D8CEC4',
+                                            color: '#665B54',
                                           }}
                                         >
                                           <Camera size={13} />
@@ -1928,16 +1928,16 @@ export function ProductWizardModal({
                   {variants.length === 0 ? (
                     <div className="pwm-step2-preview-card">
                       <div className="pwm-preview-empty-image" style={{ height: '240px' }}>
-                        <ImageIcon size={32} strokeWidth={1.5} color="#9CA3AF" />
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>Chưa có biến thể</span>
-                        <span style={{ fontSize: '11px', color: '#9CA3AF' }}>Chọn kích cỡ và màu sắc để tạo biến thể</span>
+                        <ImageIcon size={32} strokeWidth={1.5} color="#665B54" />
+                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#665B54' }}>Chưa có biến thể</span>
+                        <span style={{ fontSize: '11px', color: '#665B54' }}>Chọn kích cỡ và màu sắc để tạo biến thể</span>
                       </div>
 
                       <h5 className="pwm-step2-preview-prod-title">
                         {prodName.trim() ? (
                           prodName
                         ) : (
-                          <span style={{ color: '#9CA3AF', fontStyle: 'italic', fontWeight: 500 }}>
+                          <span style={{ color: '#665B54', fontStyle: 'italic', fontWeight: 500 }}>
                             Chưa nhập tên sản phẩm
                           </span>
                         )}
@@ -1946,7 +1946,7 @@ export function ProductWizardModal({
                       <div>
                         <span
                           className="pwm-step2-preview-variant-pill"
-                          style={{ color: '#9CA3AF', backgroundColor: '#F3F4F6' }}
+                          style={{ color: '#665B54', backgroundColor: '#F6F1EA' }}
                         >
                           Chưa có biến thể
                         </span>
@@ -1955,23 +1955,23 @@ export function ProductWizardModal({
                       <div className="pwm-step2-specs">
                         <div className="pwm-step2-spec-row">
                           <span className="pwm-step2-spec-label">Màu sắc</span>
-                          <span className="pwm-step2-spec-val" style={{ color: '#9CA3AF' }}>—</span>
+                          <span className="pwm-step2-spec-val" style={{ color: '#665B54' }}>—</span>
                         </div>
                         <div className="pwm-step2-spec-row">
                           <span className="pwm-step2-spec-label">Kích cỡ</span>
-                          <span className="pwm-step2-spec-val" style={{ color: '#9CA3AF' }}>—</span>
+                          <span className="pwm-step2-spec-val" style={{ color: '#665B54' }}>—</span>
                         </div>
                         <div className="pwm-step2-spec-row">
                           <span className="pwm-step2-spec-label">Chất liệu</span>
-                          <span className="pwm-step2-spec-val" style={{ color: '#9CA3AF' }}>—</span>
+                          <span className="pwm-step2-spec-val" style={{ color: '#665B54' }}>—</span>
                         </div>
                         <div className="pwm-step2-spec-row">
                           <span className="pwm-step2-spec-label">Mã SKU</span>
-                          <span className="pwm-step2-spec-val sku" style={{ color: '#9CA3AF' }}>—</span>
+                          <span className="pwm-step2-spec-val sku" style={{ color: '#665B54' }}>—</span>
                         </div>
                         <div className="pwm-step2-spec-row">
                           <span className="pwm-step2-spec-label">Số lượng tồn kho</span>
-                          <span className="pwm-step2-spec-val" style={{ color: '#9CA3AF' }}>0</span>
+                          <span className="pwm-step2-spec-val" style={{ color: '#665B54' }}>0</span>
                         </div>
                       </div>
                     </div>
@@ -2029,11 +2029,11 @@ export function ProductWizardModal({
                             </div>
                           ) : (
                             <div className="pwm-preview-empty-image" style={{ height: '240px' }}>
-                              <Camera size={32} strokeWidth={1.5} color="#9CA3AF" />
-                              <span style={{ fontSize: '12px', fontWeight: 600, color: '#6B7280' }}>
+                              <Camera size={32} strokeWidth={1.5} color="#665B54" />
+                              <span style={{ fontSize: '12px', fontWeight: 600, color: '#665B54' }}>
                                 Chưa có ảnh cho màu {curColorObj.label}
                               </span>
-                              <span style={{ fontSize: '11px', color: '#9CA3AF' }}>Thêm ảnh riêng ở bảng bên trái</span>
+                              <span style={{ fontSize: '11px', color: '#665B54' }}>Thêm ảnh riêng ở bảng bên trái</span>
                             </div>
                           )}
 
@@ -2062,7 +2062,7 @@ export function ProductWizardModal({
                             {prodName.trim() ? (
                               prodName
                             ) : (
-                              <span style={{ color: '#9CA3AF', fontStyle: 'italic', fontWeight: 500 }}>
+                              <span style={{ color: '#665B54', fontStyle: 'italic', fontWeight: 500 }}>
                                 Chưa nhập tên sản phẩm
                               </span>
                             )}
@@ -2263,9 +2263,9 @@ export function ProductWizardModal({
                     </div>
                   ) : (
                     <div className="pwm-preview-empty-image">
-                      <ImageIcon size={36} strokeWidth={1.5} color="#9CA3AF" />
-                      <span style={{ fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>Chưa có hình ảnh</span>
-                      <span style={{ fontSize: '11px', color: '#9CA3AF' }}>Tải ảnh lên ở Bước 1 để xem trước</span>
+                      <ImageIcon size={36} strokeWidth={1.5} color="#665B54" />
+                      <span style={{ fontSize: '13px', fontWeight: 600, color: '#665B54' }}>Chưa có hình ảnh</span>
+                      <span style={{ fontSize: '11px', color: '#665B54' }}>Tải ảnh lên ở Bước 1 để xem trước</span>
                     </div>
                   )}
 
@@ -2296,7 +2296,7 @@ export function ProductWizardModal({
                         {prodName.trim() ? (
                           prodName
                         ) : (
-                          <span style={{ color: '#9CA3AF', fontStyle: 'italic', fontWeight: 500 }}>
+                          <span style={{ color: '#665B54', fontStyle: 'italic', fontWeight: 500 }}>
                             Chưa nhập tên sản phẩm
                           </span>
                         )}
@@ -2310,7 +2310,7 @@ export function ProductWizardModal({
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '12px', color: selectedCategoryName ? '#6B7280' : '#9CA3AF', marginTop: '-2px' }}>
+                    <div style={{ fontSize: '12px', color: selectedCategoryName ? '#665B54' : '#665B54', marginTop: '-2px' }}>
                       {selectedCategoryName || 'Chưa chọn danh mục'}
                     </div>
 
@@ -2323,7 +2323,7 @@ export function ProductWizardModal({
                           )}
                         </>
                       ) : (
-                        <span style={{ color: '#9CA3AF', fontSize: '12px', fontWeight: 500 }}>
+                        <span style={{ color: '#665B54', fontSize: '12px', fontWeight: 500 }}>
                           Chưa nhập giá thuê
                         </span>
                       )}
@@ -2339,9 +2339,9 @@ export function ProductWizardModal({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        fontSize: '12.5px',
-                        fontWeight: 750,
-                        color: '#374151',
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        color: '#4A3E40',
                       }}
                     >
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
@@ -2351,8 +2351,8 @@ export function ProductWizardModal({
                       <span
                         style={{
                           fontSize: '11px',
-                          color: activeTagCodes.length > 0 ? '#881337' : '#9CA3AF',
-                          fontWeight: 750,
+                          color: activeTagCodes.length > 0 ? '#881337' : '#665B54',
+                          fontWeight: 700,
                         }}
                       >
                         {activeTagCodes.length} thẻ
@@ -2369,7 +2369,7 @@ export function ProductWizardModal({
                         ))}
                       </div>
                     ) : (
-                      <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#9CA3AF', fontStyle: 'italic' }}>
+                      <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#665B54', fontStyle: 'italic' }}>
                         Chưa có thẻ nào được gắn. Vui lòng bấm "Tạo gợi ý" hoặc chọn thủ công.
                       </p>
                     )}
@@ -2383,7 +2383,7 @@ export function ProductWizardModal({
                       borderRadius: '8px',
                       padding: '8px 12px',
                       fontSize: '12px',
-                      color: '#4B5563',
+                      color: '#5C5052',
                       display: 'flex',
                       justifyContent: 'space-between',
                       marginTop: '4px',
@@ -2438,7 +2438,7 @@ export function ProductWizardModal({
                   className="pwm-btn-next"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <Sparkles size={15} />
+                  <Check size={15} />
                   <span>Lưu thay đổi</span>
                 </button>
               </>
@@ -2477,7 +2477,7 @@ export function ProductWizardModal({
                     className="pwm-btn-next"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <Sparkles size={15} />
+                    <Check size={15} />
                     <span>Đăng áo dài</span>
                   </button>
                 )}

@@ -347,7 +347,7 @@ export const ComboModal: React.FC<ComboModalProps> = ({
           <div className="cb-modal-header">
             <div className="cb-modal-title-group">
               <div className="cb-modal-icon-box" style={{ background: 'linear-gradient(135deg, #881337 0%, #BE123C 100%)', color: '#FFFFFF', boxShadow: '0 4px 14px rgba(136, 19, 55, 0.28)' }}>
-                <Sparkles size={22} />
+                <Tag size={22} />
               </div>
               <div>
                 <h3 className="cb-modal-title">
@@ -383,7 +383,7 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                       <div>
                         <h4 className="cb-ai-title">
                           Trợ lý AI Đóng Gói Combo
-                          <span style={{ fontSize: 10, background: '#FFE4E6', color: '#BE123C', padding: '1px 6px', borderRadius: 4, fontWeight: 700, textTransform: 'uppercase' }}>
+                          <span style={{ fontSize: 11, background: '#FFE4E6', color: '#BE123C', padding: '1px 6px', borderRadius: 4, fontWeight: 700, textTransform: 'uppercase' }}>
                             2-in-1
                           </span>
                         </h4>
@@ -451,7 +451,7 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                             Tiết kiệm {aiSuggestion.suggested_discount_percent}% (Giá combo: {Number(aiSuggestion.suggested_price || 0).toLocaleString('vi-VN')}đ)
                           </span>
                           {aiSuggestion.target_audience && (
-                            <span style={{ fontSize: 11, color: '#6B7280' }}>
+                            <span style={{ fontSize: 11, color: '#665B54' }}>
                               👥 {aiSuggestion.target_audience}
                             </span>
                           )}
@@ -520,7 +520,7 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                 <div className="cb-form-section">
                   <h4 className="cb-section-title">
                     <span className="cb-sec-icon-pill" style={{ background: '#FFF1F2', color: '#BE123C' }}>
-                      <Sparkles size={14} />
+                      <Tag size={14} />
                     </span>
                     1. Thông tin cơ bản
                   </h4>
@@ -929,7 +929,7 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                       XEM TRƯỚC GIAO DIỆN (LIVE PREVIEW)
                     </span>
                     <span style={{ color: 'var(--cb-primary)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Sparkles size={12} />
+                      <Tag size={12} />
                       COMBO
                     </span>
                   </div>
@@ -1068,13 +1068,13 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                       </span>
                     </div>
                   ) : (
-                    <div style={{ fontSize: 11.5, color: 'var(--cb-text-muted)', fontStyle: 'italic', textAlign: 'center', padding: '4px 0' }}>
+                    <div style={{ fontSize: 12, color: 'var(--cb-text-muted)', fontStyle: 'italic', textAlign: 'center', padding: '4px 0' }}>
                       {totalOriginalPrice > 0 ? 'Giá combo bằng giá gốc' : 'Vui lòng chọn Áo dài & Gói chụp để tính giá'}
                     </div>
                   )}
 
                   <div className="cb-info-box" style={{ marginTop: 2 }}>
-                    <Sparkles size={15} color="#D97706" style={{ flexShrink: 0, marginTop: 1 }} />
+                    <CheckCircle2 size={15} color="#D97706" style={{ flexShrink: 0, marginTop: 1 }} />
                     <div>
                       Hệ thống tự động đồng bộ giữa <code>% Chiết khấu</code> và <code>Giá combo</code>. Bạn có thể nhập 1 trong 2 ô, ô còn lại sẽ tự động tính toán.
                     </div>

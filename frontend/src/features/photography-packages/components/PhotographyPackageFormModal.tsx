@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -7,7 +11,6 @@ import {
   Eye,
   ImagePlus,
   LoaderCircle,
-  Sparkles,
   Tag,
   Trash2,
   UploadCloud,
@@ -396,7 +399,7 @@ export function PhotographyPackageFormModal({
             {/* Section 3: Pricing & Specifications */}
             <section className="photography-package-form__section">
               <h3>
-                <Sparkles size={16} /> Giá & Quy cách thực hiện
+                <Tag size={16} /> Giá & Quy cách thực hiện
               </h3>
 
               <div className="photography-package-form__two-columns">

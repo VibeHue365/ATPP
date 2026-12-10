@@ -695,7 +695,7 @@ export const StaffManagementPanel: React.FC<StaffManagementPanelProps> = ({
           </button>
         </div>
         {(summary?.activeStaff ?? 0) === 0 && (
-          <p style={{ margin: 0, fontSize: '12.5px', color: '#7d736b' }}>
+          <p style={{ margin: 0, fontSize: '13px', color: '#7d736b' }}>
             Studio chưa thêm thợ chụp nào nên mặc định nhận tối đa 1 ca mỗi
             khung giờ. Hãy thêm thợ chụp để tự động mở rộng khả năng nhận nhiều khách cùng giờ.
           </p>
@@ -730,7 +730,7 @@ export const StaffManagementPanel: React.FC<StaffManagementPanelProps> = ({
           <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: '#231f20' }}>
             Chưa có thợ chụp nào trong danh sách
           </h3>
-          <p style={{ margin: '0 0 16px', fontSize: '13.5px', color: '#6b5e54' }}>
+          <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#6b5e54' }}>
             Thêm thợ chụp để khách hàng biết ai phụ trách và cho phép Studio nhận
             nhiều đơn trùng khung giờ khi còn thợ rảnh.
           </p>
@@ -784,7 +784,7 @@ export const StaffManagementPanel: React.FC<StaffManagementPanelProps> = ({
                           alignItems: 'center',
                           gap: '8px',
                           marginTop: '3px',
-                          fontSize: '12.5px',
+                          fontSize: '13px',
                           color: '#6b5e54',
                         }}
                       >
@@ -808,7 +808,7 @@ export const StaffManagementPanel: React.FC<StaffManagementPanelProps> = ({
                 </div>
 
                 {staff.specialty && (
-                  <div style={{ fontSize: '12.5px', color: '#4a3f35' }}>
+                  <div style={{ fontSize: '13px', color: '#4a3f35' }}>
                     <strong>Chuyên môn:</strong> {staff.specialty}
                   </div>
                 )}
@@ -1333,7 +1333,7 @@ export const StaffManagementPanel: React.FC<StaffManagementPanelProps> = ({
                 gap: '10px',
               }}
             >
-              <strong style={{ fontSize: '13.5px' }}>Thêm lịch nghỉ mới</strong>
+              <strong style={{ fontSize: '14px' }}>Thêm lịch nghỉ mới</strong>
               <div className="pstaff-field">
                 <label htmlFor="block-date-input">Ngày nghỉ *</label>
                 <input

@@ -5,9 +5,8 @@ import {
   Percent,
   Plus,
   Save,
-  Sparkles,
   Ticket,
-  X
+  X,
 } from 'lucide-react';
 import { VoucherCard } from './VoucherCard';
 import '../vouchersFigma.css';
@@ -186,7 +185,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
                       onClick={handleGenerateRandomCode}
                       title="Tạo mã ngẫu nhiên"
                     >
-                      <Sparkles size={14} color="var(--vc-gold)" />
+                      <Ticket size={14} color="var(--vc-gold)" />
                       <span>Mã ngẫu nhiên</span>
                     </button>
                   </div>

@@ -13,12 +13,12 @@
   
   /* Header Tokens */
   --p-hd-bg: #FFFFFF;
-  --p-hd-border: #F1F5F9;
-  --p-hd-search-bg: #F8FAFC;
-  --p-hd-search-border: #E2E8F0;
-  --p-hd-text-title: #1E293B;
-  --p-hd-text-muted: #64748B;
-  --p-hd-text-subtle: #94A3B8;
+  --p-hd-border: #F6F1EA;
+  --p-hd-search-bg: #F6F1EA;
+  --p-hd-search-border: #EAE2D8;
+  --p-hd-text-title: #231F20;
+  --p-hd-text-muted: #665B54;
+  --p-hd-text-subtle: #665B54;
   --p-hd-logout-red: #E11D48;
 }
 
@@ -110,7 +110,7 @@
 }
 
 .p-brand-subtitle {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 16px;
   color: rgba(254, 205, 211, 0.7);
@@ -124,7 +124,7 @@
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
   border: none;
-  color: #E5E7EB;
+  color: #F1ECE7;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -173,7 +173,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--p-sb-text-inactive);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20.25px;
   cursor: pointer;
@@ -350,7 +350,7 @@
 }
 
 .p-support-desc {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 18px;
   color: rgba(254, 205, 211, 0.8);
@@ -418,8 +418,8 @@
 }
 
 .p-header-toggle-btn:hover {
-  background: #F8FAFC;
-  border-color: #CBD5E1;
+  background: #F6F1EA;
+  border-color: #D8CEC4;
   color: #851C33;
 }
 
@@ -502,7 +502,7 @@
 }
 
 .p-noti-btn:hover {
-  background: #F1F5F9;
+  background: #F6F1EA;
   color: var(--p-hd-text-title);
 }
 
@@ -515,7 +515,7 @@
   border-radius: 9999px;
   background: var(--p-sb-badge-red);
   color: #FFFFFF;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -546,7 +546,7 @@
 
 .p-profile-trigger:hover,
 .p-profile-trigger.active {
-  background: #F8FAFC;
+  background: #F6F1EA;
 }
 
 .p-profile-avatar {
@@ -554,7 +554,8 @@
   height: 40px;
   border-radius: 9999px;
   object-fit: cover;
-  box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05), 0px 0px 0px 2px #F1F5F9;
+  object-position: center 20%;
+  box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05), 0px 0px 0px 2px #F6F1EA;
   flex-shrink: 0;
 }
 
@@ -569,7 +570,7 @@
   justify-content: center;
   font-weight: 700;
   font-size: 15px;
-  box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05), 0px 0px 0px 2px #F1F5F9;
+  box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05), 0px 0px 0px 2px #F6F1EA;
   flex-shrink: 0;
 }
 
@@ -580,7 +581,7 @@
 }
 
 .p-profile-name {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 17px;
   color: var(--p-hd-text-title);
@@ -588,7 +589,7 @@
 }
 
 .p-profile-role {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 17px;
   color: var(--p-hd-text-muted);
@@ -637,8 +638,9 @@
   height: 36px;
   border-radius: 9999px;
   object-fit: cover;
+  object-position: center 20%;
   flex-shrink: 0;
-  box-shadow: 0 0 0 1px #E2E8F0;
+  box-shadow: 0 0 0 1px #EAE2D8;
 }
 
 @keyframes p-dropdown-slide {
@@ -660,10 +662,10 @@
   padding: 10px 16px;
   background: transparent;
   border: none;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
-  color: #334155;
+  color: #4A3E40;
   cursor: pointer;
   text-align: left;
   transition: all 0.15s ease;
@@ -672,7 +674,7 @@
 }
 
 .p-dropdown-item:hover {
-  background: #F8FAFC;
+  background: #F6F1EA;
   color: var(--p-hd-text-title);
 }
 

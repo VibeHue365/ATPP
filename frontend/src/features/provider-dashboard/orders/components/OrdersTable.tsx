@@ -49,19 +49,19 @@ export function OrdersTable({
           <tbody>
             {loadingOrders ? (
               <tr>
-                <td colSpan={8} style={{ padding: '48px', textAlign: 'center', color: '#64748B' }}>
+                <td colSpan={8} style={{ padding: '48px', textAlign: 'center', color: '#665B54' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                    <div style={{ width: '16px', height: '16px', border: '2px solid #CBD5E1', borderTopColor: '#460D1D', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                    <div style={{ width: '16px', height: '16px', border: '2px solid #D8CEC4', borderTopColor: '#460D1D', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
                     <span>Đang tải danh sách đơn hàng...</span>
                   </div>
                 </td>
               </tr>
             ) : orders.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ padding: '48px', textAlign: 'center', color: '#64748B' }}>
+                <td colSpan={8} style={{ padding: '48px', textAlign: 'center', color: '#665B54' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#334155' }}>Không tìm thấy đơn hàng nào</span>
-                    <span style={{ fontSize: '12px', color: '#94A3B8' }}>Thử chọn tab trạng thái hoặc bộ lọc dịch vụ khác.</span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#4A3E40' }}>Không tìm thấy đơn hàng nào</span>
+                    <span style={{ fontSize: '12px', color: '#665B54' }}>Thử chọn tab trạng thái hoặc bộ lọc dịch vụ khác.</span>
                   </div>
                 </td>
               </tr>
@@ -85,7 +85,7 @@ export function OrdersTable({
       {/* Pagination Footer */}
       {!loadingOrders && orders.length > 0 && (
         <div className="p-orders-pagination">
-          <div style={{ fontSize: '12.5px', color: '#64748B', fontWeight: 500 }}>
+          <div style={{ fontSize: '13px', color: '#665B54', fontWeight: 500 }}>
             Hiển thị <b>{Math.min(pageSize, displayedOrders.length)}</b> trên <b>{orders.length}</b> đơn hàng
           </div>
 
@@ -120,7 +120,7 @@ export function OrdersTable({
               }
               if (pageNum === activePage - 2 || pageNum === activePage + 2) {
                 return (
-                  <span key={pageNum} style={{ padding: '0 4px', color: '#94A3B8' }}>
+                  <span key={pageNum} style={{ padding: '0 4px', color: '#665B54' }}>
                     ...
                   </span>
                 );
