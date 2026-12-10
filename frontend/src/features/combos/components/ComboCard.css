@@ -1,6 +1,6 @@
 .lume-combo-card {
   background: var(--landing-surface, #FFFFFF);
-  border: 1px solid var(--landing-border, #EFE8DF);
+  border: 1px solid var(--landing-border, #EAE2D8);
   border-radius: 20px;
   overflow: hidden;
   display: flex;
@@ -26,7 +26,7 @@
   height: 180px;
   width: 100%;
   overflow: hidden;
-  background: var(--landing-surface-soft, #FDF2F4);
+  background: var(--landing-surface-soft, #FBF1F3);
 }
 
 @media (min-width: 640px) {
@@ -48,13 +48,14 @@
   width: 50%;
   height: 100%;
   overflow: hidden;
-  background-color: #EEE5E7;
+  background-color: #F0DCE0;
 }
 
 .lume-combo-card-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   transition: transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
   display: block;
@@ -188,7 +189,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   color: #946619;
   flex-shrink: 0;
@@ -223,15 +224,15 @@
   border-radius: 0;
   background: transparent;
   border: none;
-  border-top: 1px solid var(--landing-border, #EFE8DF);
-  border-bottom: 1px solid var(--landing-border, #EFE8DF);
+  border-top: 1px solid var(--landing-border, #EAE2D8);
+  border-bottom: 1px solid var(--landing-border, #EAE2D8);
 }
 
 .lume-combo-card-item-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--landing-text-secondary, #746568);
   min-width: 0;
 }
@@ -289,7 +290,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-top: 1px solid var(--landing-border, #EFE8DF);
+  border-top: 1px solid var(--landing-border, #EAE2D8);
   padding-top: 12px;
   margin-top: auto;
 }

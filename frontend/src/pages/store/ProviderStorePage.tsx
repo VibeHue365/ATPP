@@ -666,10 +666,10 @@ export const ProviderStorePage: React.FC = () => {
                       maxWidth: 320,
                       flexShrink: 0,
                       border: '1px solid #F0DFE3',
-                      borderLeft: `4px solid ${isUsedUp ? '#9CA3AF' : '#8E1B2E'}`,
+                      borderLeft: `4px solid ${isUsedUp ? '#8C7E79' : '#8E1B2E'}`,
                       borderRadius: 12,
                       padding: '12px 14px',
-                      background: isUsedUp ? '#F9FAFB' : '#FFFCFD',
+                      background: isUsedUp ? '#F6F1EA' : '#FFFCFD',
                       opacity: isUsedUp ? 0.72 : 1,
                       display: 'flex',
                       flexDirection: 'column',
@@ -697,7 +697,7 @@ export const ProviderStorePage: React.FC = () => {
                           {badgeText}
                         </span>
                         {voucher.endDate && (
-                          <span style={{ fontSize: 11, color: '#8C827A' }}>
+                          <span style={{ fontSize: 12, color: '#665B54' }}>
                             HSD: {new Date(voucher.endDate).toLocaleDateString('vi-VN')}
                           </span>
                         )}
@@ -760,17 +760,17 @@ export const ProviderStorePage: React.FC = () => {
                           padding: '5px 11px',
                           borderRadius: 8,
                           border: isUsedUp
-                            ? '1px solid #D1D5DB'
+                            ? '1px solid #D8CEC4'
                             : isCopied
                               ? '1px solid #047857'
                               : '1px solid #8E1B2E',
                           background: isUsedUp
-                            ? '#E5E7EB'
+                            ? '#EAE2D8'
                             : isCopied
                               ? '#ECFDF5'
                               : '#8E1B2E',
                           color: isUsedUp
-                            ? '#6B7280'
+                            ? '#665B54'
                             : isCopied
                               ? '#047857'
                               : '#FFFFFF',

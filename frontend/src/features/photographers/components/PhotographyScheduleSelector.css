@@ -11,7 +11,7 @@
   font-family: var(--font-header, inherit);
   font-size: 18px;
   font-weight: 800;
-  color: var(--color-text-primary, #1E293B);
+  color: var(--color-text-primary, #231F20);
   margin: 0 0 16px;
   display: flex;
   align-items: center;
@@ -58,7 +58,7 @@
 
 .pd-calendar-month-btn {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #EAE2D8;
   cursor: pointer;
   padding: 6px;
   border-radius: 8px;
@@ -71,20 +71,20 @@
 }
 
 .pd-calendar-month-btn:hover {
-  background-color: #F8FAFC;
-  border-color: #CBD5E1;
+  background-color: #F6F1EA;
+  border-color: #D8CEC4;
   color: var(--color-primary-dark, #76141C);
 }
 
 .pd-calendar-title {
   font-size: 15px;
   font-weight: 700;
-  color: var(--color-text-primary, #1E293B);
+  color: var(--color-text-primary, #231F20);
 }
 
 .pd-calendar-loading {
   margin: 0 0 10px;
-  color: var(--color-text-secondary, #64748B);
+  color: var(--color-text-secondary, #665B54);
   font-size: 12px;
   font-style: italic;
 }
@@ -110,7 +110,7 @@
 .pd-calendar-weekday {
   font-size: 11px;
   font-weight: 800;
-  color: var(--color-text-secondary, #64748B);
+  color: var(--color-text-secondary, #665B54);
   padding: 6px 0;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -128,18 +128,18 @@
   justify-content: center;
   transition: all 0.18s ease;
   background-color: #FFFFFF;
-  color: var(--color-text-primary, #1E293B);
+  color: var(--color-text-primary, #231F20);
   padding: 0;
 }
 
 .pd-calendar-day-btn.weekend {
-  background-color: #F8FAFC;
+  background-color: #F6F1EA;
 }
 
 .pd-calendar-day-btn--available {
   border-color: rgba(184, 144, 71, 0.4);
   background-color: #FFFFFF;
-  color: #1E293B;
+  color: #231F20;
 }
 
 .pd-calendar-day-btn--available:hover:not(:disabled):not(.selected) {
@@ -160,8 +160,8 @@
 .pd-calendar-day-btn--no_schedule,
 .pd-calendar-day-btn--off_day,
 .pd-calendar-day-btn--past {
-  background-color: #F1F5F9 !important;
-  color: #94A3B8 !important;
+  background-color: #F3EEE8 !important;
+  color: #665B54 !important;
   cursor: not-allowed;
   font-weight: normal;
   border-color: transparent !important;
@@ -180,7 +180,7 @@
   flex-wrap: wrap;
   gap: 14px;
   margin-top: 14px;
-  color: var(--color-text-secondary, #475569);
+  color: var(--color-text-secondary, #5C5052);
   font-size: 12px;
   align-items: center;
 }
@@ -205,7 +205,7 @@
 }
 
 .pd-calendar-legend__disabled {
-  background: #CBD5E1;
+  background: #D8CEC4;
 }
 
 .pd-calendar-legend__full {
@@ -220,7 +220,7 @@
 .pd-time-slots-title {
   font-size: 12px;
   font-weight: 800;
-  color: var(--color-text-secondary, #64748B);
+  color: var(--color-text-secondary, #665B54);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin: 0 0 14px;
@@ -248,8 +248,8 @@
   cursor: pointer;
   transition: all 0.2s ease;
   background-color: #FFFFFF;
-  color: var(--color-text-primary, #1E293B);
-  border: 1.5px solid #E2E8F0;
+  color: var(--color-text-primary, #231F20);
+  border: 1.5px solid #EAE2D8;
   outline: none;
 }
 
@@ -268,14 +268,14 @@
 
 .pd-time-slot-btn:disabled,
 .pd-time-slot-btn.disabled {
-  background-color: #F1F5F9 !important;
-  color: #94A3B8 !important;
-  border-color: #E2E8F0 !important;
+  background-color: #F3EEE8 !important;
+  color: #7A6E6B !important;
+  border-color: #EAE2D8 !important;
   cursor: not-allowed;
 }
 
 .pd-time-slot-status {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   opacity: 0.85;
 }

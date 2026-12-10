@@ -413,18 +413,18 @@ export const FeaturedStoresSection: React.FC = () => {
                           </span>
                         </div>
                       ) : (
-                        <span className="shrink-0 pt-0.5 text-[11.5px] font-medium text-[#6D5F61]">
+                        <span className="shrink-0 pt-0.5 text-[12px] font-medium text-[#6D5F61]">
                           Mới tham gia
                         </span>
                       )}
                     </div>
 
                     {/* Restrained Editorial Metadata Row */}
-                    <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#F2ECE4] pt-3 text-[12.5px] text-[#5F5456]">
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#EAE2D8] pt-3 text-[13px] text-[#5F5456]">
                       {metaParts.map((part, idx) => (
                         <React.Fragment key={part}>
                           {idx > 0 && (
-                            <span className="text-[#CFC4B8]" aria-hidden="true">
+                            <span className="text-[#6D5D61]" aria-hidden="true">
                               ·
                             </span>
                           )}

@@ -47,7 +47,7 @@
 }
 
 .vh-cart-select-all:hover {
-  background-color: #FAF5EE;
+  background-color: #F6F1EA;
   border-color: #D5C2AD;
 }
 
@@ -185,7 +185,7 @@
 .vh-cart-item-ai-box {
   width: 90px;
   height: 90px;
-  background-color: #FCEBEB;
+  background-color: #FBF1F3;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -252,7 +252,7 @@
 }
 
 .vh-cart-item-edit-btn:hover {
-  background-color: #FAF5EE;
+  background-color: #F6F1EA;
   border-color: #8E1B2E;
 }
 
@@ -263,7 +263,7 @@
   border: 1px solid #EAE1D4;
   border-radius: 4px;
   overflow: hidden;
-  background-color: #FAF5EE;
+  background-color: #F6F1EA;
 }
 
 .vh-cart-quantity-btn {
@@ -305,7 +305,7 @@
 }
 
 .vh-cart-summary-box {
-  background-color: #FAF5EE;
+  background-color: #F6F1EA;
   padding: 32px;
   border-radius: 16px;
   border: none;
@@ -485,7 +485,7 @@
   }
 
   .vh-cart-mobile-sticky-label {
-    font-size: 10px;
+    font-size: 11px;
     color: #8C827A;
     text-transform: uppercase;
     font-weight: 700;
@@ -506,7 +506,7 @@
   }
 
   .vh-cart-mobile-sticky-subtext {
-    font-size: 10px;
+    font-size: 11px;
     color: #8C7355;
     font-weight: 600;
     white-space: nowrap;
@@ -597,7 +597,7 @@
   }
 
   .vh-cart-combo-badge {
-    font-size: 10.5px;
+    font-size: 11px;
     padding: 4px 8px;
   }
 }

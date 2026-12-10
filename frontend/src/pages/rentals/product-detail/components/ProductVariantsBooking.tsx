@@ -337,12 +337,12 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
                           : isDayInRange
                             ? '#FFF0F1'
                             : !d.isAvailable
-                              ? '#F5F5F5'
+                              ? '#F3EEE8'
                               : d.isWeekend
                                 ? '#FCF9F2'
                                 : '#FFFFFF',
                         color: !d.isAvailable
-                          ? '#CCCCCC'
+                          ? '#665B54'
                           : isDaySelected
                             ? '#FFFFFF'
                             : isDayInRange

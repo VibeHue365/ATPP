@@ -53,7 +53,7 @@
   border-radius: 999px;
   background-color: white;
   color: var(--color-primary-dark);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
   letter-spacing: 0.03em;
@@ -132,6 +132,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .vh-pd-main-img-box {
@@ -144,7 +145,7 @@
   border: 1px solid var(--color-light-border);
   position: relative;
   box-shadow: var(--shadow-md);
-  background-color: #f7f4ee;
+  background-color: #F6F1EA;
 }
 
 .vh-pd-main-img-box img {
@@ -152,6 +153,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .vh-pd-badge-rental {
@@ -234,7 +236,7 @@
 .vh-pd-pickup-box {
   display: flex;
   gap: 12px;
-  background-color: #F5F2EB;
+  background-color: #F6F1EA;
   padding: 16px;
   border-radius: 12px;
   border: 1px solid rgba(182, 145, 91, 0.2);
@@ -279,7 +281,7 @@
 .vh-pd-time-tabs {
   display: flex;
   border-bottom: 1px solid var(--color-light-border);
-  background-color: #F9F6F0;
+  background-color: #F6F1EA;
 }
 
 .vh-pd-time-tab-btn {
@@ -553,7 +555,7 @@
   }
 
   .vh-pd-info-tab-btn {
-    font-size: 13.5px;
+    font-size: 14px;
     padding-bottom: 10px;
   }
 
@@ -620,7 +622,7 @@
   }
 
   .vh-pd-mobile-cart-btn:hover {
-    background-color: #FAF5EE;
+    background-color: #F6F1EA;
   }
 
   .vh-pd-mobile-rent-btn {

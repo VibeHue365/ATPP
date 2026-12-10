@@ -17,7 +17,7 @@
   --color-primary: #8E1B2E;
   --color-primary-light: #A8243A;
   --color-primary-dark: #741524;
-  --color-primary-soft: #FDF2F4;
+  --color-primary-soft: #FBF1F3;
   --color-primary-trans: rgba(142, 27, 46, 0.1);
 
   --color-gold: #C28E3A;
@@ -31,7 +31,7 @@
 
   --color-light-bg: #FAF8F5; /* Warm Silk Ivory */
   --color-light-card: #FFFFFF;
-  --color-light-border: #EFE8DF; /* Soft Sand Border */
+  --color-light-border: #EAE2D8; /* Soft Sand Border */
 
   --color-text-primary: #231F20; /* Deep Ink */
   --color-text-secondary: #5A5254; /* Warm Muted */
@@ -72,13 +72,13 @@
   --landing-primary: #8E1B2E;
   --landing-primary-hover: #741524;
   --landing-primary-dark: #5C0F1B;
-  --landing-primary-soft: #FDF2F4;
+  --landing-primary-soft: #FBF1F3;
 
   --landing-bg: #FAF8F5;
   --landing-surface: #FFFFFF;
-  --landing-surface-soft: #FDF2F4;
+  --landing-surface-soft: #FBF1F3;
 
-  --landing-border: #EFE8DF;
+  --landing-border: #EAE2D8;
 
   --landing-text-primary: #231F20;
   --landing-text-secondary: #5A5254;
@@ -475,7 +475,7 @@ button {
 .vh-input-icon-left,
 .vh-input-icon-right {
   position: absolute;
-  color: #94a3b8;
+  color: #665B54;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -588,7 +588,7 @@ button {
 .vh-toast-close {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #665B54;
   cursor: pointer;
   transition: var(--transition-smooth);
 }
@@ -754,7 +754,7 @@ button {
 .vh-header-logout-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #665B54;
   cursor: pointer;
   padding: 6px;
   border-radius: var(--radius-sm);
@@ -795,7 +795,7 @@ button {
 
 .vh-footer {
   background-color: var(--color-dark-bg);
-  color: #94a3b8;
+  color: #D6CFC9;
   padding: 64px 24px 24px;
   border-top: 1px solid var(--color-dark-border);
 }
@@ -844,7 +844,7 @@ button {
 }
 
 .vh-footer-links a {
-  color: #94a3b8;
+  color: #D6CFC9;
   font-size: 14px;
 }
 
@@ -1303,7 +1303,7 @@ button {
   display: flex;
   align-items: center;
   margin: 24px 0;
-  color: #94a3b8;
+  color: #665B54;
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1373,7 +1373,7 @@ button {
 .vh-db-sidebar {
   width: 280px;
   background-color: var(--color-dark-bg);
-  color: #94a3b8;
+  color: #D6CFC9;
   display: flex;
   flex-direction: column;
   border-right: 1px solid rgba(255, 255, 255, 0.05);
@@ -1418,7 +1418,7 @@ button {
   gap: 12px;
   padding: 12px 16px;
   border-radius: var(--radius-md);
-  color: #e5e7eb;
+  color: #F1ECE7;
   font-weight: 500;
   transition: var(--transition-smooth);
 }
@@ -1537,7 +1537,7 @@ button {
 }
 
 .vh-bread-sep {
-  color: #cbd5e1;
+  color: #665B54;
 }
 
 .vh-bread-child {
@@ -1623,6 +1623,7 @@ button {
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center 20%;
   border: 3px solid var(--color-light-card);
   box-shadow: var(--shadow-md);
 }
@@ -2176,6 +2177,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   transition: var(--transition-smooth);
 }
 
@@ -2188,7 +2190,7 @@ button {
   top: 16px;
   right: 16px;
   padding: 4px 12px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   border-radius: var(--radius-full);
@@ -2243,14 +2245,14 @@ button {
   --lume-muted: #746568;
   --lume-brand: #8E1B2E;
   --lume-brand-hover: #9E223B;
-  --lume-soft: #FBE5E9;
+  --lume-soft: #FBF1F3;
   --lume-blush: #FFFDFC;
-  --lume-line: #F0DADC;
-  --lume-image: #F5EDEF;
+  --lume-line: #F0DCE0;
+  --lume-image: #FBF1F3;
 
   min-height: 100vh;
   width: 100%;
-  background: #FCFAF8;
+  background: #FAF8F5;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2321,7 +2323,7 @@ button {
 /* Left Visual Column */
 .lume-auth-visual {
   position: relative;
-  background-color: var(--lume-soft);
+  background-color: #3A1219;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -2392,7 +2394,7 @@ button {
 .lume-auth-brand-badge-text {
   font-family: var(--font-body);
   font-weight: 800;
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0.05em;
   color: var(--lume-ink);
 }
@@ -2478,7 +2480,7 @@ button {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: #FFFFFF;
   font-weight: 600;
 }
@@ -2491,7 +2493,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 11px;
   color: #FFFFFF;
   flex-shrink: 0;
 }
@@ -2530,7 +2532,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--lume-brand);
   text-decoration: none;
@@ -2574,7 +2576,7 @@ button {
   flex: 1;
   text-align: center;
   padding: 7px 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--lume-muted);
   border-radius: 9px;
@@ -2620,7 +2622,7 @@ button {
 }
 
 .lume-auth-subtitle {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--lume-muted);
   line-height: 1.45;
   text-wrap: pretty;
@@ -2640,7 +2642,7 @@ button {
 }
 
 .lume-form-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--lume-ink);
 }
@@ -2831,7 +2833,7 @@ button {
   background: var(--lume-brand);
   color: #FFFFFF;
   font-family: var(--font-body);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.01em;
   border: none;
@@ -2922,7 +2924,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--lume-ink);
 }
 
@@ -2938,7 +2940,7 @@ button {
   color: var(--lume-brand);
   text-decoration: none;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .lume-auth-partner-card-link:hover {
@@ -2949,7 +2951,7 @@ button {
 .lume-auth-footer-switch {
   margin-top: 12px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--lume-muted);
 }
 
@@ -3016,6 +3018,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   border-radius: 16px;
   border: 3px solid white;
   box-shadow: var(--shadow-md);
@@ -3137,7 +3140,7 @@ button {
 }
 
 .vh-profile-hero-action-btn-outline:hover {
-  background-color: #faf9f6;
+  background-color: #FAF8F5;
   border-color: var(--color-text-secondary);
   transform: translateY(-1px);
 }
@@ -3289,7 +3292,7 @@ button {
 }
 
 .vh-appointment-icon-muted {
-  color: #94a3b8;
+  color: #665B54;
 }
 
 .vh-appointment-card-footer {
@@ -3325,7 +3328,7 @@ button {
 .vh-profile-appointment-card-dashed-btn {
   border: 2px dashed #B89047;
   border-radius: 14px;
-  background-color: #FAF6F0;
+  background-color: #F6F1EA;
   box-shadow: 0 4px 12px rgba(184, 144, 71, 0.08);
   display: flex;
   flex-direction: column;
@@ -3410,6 +3413,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   transition: var(--transition-smooth);
 }
 
@@ -3422,7 +3426,7 @@ button {
   top: 12px;
   left: 12px;
   padding: 4px 10px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   border-radius: var(--radius-full);
   color: white;
@@ -3484,7 +3488,7 @@ button {
 }
 
 .vh-profile-rental-price-sub span {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-secondary);
   text-transform: uppercase;
   font-weight: 600;
@@ -3544,7 +3548,7 @@ button {
 }
 
 .vh-profile-payments-table th {
-  background-color: #faf9f6;
+  background-color: #FAF8F5;
   padding: 16px 20px;
   font-size: 11px;
   font-weight: 700;
@@ -3616,6 +3620,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   transition: var(--transition-smooth);
 }
 
@@ -3737,7 +3742,7 @@ button {
 }
 
 .vh-modal-profile-info-label svg {
-  color: #94a3b8;
+  color: #665B54;
 }
 
 .vh-modal-profile-info-value {
@@ -3813,7 +3818,7 @@ button {
 .vh-header-logout-btn-redesigned {
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: #665B54;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -4026,7 +4031,7 @@ button {
 }
 
 .vh-settings-aside-nav-item svg {
-  color: #94a3b8;
+  color: #665B54;
   transition: var(--transition-smooth);
 }
 
@@ -4185,7 +4190,7 @@ button {
 }
 
 .vh-settings-input-field.readonly {
-  background-color: #faf9f6;
+  background-color: #FAF8F5;
   color: var(--color-text-secondary);
   border-color: var(--color-light-border);
   cursor: not-allowed;
@@ -4208,7 +4213,7 @@ button {
   background-color: hsl(36, 100%, 96%);
   color: hsl(36, 90%, 35%);
   border: 1px solid hsl(36, 80%, 86%);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: var(--radius-full);
@@ -4230,7 +4235,7 @@ button {
 .vh-settings-input-right-icon {
   position: absolute;
   right: 16px;
-  color: #94a3b8;
+  color: #665B54;
   pointer-events: none;
 }
 
@@ -4314,7 +4319,7 @@ button {
 .vh-settings-redirect-password-btn {
   display: inline-flex;
   align-items: center;
-  background-color: #faf9f6;
+  background-color: #FAF8F5;
   border: 1px solid var(--color-light-border);
   border-radius: 8px;
   color: var(--color-text-primary);
@@ -4354,7 +4359,7 @@ button {
 }
 
 .vh-settings-action-btn-cancel:hover {
-  background-color: #faf9f6;
+  background-color: #FAF8F5;
   border-color: var(--color-text-secondary);
 }
 
@@ -4427,7 +4432,7 @@ button {
   position: absolute;
   cursor: pointer;
   inset: 0;
-  background-color: #cbd5e1;
+  background-color: #D8CEC4;
   border-radius: 34px;
   transition: var(--transition-smooth);
 }
@@ -4689,7 +4694,7 @@ button {
 .vh-header-logout-btn-custom {
   border: none;
   background: transparent;
-  color: #cbd5e1;
+  color: #665B54;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -4795,7 +4800,7 @@ button {
 }
 
 .vh-header-dropdown-header-email {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--color-text-secondary);
   margin-top: 2px;
   white-space: nowrap;
@@ -4817,7 +4822,7 @@ button {
   padding: 10px 14px;
   border-radius: 8px;
   font-family: var(--font-body);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--color-text-primary) !important;
   text-decoration: none;
@@ -4825,12 +4830,12 @@ button {
 }
 
 .vh-header-dropdown-item-link svg {
-  color: #94a3b8;
+  color: #665B54;
   transition: var(--transition-smooth);
 }
 
 .vh-header-dropdown-item-link:hover {
-  background-color: #faf9f6;
+  background-color: #FAF8F5;
   color: var(--color-primary) !important;
 }
 
@@ -4851,7 +4856,7 @@ button {
   padding: 10px 14px;
   border-radius: 8px;
   font-family: var(--font-body);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   border: none;
   background: transparent;
@@ -4924,7 +4929,7 @@ button {
 
 .vh-role-section-label {
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -4973,7 +4978,7 @@ button {
 
 .vh-role-text {
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--color-text-primary);
   margin-top: 2px;
@@ -4988,7 +4993,7 @@ button {
 /* Underline Inputs */
 .vh-underline-input .vh-input-label {
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -5008,7 +5013,7 @@ button {
   border-bottom: 1.5px solid rgba(45, 41, 38, 0.15) !important;
   border-radius: 0 !important;
   padding: 6px 0 !important;
-  font-size: 13.5px !important;
+  font-size: 14px !important;
   font-weight: 600 !important;
   color: var(--color-text-primary) !important;
   box-shadow: none !important;
@@ -5024,7 +5029,7 @@ button {
 .vh-underline-input .vh-input-field::placeholder {
   color: rgba(45, 41, 38, 0.3) !important;
   text-transform: uppercase !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   letter-spacing: 0.08em !important;
 }
 
@@ -5265,7 +5270,7 @@ button {
   left: 12px;
   background-color: var(--color-gold);
   color: white;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   padding: 4px 10px;
   border-radius: 4px;

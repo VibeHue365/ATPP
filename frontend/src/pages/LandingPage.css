@@ -3,10 +3,10 @@
   --lume-muted: #6E6466;
   --lume-brand: #8E1B2E;
   --lume-brand-hover: #741524;
-  --lume-soft: #FDF2F4;
+  --lume-soft: #FBF1F3;
   --lume-blush: #FAF8F5;
-  --lume-line: #EFE8DF;
-  --lume-image: #F5EDEF;
+  --lume-line: #EAE2D8;
+  --lume-image: #FBF1F3;
 }
 
 .lume-landing,
@@ -175,7 +175,7 @@
   height: 62px;
   min-height: 62px;
   padding: 8px 14px;
-  background: #FDF2F4;
+  background: #FBF1F3;
   border: 1px solid transparent;
   border-radius: 14px;
   box-shadow: none;
@@ -187,7 +187,7 @@
 }
 
 .lume-landing #service-finder form > div:hover {
-  background: #FCEDF0;
+  background: #FBF1F3;
   border-color: rgba(142, 27, 46, 0.2);
 }
 
@@ -234,7 +234,7 @@
 
 .lume-landing #service-finder input {
   height: 24px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: #231F20;
   background: transparent;
@@ -254,19 +254,19 @@
 .lume-landing #service-finder .sdp-trigger {
   height: 24px;
   padding: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: #231F20;
   line-height: 24px;
 }
 
 .lume-landing #service-finder .custom-select-value {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .lume-landing #service-finder .sdp-trigger-main {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: #231F20;
   line-height: 24px;
@@ -277,7 +277,7 @@
 }
 
 .lume-landing #service-finder .sdp-trigger-placeholder {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 400;
   color: #6B5C60;
   line-height: 24px;
@@ -391,7 +391,7 @@
 }
 
 .lume-promotions>.grid p {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .lume-promotions>.grid>div>div:last-child {
@@ -692,7 +692,7 @@
   --header-primary: #8E1B2E;
   --header-primary-hover: #741524;
   --header-surface: #FFFDFC;
-  --header-border: #F0DADC;
+  --header-border: #F0DCE0;
   position: fixed;
   top: 0;
   left: 0;
@@ -826,8 +826,8 @@
 .lume-header a.lume-header__utility {
   width: 40px !important;
   height: 40px !important;
-  border: 1px solid #F7E9EB !important;
-  background: #FDF2F4 !important;
+  border: 1px solid #F0DCE0 !important;
+  background: #FBF1F3 !important;
   color: #746568 !important;
   border-radius: 12px !important;
 }
@@ -967,7 +967,7 @@
   min-width: 0;
   padding: 0 !important;
   overflow: hidden;
-  border: 1px solid #F0DADC !important;
+  border: 1px solid #F0DCE0 !important;
   border-radius: 18px !important;
   background: #FFFFFF !important;
   box-shadow: 0 2px 10px rgba(41, 35, 36, 0.04) !important;
@@ -985,7 +985,7 @@
   aspect-ratio: 4 / 5 !important;
   margin: 0 !important;
   border-radius: 17px 17px 0 0 !important;
-  background-color: #F7EFF1 !important;
+  background-color: #FBF1F3 !important;
   overflow: hidden;
   position: relative;
 }
@@ -1040,7 +1040,7 @@
 .lume-landing #rentals .lume-rental-card__price-row { 
   margin-top: 6px !important; 
   padding-top: 10px !important; 
-  border-top: 1px solid #F3E5E7 !important; 
+  border-top: 1px solid #F0DCE0 !important; 
 }
 .lume-landing #rentals .lume-rental-card__price-label { 
   display: block !important; 
@@ -1065,7 +1065,7 @@
 .lume-landing #rentals .lume-rental-card__availability {
   padding: 7px 16px !important;
   border-radius: 999px !important;
-  background: #FDF2F4 !important;
+  background: #FBF1F3 !important;
   color: #8E1B2E !important;
   font-size: 12px !important;
   font-weight: 700 !important;
@@ -1089,7 +1089,7 @@
   min-width: 0;
   padding: 0 !important;
   overflow: hidden;
-  border: 1px solid #F0DADC !important;
+  border: 1px solid #F0DCE0 !important;
   border-radius: 18px !important;
   background: #FFFFFF !important;
   box-shadow: 0 2px 10px rgba(41, 35, 36, 0.04) !important;
@@ -1107,7 +1107,7 @@
   aspect-ratio: 16 / 11 !important;
   margin: 0 !important;
   border-radius: 17px 17px 0 0 !important;
-  background-color: #F7EFF1 !important;
+  background-color: #FBF1F3 !important;
   overflow: hidden;
   position: relative;
 }
@@ -1174,7 +1174,7 @@
 .lume-landing #photographers .lume-photoshoot-card__price-row { 
   margin-top: 6px !important; 
   padding-top: 10px !important; 
-  border-top: 1px solid #F3E5E7 !important; 
+  border-top: 1px solid #F0DCE0 !important; 
 }
 .lume-landing #photographers .lume-photoshoot-card__price-label { 
   display: block !important; 
@@ -1199,7 +1199,7 @@
 .lume-landing #photographers .lume-photoshoot-card__availability {
   padding: 7px 16px !important;
   border-radius: 999px !important;
-  background: #FDF2F4 !important;
+  background: #FBF1F3 !important;
   color: #8E1B2E !important;
   font-size: 12px !important;
   font-weight: 700 !important;
@@ -1222,9 +1222,9 @@
   --landing-primary: #8E1B2E;
   --landing-primary-hover: #741524;
   --landing-surface: #FFFFFF;
-  --landing-surface-soft: #FDF2F4;
+  --landing-surface-soft: #FBF1F3;
   --landing-bg: #FFFDFC;
-  --landing-border: #F0DADC;
+  --landing-border: #F0DCE0;
   --landing-text-primary: #292324;
   --landing-text-secondary: #746568;
   --landing-text-muted: #6D5D61;
@@ -1495,7 +1495,7 @@
 
 .lume-header .lume-account__trigger:hover,
 .lume-header .lume-account__trigger.is-open {
-  border-color: #F0DADC;
+  border-color: #F0DCE0;
   background: #FFF7F8;
   box-shadow: 0 6px 18px rgba(142, 27, 46, .09);
 }
@@ -1535,7 +1535,7 @@
   width: min(320px, calc(100vw - 28px));
   padding: 8px;
   overflow: hidden;
-  border: 1px solid #F0DADC;
+  border: 1px solid #F0DCE0;
   border-radius: 18px;
   background: rgba(255, 255, 255, .98);
   box-shadow: 0 18px 42px rgba(74, 32, 41, .16), 0 3px 10px rgba(74, 32, 41, .06);
@@ -1550,8 +1550,8 @@
   right: 13px;
   width: 11px;
   height: 11px;
-  border-top: 1px solid #F0DADC;
-  border-left: 1px solid #F0DADC;
+  border-top: 1px solid #F0DCE0;
+  border-left: 1px solid #F0DCE0;
   background: #FFFFFF;
   transform: rotate(45deg);
 }
@@ -1562,7 +1562,7 @@
   align-items: center;
   margin: 2px 2px 8px;
   padding: 12px;
-  border: 1px solid #F7E8EB;
+  border: 1px solid #F0DCE0;
   border-radius: 13px;
   background: linear-gradient(135deg, #FFF8F9 0%, #FFFFFF 100%);
 }
@@ -1655,7 +1655,7 @@
 .lume-header .lume-account__divider {
   height: 1px;
   margin: 7px 4px;
-  background: #F2E6E8;
+  background: #F0DCE0;
 }
 
 .lume-header .lume-account__logout {
@@ -1707,7 +1707,7 @@
   height: 38px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--landing-surface-soft, #FDF2F4);
+  background: var(--landing-surface-soft, #FBF1F3);
   color: var(--landing-text-secondary, #746568);
   cursor: pointer;
   transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
@@ -1715,7 +1715,7 @@
 
 .lume-header .lume-noti__trigger:hover,
 .lume-header .lume-noti__trigger.is-open {
-  border-color: #F0DADC;
+  border-color: #F0DCE0;
   background: #FFF7F8;
   color: #8E1B2E;
   box-shadow: 0 6px 18px rgba(142, 27, 46, .09);
@@ -1751,7 +1751,7 @@
   flex-direction: column;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #F0DADC;
+  border: 1px solid #F0DCE0;
   border-radius: 20px;
   background: rgba(255, 255, 255, .98);
   box-shadow: 0 20px 48px rgba(74, 32, 41, .16), 0 4px 14px rgba(74, 32, 41, .06);
@@ -1767,8 +1767,8 @@
   right: 93px;
   width: 11px;
   height: 11px;
-  border-top: 1px solid #F0DADC;
-  border-left: 1px solid #F0DADC;
+  border-top: 1px solid #F0DCE0;
+  border-left: 1px solid #F0DCE0;
   background: #FFF8F9;
   transform: rotate(45deg);
   z-index: 1;
@@ -1776,7 +1776,7 @@
 
 .lume-header .lume-noti__header {
   padding: 14px 16px 10px;
-  border-bottom: 1px solid #F2E6E8;
+  border-bottom: 1px solid #F0DCE0;
   background: linear-gradient(135deg, #FFF8F9 0%, #FFFFFF 100%);
   flex-shrink: 0;
 }
@@ -1792,7 +1792,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
   color: #292324;
   letter-spacing: -0.01em;
@@ -1801,17 +1801,17 @@
 .lume-header .lume-noti__counter-pill {
   padding: 2px 7px;
   border-radius: 9999px;
-  background: #FCECEF;
+  background: #FBF1F3;
   color: #8E1B2E;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .lume-header .lume-noti__mark-all-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #8E1B2E;
   background: transparent;
@@ -1835,7 +1835,7 @@
 
 .lume-header .lume-noti__tab {
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   border-radius: 20px;
   border: 1px solid transparent;
@@ -1849,7 +1849,7 @@
 }
 
 .lume-header .lume-noti__tab:hover {
-  background: #FAF3F4;
+  background: #FBF1F3;
   color: #292324;
 }
 
@@ -1888,7 +1888,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid #F7EDEF;
+  border-bottom: 1px solid #FBF1F3;
   background: #FFFFFF;
   cursor: pointer;
   transition: background-color .18s ease;
@@ -1962,8 +1962,8 @@
 }
 
 .lume-header .lume-noti__item-title {
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: 13px;
+  font-weight: 700;
   color: #292324;
   line-height: 1.35;
   margin-bottom: 2px;
@@ -1976,7 +1976,7 @@
 }
 
 .lume-header .lume-noti__item-desc {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #746568;
   line-height: 1.45;
   margin: 0;
@@ -2009,7 +2009,7 @@
 
 .lume-header .lume-noti__mark-read-icon:hover {
   opacity: 1 !important;
-  background: #FCECEF;
+  background: #FBF1F3;
 }
 
 .lume-header .lume-noti__empty {
@@ -2034,14 +2034,14 @@
 }
 
 .lume-header .lume-noti__empty-title {
-  font-size: 13.5px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 700;
   color: #292324;
   margin-bottom: 4px;
 }
 
 .lume-header .lume-noti__empty-desc {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #6D5D61;
   max-width: 240px;
   line-height: 1.4;
@@ -2050,7 +2050,7 @@
 
 .lume-header .lume-noti__footer {
   padding: 10px 16px;
-  border-top: 1px solid #F2E6E8;
+  border-top: 1px solid #F0DCE0;
   background: #FFFDFD;
   text-align: center;
   flex-shrink: 0;
@@ -2067,7 +2067,7 @@
   background: #FFF0F2;
   color: #8E1B2E !important;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 700;
   text-decoration: none;
   border: 1px solid #FBD0D6;
   cursor: pointer;
@@ -2085,14 +2085,14 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  border-bottom: 1px solid #F7EDEF;
+  border-bottom: 1px solid #FBF1F3;
 }
 
 .lume-header .lume-noti__skeleton-avatar {
   width: 36px;
   height: 36px;
   border-radius: 12px;
-  background: #F4E8EA;
+  background: #F0DCE0;
   flex-shrink: 0;
   animation: lume-pulse 1.5s infinite ease-in-out;
 }
@@ -2107,7 +2107,7 @@
 .lume-header .lume-noti__skeleton-line {
   height: 10px;
   border-radius: 4px;
-  background: #F4E8EA;
+  background: #F0DCE0;
   animation: lume-pulse 1.5s infinite ease-in-out;
 }
 
@@ -2270,11 +2270,11 @@
 }
 
 .lume-landing .lume-promotions>.grid>div:first-child>div:last-child {
-  background: #f5edef !important;
+  background: #FBF1F3 !important;
 }
 
 .lume-landing .lume-promotions>.grid>div:nth-child(2)>div:last-child {
-  background: #fbe5e9 !important;
+  background: #FBF1F3 !important;
 }
 
 @media (prefers-reduced-motion:reduce) {
@@ -2320,7 +2320,7 @@
 /* API-driven service category cards. */
 .lume-landing .lume-service-shortcut__image {
   position: relative;
-  background: var(--lume-image, #f5edef) !important;
+  background: var(--lume-image, #FBF1F3) !important;
   box-shadow: 0 8px 18px rgba(74, 32, 41, .08);
 }
 
@@ -2348,7 +2348,7 @@
 
 .lume-landing .lume-service-skeleton {
   min-height: 150px;
-  background: linear-gradient(100deg, #f4ecee 20%, #fff7f8 38%, #f4ecee 56%);
+  background: linear-gradient(100deg, #F0DCE0 20%, #fff7f8 38%, #F0DCE0 56%);
   background-size: 200% 100%;
   animation: lume-service-skeleton-shimmer 1.4s ease-in-out infinite;
 }
@@ -2568,11 +2568,11 @@
 .lume-skeleton-shimmer {
   background: linear-gradient(
     105deg,
-    #F3EBEC 0%,
-    #F3EBEC 35%,
+    #F0DCE0 0%,
+    #F0DCE0 35%,
     #FFF8F9 50%,
-    #F3EBEC 65%,
-    #F3EBEC 100%
+    #F0DCE0 65%,
+    #F0DCE0 100%
   );
   background-size: 250% 100%;
   animation: lume-shimmer-wave 1.6s ease-in-out infinite;
@@ -2591,7 +2591,7 @@
   overflow: hidden;
   border-radius: 16px;
   background: #FFFFFF;
-  border: 1px solid var(--landing-border, #F0DADC);
+  border: 1px solid var(--landing-border, #F0DCE0);
   display: flex;
   flex-direction: column;
 }
@@ -2599,7 +2599,7 @@
 @media (prefers-reduced-motion: reduce) {
   .lume-skeleton-shimmer {
     animation: none !important;
-    background: #F3EBEC !important;
+    background: #F0DCE0 !important;
   }
 }
 

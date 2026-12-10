@@ -7,7 +7,7 @@
 /* 1. Filter & Search Controls Card */
 .stores-controls-card {
   background: #FFFFFF;
-  border: 1px solid #EADDCD;
+  border: 1px solid #EAE2D8;
   border-radius: 20px;
   padding: 20px 24px;
   margin-bottom: 32px;
@@ -27,7 +27,7 @@
 .stores-search-icon {
   position: absolute;
   left: 16px;
-  color: #94A3B8;
+  color: #665B54;
   pointer-events: none;
 }
 
@@ -36,10 +36,10 @@
   height: 48px;
   padding: 0 44px 0 46px;
   border-radius: 12px;
-  border: 1.5px solid #E2E8F0;
-  font-size: 14.5px;
-  color: #1E293B;
-  background-color: #FAF6F0;
+  border: 1.5px solid #EAE2D8;
+  font-size: 14px;
+  color: #231F20;
+  background-color: #F6F1EA;
   transition: all 0.2s ease;
   font-family: inherit;
 }
@@ -62,13 +62,13 @@
   background: none;
   border: none;
   font-size: 13px;
-  color: #94A3B8;
+  color: #665B54;
   cursor: pointer;
   padding: 4px;
 }
 
 .stores-clear-search-btn:hover {
-  color: #1E293B;
+  color: #231F20;
 }
 
 .stores-filters-row {
@@ -93,17 +93,17 @@
   padding: 8px 16px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 650;
-  color: #64748B;
-  background-color: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  font-weight: 600;
+  color: #665B54;
+  background-color: #F6F1EA;
+  border: 1px solid #EAE2D8;
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: inherit;
 }
 
 .stores-tab-btn:hover {
-  background-color: #FAF4EB;
+  background-color: #F6F1EA;
   color: #8E1B2E;
   border-color: #E5DFD5;
 }
@@ -132,9 +132,9 @@
   height: 38px;
   padding: 0 32px 0 34px;
   border-radius: 999px;
-  border: 1px solid #E2E8F0;
-  background-color: #FAF6F0;
-  color: #334155;
+  border: 1px solid #EAE2D8;
+  background-color: #F6F1EA;
+  color: #4A3E40;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -171,7 +171,7 @@
 /* 3. Showroom Card */
 .stores-card {
   background: #FFFFFF;
-  border: 1px solid #EADBCE;
+  border: 1px solid #EAE2D8;
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
@@ -191,7 +191,7 @@
   position: relative;
   width: 100%;
   height: 140px;
-  background-color: #F1F5F9;
+  background-color: #F6F1EA;
   /* Not hidden: the store logo (.stores-card-avatar-wrap, bottom: -24px) must overlap the card body.
      The photo is clipped by .stores-card-banner-media instead. */
   overflow: visible;
@@ -207,6 +207,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   transition: transform 0.6s ease;
 }
 
@@ -217,7 +218,7 @@
 /* Store without a cover (or a cover that failed to load): plain white banner. */
 .stores-card-banner--empty {
   background-color: #FFFFFF;
-  border-bottom: 1px solid #F1E7E9;
+  border-bottom: 1px solid #F0DCE0;
 }
 
 .stores-card-banner-overlay {
@@ -248,7 +249,7 @@
   backdrop-filter: blur(6px);
   color: #047857;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
   box-shadow: 0 2px 6px rgba(0,0,0,0.1);
 }
 
@@ -261,7 +262,7 @@
   background: #B91C1C;
   color: #FFFFFF;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
   box-shadow: 0 2px 6px rgba(0,0,0,0.15);
 }
 
@@ -291,7 +292,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #FAF4EB;
+  background-color: #F6F1EA;
 }
 
 /* Card Body */
@@ -313,7 +314,7 @@
   margin: 0;
   font-size: 17px;
   font-weight: 800;
-  color: #1E293B;
+  color: #231F20;
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 1;
@@ -325,16 +326,16 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .stores-rating-val {
   font-weight: 800;
-  color: #1E293B;
+  color: #231F20;
 }
 
 .stores-reviews-count {
-  color: #64748B;
+  color: #665B54;
   font-weight: 500;
 }
 
@@ -349,25 +350,29 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 6px;
-  font-size: 11px;
-  font-weight: 650;
+  border: 1px solid #EAE2D8;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .stores-tag.rental {
-  background-color: #FEF3C7;
-  color: #92400E;
+  background-color: #F6F1EA;
+  border-color: #EAE2D8;
+  color: #5C4433;
 }
 
 .stores-tag.photo {
-  background-color: #E0E7FF;
-  color: #3730A3;
+  background-color: #F6F1EA;
+  border-color: #EAE2D8;
+  color: #4A3E40;
 }
 
 .stores-tag.combo {
-  background-color: #FCE7F3;
-  color: #9D174D;
+  background-color: #FBF1F3;
+  border-color: #F0DCE0;
+  color: #8E1B2E;
 }
 
 .stores-card-info-list {
@@ -376,7 +381,7 @@
   gap: 6px;
   margin-bottom: 18px;
   padding: 10px 12px;
-  background-color: #FAF6F0;
+  background-color: #F6F1EA;
   border-radius: 10px;
 }
 
@@ -385,7 +390,7 @@
   align-items: center;
   gap: 7px;
   font-size: 12px;
-  color: #475569;
+  color: #5C5052;
 }
 
 .stores-info-icon {
@@ -410,8 +415,8 @@
   flex: 1;
   height: 40px;
   border-radius: 10px;
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: 13px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -465,18 +470,18 @@
 .stores-action-btn.secondary {
   background-color: #FFFFFF;
   color: #8E1B2E;
-  border: 1.5px solid #EADDCD;
+  border: 1.5px solid #EAE2D8;
 }
 
 .stores-action-btn.secondary:hover {
-  background-color: #FAF6F0;
+  background-color: #F6F1EA;
   border-color: #8E1B2E;
 }
 
 /* Skeleton Loading */
 .stores-card-skeleton {
   height: 380px;
-  background-color: #F1F5F9;
+  background-color: #F6F1EA;
   border-radius: 20px;
 }
 
@@ -486,27 +491,27 @@
   padding: 64px 20px;
   background: #FFFFFF;
   border-radius: 20px;
-  border: 1px dashed #CBD5E1;
+  border: 1px dashed #D8CEC4;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
 .stores-empty-icon {
-  color: #94A3B8;
+  color: #665B54;
   margin-bottom: 16px;
 }
 
 .stores-empty-state h3 {
   font-size: 18px;
   font-weight: 800;
-  color: #1E293B;
+  color: #231F20;
   margin: 0 0 8px;
 }
 
 .stores-empty-state p {
   font-size: 14px;
-  color: #64748B;
+  color: #665B54;
   margin: 0 0 20px;
   max-width: 420px;
 }
@@ -528,9 +533,9 @@
 /* Studio without a package or portfolio yet: greyed-out, not clickable. */
 .stores-action-btn.stores-action-btn--unavailable,
 .stores-action-btn.stores-action-btn--unavailable:hover {
-  background-color: #F1EDE8;
-  color: #9A8F86;
-  border: 1.5px dashed #DCD3C9;
+  background-color: #F6F1EA;
+  color: #665B54;
+  border: 1.5px dashed #D8CEC4;
   box-shadow: none;
   transform: none;
   cursor: not-allowed;

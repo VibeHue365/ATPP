@@ -123,6 +123,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .pd-hero-info {
@@ -157,7 +158,7 @@
   align-items: center;
   gap: 20px;
   margin-top: 10px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--color-text-secondary);
   flex-wrap: wrap;
@@ -179,7 +180,7 @@
 
 .pd-hero-quote {
   margin: 14px 0 0;
-  font-size: 14.5px;
+  font-size: 14px;
   color: var(--color-text-secondary);
   line-height: 1.6;
   font-style: italic;
@@ -249,7 +250,7 @@
 }
 
 .pd-info-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -259,7 +260,7 @@
 }
 
 .pd-about-bio {
-  font-size: 14.5px;
+  font-size: 14px;
   color: var(--color-text-secondary);
   line-height: 1.6;
   margin: 0;
@@ -278,7 +279,7 @@
   border-radius: 8px;
   color: var(--color-text-primary);
   padding: 6px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -296,7 +297,7 @@
   border: 1px dashed #FAD7A0;
   border-radius: 12px;
   padding: 16px 20px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: #D35400;
   line-height: 1.5;
 }
@@ -370,7 +371,7 @@
 
 .pd-package-title {
   font-size: 17px;
-  font-weight: 750;
+  font-weight: 700;
   color: var(--color-text-primary);
   margin: 0;
 }
@@ -382,7 +383,7 @@
 }
 
 .pd-package-desc {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--color-text-secondary);
   line-height: 1.5;
   margin-top: 4px;
@@ -391,7 +392,7 @@
 .pd-package-details-row {
   display: flex;
   gap: 18px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-text-secondary);
   font-weight: 600;
   margin-top: 8px;
@@ -403,7 +404,7 @@
 }
 
 .pd-package-location-row {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-primary);
   font-weight: 600;
   margin-top: 8px;
@@ -414,7 +415,7 @@
 
 .pd-package-price {
   font-size: 20px;
-  font-weight: 850;
+  font-weight: 800;
   color: var(--color-primary-dark);
   flex-shrink: 0;
 }
@@ -463,7 +464,7 @@
 }
 
 .pd-calendar-title {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-text-primary);
 }
@@ -487,7 +488,7 @@
   aspect-ratio: 1;
   border: 1.5px solid transparent;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   display: flex;
@@ -510,8 +511,8 @@
 }
 
 .pd-calendar-day-btn:disabled {
-  background-color: #F3F4F6 !important;
-  color: #CCCCCC !important;
+  background-color: #F6F1EA !important;
+  color: #8C7E79 !important;
   cursor: not-allowed;
   font-weight: normal;
 }
@@ -619,6 +620,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
   transition: transform 0.5s ease;
   display: block;
 }
@@ -654,7 +656,7 @@
 
 .pd-portfolio-card-desc {
   color: rgba(255, 255, 255, 0.8);
-  font-size: 11.5px;
+  font-size: 12px;
   margin-top: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -846,12 +848,12 @@
 
 .pd-calendar-loading { margin: 0 0 8px; color: var(--color-text-secondary); font-size: 11px; font-style: italic; }
 .pd-calendar-day-btn--available { border-color: rgba(184, 144, 71, .35); }
-.pd-calendar-day-btn--full, .pd-calendar-day-btn--no_schedule, .pd-calendar-day-btn--off_day, .pd-calendar-day-btn--past { background-color: #f3f4f6; color: #b7bbc3; }
+.pd-calendar-day-btn--full, .pd-calendar-day-btn--no_schedule, .pd-calendar-day-btn--off_day, .pd-calendar-day-btn--past { background-color: #F6F1EA; color: #7A6E6B; }
 .pd-calendar-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 11px; color: var(--color-text-secondary); font-size: 12px; }
 .pd-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .pd-calendar-legend i { width: 8px; height: 8px; border-radius: 50%; }
 .pd-calendar-legend__available { background: #fff; border: 1px solid rgba(184, 144, 71, .8); }
-.pd-calendar-legend__disabled { background: #d7dbe1; }
+.pd-calendar-legend__disabled { background: #D8CEC4; }
 
 .pd-calendar-empty-note { margin: 0 0 8px; color: #8a5b16; font-size: 11px; line-height: 1.45; }
 .pd-calendar-day-btn:disabled.pd-calendar-day-btn--full { background-color: #fff0e2 !important; color: #b45309 !important; }
@@ -913,7 +915,7 @@
   gap: 5px;
   color: var(--color-text-secondary);
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: .03em;
   text-transform: uppercase;
 }
@@ -921,7 +923,7 @@
 .pd-duration-control__end {
   color: var(--color-primary-dark);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .pd-duration-control__actions {
@@ -944,15 +946,15 @@
 .pd-duration-control__actions button:disabled {
   color: #a7a29d;
   border-color: #e3dfda;
-  background: #f4f2ef;
+  background: #F6F1EA;
   cursor: not-allowed;
 }
 
 .pd-duration-control__actions span {
   min-width: 164px;
   color: var(--color-text-secondary);
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -961,7 +963,7 @@
   display: block;
   margin: 12px 0 0;
   color: var(--color-text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -975,8 +977,8 @@
   border-radius: 8px;
   background: #fff1f0;
   padding: 9px 10px;
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.45;
   text-align: left;
 }
@@ -1001,7 +1003,7 @@
 .pd-booking-mode > span {
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
 }
@@ -1013,7 +1015,7 @@
   padding: 8px 12px;
   background: white;
   color: var(--color-primary-dark);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1027,28 +1029,28 @@
   box-shadow: var(--shadow-sm);
   text-align: left;
 }
-.pd-multi-session-intro { margin: -4px 0 20px 36px; color: var(--color-text-secondary); font-size: 13.5px; line-height: 1.5; }
+.pd-multi-session-intro { margin: -4px 0 20px 36px; color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; }
 .pd-multi-session-range { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(130px, 1fr) auto; gap: 12px; align-items: end; padding: 14px; border-radius: 10px; background: var(--color-light-bg); }
 .pd-multi-session-range label,
-.pd-multi-session-row label { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
+.pd-multi-session-row label { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .pd-multi-session-range input,
 .pd-multi-session-row input { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--color-light-border); border-radius: 7px; background: white; color: var(--color-text-primary); font: inherit; text-transform: none; letter-spacing: normal; }
 .pd-multi-session-range button,
-.pd-multi-session-add { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 8px; padding: 0 14px; background: var(--color-primary-dark); color: white; font-size: 12px; font-weight: 750; cursor: pointer; }
+.pd-multi-session-add { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 8px; padding: 0 14px; background: var(--color-primary-dark); color: white; font-size: 12px; font-weight: 700; cursor: pointer; }
 .pd-multi-session-range button:disabled { background: #a7a29d; cursor: not-allowed; }
 .pd-multi-session-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .pd-multi-session-row { position: relative; display: grid; grid-template-columns: 82px minmax(130px, 1fr) minmax(110px, .8fr) minmax(190px, 1.2fr) 34px; gap: 12px; align-items: end; padding: 14px; border: 1px solid var(--color-light-border); border-radius: 10px; }
 .pd-multi-session-row--invalid { border-color: #f1b4ad; background: #fff9f8; }
 .pd-multi-session-row__title { align-self: center; color: var(--color-text-primary); font-size: 13px; font-weight: 800; }
-.pd-multi-session-row__duration { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
+.pd-multi-session-row__duration { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .pd-multi-session-row__duration > div { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: normal; }
 .pd-multi-session-row__duration button { width: 26px; height: 26px; border: 1px solid rgba(161,30,34,.26); border-radius: 6px; color: var(--color-primary-dark); background: white; cursor: pointer; }
-.pd-multi-session-row__duration button:disabled { color: #aaa; border-color: #e5e1dc; background: #f5f3f0; cursor: not-allowed; }
+.pd-multi-session-row__duration button:disabled { color: #aaa; border-color: #e5e1dc; background: #F6F1EA; cursor: not-allowed; }
 .pd-multi-session-row__duration strong { min-width: 92px; color: var(--color-text-primary); font-size: 12px; }
 .pd-multi-session-row__duration small { display: inline-flex; align-items: center; gap: 4px; text-transform: none; letter-spacing: normal; color: var(--color-text-secondary); font-size: 11px; font-weight: 600; }
 .pd-multi-session-row__remove { align-self: center; width: 34px; height: 34px; border: 0; border-radius: 7px; color: #b42318; background: #fff1f0; cursor: pointer; }
-.pd-multi-session-row__remove:disabled { color: #a8a3a0; background: #f3f1ee; cursor: not-allowed; }
-.pd-multi-session-row__error { grid-column: 2 / -1; display: flex; gap: 6px; align-items: center; margin: 0; color: #b42318; font-size: 11.5px; font-weight: 650; text-transform: none; letter-spacing: normal; }
+.pd-multi-session-row__remove:disabled { color: #a8a3a0; background: #F6F1EA; cursor: not-allowed; }
+.pd-multi-session-row__error { grid-column: 2 / -1; display: flex; gap: 6px; align-items: center; margin: 0; color: #b42318; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: normal; }
 .pd-multi-session-add { margin-top: 14px; background: white; color: var(--color-primary-dark); border: 1px dashed rgba(161,30,34,.42); }
 
 @media (max-width: 800px) {

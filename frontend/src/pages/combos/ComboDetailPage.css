@@ -2,7 +2,7 @@
 
 .vh-combo-detail {
   min-height: 100vh;
-  background: linear-gradient(180deg, #FAF8F5 0%, #FFFDFB 40%, #F5F0EB 100%);
+  background: linear-gradient(180deg, #FAF8F5 0%, #FFFDFB 40%, #F6F1EA 100%);
   padding-bottom: 80px;
 }
 
@@ -15,11 +15,11 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #475569;
+  color: #5C5052;
 }
 
 .vh-combo-detail-breadcrumb a {
-  color: #475569;
+  color: #5C5052;
   text-decoration: none;
   transition: color 0.2s;
 }
@@ -61,7 +61,7 @@
 /* 1. Hero Section (Gallery + Titles + Highlights) */
 .vh-combo-hero-section {
   background: #FFFFFF;
-  border: 1px solid #EADDCD;
+  border: 1px solid #EAE2D8;
   border-radius: 20px;
   padding: 24px;
   box-shadow: 0 4px 20px rgba(45, 41, 38, 0.05);
@@ -74,13 +74,14 @@
   position: relative;
   border-radius: 16px;
   overflow: hidden;
-  background: #F8FAFC;
+  background: #F6F1EA;
 }
 
 .vh-combo-main-image {
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
+  object-position: center 20%;
   display: block;
   border-radius: 14px;
 }
@@ -117,7 +118,7 @@
   border: 2px solid transparent;
   cursor: pointer;
   padding: 0;
-  background: #E2E8F0;
+  background: #EAE2D8;
   flex-shrink: 0;
   opacity: 0.65;
   transition: all 0.2s ease;
@@ -127,6 +128,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .vh-combo-thumb-btn.active,
@@ -155,7 +157,7 @@
   font-weight: 800;
   letter-spacing: 0.05em;
   color: #8E1B2E;
-  background: #FDF2F2;
+  background: #FBF1F3;
   border: 1px solid #FECDD3;
   padding: 3px 10px;
   border-radius: 9999px;
@@ -167,8 +169,8 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: #475569;
-  background: #F1F5F9;
+  color: #5C5052;
+  background: #F6F1EA;
   padding: 3px 10px;
   border-radius: 9999px;
 }
@@ -186,7 +188,7 @@
   font-family: var(--font-display);
   font-size: 28px;
   font-weight: 800;
-  color: #1E293B;
+  color: #231F20;
   line-height: 1.25;
   margin: 0;
 }
@@ -195,13 +197,13 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 13.5px;
-  color: #475569;
+  font-size: 14px;
+  color: #5C5052;
   flex-wrap: wrap;
 }
 
 .vh-combo-provider-meta strong {
-  color: #1E293B;
+  color: #231F20;
 }
 
 .vh-combo-rating {
@@ -210,9 +212,9 @@
 }
 
 .vh-combo-description {
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.65;
-  color: #475569;
+  color: #5C5052;
   max-width: 65ch;
   margin: 4px 0 0;
 }
@@ -224,7 +226,7 @@
   gap: 12px;
   margin-top: 10px;
   padding-top: 16px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid #F6F1EA;
 }
 
 .vh-combo-highlight-item {
@@ -250,19 +252,19 @@
 
 .vh-combo-highlight-item strong {
   font-size: 13px;
-  font-weight: 750;
-  color: #1E293B;
+  font-weight: 700;
+  color: #231F20;
 }
 
 .vh-combo-highlight-item span {
-  font-size: 12.5px;
-  color: #475569;
+  font-size: 13px;
+  color: #5C5052;
 }
 
 /* ===== STEP SECTIONS (1, 2, 3) ===== */
 .vh-combo-card-section {
   background: #FFFFFF;
-  border: 1px solid #EADDCD;
+  border: 1px solid #EAE2D8;
   border-radius: 20px;
   padding: 26px;
   box-shadow: 0 4px 20px rgba(45, 41, 38, 0.04);
@@ -295,13 +297,13 @@
 .vh-combo-section-header h2 {
   font-size: 18px;
   font-weight: 800;
-  color: #1E293B;
+  color: #231F20;
   margin: 0;
 }
 
 .vh-combo-section-header p {
   font-size: 13px;
-  color: #475569;
+  color: #5C5052;
   margin: 4px 0 0;
 }
 
@@ -325,6 +327,7 @@
   width: 140px;
   height: 180px;
   object-fit: cover;
+  object-position: center 20%;
   border-radius: 12px;
   flex-shrink: 0;
 }
@@ -348,7 +351,7 @@
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 700;
   text-transform: uppercase;
   color: #92400E;
   background: #FEF3C7;
@@ -358,20 +361,20 @@
 }
 
 .vh-product-name {
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 800;
-  color: #1E293B;
+  color: #231F20;
   margin: 0;
 }
 
 .vh-product-price {
   font-size: 13px;
-  color: #475569;
+  color: #5C5052;
 }
 
 .vh-product-price strong {
   color: #8E1B2E;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .vh-combo-options-group {
@@ -380,7 +383,7 @@
   gap: 14px;
   margin-top: 8px;
   padding-top: 12px;
-  border-top: 1px dashed #E2E8F0;
+  border-top: 1px dashed #EAE2D8;
 }
 
 .vh-option-row {
@@ -390,10 +393,10 @@
 }
 
 .vh-option-row label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #475569;
+  color: #5C5052;
   letter-spacing: 0.04em;
 }
 
@@ -405,10 +408,10 @@
 
 .vh-chip {
   padding: 7px 16px;
-  border: 1.5px solid #CBD5E1;
+  border: 1.5px solid #D8CEC4;
   border-radius: 9999px;
   background: #FFFFFF;
-  color: #334155;
+  color: #4A3E40;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -453,15 +456,15 @@
 
 .vh-schedule-time-selected-banner strong {
   display: block;
-  font-size: 13.5px;
-  color: #1E293B;
-  font-weight: 750;
+  font-size: 14px;
+  color: #231F20;
+  font-weight: 700;
 }
 
 .vh-schedule-time-selected-banner p {
   margin: 3px 0 0;
-  font-size: 12.5px;
-  color: #475569;
+  font-size: 13px;
+  color: #5C5052;
 }
 
 /* Step 3 Location Box */
@@ -506,7 +509,7 @@
   border: 1px solid #D5C7B5;
   border-radius: 9999px;
   background: #FFFFFF;
-  color: #475569;
+  color: #5C5052;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -527,8 +530,8 @@
 
 /* Step 4 Provider Card */
 .vh-combo-provider-section {
-  background: #FAF6F0;
-  border: 1px solid #EADDCD;
+  background: #F6F1EA;
+  border: 1px solid #EAE2D8;
   border-radius: 18px;
   padding: 20px 24px;
 }
@@ -559,6 +562,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .vh-provider-avatar svg {
@@ -584,9 +588,9 @@
 }
 
 .vh-provider-info h3 {
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 800;
-  color: #1E293B;
+  color: #231F20;
   margin: 0;
 }
 
@@ -594,8 +598,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
-  color: #475569;
+  font-size: 13px;
+  color: #5C5052;
   margin: 0;
 }
 
@@ -609,7 +613,7 @@
   color: #531320;
   border: 1.5px solid #531320;
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 700;
   text-decoration: none;
   transition: all 0.2s ease;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
@@ -667,7 +671,7 @@
 
 .vh-sidebar-original-price {
   font-size: 15px;
-  color: #475569;
+  color: #5C5052;
   text-decoration: line-through;
 }
 
@@ -689,8 +693,8 @@
 .vh-sidebar-summary-box {
   background: transparent;
   border: none;
-  border-top: 1px solid #EFE8DF;
-  border-bottom: 1px solid #EFE8DF;
+  border-top: 1px solid #EAE2D8;
+  border-bottom: 1px solid #EAE2D8;
   border-radius: 0;
   padding: 14px 0;
   display: flex;
@@ -731,17 +735,17 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12.5px;
+  font-size: 13px;
   min-width: 0;
 }
 
 .vh-summary-content strong {
-  color: #1E293B;
+  color: #231F20;
   font-weight: 700;
 }
 
 .vh-summary-content span {
-  color: #475569;
+  color: #5C5052;
 }
 
 /* CTA Button */
@@ -752,7 +756,7 @@
   color: #FFFFFF;
   border: none;
   border-radius: 14px;
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 800;
   cursor: pointer;
   display: flex;
@@ -790,7 +794,7 @@
   flex-direction: column;
   gap: 8px;
   padding-top: 14px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid #F6F1EA;
 }
 
 .vh-guarantee-line {
@@ -798,7 +802,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #475569;
+  color: #5C5052;
 }
 
 .vh-guarantee-line svg {
@@ -814,7 +818,7 @@
   justify-content: center;
   min-height: 60vh;
   gap: 16px;
-  color: #475569;
+  color: #5C5052;
   text-align: center;
   padding: 32px;
 }
@@ -830,7 +834,7 @@
 
 .vh-combo-detail-error h3 {
   font-size: 20px;
-  color: #1E293B;
+  color: #231F20;
   margin: 0;
 }
 
@@ -852,19 +856,19 @@
   border: 1px dashed #E2DCD2;
   border-radius: 14px;
   text-align: center;
-  color: #475569;
+  color: #5C5052;
 }
 
 .vh-combo-reviews-empty p {
   margin: 4px 0 0;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
-  color: #334155;
+  color: #4A3E40;
 }
 
 .vh-combo-reviews-empty span {
   font-size: 13px;
-  color: #475569;
+  color: #5C5052;
 }
 
 .vh-spin {
@@ -886,7 +890,7 @@
   padding: 0 0 20px;
   background: transparent;
   border: none;
-  border-bottom: 1px solid #EFE9E1;
+  border-bottom: 1px solid #EAE2D8;
   border-radius: 0;
 }
 
@@ -901,14 +905,14 @@
 .vh-combo-reviews-score strong {
   font-size: 44px;
   line-height: 1;
-  font-weight: 850;
+  font-weight: 800;
   color: #8E1B2E;
 }
 
 .vh-combo-reviews-score span {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  color: #475569;
+  color: #5C5052;
 }
 
 .vh-combo-stars-row {
@@ -929,9 +933,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  color: #334155;
+  color: #4A3E40;
 }
 
 .vh-combo-bar-label {
@@ -955,7 +959,7 @@
 
 .vh-combo-bar-count {
   width: 28px;
-  color: #475569;
+  color: #5C5052;
   text-align: right;
 }
 
@@ -969,7 +973,7 @@
   display: flex;
   gap: 14px;
   padding-bottom: 18px;
-  border-bottom: 1px solid #F1ECE4;
+  border-bottom: 1px solid #EAE2D8;
 }
 
 .vh-combo-review-item:last-child {
@@ -982,7 +986,7 @@
   height: 44px;
   border-radius: 50%;
   overflow: hidden;
-  background: #FDF4F5;
+  background: #FBF1F3;
   color: #8E1B2E;
   display: grid;
   place-items: center;
@@ -1015,20 +1019,20 @@
 
 .vh-combo-review-top strong {
   font-size: 14px;
-  font-weight: 750;
-  color: #1E293B;
+  font-weight: 700;
+  color: #231F20;
 }
 
 .vh-combo-review-top span {
   font-size: 12px;
-  color: #475569;
+  color: #5C5052;
 }
 
 .vh-combo-review-text {
   margin: 2px 0 0;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.55;
-  color: #334155;
+  color: #4A3E40;
 }
 
 .vh-combo-review-images {
@@ -1043,7 +1047,7 @@
   height: 72px;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #EAE2D8;
 }
 
 .vh-combo-review-reply {
@@ -1064,6 +1068,6 @@
 .vh-combo-review-reply p {
   margin: 0;
   font-size: 13px;
-  color: #475569;
+  color: #5C5052;
   line-height: 1.5;
 }
