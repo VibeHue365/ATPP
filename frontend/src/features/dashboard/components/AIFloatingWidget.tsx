@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { AIChatBot } from './AIChatBot';
 import '../../../pages/LandingPage.css';
@@ -14,19 +14,22 @@ export const AIFloatingWidget: React.FC = () => {
   const userKey = user?.id || (user as { _id?: string } | null)?._id || 'guest';
   const storageKey = `tago_stylist_chat_v1_${userKey}`;
 
-  // Hide on internal management dashboards
-  const isDashboard =
+  // Hide on internal management dashboards and authentication pages
+  const isHiddenRoute =
     location.pathname.startsWith('/admin') ||
-    location.pathname.startsWith('/provider/dashboard');
+    location.pathname.startsWith('/provider/dashboard') ||
+    location.pathname.startsWith('/auth') ||
+    location.pathname === '/login' ||
+    location.pathname === '/register';
   const isChatPage = location.pathname === '/dashboard/chat';
 
-  if (isDashboard) {
+  if (isHiddenRoute) {
     return null;
   }
 
   return (
     <aside
-      aria-label="TàGo Stylist AI"
+      aria-label="Tư vấn áo dài TàGo"
       style={{
         position: 'fixed',
         bottom: isChatPage ? '96px' : '24px',
@@ -64,30 +67,25 @@ export const AIFloatingWidget: React.FC = () => {
       </div>
 
       {!isOpen && (
-        /* Luxury Concierge Floating Pill / Orb */
+        /* Concierge Floating Trigger */
         <div
           className="lume-ai-btn-wrapper"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
         >
-          {/* Subtle Ambient Breathing Halo */}
-          <div className="lume-ai-pulse-ring" />
-
-          {/* Minimalist Floating Tooltip Pill */}
+          {/* Floating Tooltip Pill */}
           <div
             style={{
               position: 'absolute',
               right: '66px',
               padding: '6px 14px',
-              background: 'rgba(255, 255, 255, 0.92)',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              color: '#1C1917',
+              background: 'rgba(255, 255, 255, 0.96)',
+              color: '#231F20',
               borderRadius: '999px',
               fontSize: '12px',
               fontWeight: 600,
               whiteSpace: 'nowrap',
-              boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.05)',
+              boxShadow: '0 4px 18px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.06)',
               pointerEvents: 'none',
               transition: 'opacity 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
               opacity: isHovered ? 1 : 0,
@@ -97,34 +95,33 @@ export const AIFloatingWidget: React.FC = () => {
               gap: '6px',
             }}
           >
-            <Sparkles size={13} style={{ color: '#8E1B2E' }} />
-            <span>TàGo Stylist AI</span>
+            <MessageCircle size={13} style={{ color: '#8E1B2E' }} />
+            <span>Tư vấn áo dài TàGo</span>
           </div>
 
-          {/* Trigger Button - Pearl Glass & Imperial Wine Red Sparkle */}
+          {/* Trigger Button */}
           <button
             type="button"
             onClick={() => setIsOpen(true)}
-            title="TàGo Stylist AI - Tư vấn phong cách Áo Dài"
-            aria-label="Mở TàGo Stylist AI"
+            title="Tư vấn chọn áo dài & đặt lịch"
+            aria-label="Mở tư vấn áo dài TàGo"
             className="lume-ai-toggle-btn"
             style={{
-              width: '54px',
-              height: '54px',
+              width: '50px',
+              height: '50px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FCFAF7 60%, #F5EFEB 100%)',
-              border: '1.5px solid rgba(142, 27, 46, 0.28)',
+              background: '#FFFFFF',
+              border: '1.5px solid rgba(142, 27, 46, 0.26)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow:
-                '0 10px 28px rgba(142, 27, 46, 0.16), 0 3px 10px rgba(0, 0, 0, 0.06), inset 0 1px 2px #FFFFFF',
+              boxShadow: '0 8px 24px rgba(35, 31, 32, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05)',
               color: '#8E1B2E',
               position: 'relative',
             }}
           >
-            <Sparkles size={23} className="lume-ai-sparkle-icon" style={{ color: '#8E1B2E' }} />
+            <MessageCircle size={22} style={{ color: '#8E1B2E' }} />
           </button>
         </div>
       )}

@@ -69,7 +69,7 @@ export const AoDaiCard: React.FC<AoDaiCardProps> = ({ item }) => {
               e.currentTarget.onerror = null;
               e.currentTarget.src = 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?q=80&w=600';
             }}
-            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-108 will-change-transform"
+            className="w-full h-full object-cover object-[center_15%] transition-transform duration-700 ease-out group-hover:scale-108 will-change-transform"
           />
         </Link>
 

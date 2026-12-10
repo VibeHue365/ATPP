@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ExternalLink,
-  Sparkles,
+  Layers,
   RotateCcw,
   Tag,
   Building2,
@@ -141,7 +141,7 @@ export const StoresListingPage: React.FC = () => {
           description="Khám phá các tiệm áo dài truyền thống lâu đời, showroom cổ phục tinh xảo và studio nhiếp ảnh uy tín nhất tại Cố đô Huế đã được TàGo kiểm định chất lượng."
           stats={[
             { value: stores.length > 0 ? String(stores.length) : '—', label: 'Đối tác hoạt động' },
-            { value: 'Escrow', label: 'Bảo vệ đặt cọc' },
+            { value: 'An toàn', label: 'Giữ cọc minh bạch' },
             { value: 'Huế', label: 'Khu vực hoạt động' },
           ]}
         />
@@ -200,7 +200,7 @@ export const StoresListingPage: React.FC = () => {
                 className={`stores-tab-btn ${activeTab === 'HYBRID' ? 'active' : ''}`}
                 onClick={() => setActiveTab('HYBRID')}
               >
-                <Sparkles size={15} />
+                <Layers size={15} />
                 <span>Trọn gói (Áo dài + Chụp)</span>
               </button>
             </div>
@@ -355,7 +355,7 @@ export const StoresListingPage: React.FC = () => {
                       )}
                       {hasRental && hasPhoto && (
                         <span className="stores-tag combo">
-                          <Sparkles size={11} /> Có gói Combo
+                          <Layers size={11} /> Có gói Combo
                         </span>
                       )}
                     </div>

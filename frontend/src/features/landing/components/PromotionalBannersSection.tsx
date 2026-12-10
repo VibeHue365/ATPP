@@ -19,12 +19,6 @@ export const PromotionalBannersSection: React.FC = () => {
           {/* Text Content Area */}
           <div className="flex flex-col justify-between gap-3 flex-1 min-w-0">
             <div className="flex flex-col gap-2">
-              <span 
-                className="text-[11px] font-bold uppercase tracking-wider"
-                style={{ color: 'var(--landing-primary)' }}
-              >
-                ÁO DÀI THEO DỊP
-              </span>
               <h3 
                 className="text-xl md:text-2xl font-bold font-header leading-snug text-balance"
                 style={{ color: 'var(--landing-text-primary)' }}
@@ -41,7 +35,7 @@ export const PromotionalBannersSection: React.FC = () => {
 
             <Link
               to={ROUTES.RENTALS}
-              className="inline-flex items-center gap-2 self-start rounded-full bg-[#c02c55] px-4.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#a81f47] active:scale-95 text-decoration-none !text-white"
+              className="inline-flex items-center gap-2 self-start rounded-full bg-[#8E1B2E] px-4.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#741524] active:scale-95 text-decoration-none !text-white"
             >
               <span>Xem bộ sưu tập</span>
               <ArrowRight size={14} strokeWidth={2.4} />
@@ -54,7 +48,7 @@ export const PromotionalBannersSection: React.FC = () => {
               src="/images/campaign-ao-dai-theo-dip.webp"
               alt="Bộ sưu tập Áo Dài"
               loading="lazy"
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              className="w-full h-full object-cover object-[center_18%] transition-transform duration-500 group-hover:scale-105"
             />
           </div>
         </div>
@@ -69,11 +63,6 @@ export const PromotionalBannersSection: React.FC = () => {
           {/* Text Content Area */}
           <div className="flex flex-col justify-between gap-3 flex-1 min-w-0">
             <div className="flex flex-col gap-2">
-              <span 
-                className="text-[11px] font-bold uppercase tracking-wider text-rose-100"
-              >
-                CHỤP THEO CONCEPT
-              </span>
               <h3 className="text-xl md:text-2xl font-bold font-header leading-snug text-white text-balance">
                 Studio, ngoại cảnh và chụp theo nhóm
               </h3>
@@ -84,7 +73,7 @@ export const PromotionalBannersSection: React.FC = () => {
 
             <Link
               to={ROUTES.PHOTOGRAPHERS}
-              className="inline-flex items-center gap-2 self-start rounded-full bg-white px-4.5 py-2 text-xs font-bold text-[#c02c55] shadow-xs transition hover:bg-rose-50 active:scale-95 text-decoration-none !text-[#c02c55]"
+              className="inline-flex items-center gap-2 self-start rounded-full bg-white px-4.5 py-2 text-xs font-bold text-[#8E1B2E] shadow-xs transition hover:bg-[#FBF1F3] active:scale-95 text-decoration-none !text-[#8E1B2E]"
             >
               <span>Xem gói chụp</span>
               <ArrowRight size={14} strokeWidth={2.4} />
@@ -97,7 +86,7 @@ export const PromotionalBannersSection: React.FC = () => {
               src="/images/campaign-chup-theo-concept.webp"
               alt="Nhiếp ảnh concept"
               loading="lazy"
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              className="w-full h-full object-cover object-[center_18%] transition-transform duration-500 group-hover:scale-105"
             />
           </div>
         </div>

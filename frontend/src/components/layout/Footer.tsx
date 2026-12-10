@@ -75,7 +75,7 @@ export const Footer: React.FC = () => {
       </div>
       
       <div className="vh-footer-bottom">
-        <p>© {new Date().getFullYear()} Silk & Stone Heritage. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} TàGo Huế. Bảo lưu mọi quyền.</p>
       </div>
     </footer>
   );

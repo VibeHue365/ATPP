@@ -46,7 +46,7 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
               src={item.image}
               alt={item.name}
               loading="lazy"
-              className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-108 will-change-transform"
+              className="w-full h-full object-cover object-[center_18%] transition-transform duration-700 ease-out group-hover:scale-108 will-change-transform"
               onError={() => setImageError(true)}
             />
           ) : (
@@ -73,18 +73,19 @@ export const PhotoshootPackageCard: React.FC<PhotoshootPackageCardProps> = ({ it
       <div className="lume-photoshoot-card__content flex flex-col flex-1 justify-between">
         <div className="lume-photoshoot-card__details flex flex-col">
           {/* Duration & Photographer Subtitle */}
-          <div className="lume-photoshoot-card__meta flex items-center justify-between text-[11px] font-bold">
+          <div className="lume-photoshoot-card__meta flex items-center justify-between gap-2 text-[11px] font-bold">
             <span 
-              className="flex items-center gap-1 uppercase tracking-wider"
+              className="flex items-center gap-1 uppercase tracking-wider shrink-0 whitespace-nowrap"
               style={{ color: 'var(--landing-primary)' }}
             >
-              <Clock size={12} />
+              <Clock size={12} className="shrink-0" />
               <span>{item.durationMinutes ? `${item.durationMinutes} phút` : 'Theo gói'}</span>
             </span>
 
             <span 
-              className="line-clamp-1 font-semibold text-[11px]"
+              className="min-w-0 truncate text-right font-semibold text-[11px]"
               style={{ color: 'var(--landing-text-muted)' }}
+              title={item.photographerName}
             >
               {item.photographerName}
             </span>

@@ -274,7 +274,7 @@ export const OnboardingPage: React.FC = () => {
         <div>
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-            <h1 style={{ fontFamily: 'var(--font-header)', fontSize: '28px', fontWeight: 700, color: 'var(--color-primary)', margin: 0 }}>Silk & Stone</h1>
+            <h1 style={{ fontFamily: 'var(--font-header)', fontSize: '28px', fontWeight: 700, color: 'var(--color-primary)', margin: 0 }}>TàGo</h1>
             <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>BƯỚC {step} / 3</span>
           </div>
 

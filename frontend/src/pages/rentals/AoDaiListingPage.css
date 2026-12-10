@@ -876,31 +876,29 @@
   box-shadow: 0 10px 24px rgba(71, 37, 44, 0.08);
 }
 
-/* Signature Heritage Arch Image Container */
+/* Fashion Lookbook Full-Bleed Image Container */
 .lume-card-image-wrap {
   width: 100%;
-  aspect-ratio: 1 / 1.22;
-  background: #FBF1F3;
+  aspect-ratio: 3 / 4;
+  background: #F6F1EA;
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding-top: 14px;
+  padding-top: 0;
 }
 
-/* Arch Doorway Frame - Classic Segmental Arch that preserves full head & shoulder headroom */
 .lume-card-arch {
-  width: 86%;
-  height: 93%;
-  background: #FFFFFF;
-  border-radius: 50% 50% 0 0 / 25% 25% 0 0;
+  width: 100%;
+  height: 100%;
+  background: #F6F1EA;
+  border-radius: 0;
   overflow: hidden;
   position: relative;
-  box-shadow: 0 4px 14px rgba(142, 27, 46, 0.08);
-  border: 2px solid #FFFFFF;
-  border-bottom: none;
+  box-shadow: none;
+  border: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -910,7 +908,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 8%;
+  object-position: center 14%;
   display: block;
   transition: transform 0.35s ease;
 }
@@ -919,19 +917,20 @@
   transform: scale(1.04);
 }
 
-/* Crimson Pill Badge (Top-Left) */
+/* Editorial Label (Top-Left) */
 .lume-card-badge {
   position: absolute;
   top: 10px;
   left: 10px;
-  background: var(--maroon, #8E1B2E);
+  background: rgba(35, 31, 32, 0.78);
+  backdrop-filter: blur(4px);
   color: #FFFFFF;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  padding: 4px 11px;
-  border-radius: 20px;
+  padding: 4px 9px;
+  border-radius: 6px;
   z-index: 3;
   box-shadow: 0 2px 8px rgba(142, 27, 46, 0.25);
 }

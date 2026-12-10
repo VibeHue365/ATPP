@@ -9,7 +9,7 @@ export interface SectionHeaderProps {
 }
 
 export const SectionHeader: React.FC<SectionHeaderProps> = ({
-  eyebrow,
+  eyebrow: _eyebrow,
   title,
   description,
   action,
@@ -18,14 +18,6 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   return (
     <div className={`flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 ${className}`}>
       <div className="flex flex-col gap-1.5">
-        {eyebrow && (
-          <span 
-            className="text-xs font-bold uppercase tracking-wider inline-block"
-            style={{ color: 'var(--landing-primary, #8E1B2E)' }}
-          >
-            {eyebrow}
-          </span>
-        )}
         <h2
           className="text-2xl md:text-[32px] font-bold leading-tight tracking-[-0.015em]"
           style={{

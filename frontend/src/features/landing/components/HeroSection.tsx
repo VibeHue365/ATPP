@@ -47,8 +47,8 @@ const DEFAULT_COMBO_IMG = '';
 const DEFAULT_FALLBACK_PACKAGE: TopPhotoshootData = {
   id: 'pkg-default-1',
   providerId: '',
-  name: 'Gói Chụp Ảnh Nghệ Thuật',
-  providerName: 'TàGo Heritage Photography',
+  name: 'Gói chụp ảnh nghệ thuật',
+  providerName: 'Studio nhiếp ảnh Huế',
   price: 0,
   image: '',
   rating: 0,
@@ -65,6 +65,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const [topPackages, setTopPackages] = useState<TopPhotoshootData[]>([DEFAULT_FALLBACK_PACKAGE]);
   const [topCombos, setTopCombos] = useState<TopComboData[]>([]);
   const [topProducts, setTopProducts] = useState<TopProductData[]>([]);
+  const [totalPackageCount, setTotalPackageCount] = useState<number>(0);
+  const [totalProductCount, setTotalProductCount] = useState<number>(0);
   const [packageIndex, setPackageIndex] = useState(0);
   const [secondaryIndex, setSecondaryIndex] = useState(0);
 
@@ -101,9 +103,28 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     let active = true;
 
     photographersApi
+      .getPackageCategories()
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data)) return;
+        const sum = res.data.reduce((acc, cat) => acc + (cat?.packageCount || 0), 0);
+        if (sum > 0) setTotalPackageCount(sum);
+      })
+      .catch(() => {});
+
+    httpClient
+      .get<{ categoryCounts?: Array<{ categoryId: string; count: number }> }>('/products/facets')
+      .then((res) => {
+        if (!active || !Array.isArray(res?.categoryCounts)) return;
+        const sum = res.categoryCounts.reduce((acc, entry) => acc + (entry?.count || 0), 0);
+        if (sum > 0) setTotalProductCount(sum);
+      })
+      .catch(() => {});
+
+    photographersApi
       .getAll({ sort: 'rating_desc', limit: 5 })
       .then((res: any) => {
         if (!active || !Array.isArray(res?.data) || res.data.length === 0) return;
+        setTotalPackageCount((prev) => prev || Number(res?.pagination?.total ?? res?.total ?? res.data.length));
         const packages = res.data.slice(0, 5).map((item: any) => {
           const pkg = item.defaultPackage || item.packages?.[0];
           const rawImg = item.coverImage || pkg?.images?.[0] || item.media?.coverUrl || item.media?.images?.[0] || DEFAULT_PHOTO_IMG;
@@ -153,6 +174,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       .then((res) => {
         if (!active) return;
         const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+        const prodTotal = Number(res?.pagination?.total ?? res?.total ?? list.length);
+        setTotalProductCount((prev) => prev || prodTotal);
         if (list.length > 0) {
           setTopProducts(list.slice(0, 5).map((p: any) => {
             const rawImg = p.images?.[0] || p.coverImage || DEFAULT_PHOTO_IMG;
@@ -204,15 +227,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               className="text-3xl sm:text-4xl lg:text-[42px] font-black font-header tracking-[-0.02em] leading-[1.14]"
               style={{ color: '#292324' }}
             >
-              Chọn áo dài.
+              Thuê áo dài
               <br />
-              Đặt lịch chụp.
-              <br />
+              &amp; chụp ảnh tại{' '}
               <span
                 className="font-serif not-italic font-bold"
                 style={{ color: '#8E1B2E' }}
               >
-                Tỏa sáng.
+                Huế
               </span>
             </h1>
 
@@ -221,7 +243,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               className="text-sm md:text-[15px] leading-relaxed mt-1 text-[#5C4F52] text-pretty"
               style={{ maxWidth: '380px' }}
             >
-              Nền tảng kết nối người yêu nét đẹp truyền thống với các nhà may áo dài tinh tế và nhiếp ảnh gia tài năng.
+              Chọn mẫu áo dài từ các nhà may địa phương, đặt lịch thợ ảnh quen từng góc phố Cố đô — xem lịch trống và giá minh bạch.
             </p>
 
             {/* Action Buttons */}
@@ -255,7 +277,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
           </div>
 
-          {/* Qualitative Benefits Row */}
+          {/* Live Metrics Row */}
           <div
             className="pt-5 border-t grid grid-cols-3 gap-3 text-center"
             style={{ borderColor: 'var(--landing-border)' }}
@@ -265,13 +287,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 className="text-base md:text-lg font-black font-header leading-tight"
                 style={{ color: '#8E1B2E' }}
               >
-                500+
+                {totalProductCount > 0 ? String(totalProductCount) : '—'}
               </span>
               <span
                 className="text-xs font-semibold leading-tight"
                 style={{ color: '#746568' }}
               >
-                Mẫu áo dài
+                Mẫu áo dài sẵn lịch
               </span>
             </div>
             <div className="flex flex-col gap-1 text-left">
@@ -279,13 +301,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 className="text-base md:text-lg font-black font-header leading-tight"
                 style={{ color: '#8E1B2E' }}
               >
-                100+
+                {totalPackageCount > 0 ? String(totalPackageCount) : '—'}
               </span>
               <span
                 className="text-xs font-semibold leading-tight"
                 style={{ color: '#746568' }}
               >
-                Nhiếp ảnh gia
+                Gói chụp tại Huế
               </span>
             </div>
             <div className="flex flex-col gap-1 text-left">
@@ -293,13 +315,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 className="text-base md:text-lg font-black font-header leading-tight"
                 style={{ color: '#8E1B2E' }}
               >
-                100%
+                {topCombos.length > 0 ? String(topCombos.length) : 'Huế'}
               </span>
               <span
                 className="text-xs font-semibold leading-tight"
                 style={{ color: '#746568' }}
               >
-                Cam kết uy tín
+                {topCombos.length > 0 ? 'Combo tiết kiệm' : 'Đối tác xác minh'}
               </span>
             </div>
           </div>
@@ -330,7 +352,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <img
                     src={banner.imageUrl}
                     alt={banner.title || 'TàGo Hero Banner'}
-                    className="absolute inset-0 h-full w-full object-cover"
+                    className="absolute inset-0 h-full w-full object-cover object-[center_18%]"
                   />
                   <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/40" />
                 </div>
@@ -347,14 +369,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           {/* Bottom Gradient Overlay */}
           <div className="absolute bottom-0 inset-x-0 p-5 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white flex flex-col justify-end gap-1.5 z-10">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-200">
-                NỔI BẬT TUẦN NÀY
-              </span>
+            <div className="flex items-end justify-between gap-3">
+              <div key={currentSlide} className="lume-hero-caption-animate flex flex-col gap-1 min-w-0">
+                <h2 className="text-base md:text-lg font-bold font-header text-white line-clamp-1">
+                  {activeBanner.title && !/silk\s*&\s*stone/i.test(activeBanner.title)
+                    ? activeBanner.title
+                    : 'Áo dài di sản Cố đô'}
+                </h2>
+                <p className="text-xs text-stone-200 line-clamp-1">
+                  {activeBanner.subtitle && !/khai\s*phóng/i.test(activeBanner.subtitle)
+                    ? activeBanner.subtitle
+                    : 'Lụa tơ tằm và phom dáng truyền thống dành cho những buổi chụp tại Huế'}
+                </p>
+              </div>
 
               {/* Slide Dots Indicator */}
               {banners.length > 1 && (
-                <div className="flex items-center gap-1.5 bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-full">
+                <div className="flex items-center gap-1.5 bg-black/35 backdrop-blur-md px-2.5 py-1 rounded-full shrink-0">
                   {banners.map((_, idx) => (
                     <button
                       key={idx}
@@ -368,15 +399,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   ))}
                 </div>
               )}
-            </div>
-
-            <div key={currentSlide} className="lume-hero-caption-animate flex flex-col gap-1">
-              <h2 className="text-base md:text-lg font-bold font-header text-white line-clamp-1">
-                {activeBanner.title || 'Bộ Sưu Tập Gấm Mới'}
-              </h2>
-              <p className="text-xs text-stone-200 line-clamp-1">
-                {activeBanner.subtitle || 'Khám phá các mẫu áo dài truyền thống & nghệ thuật'}
-              </p>
             </div>
             {banners.length > 1 && (
               <div className="mt-2 h-0.5 w-full overflow-hidden rounded-full bg-white/25">
@@ -411,7 +433,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   GÓI PHỔ BIẾN
                 </span>
                 <h3
-                  className="text-base font-bold font-header mt-1 line-clamp-1 group-hover:opacity-80 transition-opacity"
+                  className="text-base font-bold font-header mt-1 line-clamp-2 leading-snug group-hover:opacity-80 transition-opacity"
                   style={{ color: '#292324' }}
                   title={topPackage ? topPackage.name : 'Chụp kỷ yếu'}
                 >
@@ -446,7 +468,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <img
                   src={topPackage.image}
                   alt={topPackage.name}
-                  className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out will-change-transform"
+                  className="w-full h-full object-cover object-[center_18%] group-hover:scale-108 transition-transform duration-700 ease-out will-change-transform"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).style.display = 'none';
                   }}
@@ -475,7 +497,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     COMBO TIẾT KIỆM {topCombo.discountPercent ? `-${topCombo.discountPercent}%` : ''}
                   </span>
                   <h3
-                    className="text-base font-bold font-header mt-1 line-clamp-1 group-hover:opacity-80 transition-opacity"
+                    className="text-base font-bold font-header mt-1 line-clamp-2 leading-snug group-hover:opacity-80 transition-opacity"
                     style={{ color: '#292324' }}
                     title={topCombo.name}
                   >
@@ -510,7 +532,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <img
                     src={topCombo.image}
                     alt={topCombo.name}
-                    className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out will-change-transform"
+                    className="w-full h-full object-cover object-[center_18%] group-hover:scale-108 transition-transform duration-700 ease-out will-change-transform"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).style.display = 'none';
                     }}
@@ -545,7 +567,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     {topProduct ? 'ÁO DÀI NỔI BẬT' : 'GÓI CHỤP ĐỀ XUẤT'}
                   </span>
                   <h3
-                    className="text-base font-bold font-header mt-1 line-clamp-1 group-hover:opacity-80 transition-opacity"
+                    className="text-base font-bold font-header mt-1 line-clamp-2 leading-snug group-hover:opacity-80 transition-opacity"
                     style={{ color: '#292324' }}
                     title={topProduct?.name || secondPackage?.name || 'Áo dài truyền thống'}
                   >
@@ -580,7 +602,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <img
                     src={topProduct?.image || secondPackage?.image || ''}
                     alt={topProduct?.name || secondPackage?.name || 'Áo dài'}
-                    className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out will-change-transform"
+                    className="w-full h-full object-cover object-[center_18%] group-hover:scale-108 transition-transform duration-700 ease-out will-change-transform"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).style.display = 'none';
                     }}

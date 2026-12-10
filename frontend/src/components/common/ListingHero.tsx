@@ -43,7 +43,7 @@ export const ListingHero: React.FC<ListingHeroProps> = ({
     ? {
         backgroundImage: `linear-gradient(90deg, rgba(20, 6, 9, 0.88) 0%, rgba(20, 6, 9, 0.52) 55%, rgba(0, 0, 0, 0.22) 100%), url(${activeBg})`,
         backgroundSize: 'cover',
-        backgroundPosition: 'center',
+        backgroundPosition: 'center 10%',
         backgroundRepeat: 'no-repeat',
       }
     : {};

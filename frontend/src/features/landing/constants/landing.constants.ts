@@ -12,20 +12,20 @@ export const CAROUSEL_AUTOPLAY_INTERVAL_MS = 5000;
 export const DEFAULT_BANNERS: Banner[] = [
   {
     imageUrl: '/images/hero-silk-stone-v2.webp',
-    title: 'Hành trình Silk & Stone',
-    subtitle: 'Khai phóng vẻ đẹp di sản áo dài truyền thống Việt Nam',
+    title: 'Áo dài di sản Cố đô',
+    subtitle: 'Lụa tơ tằm và phom dáng truyền thống dành cho những buổi chụp tại Huế',
     linkUrl: '#rentals',
   },
   {
     imageUrl: '/images/hero-gam-moi-v2.webp',
-    title: 'Bộ Sưu Tập Gấm Mới',
-    subtitle: 'Gấm hoàng gia thêu tay thủ công tinh xảo',
+    title: 'Bộ sưu tập gấm thêu tay',
+    subtitle: 'Chất gấm mềm nhẹ, họa tiết cung đình dệt nổi tinh tế',
     linkUrl: '#rentals',
   },
   {
     imageUrl: '/images/hero-hue-heritage-v2.webp',
-    title: 'Huế - Heritage Concept',
-    subtitle: 'Giảm 15% gói chụp ảnh áo dài ngoại cảnh cổ kính',
+    title: 'Chụp ngoại cảnh Đại Nội & Sông Hương',
+    subtitle: 'Đặt lịch nhiếp ảnh gia địa phương am hiểu ánh sáng và góc chụp cổ kính',
     linkUrl: '#photographers',
   },
 ];

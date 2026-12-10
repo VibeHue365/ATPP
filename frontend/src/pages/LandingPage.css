@@ -99,16 +99,12 @@
 
 .lume-landing .lume-hero>div>div:nth-child(2)>div:last-child {
   z-index: 2;
-  left: 20px;
-  right: 20px;
-  bottom: 20px;
-  padding: 13px 16px;
-  border-radius: 14px;
-  background: #855c63 !important;
-}
-
-.lume-landing .lume-hero>div>div:nth-child(2)>div:last-child>div:first-child>div {
-  display: none;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 40px 22px 18px;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(20, 8, 12, 0) 0%, rgba(20, 8, 12, 0.72) 52%, rgba(20, 8, 12, 0.92) 100%) !important;
 }
 
 .lume-landing .lume-hero .pt-4.border-t {
@@ -990,6 +986,7 @@
   position: relative;
 }
 .lume-landing #rentals .lume-rental-card__media img {
+  object-position: center 15% !important;
   transition: transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease !important;
   will-change: transform;
 }
@@ -1228,10 +1225,6 @@
   --landing-text-primary: #292324;
   --landing-text-secondary: #746568;
   --landing-text-muted: #6D5D61;
-}
-
-.lume-landing .lume-hero>div>div:nth-child(2)>div:last-child {
-  background: #8E1B2E !important;
 }
 
 .lume-landing #locations>.grid>a>div:last-child {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Sparkles, Star } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '../config/routes';
 
 export const AuthLayout: React.FC = () => {
@@ -12,37 +12,19 @@ export const AuthLayout: React.FC = () => {
   const slides = [
     {
       img: '/images/hero-silk-stone-v2.webp',
-      tag: 'TÀGO HERITAGE • ÁO DÀI & NHIẾP ẢNH',
-      title: 'Tôn vinh nét đẹp Áo dài & Nhiếp ảnh',
-      desc: 'Nền tảng kết nối tinh hoa trang phục truyền thống Việt cùng các nhiếp ảnh gia tài năng trên toàn quốc.',
-      features: [
-        '500+ Mẫu áo dài di sản & cách tân cao cấp',
-        'Đặt lịch chụp ảnh cùng studio chuyên nghiệp',
-        'Công nghệ Thử đồ 3D chuẩn xác theo vóc dáng'
-      ]
+      title: 'Áo dài di sản Cố đô',
+      desc: 'Lụa tơ tằm, cổ phục Huế và lịch chụp ngoại cảnh được sắp xếp minh bạch từ những nhà may địa phương.',
     },
     {
       img: '/images/hero-gam-moi-v2.webp',
-      tag: 'BỘ SƯU TẬP • GẤM HOÀNG GIA',
-      title: 'Gìn giữ tinh hoa tơ lụa truyền thống',
-      desc: 'Chất liệu lụa tơ tằm, gấm dệt thủ công được tuyển chọn kỹ lưỡng, mang đậm dấu ấn văn hóa cung đình.',
-      features: [
-        'Chất liệu tơ lụa & gấm thêu tay tinh xảo',
-        'Dịch vụ may đo và tinh chỉnh theo số đo riêng',
-        'Bảo chứng chất lượng bởi các nghệ nhân di sản'
-      ]
+      title: 'Gấm dệt tinh xảo, vừa vặn từng số đo',
+      desc: 'Chọn kiểu dáng truyền thống hoặc cách tân, giữ lịch và nhận áo ngay tại các tiệm đối tác.',
     },
     {
       img: '/images/hero-hue-heritage-v2.webp',
-      tag: 'DỊCH VỤ NHIẾP ẢNH • HUẾ HERITAGE',
-      title: 'Lưu giữ khoảnh khắc rạng rỡ của bạn',
-      desc: 'Hơn 120+ nhiếp ảnh gia phong cách cung đình, cổ phong và đương đại sẵn sàng phục vụ tại các di tích lịch sử.',
-      features: [
-        'Gói chụp đa dạng từ cá nhân, cặp đôi đến gia đình',
-        'Hỗ trợ trang điểm & đạo cụ concept trọn gói',
-        'Nhận ảnh chỉnh sửa chất lượng cao trong 48h'
-      ]
-    }
+      title: 'Lưu giữ khoảnh khắc đẹp tại Huế',
+      desc: 'Đặt lịch trực tiếp với các studio và nhiếp ảnh gia quen thuộc từng góc phố Đại Nội, sông Hương.',
+    },
   ];
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
@@ -96,48 +78,15 @@ export const AuthLayout: React.FC = () => {
             </div>
           </div>
 
-          {/* Bottom Floating Editorial Content Card */}
+          {/* Bottom Editorial Caption */}
           <div className="lume-auth-visual-bottom">
-            <div className="lume-auth-visual-card">
-              <span className="lume-auth-visual-tag">
-                {slides[currentSlideIndex].tag}
-              </span>
+            <div className="lume-auth-visual-card border-none pb-1">
               <h2 className="lume-auth-visual-title">
                 {slides[currentSlideIndex].title}
               </h2>
-              <p className="lume-auth-visual-desc">
+              <p className="lume-auth-visual-desc mb-0">
                 {slides[currentSlideIndex].desc}
               </p>
-
-              <div className="lume-auth-visual-features">
-                {slides[currentSlideIndex].features.map((feat, idx) => (
-                  <div key={idx} className="lume-auth-visual-feature-item">
-                    <div className="lume-auth-visual-feature-icon">
-                      <CheckCircle2 size={11} />
-                    </div>
-                    <span>{feat}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Trust Pill */}
-            <div className="flex items-center justify-between px-2 text-white/80 text-xs">
-              <div className="flex items-center gap-1.5 font-medium">
-                <div className="flex text-amber-400">
-                  <Star size={13} fill="currentColor" />
-                  <Star size={13} fill="currentColor" />
-                  <Star size={13} fill="currentColor" />
-                  <Star size={13} fill="currentColor" />
-                  <Star size={13} fill="currentColor" />
-                </div>
-                <span className="text-white font-bold ml-1">4.9/5</span>
-                <span>(10.000+ đánh giá)</span>
-              </div>
-              <div className="flex items-center gap-1 text-white/70">
-                <Sparkles size={13} className="text-rose-400" />
-                <span>Nền tảng Di sản Việt</span>
-              </div>
             </div>
           </div>
         </div>
