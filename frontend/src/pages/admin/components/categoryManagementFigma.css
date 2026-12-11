@@ -163,7 +163,7 @@
 }
 
 .lume-category-kpi-trend.red {
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 /* 3. Main Workspace Grid (3 Columns) */
@@ -669,17 +669,17 @@
 
 [data-admin-tab="categories"] .lume-status-pill.active {
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 [data-admin-tab="categories"] .lume-status-pill.review {
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
 }
 
 [data-admin-tab="categories"] .lume-status-pill.hidden {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 /* Last updated date & user */
@@ -996,7 +996,7 @@
 }
 
 .lume-detail-tag-pill button:hover {
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-detail-btn-add-tag {
@@ -1202,7 +1202,7 @@
 }
 
 .lume-category-container .lume-category-form-label .req {
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .lume-category-container .lume-category-form-input,

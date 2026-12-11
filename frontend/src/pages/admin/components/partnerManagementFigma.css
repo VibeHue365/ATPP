@@ -108,7 +108,7 @@
 
 .lume-partner-kpi-icon-wrap.green {
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-partner-kpi-icon-wrap.green-solid {
@@ -118,12 +118,12 @@
 
 .lume-partner-kpi-icon-wrap.amber {
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
 }
 
 .lume-partner-kpi-icon-wrap.red {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-partner-kpi-icon-wrap.purple {
@@ -159,7 +159,7 @@
 }
 
 .lume-partner-kpi-trend.alert {
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-partner-kpi-trend.neutral {
@@ -578,7 +578,7 @@
 
 .lume-partner-capability-badge.makeup {
   background: #FFF1F2;
-  color: #E11D48;
+  color: #BE123C;
   border: 1px solid #FFE4E6;
 }
 
@@ -646,17 +646,17 @@
 
 .lume-partner-status-pill.active {
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-partner-status-pill.pending {
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
 }
 
 .lume-partner-status-pill.suspended {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-partner-pill-verified-modern {
@@ -668,7 +668,7 @@
   font-size: 11px;
   font-weight: 600;
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
   flex-shrink: 0;
 }
 
@@ -681,7 +681,7 @@
   font-size: 11px;
   font-weight: 600;
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
   flex-shrink: 0;
 }
 
@@ -917,19 +917,19 @@
   font-size: 11px;
   font-weight: 600;
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
   white-space: nowrap;
   margin-bottom: 6px;
 }
 
 .lume-partner-status-pill-badge.pending {
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
 }
 
 .lume-partner-status-pill-badge.suspended {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-partner-title-row {
@@ -1102,7 +1102,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #059669;
+  color: #047857;
   font-weight: 600;
   font-size: 12px;
 }
@@ -1142,7 +1142,7 @@
   border-radius: 8px;
   border: 1px solid #FECDD3;
   background: #FFFFFF;
-  color: #E11D48;
+  color: #BE123C;
   font-size: 12px;
   font-weight: 600;
   display: flex;
@@ -1412,17 +1412,17 @@
 
 .lume-partner-stat-icon-wrap.green {
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-partner-stat-icon-wrap.red {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-partner-stat-icon-wrap.amber {
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
 }
 
 .lume-partner-stat-icon-wrap.wine {
@@ -1695,7 +1695,7 @@
 
 .lume-partner-panel-btn.pink-warn {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
   border: 1px solid #FEE2E2;
 }
 
@@ -1705,7 +1705,7 @@
 
 .lume-partner-panel-btn.outline-warn {
   background: #FFFFFF;
-  color: #D97706;
+  color: #92400E;
   border: 1px solid #FDE68A;
 }
 

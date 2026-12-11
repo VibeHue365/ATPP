@@ -172,7 +172,7 @@ export function BehaviorPanel() {
             <Activity size={20} />
             <h2 id="behavior-page-title" className="m-0 text-lg font-bold">Phân tích hành vi dùng để làm gì?</h2>
           </div>
-          <p className="mt-2 max-w-[68ch] text-sm leading-6 text-slate-600">
+          <p className="mt-2 max-w-[54ch] text-sm leading-6 text-slate-600 [text-wrap:pretty]">
             Trang này giúp admin hiểu khách đang quan tâm điều gì, họ đi qua khu vực nào và sản phẩm nào chưa chuyển đổi thành lượt đặt. Từ đó có thể ưu tiên nội dung, giá thuê, hình ảnh và danh mục cần tối ưu.
           </p>
           <p className="mt-2 text-xs leading-5 text-[#635B55] [text-wrap:balance]">

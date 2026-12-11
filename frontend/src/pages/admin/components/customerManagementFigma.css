@@ -108,7 +108,7 @@
 
 .lume-cust-kpi-icon-wrap.green {
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-cust-kpi-icon-wrap.green-solid {
@@ -118,7 +118,7 @@
 
 .lume-cust-kpi-icon-wrap.red {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-cust-kpi-label {
@@ -150,7 +150,7 @@
 }
 
 .lume-cust-kpi-trend.alert {
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-cust-kpi-subtext {
@@ -541,7 +541,7 @@
   font-size: 11px;
   font-weight: 600;
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
   white-space: nowrap;
 }
 
@@ -554,7 +554,7 @@
   font-size: 11px;
   font-weight: 600;
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
   white-space: nowrap;
 }
 
@@ -577,17 +577,17 @@
 
 .lume-cust-status-pill.active {
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-cust-status-pill.needs_check {
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
 }
 
 .lume-cust-status-pill.suspended {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 /* Warning Badges */
@@ -610,12 +610,12 @@
 
 .lume-cust-warning-badge.red {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-cust-warning-badge.amber {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 /* Actions Menu Button */
@@ -780,7 +780,7 @@
 
 .lume-cust-panel-close:hover {
   background: #FEE2E2;
-  color: #DC2626;
+  color: #B91C1C;
   border-color: #FCA5A5;
 }
 
@@ -956,7 +956,7 @@
   font-size: 11px;
   font-weight: 600;
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
   flex-shrink: 0;
 }
 
@@ -969,7 +969,7 @@
   font-size: 11px;
   font-weight: 600;
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
   flex-shrink: 0;
 }
 
@@ -1078,17 +1078,17 @@
 
 .lume-cust-stat-icon-wrap.green {
   background: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-cust-stat-icon-wrap.red {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-cust-stat-icon-wrap.amber {
   background: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
 }
 
 .lume-cust-stat-icon-wrap.wine {
@@ -1325,7 +1325,7 @@
 
 .lume-cust-panel-btn.pink-warn {
   background: #FEF2F2;
-  color: #DC2626;
+  color: #B91C1C;
   border: 1px solid #FEE2E2;
 }
 
@@ -1335,7 +1335,7 @@
 
 .lume-cust-panel-btn.outline-warn {
   background: #FFFFFF;
-  color: #D97706;
+  color: #92400E;
   border: 1px solid #FDE68A;
 }
 

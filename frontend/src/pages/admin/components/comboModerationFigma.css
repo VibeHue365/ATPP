@@ -195,11 +195,11 @@
 }
 
 .lume-combo-metric-trend.up-red {
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .lume-combo-metric-trend.down {
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .lume-combo-metric-trend.amber {
@@ -542,25 +542,25 @@
 
 .lume-combo-status-pill.pending {
   background: #fffbeb;
-  color: #d97706;
+  color: #92400E;
   border: 1px solid #fef3c7;
 }
 
 .lume-combo-status-pill.approved {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
   border: 1px solid #d1fae5;
 }
 
 .lume-combo-status-pill.rejected {
   background: #fef2f2;
-  color: #dc2626;
+  color: #B91C1C;
   border: 1px solid #fee2e2;
 }
 
 .lume-combo-status-pill.revision {
   background: #fff7ed;
-  color: #ea580c;
+  color: #9A3412;
   border: 1px solid #ffedd5;
 }
 
@@ -1175,7 +1175,7 @@
   padding: 10px 18px;
   font-size: 13px;
   font-weight: 700;
-  color: #dc2626;
+  color: #B91C1C;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -1200,7 +1200,7 @@
   padding: 10px 18px;
   font-size: 13px;
   font-weight: 700;
-  color: #ea580c;
+  color: #9A3412;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -1400,12 +1400,12 @@
 
 .lume-combo-mod-container .lume-modal-header-icon.red {
   background: #fef2f2;
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .lume-combo-mod-container .lume-modal-header-icon.revision {
   background: #fff7ed;
-  color: #ea580c;
+  color: #9A3412;
 }
 
 .lume-combo-mod-container .lume-modal-header-icon.wine {

@@ -576,24 +576,25 @@ export const PolicyManagement: React.FC = () => {
             ) : versions.length === 0 ? (
               <div style={{ padding: '20px', textAlign: 'center', color: '#635B55', fontStyle: 'italic' }}>Không tìm thấy phiên bản chính sách nào</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 0 }}>
                 {versions.map((v) => {
                   const isActive = v.status === 'ACTIVE';
                   const isDraft = v.status === 'DRAFT';
 
                   return (
-                    <div
+                    <li
                       key={v.id}
                       style={{
                         border: 'none',
                         borderBottom: '1px solid #E8E2D5',
+                        borderLeft: isActive ? '3px solid #4A0E17' : '3px solid transparent',
                         borderRadius: 0,
                         padding: '16px 12px',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        backgroundColor: isActive ? '#FFF9F9' : 'transparent',
-                        boxShadow: isActive ? 'inset 3px 0 0 #4A0E17' : 'none'
+                        backgroundColor: 'transparent',
+                        boxShadow: 'none'
                       }}
                     >
                       <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
@@ -663,10 +664,10 @@ export const PolicyManagement: React.FC = () => {
                           </>
                         )}
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </div>
         </div>

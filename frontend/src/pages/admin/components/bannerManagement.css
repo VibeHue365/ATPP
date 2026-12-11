@@ -195,7 +195,7 @@
 
 .banner-status-badge.is-inactive {
   background: #F5F5F5;
-  color: #757575;
+  color: #57534E;
 }
 
 /* Preview Canvas */
@@ -250,9 +250,8 @@
   margin: 0;
   color: #F3EAEB;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
+  text-wrap: balance;
   overflow: hidden;
 }
 

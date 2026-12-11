@@ -198,7 +198,8 @@
   margin: 0 0 6px;
 }
 .ai-summary-block p {
-  max-width: 68ch;
+  max-width: 52ch;
+  text-wrap: pretty;
   font-size: 14px;
   color: #4A3E40;
   line-height: 1.65;

@@ -154,9 +154,9 @@
 }
 
 .pv-kpi-icon-blue { background: #eff6ff; color: #2563eb; }
-.pv-kpi-icon-sky { background: #f0f9ff; color: #0284c7; }
-.pv-kpi-icon-amber { background: #fef3c7; color: #d97706; }
-.pv-kpi-icon-emerald { background: #ecfdf5; color: #059669; }
+.pv-kpi-icon-sky { background: #f0f9ff; color: #0369A1; }
+.pv-kpi-icon-amber { background: #fef3c7; color: #92400E; }
+.pv-kpi-icon-emerald { background: #ecfdf5; color: #047857; }
 .pv-kpi-icon-rose { background: #fff1f2; color: #BE123C; }
 
 .pv-kpi-val {
@@ -559,14 +559,14 @@
 
 .pv-status-submitted {
   background: #f0f9ff;
-  color: #0284c7;
+  color: #0369A1;
   border: 1px solid #bae6fd;
 }
 .pv-status-submitted .pv-status-dot { background: #0284c7; }
 
 .pv-status-under-review {
   background: #fffbeb;
-  color: #d97706;
+  color: #92400E;
   border: 1px solid #fde68a;
 }
 .pv-status-under-review .pv-status-dot { background: #d97706; }
@@ -966,7 +966,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #0284c7;
+  color: #0369A1;
   flex-shrink: 0;
 }
 
@@ -1078,7 +1078,7 @@
 .pv-card-edit-btn {
   background: none;
   border: none;
-  color: #0284c7;
+  color: #0369A1;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;

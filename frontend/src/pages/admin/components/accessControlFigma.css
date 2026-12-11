@@ -555,7 +555,7 @@
 
 .ac-status-suspended {
   background: #fef2f2;
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .ac-status-dot {
@@ -585,13 +585,13 @@
 
 .ac-verify-verified {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
   border: 1px solid #a7f3d0;
 }
 
 .ac-verify-unverified {
   background: #fffbeb;
-  color: #d97706;
+  color: #92400E;
   border: 1px solid #fde68a;
 }
 
@@ -1680,7 +1680,7 @@
 }
 
 .ac-floating-icon {
-  color: #e11d48;
+  color: #BE123C;
   flex-shrink: 0;
 }
 

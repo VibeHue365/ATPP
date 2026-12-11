@@ -143,23 +143,23 @@
 
 .rr-kpi-icon-red {
   background: #ffe4e6;
-  color: #e11d48;
+  color: #BE123C;
   border-radius: 8px;
 }
 
 .rr-kpi-icon-orange {
   background: #ffedd5;
-  color: #ea580c;
+  color: #9A3412;
 }
 
 .rr-kpi-icon-green {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
 }
 
 .rr-kpi-icon-darkred {
   background: #fee2e2;
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .rr-kpi-val {
@@ -183,7 +183,7 @@
 }
 
 .rr-trend-orange {
-  color: #ea580c;
+  color: #9A3412;
 }
 
 .rr-trend-sub {
@@ -353,7 +353,7 @@
 }
 
 .rr-reset-btn:hover {
-  color: #e11d48;
+  color: #BE123C;
 }
 
 /* 6. Workspace Layout (Full-width Table) */
@@ -528,7 +528,7 @@
 
 .rr-status-pending {
   background: #fffbeb;
-  color: #d97706;
+  color: #92400E;
   border: 1px solid #fde68a;
 }
 .rr-status-pending .rr-status-dot { background: #d97706; }
@@ -542,7 +542,7 @@
 
 .rr-status-resolved {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
   border: 1px solid #a7f3d0;
 }
 .rr-status-resolved .rr-status-dot { background: #059669; }

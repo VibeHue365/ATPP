@@ -117,17 +117,17 @@
 
 .lume-booking-kpi-icon-wrap.orange {
   background: #fffbeb;
-  color: #d97706;
+  color: #92400E;
 }
 
 .lume-booking-kpi-icon-wrap.green {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-booking-kpi-icon-wrap.red {
   background: #fef2f2;
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .lume-booking-kpi-label {
@@ -160,7 +160,7 @@
 }
 
 .lume-booking-kpi-trend.red {
-  color: #dc2626;
+  color: #B91C1C;
   font-weight: 600;
 }
 
@@ -432,12 +432,12 @@
 
 .lume-badge-dot.paid {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
 }
 
 .lume-badge-dot.unpaid {
   background: #fffbeb;
-  color: #d97706;
+  color: #92400E;
 }
 
 .lume-badge-dot.dot-circle::before {
@@ -459,7 +459,7 @@
 
 [data-admin-tab="bookings"] .lume-status-pill.upcoming {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
 }
 
 [data-admin-tab="bookings"] .lume-status-pill.completed {
@@ -479,11 +479,11 @@
 
 [data-admin-tab="bookings"] .lume-status-pill.disputed {
   background: #fee2e2;
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .issue-tag-red {
-  color: #dc2626;
+  color: #B91C1C;
   font-weight: 600;
   font-size: 12px;
 }
@@ -572,7 +572,7 @@
 }
 
 .lume-action-menu-item.danger {
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .lume-action-menu-item.danger:hover {
@@ -947,7 +947,7 @@
 }
 
 .lume-financial-box-val.red {
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 .lume-financial-box-unit {
@@ -1199,12 +1199,12 @@
 
 [data-admin-tab="bookings"] .lume-modal-header-icon.red {
   background: #fef2f2;
-  color: #dc2626;
+  color: #B91C1C;
 }
 
 [data-admin-tab="bookings"] .lume-modal-header-icon.green {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
 }
 
 [data-admin-tab="bookings"] .lume-modal-title {
@@ -1465,7 +1465,7 @@
   height: 64px;
   border-radius: 50%;
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
   display: flex;
   align-items: center;
   justify-content: center;
