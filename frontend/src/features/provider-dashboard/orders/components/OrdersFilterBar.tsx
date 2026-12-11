@@ -102,7 +102,7 @@ export function OrdersFilterBar({
                 >
                   {isPending && <span className="p-tab-dot-alert" />}
                   <span>{t.label}</span>
-                  <span style={{ opacity: 0.85, fontSize: '12px' }}>({t.count})</span>
+                  <span style={{ color: isActive ? 'rgba(255, 255, 255, 0.92)' : '#635B55', fontSize: '12px' }}>({t.count})</span>
                 </button>
               );
             })}

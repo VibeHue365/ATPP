@@ -274,7 +274,7 @@ export function TrustPanel({
                 justifyContent: 'center',
               }}
             >
-              <Clock size={20} color="#D97706" />
+              <Clock size={20} color="#92400E" />
             </div>
             <div>
               <span
@@ -292,7 +292,7 @@ export function TrustPanel({
                   display: 'block',
                   fontSize: '18px',
                   fontWeight: 800,
-                  color: '#D97706',
+                  color: '#92400E',
                 }}
               >
                 {pendingBookings.length}
@@ -323,7 +323,7 @@ export function TrustPanel({
                 justifyContent: 'center',
               }}
             >
-              <CheckCircle2 size={20} color="#059669" />
+              <CheckCircle2 size={20} color="#047857" />
             </div>
             <div>
               <span
@@ -341,7 +341,7 @@ export function TrustPanel({
                   display: 'block',
                   fontSize: '18px',
                   fontWeight: 800,
-                  color: '#059669',
+                  color: '#047857',
                 }}
               >
                 {reviewedBookings.length}
@@ -586,7 +586,7 @@ export function TrustPanel({
                     color: '#665B54',
                   }}
                 >
-                  <Award size={18} color="#D97706" />
+                  <Award size={18} color="#92400E" />
                   <span>Dữ liệu xác thực qua hợp đồng cho thuê hoàn tất</span>
                 </div>
               </div>
@@ -847,15 +847,13 @@ export function TrustPanel({
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
-                          padding: '20px',
-                          border: hasReviewed
-                            ? '1px solid #EAE2D8'
-                            : '1px solid #FCD34D',
-                          borderRadius: '14px',
-                          backgroundColor: hasReviewed ? '#FFFFFF' : '#FFFEFA',
-                          boxShadow: hasReviewed
-                            ? '0 1px 3px rgba(0,0,0,0.03)'
-                            : '0 2px 6px rgba(217, 119, 6, 0.08)',
+                          padding: '18px 8px',
+                          border: 'none',
+                          borderBottom: '1px solid #EAE2D8',
+                          borderLeft: hasReviewed ? '3px solid transparent' : '3px solid #D97706',
+                          borderRadius: 0,
+                          backgroundColor: hasReviewed ? 'transparent' : '#FFFDF8',
+                          boxShadow: 'none',
                           transition: 'all 0.2s ease',
                           gap: '14px',
                         }}
@@ -1049,7 +1047,7 @@ export function TrustPanel({
                                   fontWeight: 700,
                                 }}
                               >
-                                <CheckCircle2 size={15} color="#059669" />
+                                <CheckCircle2 size={15} color="#047857" />
                                 <span>Đã đánh giá</span>
                               </div>
                             ) : (

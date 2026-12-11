@@ -344,6 +344,11 @@
   transition: border-color 0.2s ease, width 0.2s ease;
 }
 
+.cb-search-input::placeholder {
+  color: #68615B;
+  opacity: 1;
+}
+
 .cb-search-input:focus {
   border-color: var(--cb-primary);
   width: 280px;

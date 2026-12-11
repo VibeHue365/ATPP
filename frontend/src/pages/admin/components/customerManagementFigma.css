@@ -138,7 +138,7 @@
 }
 
 .lume-cust-kpi-trend {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -146,7 +146,7 @@
 }
 
 .lume-cust-kpi-trend.positive {
-  color: #059669;
+  color: #047857;
 }
 
 .lume-cust-kpi-trend.alert {
@@ -156,6 +156,7 @@
 .lume-cust-kpi-subtext {
   color: #665B54;
   font-weight: 400;
+  font-size: 12px;
 }
 
 /* --- 3. Split Layout: Table on Left, Panel on Right --- */
@@ -310,11 +311,12 @@
 /* --- 5. Data Table --- */
 .lume-cust-table-card {
   width: 100%;
-  border: 1px solid #EFE9E1;
-  border-radius: 10px;
+  border: none;
+  border-top: 1px solid #EFE9E1;
+  border-radius: 0;
   background: #FFFFFF;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  box-shadow: none;
   position: relative;
 }
 
@@ -338,7 +340,7 @@
   padding: 3px 8px;
   border-radius: 6px;
   border: 1px solid #FDE68A;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .lume-cust-top-scroll-nav {
@@ -510,7 +512,7 @@
 }
 
 .lume-cust-contact-email {
-  font-size: 11px;
+  font-size: 12px;
   color: #4A3E40;
   white-space: nowrap;
 }

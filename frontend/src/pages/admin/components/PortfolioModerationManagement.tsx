@@ -141,13 +141,13 @@ export const PortfolioModerationManagement: React.FC = () => {
         };
       case "HIDDEN":
         return {
-          background: "rgba(122, 122, 122, 0.9)",
+          background: "rgba(99, 91, 85, 0.96)",
           color: "#ffffff",
           boxShadow: "0 4px 10px rgba(122, 122, 122, 0.2)",
         };
       default: // PENDING_REVIEW
         return {
-          background: "rgba(184, 144, 71, 0.95)",
+          background: "rgba(138, 93, 28, 0.96)",
           color: "#ffffff",
           boxShadow: "0 4px 10px rgba(184, 144, 71, 0.2)",
         };
@@ -158,7 +158,7 @@ export const PortfolioModerationManagement: React.FC = () => {
     <section>
       {/* Portfolio Title */}
       <div style={{ marginBottom: "20px" }}>
-        <h3
+        <h2
           style={{
             margin: 0,
             color: "#4A0E17",
@@ -170,8 +170,8 @@ export const PortfolioModerationManagement: React.FC = () => {
           }}
         >
           Kiểm duyệt hồ sơ năng lực (Portfolio)
-        </h3>
-        <p style={{ margin: "4px 0 0", color: "#7A7A7A", fontSize: "13px" }}>
+        </h2>
+        <p style={{ margin: "4px 0 0", color: "#635B55", fontSize: "13px" }}>
           Xem và phê duyệt các album ảnh của nhiếp ảnh gia / studio đăng tải lên
           thư viện.
         </p>
@@ -213,7 +213,7 @@ export const PortfolioModerationManagement: React.FC = () => {
               backgroundColor: "#FAF6F0",
             }}
           >
-            <Search size={18} color="#7A7A7A" />
+            <Search size={18} color="#635B55" />
             <input
               type="text"
               placeholder="Tìm kiếm portfolio theo tiêu đề, nhiếp ảnh gia..."
@@ -236,7 +236,7 @@ export const PortfolioModerationManagement: React.FC = () => {
                   border: "none",
                   background: "none",
                   cursor: "pointer",
-                  color: "#7A7A7A",
+                  color: "#635B55",
                   fontSize: "14px",
                   fontWeight: "bold",
                 }}
@@ -272,7 +272,7 @@ export const PortfolioModerationManagement: React.FC = () => {
                   fontWeight: 700,
                   cursor: "pointer",
                   backgroundColor: isActive ? "#706E3B" : "white", // Olive green for portfolio tab
-                  color: isActive ? "white" : "#7A7A7A",
+                  color: isActive ? "white" : "#635B55",
                   transition: "all 0.2s ease",
                   boxShadow: isActive
                     ? "0 4px 12px rgba(112, 110, 59, 0.15)"
@@ -288,7 +288,7 @@ export const PortfolioModerationManagement: React.FC = () => {
                 onMouseLeave={(e) => {
                   if (!isActive) {
                     e.currentTarget.style.backgroundColor = "white";
-                    e.currentTarget.style.color = "#7A7A7A";
+                    e.currentTarget.style.color = "#635B55";
                     e.currentTarget.style.borderColor = "#E8E2D5";
                   }
                 }}
@@ -303,7 +303,7 @@ export const PortfolioModerationManagement: React.FC = () => {
                     backgroundColor: isActive
                       ? "rgba(255,255,255,0.2)"
                       : "#FAF6F0",
-                    color: isActive ? "white" : "#7A7A7A",
+                    color: isActive ? "white" : "#635B55",
                   }}
                 >
                   {status === tabStatus ? filteredItems.length : ""}
@@ -327,7 +327,7 @@ export const PortfolioModerationManagement: React.FC = () => {
               background: "white",
               cursor: "pointer",
               fontWeight: 700,
-              color: "#7A7A7A",
+              color: "#635B55",
               transition: "all 0.2s",
             }}
             onMouseEnter={(e) => {
@@ -336,7 +336,7 @@ export const PortfolioModerationManagement: React.FC = () => {
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.borderColor = "#E8E2D5";
-              e.currentTarget.style.color = "#7A7A7A";
+              e.currentTarget.style.color = "#635B55";
             }}
           >
             <RefreshCw size={15} className={loading ? "spin-anim" : ""} />
@@ -365,7 +365,7 @@ export const PortfolioModerationManagement: React.FC = () => {
               animation: "spin 1s linear infinite",
             }}
           />
-          <span style={{ fontSize: "14px", color: "#7A7A7A", fontWeight: 600 }}>
+          <span style={{ fontSize: "14px", color: "#635B55", fontWeight: 600 }}>
             Đang tải danh sách portfolio...
           </span>
         </div>
@@ -374,7 +374,7 @@ export const PortfolioModerationManagement: React.FC = () => {
           style={{
             padding: "48px 32px",
             textAlign: "center",
-            color: "#7A7A7A",
+            color: "#635B55",
             border: "1px solid #E8E2D5",
             borderRadius: "16px",
             backgroundColor: "white",
@@ -495,7 +495,7 @@ export const PortfolioModerationManagement: React.FC = () => {
                       alignItems: "center",
                       gap: "6px",
                       fontSize: "12px",
-                      color: "#7A7A7A",
+                      color: "#635B55",
                     }}
                   >
                     <User size={13} color="#B89047" />
@@ -566,7 +566,7 @@ export const PortfolioModerationManagement: React.FC = () => {
                         borderRadius: "8px",
                         background: "white",
                         cursor: "pointer",
-                        color: "#7A7A7A",
+                        color: "#635B55",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -579,7 +579,7 @@ export const PortfolioModerationManagement: React.FC = () => {
                       }}
                       onMouseLeave={(e) => {
                         e.currentTarget.style.borderColor = "#E8E2D5";
-                        e.currentTarget.style.color = "#7A7A7A";
+                        e.currentTarget.style.color = "#635B55";
                         e.currentTarget.style.backgroundColor = "white";
                       }}
                     >
@@ -773,7 +773,7 @@ export const PortfolioModerationManagement: React.FC = () => {
               <span
                 style={{
                   fontSize: "13px",
-                  color: "#7A7A7A",
+                  color: "#635B55",
                   display: "flex",
                   alignItems: "center",
                   gap: "4px",

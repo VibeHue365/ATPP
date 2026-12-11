@@ -321,6 +321,11 @@
   transition: all 0.2s ease;
 }
 
+.portfolio-toolbar__search-input::placeholder {
+  color: #68615B;
+  opacity: 1;
+}
+
 .portfolio-toolbar__search-input:focus {
   background: #FFFFFF;
   border-color: var(--pf-primary);

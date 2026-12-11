@@ -913,34 +913,25 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
                 )}
 
                 <div style={{ minWidth: 0 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <strong style={{ fontSize: '15px', color: '#231f20' }}>
-                      {activeRoom.otherParticipant?.fullName || 'Người dùng'}
-                    </strong>
-                    {activePartnerMeta && (
-                      <span className={`rcw-role-badge ${activePartnerMeta.tone}`}>
-                        {activePartnerMeta.badge}
-                      </span>
-                    )}
-                  </div>
-                  {(activeRoom.otherParticipant?.studioName ||
-                    activeRoom.otherParticipant?.staffSpecialty) && (
-                    <div style={{ fontSize: '12px', color: '#7d736b', marginTop: '2px' }}>
-                      {[
-                        activeRoom.otherParticipant?.studioName,
-                        activeRoom.otherParticipant?.staffSpecialty,
-                      ]
-                        .filter(Boolean)
-                        .join(' • ')}
-                    </div>
-                  )}
+                  <strong style={{ fontSize: '15px', color: '#231f20', display: 'block' }}>
+                    {activeRoom.otherParticipant?.fullName || 'Người dùng'}
+                  </strong>
+                  {(() => {
+                    const displayName = (activeRoom.otherParticipant?.fullName || '').trim().toLowerCase();
+                    const rawStudio = (activeRoom.otherParticipant?.studioName || '').trim();
+                    const distinctStudio = rawStudio && rawStudio.toLowerCase() !== displayName ? rawStudio : '';
+                    const parts = [
+                      activePartnerMeta ? `Vai trò: ${activePartnerMeta.badge}` : '',
+                      distinctStudio,
+                      activeRoom.otherParticipant?.staffSpecialty || '',
+                    ].filter(Boolean);
+                    if (!parts.length) return null;
+                    return (
+                      <div style={{ fontSize: '12px', color: '#635B55', marginTop: '2px' }}>
+                        {parts.join(' • ')}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 

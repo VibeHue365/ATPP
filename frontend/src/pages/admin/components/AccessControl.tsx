@@ -944,7 +944,7 @@ export const AccessControl: React.FC = () => {
                 <Key size={20} />
               </div>
               <div className="ac-kpi-banner-content">
-                <h4 className="ac-kpi-banner-title">Quản lý quyền truy cập theo vai trò</h4>
+                <h2 className="ac-kpi-banner-title">Quản lý quyền truy cập theo vai trò</h2>
                 <p className="ac-kpi-banner-desc">
                   Các quyền được cấu hình tập trung tại "Vai trò & Quyền hạn". Mọi thay đổi sẽ áp
                   dụng cho tất cả người dùng thuộc vai trò đó.

@@ -263,6 +263,11 @@
   transition: all 0.15s ease;
 }
 
+.ps-search-input::placeholder {
+  color: #68615B;
+  opacity: 1;
+}
+
 .ps-search-input:focus {
   border-color: #4A0E17;
   box-shadow: 0 0 0 2px rgba(74, 14, 23, 0.08);
@@ -395,13 +400,13 @@
 
 .ps-badge-active {
   background-color: #ECFDF5;
-  color: #059669;
+  color: #047857;
   border: 1px solid #A7F3D0;
 }
 
 .ps-badge-pending {
   background-color: #FFFBEB;
-  color: #D97706;
+  color: #92400E;
   border: 1px solid #FDE68A;
 }
 

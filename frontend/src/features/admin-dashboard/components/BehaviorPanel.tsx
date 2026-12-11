@@ -22,7 +22,7 @@ type BehaviorTab = 'overview' | 'searches' | 'popular-products' | 'opportunities
 const pages = [
   { key: 'homepage', label: 'Trang chủ (Khám phá)', color: '#4A0E17' },
   { key: 'rentals', label: 'Danh sách cho thuê áo dài', color: '#706E3B' },
-  { key: 'productDetails', label: 'Chi tiết sản phẩm / Áo dài', color: '#B89047' },
+  { key: 'productDetails', label: 'Chi tiết sản phẩm / Áo dài', color: '#855A14' },
   { key: 'photographers', label: 'Danh sách nhiếp ảnh gia', color: '#2563EB' },
 ] as const;
 
@@ -82,7 +82,7 @@ function MetricCard({
       <strong className="mt-3 block text-2xl font-bold tracking-tight text-slate-900">
         {value.toLocaleString('vi-VN')}
       </strong>
-      <p className="mt-1 text-xs leading-5 text-slate-500">{helper}</p>
+      <p className="mt-1 text-xs leading-5 text-[#635B55]">{helper}</p>
     </article>
   );
 }
@@ -91,7 +91,7 @@ function SectionHeading({ title, description }: { title: string; description: st
   return (
     <header className="border-b border-slate-200 px-5 py-4">
       <h3 className="m-0 text-sm font-bold text-slate-900">{title}</h3>
-      <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>
+      <p className="mt-1 text-xs leading-5 text-[#635B55]">{description}</p>
     </header>
   );
 }
@@ -107,7 +107,7 @@ function ProductTable({
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-[11px] uppercase tracking-wide text-slate-500">
+          <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-[11px] uppercase tracking-wide text-[#635B55]">
             <th className="px-5 py-3 font-semibold">Sản phẩm / Áo dài</th>
             <th className="px-5 py-3 font-semibold">Giá thuê</th>
             <th className="px-5 py-3 font-semibold">Lượt xem</th>
@@ -133,7 +133,7 @@ function ProductTable({
           ))}
           {!products.length && (
             <tr>
-              <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-500">
+              <td colSpan={5} className="px-5 py-10 text-center text-sm text-[#635B55]">
                 {opportunity ? 'Chưa có sản phẩm cần tối ưu.' : 'Chưa có dữ liệu sản phẩm.'}
               </td>
             </tr>
@@ -172,10 +172,10 @@ export function BehaviorPanel() {
             <Activity size={20} />
             <h2 id="behavior-page-title" className="m-0 text-lg font-bold">Phân tích hành vi dùng để làm gì?</h2>
           </div>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
+          <p className="mt-2 max-w-[68ch] text-sm leading-6 text-slate-600">
             Trang này giúp admin hiểu khách đang quan tâm điều gì, họ đi qua khu vực nào và sản phẩm nào chưa chuyển đổi thành lượt đặt. Từ đó có thể ưu tiên nội dung, giá thuê, hình ảnh và danh mục cần tối ưu.
           </p>
-          <p className="mt-2 text-xs leading-5 text-slate-500">
+          <p className="mt-2 text-xs leading-5 text-[#635B55] [text-wrap:balance]">
             Đây là dữ liệu xu hướng tổng hợp, không phải màn hình theo dõi hành vi riêng của từng người dùng và không thay thế báo cáo doanh thu.
           </p>
         </div>
@@ -183,7 +183,7 @@ export function BehaviorPanel() {
       </div>
 
       {error && <p className="m-0 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
-      {isLoading && !data ? <p className="m-0 text-sm font-medium text-slate-500">Đang tải số liệu hành vi…</p> : (
+      {isLoading && !data ? <p className="m-0 text-sm font-medium text-[#635B55]">Đang tải số liệu hành vi…</p> : (
         <>
           <div className="overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Nhóm phân tích hành vi">
             <div className="flex min-w-max gap-1">
@@ -200,7 +200,7 @@ export function BehaviorPanel() {
                     className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
                       selected
                         ? 'border-rose-800 text-rose-900'
-                        : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
+                        : 'border-transparent text-[#635B55] hover:border-slate-300 hover:text-slate-800'
                     }`}
                   >
                     <Icon size={16} />
@@ -270,10 +270,10 @@ export function BehaviorPanel() {
               <SectionHeading title="Từ khóa được tìm nhiều nhất" description="Dùng để điều chỉnh danh mục, nội dung landing page, tag sản phẩm và chiến dịch theo nhu cầu thực tế." />
               <div className="overflow-x-auto p-5">
                 <table className="w-full min-w-[520px] border-collapse text-sm">
-                  <thead><tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-slate-500"><th className="pb-3 font-semibold">Hạng</th><th className="pb-3 font-semibold">Từ khóa</th><th className="pb-3 text-right font-semibold">Lượt tìm kiếm</th></tr></thead>
+                  <thead><tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-[#635B55]"><th className="pb-3 font-semibold">Hạng</th><th className="pb-3 font-semibold">Từ khóa</th><th className="pb-3 text-right font-semibold">Lượt tìm kiếm</th></tr></thead>
                   <tbody>
-                    {searches.map((search, index) => <tr key={`${search.keyword}-${index}`} className="border-b border-slate-100 last:border-0"><td className="py-3 text-slate-500">#{index + 1}</td><td className="py-3 font-medium text-slate-900">{search.keyword}</td><td className="py-3 text-right font-semibold text-rose-900">{search.count.toLocaleString('vi-VN')}</td></tr>)}
-                    {!searches.length && <tr><td colSpan={3} className="py-10 text-center text-slate-500">Chưa có dữ liệu tìm kiếm.</td></tr>}
+                    {searches.map((search, index) => <tr key={`${search.keyword}-${index}`} className="border-b border-slate-100 last:border-0"><td className="py-3 text-[#635B55]">#{index + 1}</td><td className="py-3 font-medium text-slate-900">{search.keyword}</td><td className="py-3 text-right font-semibold text-rose-900">{search.count.toLocaleString('vi-VN')}</td></tr>)}
+                    {!searches.length && <tr><td colSpan={3} className="py-10 text-center text-[#635B55]">Chưa có dữ liệu tìm kiếm.</td></tr>}
                   </tbody>
                 </table>
               </div>

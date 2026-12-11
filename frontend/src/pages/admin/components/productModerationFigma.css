@@ -201,7 +201,7 @@
 }
 
 .lume-mod-metric-trend.up {
-  color: #16a34a;
+  color: #047857;
 }
 
 .lume-mod-metric-trend.up-red {
@@ -209,7 +209,7 @@
 }
 
 .lume-mod-metric-trend.down {
-  color: #d97706;
+  color: #92400E;
 }
 
 .lume-mod-metric-trend .subtext {
@@ -1394,7 +1394,7 @@
 
 .lume-type-badge.aodai {
   background: #fdf2f8;
-  color: #db2777;
+  color: #BE185D;
   border: 1px solid #fbcfe8;
 }
 

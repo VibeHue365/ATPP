@@ -425,6 +425,7 @@
 
 .lume-conversion-row > small {
   text-align: right;
+  font-size: 12px;
   color: var(--lume-text-sub);
 }
 
@@ -457,6 +458,7 @@
   margin-bottom: 20px;
 }
 
+.lume-chart-card__title-group h2,
 .lume-chart-card__title-group h3 {
   margin: 0;
   font-size: 17px;
@@ -883,12 +885,12 @@
 
 .lume-task-row__badge--red {
   background: #FEE2E2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-task-row__badge--amber {
   background: #FEF3C7;
-  color: #D97706;
+  color: #92400E;
 }
 
 /* 2. Top Partners Ranking */
@@ -1032,11 +1034,11 @@
 }
 
 .lume-alert-section__title--amber {
-  color: #D97706;
+  color: #92400E;
 }
 
 .lume-alert-section__title--red {
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .lume-alert-item {

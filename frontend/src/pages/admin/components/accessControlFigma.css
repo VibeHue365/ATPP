@@ -245,6 +245,7 @@
   font-weight: 700;
   color: #92400e;
   margin: 0 0 4px 0;
+  text-wrap: balance;
 }
 
 .ac-kpi-banner-desc {
@@ -549,7 +550,7 @@
 
 .ac-status-active {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
 }
 
 .ac-status-suspended {

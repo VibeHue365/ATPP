@@ -119,6 +119,13 @@
   padding: 28px;
 }
 
+.rp-card-section:has(.rp-cap-grid) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+
 .rp-section-title {
   font-family: var(--font-header);
   font-size: 18px;
@@ -196,12 +203,12 @@
 }
 
 .rp-status-badge.active {
-  background: #10b981;
+  background: #047857;
   color: #ffffff;
 }
 
 .rp-status-badge.pending {
-  background: #f59e0b;
+  background: #B45309;
   color: #ffffff;
 }
 
@@ -211,7 +218,7 @@
 }
 
 .rp-status-badge.needs-changes {
-  background: #ea580c;
+  background: #C2410C;
   color: #ffffff;
 }
 
@@ -237,6 +244,7 @@
   color: var(--color-text-secondary, #6b5b5e);
   margin: 0;
   line-height: 1.55;
+  text-wrap: balance;
 }
 
 .rp-feedback-box {

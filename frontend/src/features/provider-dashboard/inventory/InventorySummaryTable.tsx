@@ -21,9 +21,9 @@ export function InventorySummaryTable({
     <div style={{ backgroundColor: 'white', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-light-border)', padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid var(--color-light-border)', paddingBottom: '12px' }}>
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-primary-dark)', margin: 0, textTransform: 'uppercase' }}>
+          <h2 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-primary-dark)', margin: 0, textTransform: 'uppercase' }}>
             TỒN KHO THEO BIẾN THỂ — TẤT CẢ SẢN PHẨM
-          </h3>
+          </h2>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
             Tổng hợp số lượng hiện vật theo kích cỡ, màu sắc và trạng thái khả dụng.
           </p>
@@ -34,7 +34,7 @@ export function InventorySummaryTable({
         <div style={{ padding: '24px', textAlign: 'center', color: 'var(--color-text-secondary)' }}>Chưa có biến thể áo dài nào trong kho.</div>
       ) : (
         <>
-          <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid var(--color-light-border)' }}>
+          <div style={{ overflowX: 'auto', borderRadius: 0, borderTop: '1px solid var(--color-light-border)' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ backgroundColor: 'var(--color-light-bg)', borderBottom: '1px solid var(--color-light-border)' }}>
@@ -44,7 +44,7 @@ export function InventorySummaryTable({
                   <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: 'var(--color-text-secondary)' }}>CHẤT LIỆU</th>
                   <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: 'var(--color-text-secondary)' }}>TỔNG KHO</th>
                   <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#166534' }}>KHẢ DỤNG</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#D97706' }}>ĐÃ ĐẶT TRƯỚC</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#92400E' }}>ĐÃ ĐẶT TRƯỚC</th>
                   <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#1D4ED8' }}>ĐANG THUÊ</th>
                   <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#B45309' }}>GIẶT / BẢO TRÌ</th>
                   <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: 'var(--color-text-secondary)' }}>THAO TÁC</th>
@@ -65,7 +65,7 @@ export function InventorySummaryTable({
                       )}
                     </td>
                     <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#166534' }}>{item.available}</td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#D97706' }}>{item.bookedAhead || 0}</td>
+                    <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#92400E' }}>{item.bookedAhead || 0}</td>
                     <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#1D4ED8' }}>{item.rented}</td>
                     <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, color: '#B45309' }}>{item.maintenance}</td>
                     <td style={{ padding: '12px 16px', textAlign: 'center' }}>
@@ -87,7 +87,7 @@ export function InventorySummaryTable({
                           style={{
                             padding: '6px 12px', border: '1px solid #FECACA', borderRadius: '4px',
                             backgroundColor: '#FEF2F2', cursor: variantBusy ? 'not-allowed' : 'pointer',
-                            fontWeight: 700, fontSize: '11px', color: '#DC2626', opacity: variantBusy ? 0.5 : 1
+                            fontWeight: 700, fontSize: '11px', color: '#B91C1C', opacity: variantBusy ? 0.5 : 1
                           }}
                         >
                           Xoá biến thể
@@ -100,7 +100,7 @@ export function InventorySummaryTable({
             </table>
           </div>
           {inventorySummary.length > invSummaryLimit && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--color-light-bg)', border: '1px solid var(--color-light-border)', borderRadius: '8px', padding: '14px 20px', marginTop: '16px', fontSize: '13px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'transparent', borderTop: '1px solid var(--color-light-border)', borderRadius: 0, padding: '14px 4px 0', marginTop: '16px', fontSize: '13px' }}>
               <span style={{ color: 'var(--color-text-secondary)', fontWeight: 600 }}>
                 Hiển thị {pagedSummary.length} trên tổng số {inventorySummary.length} biến thể
               </span>

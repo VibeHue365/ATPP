@@ -712,9 +712,9 @@ export function CalendarPanel({
               <div className="cal-card">
                 <div className="cal-detail-header">
                   <div className="cal-detail-title-row">
-                    <h3 className="cal-card-title">
+                    <h2 className="cal-card-title">
                       Chi tiết ngày {selectedDateFormatted}
-                    </h3>
+                    </h2>
                     {isSelectedDateToday && (
                       <span className="cal-detail-date-badge">
                         <CalendarCheck size={11} />
@@ -817,7 +817,7 @@ export function CalendarPanel({
                               {iconEl}
                             </div>
                             <div className="cal-order-info">
-                              <h4>{ord.customerName || 'Khách hàng TàGo'}</h4>
+                              <h3>{ord.customerName || 'Khách hàng TàGo'}</h3>
                               <p>{label} • {statusText}</p>
                               {(assignedStaffName || isCheckedIn || isShootFinished) && (
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
@@ -965,10 +965,11 @@ export function CalendarPanel({
                     <div
                       style={{
                         marginTop: '14px',
-                        padding: '12px 14px',
-                        borderRadius: '12px',
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #E7DAC9',
+                        padding: '12px 0 4px',
+                        borderRadius: 0,
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        borderTop: '1px solid #E7DAC9',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '8px',
@@ -998,7 +999,7 @@ export function CalendarPanel({
                         </span>
                         <span
                           style={{
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontWeight: 700,
                             padding: '2px 8px',
                             borderRadius: '999px',
@@ -1041,10 +1042,11 @@ export function CalendarPanel({
                                   alignItems: 'center',
                                   justifyContent: 'space-between',
                                   gap: '10px',
-                                  padding: '8px 10px',
-                                  borderRadius: '9px',
-                                  backgroundColor: isFull ? '#FEF2F2' : '#FAF7F2',
-                                  border: `1px solid ${isFull ? '#FECACA' : '#ECE5DB'}`,
+                                  padding: '8px 6px',
+                                  borderRadius: 0,
+                                  backgroundColor: isFull ? '#FEF2F2' : 'transparent',
+                                  border: 'none',
+                                  borderBottom: `1px solid ${isFull ? '#FECACA' : '#ECE5DB'}`,
                                 }}
                               >
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '115px' }}>
@@ -1125,10 +1127,11 @@ export function CalendarPanel({
                     style={{
                       marginTop: '14px',
                       marginBottom: '14px',
-                      padding: '12px 14px',
-                      borderRadius: '12px',
-                      backgroundColor: '#FAF7F2',
-                      border: '1px solid #ECE5DB',
+                      padding: '12px 0 4px',
+                      borderRadius: 0,
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      borderTop: '1px solid #ECE5DB',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '8px',
@@ -1145,7 +1148,7 @@ export function CalendarPanel({
                       }}
                     >
                       <span>Tình trạng đội ngũ ngày {selectedDateFormatted}</span>
-                      <span style={{ color: '#7D736B', fontWeight: 600 }}>
+                      <span style={{ color: '#635B55', fontWeight: 600 }}>
                         {visibleStaffPool.length} thợ
                       </span>
                     </div>
@@ -1170,10 +1173,11 @@ export function CalendarPanel({
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               gap: '8px',
-                              padding: '7px 10px',
-                              borderRadius: '10px',
-                              backgroundColor: '#FFFFFF',
-                              border: '1px solid #EFEAE2',
+                              padding: '7px 4px',
+                              borderRadius: 0,
+                              backgroundColor: 'transparent',
+                              border: 'none',
+                              borderBottom: '1px solid #EFEAE2',
                               fontSize: '12px',
                             }}
                           >
@@ -1292,10 +1296,10 @@ export function CalendarPanel({
 
               {/* Card 3: Monthly Statistics */}
               <div className="cal-card">
-                <h3 className="cal-card-title">
+                <h2 className="cal-card-title">
                   <CalendarDays size={18} style={{ color: '#4A0E17' }} />
                   <span>Thống kê lịch tháng {currentMonthIdx + 1}</span>
-                </h3>
+                </h2>
 
                 <div className="cal-stats-list">
                   <div className="cal-stat-item">
@@ -1358,7 +1362,7 @@ export function CalendarPanel({
               {/* Left Column: Form */}
               <div className="cal-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-                  <h3 className="cal-card-title">
+                  <h2 className="cal-card-title">
                     <CalendarClock size={20} style={{ color: '#4A0E17' }} />
                     <span>
                       {isPurePhoto
@@ -1367,7 +1371,7 @@ export function CalendarPanel({
                         ? 'Giờ mở cửa đón khách hằng tuần'
                         : 'Khung giờ làm việc hằng tuần'}
                     </span>
-                  </h3>
+                  </h2>
                   {editingScheduleDay !== null && (
                     <span style={{ fontSize: '12px', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', backgroundColor: '#FFF7ED', color: '#9A3412' }}>
                       Đang sửa {daysOfWeekVn[editingScheduleDay]}
@@ -1570,7 +1574,7 @@ export function CalendarPanel({
               {/* Right Column: Configured Weekly Schedule */}
               <div className="cal-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h3 className="cal-card-title">
+                  <h2 className="cal-card-title">
                     <CalendarDays size={19} style={{ color: '#4A0E17' }} />
                     <span>
                       {isPurePhoto
@@ -1579,7 +1583,7 @@ export function CalendarPanel({
                         ? `Giờ mở cửa theo tuần (${recurringSchedules.length} ngày)`
                         : `Lịch làm việc đã cấu hình (${recurringSchedules.length} ngày)`}
                     </span>
-                  </h3>
+                  </h2>
                 </div>
 
                 <div className="cal-configured-items-list">
@@ -1677,7 +1681,7 @@ export function CalendarPanel({
             <div className="cal-tab-pane cal-tab-two-col">
               {/* Left Column: Block Form */}
               <div className="cal-card">
-                <h3 className="cal-card-title" style={{ marginBottom: '18px' }}>
+                <h2 className="cal-card-title" style={{ marginBottom: '18px' }}>
                   <CalendarOff size={20} style={{ color: '#DC2626' }} />
                   <span>
                     {isPurePhoto
@@ -1686,7 +1690,7 @@ export function CalendarPanel({
                       ? 'Chặn ngày đóng cửa tiệm / Nghỉ lễ'
                       : 'Chặn lịch nghỉ / Lịch bận đột xuất'}
                   </span>
-                </h3>
+                </h2>
 
                 {/* Block Type Radio */}
                 <div className="cal-radio-group">
@@ -1770,14 +1774,14 @@ export function CalendarPanel({
               {/* Right Column: List of Blocked Dates */}
               <div className="cal-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h3 className="cal-card-title">
+                  <h2 className="cal-card-title">
                     <CalendarX size={19} style={{ color: '#DC2626' }} />
                     <span>
                       {isPureAodai
                         ? `Danh sách ngày đóng cửa tiệm (${blockedDatesMap.size})`
                         : `Danh sách ngày đang bị chặn (${blockedDatesMap.size})`}
                     </span>
-                  </h3>
+                  </h2>
                 </div>
 
                 <div className="cal-configured-items-list">
@@ -1847,10 +1851,10 @@ export function CalendarPanel({
           {activeSubNavTab === 'list' && (
             <div className="cal-tab-pane cal-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 className="cal-card-title">
+                <h2 className="cal-card-title">
                   <SlidersHorizontal size={20} style={{ color: '#4A0E17' }} />
                   <span>Tổng hợp toàn bộ lịch trình đã thiết lập</span>
-                </h3>
+                </h2>
               </div>
 
               {/* Subtabs */}

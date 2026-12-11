@@ -219,14 +219,13 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
             </div>
             <div className="vc-campaign-title-wrap">
               <div className="vc-campaign-pill">
-                <span className="vc-campaign-pulse-dot" />
                 {activeCampaign ? 'Chiến dịch toàn shop đang chạy' : 'Chiến dịch giảm giá sản phẩm'}
               </div>
-              <h3 className="vc-campaign-title">
+              <h2 className="vc-campaign-title">
                 {activeCampaign
                   ? `🎉 ${activeCampaign.occasion || 'Khuyến mãi đặc biệt'} (${formatCampaignPercent(activeCampaign)})`
                   : 'Tạo Chiến Dịch Giảm Giá Toàn Cửa Hàng Theo %'}
-              </h3>
+              </h2>
               <p className="vc-campaign-meta">
                 {activeCampaign
                   ? `Áp dụng tự động cho toàn bộ áo dài có ngày thuê từ ${new Date(
@@ -442,11 +441,11 @@ export const VoucherTabContent: React.FC<VoucherTabContentProps> = ({
           <div className="vc-empty-icon-wrap">
             <Ticket size={32} />
           </div>
-          <h3 className="vc-empty-title">
+          <h2 className="vc-empty-title">
             {searchQuery || statusFilter !== 'all'
               ? 'Không tìm thấy voucher phù hợp'
               : 'Chưa có mã voucher nào'}
-          </h3>
+          </h2>
           <p className="vc-empty-desc">
             {searchQuery || statusFilter !== 'all'
               ? 'Hãy thử thay đổi từ khóa tìm kiếm hoặc bỏ bớt các bộ lọc đang chọn.'

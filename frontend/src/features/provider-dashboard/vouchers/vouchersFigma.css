@@ -15,8 +15,8 @@
   --vc-border: #EBE4D8;
   --vc-border-subtle: #F2ECE9;
   --vc-text-dark: #1C1917;
-  --vc-text-muted: #78716C;
-  --vc-text-light: #A8A29E;
+  --vc-text-muted: #635B55;
+  --vc-text-light: #635B55;
   --vc-green: #16A34A;
   --vc-green-light: #DCFCE7;
   --vc-amber: #D97706;
@@ -105,15 +105,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #E11D48;
-  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.3);
-  animation: vcPulse 1.8s infinite;
-}
-
-@keyframes vcPulse {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.6); }
-  70% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(225, 29, 72, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+  background: #BE123C;
 }
 
 .vc-campaign-title {
@@ -128,7 +120,7 @@
 
 .vc-campaign-meta {
   font-size: 13px;
-  color: #78716C;
+  color: #635B55;
   margin: 0;
 }
 
@@ -253,8 +245,8 @@
 }
 
 .vc-metric-subtext {
-  font-size: 11px;
-  color: var(--vc-text-light);
+  font-size: 12px;
+  color: #635B55;
   margin-top: 2px;
 }
 
@@ -306,6 +298,11 @@
   color: var(--vc-text-dark);
   outline: none;
   transition: all 0.2s ease;
+}
+
+.vc-search-input::placeholder {
+  color: #68615B;
+  opacity: 1;
 }
 
 .vc-search-input:focus {

@@ -361,6 +361,11 @@
   transition: all 0.2s ease;
 }
 
+.photography-package-manager__search-input::placeholder {
+  color: #68615B;
+  opacity: 1;
+}
+
 .photography-package-manager__search-input:focus {
   background: #FFFFFF;
   border-color: var(--pkg-primary);
@@ -1183,6 +1188,7 @@
   color: var(--pkg-primary);
 }
 
+.photography-package-manager__empty h2,
 .photography-package-manager__empty h3 {
   margin: 4px 0 0;
   color: var(--pkg-primary-dark);

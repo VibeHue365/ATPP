@@ -113,7 +113,7 @@ export function OrdersMetricCards({
       <div className="p-order-kpi-card">
         <div className="p-kpi-top">
           <span className="p-kpi-label">Doanh thu tháng này</span>
-          <div className="p-kpi-icon-box" style={{ backgroundColor: '#FEF3C7', color: '#D97706' }}>
+          <div className="p-kpi-icon-box" style={{ backgroundColor: '#FEF3C7', color: '#92400E' }}>
             <Coins size={20} />
           </div>
         </div>
@@ -175,7 +175,7 @@ export function OrdersMetricCards({
               ⚠ Cần xử lý
             </span>
           ) : (
-            <span style={{ color: '#10B981', fontWeight: 600 }}>Đã xử lý hết</span>
+            <span style={{ color: '#047857', fontWeight: 600 }}>Đã xử lý hết</span>
           )}
         </div>
       </div>

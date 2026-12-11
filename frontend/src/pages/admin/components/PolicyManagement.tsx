@@ -277,7 +277,7 @@ export const PolicyManagement: React.FC = () => {
       inputAttributes: { required: 'true' },
       showCancelButton: true,
       confirmButtonColor: '#706E3B',
-      cancelButtonColor: '#7A7A7A',
+      cancelButtonColor: '#635B55',
       confirmButtonText: 'Kích hoạt ngay',
       cancelButtonText: 'Hủy bỏ',
       background: 'white',
@@ -347,9 +347,9 @@ export const PolicyManagement: React.FC = () => {
         borderRadius: '12px',
         border: '1px solid #E8E2D5'
       }}>
-        <h3 style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#4A0E17', fontWeight: 800, borderBottom: '1px solid #E8E2D5', paddingBottom: '8px' }}>
+        <h2 style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#4A0E17', fontWeight: 800, borderBottom: '1px solid #E8E2D5', paddingBottom: '8px' }}>
           DANH MỤC CHÍNH SÁCH
-        </h3>
+        </h2>
         {policyCodes.map(p => {
           const isActive = selectedCode === p.code;
           return (
@@ -371,7 +371,7 @@ export const PolicyManagement: React.FC = () => {
               }}
             >
               <span style={{ fontSize: '13px', fontWeight: 700 }}>{p.label.split('(')[0].trim()}</span>
-              <span style={{ fontSize: '11px', opacity: isActive ? 0.8 : 0.6, marginTop: '2px' }}>{p.code}</span>
+              <span style={{ fontSize: '12px', color: isActive ? 'rgba(255, 255, 255, 0.9)' : '#635B55', marginTop: '2px' }}>{p.code}</span>
             </button>
           );
         })}
@@ -390,11 +390,11 @@ export const PolicyManagement: React.FC = () => {
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
-              <span style={{ fontSize: '11px', fontWeight: 800, color: '#B89047', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Cấu hình hiện hành</span>
+              <span style={{ fontSize: '11px', fontWeight: 800, color: '#855A14', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Cấu hình hiện hành</span>
               <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#4A0E17', margin: '4px 0' }}>
                 {policyCodes.find(p => p.code === selectedCode)?.label}
               </h2>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#7A7A7A' }}>
+              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#635B55' }}>
                 {policyCodes.find(p => p.code === selectedCode)?.desc}
               </p>
             </div>
@@ -423,7 +423,7 @@ export const PolicyManagement: React.FC = () => {
                 style={{
                   padding: '4px 10px', border: 'none', borderRadius: '4px', fontSize: '11px', fontWeight: 700, cursor: 'pointer',
                   backgroundColor: editorMode === 'BASIC' ? '#4A0E17' : 'transparent',
-                  color: editorMode === 'BASIC' ? 'white' : '#7A7A7A'
+                  color: editorMode === 'BASIC' ? 'white' : '#635B55'
                 }}
               >
                 Giao diện Form
@@ -433,7 +433,7 @@ export const PolicyManagement: React.FC = () => {
                 style={{
                   padding: '4px 10px', border: 'none', borderRadius: '4px', fontSize: '11px', fontWeight: 700, cursor: 'pointer',
                   backgroundColor: editorMode === 'ADVANCED' ? '#4A0E17' : 'transparent',
-                  color: editorMode === 'ADVANCED' ? 'white' : '#7A7A7A'
+                  color: editorMode === 'ADVANCED' ? 'white' : '#635B55'
                 }}
               >
                 Advanced (JSON Code)
@@ -445,7 +445,7 @@ export const PolicyManagement: React.FC = () => {
           <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A' }}>TÊN PHIÊN BẢN MỚI *</label>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: '#635B55' }}>TÊN PHIÊN BẢN MỚI *</label>
                 <input
                   type="text"
                   value={newName}
@@ -455,7 +455,7 @@ export const PolicyManagement: React.FC = () => {
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A' }}>MÔ TẢ NGẮN GỌN</label>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: '#635B55' }}>MÔ TẢ NGẮN GỌN</label>
                 <input
                   type="text"
                   value={newDescription}
@@ -468,7 +468,7 @@ export const PolicyManagement: React.FC = () => {
 
             {/* Hybrid Views */}
             {editorMode === 'BASIC' ? (
-              <div style={{ padding: '16px', backgroundColor: '#FAF6F0', borderRadius: '8px', border: '1px solid #E8E2D5', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+              <div style={{ padding: '16px 0', backgroundColor: 'transparent', borderRadius: 0, borderTop: '1px solid #E8E2D5', borderBottom: '1px solid #E8E2D5', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                 {POLICY_FIELDS[selectedCode].map((field) => (
                   <div key={field.key} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {field.kind === 'boolean' ? (
@@ -483,7 +483,7 @@ export const PolicyManagement: React.FC = () => {
                       </label>
                     ) : (
                       <>
-                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A' }}>{field.label}</label>
+                        <label style={{ fontSize: '11px', fontWeight: 700, color: '#635B55' }}>{field.label}</label>
                         {field.kind === 'refundMode' ? (
                           <select
                             value={String(basicValue[field.key] ?? field.defaultValue)}
@@ -512,7 +512,7 @@ export const PolicyManagement: React.FC = () => {
             ) : (
               /* ADVANCED JSON CODE VIEW */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', display: 'flex', alignItems: 'center', gap: '4px' }}><Code size={14} /> NỘI DUNG CẤU HÌNH JSON (OBJECT VALUE) *</label>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: '#635B55', display: 'flex', alignItems: 'center', gap: '4px' }}><Code size={14} /> NỘI DUNG CẤU HÌNH JSON (OBJECT VALUE) *</label>
                 <textarea
                   value={jsonValue}
                   onChange={(e) => setJsonValue(e.target.value)}
@@ -567,14 +567,14 @@ export const PolicyManagement: React.FC = () => {
 
           <div style={{ padding: '20px' }}>
             {loading ? (
-              <div style={{ padding: '20px', textAlign: 'center', color: '#7A7A7A', fontStyle: 'italic' }}>Đang tải phiên bản chính sách...</div>
+              <div style={{ padding: '20px', textAlign: 'center', color: '#635B55', fontStyle: 'italic' }}>Đang tải phiên bản chính sách...</div>
             ) : error ? (
               <div style={{ padding: '20px', textAlign: 'center', color: '#991B1B' }}>
                 <p style={{ margin: '0 0 12px' }}>{error}</p>
                 <button onClick={() => void fetchVersions(selectedCode)} style={{ padding: '7px 14px', border: '1px solid #4A0E17', background: 'white', color: '#4A0E17', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}>Thử lại</button>
               </div>
             ) : versions.length === 0 ? (
-              <div style={{ padding: '20px', textAlign: 'center', color: '#7A7A7A', fontStyle: 'italic' }}>Không tìm thấy phiên bản chính sách nào</div>
+              <div style={{ padding: '20px', textAlign: 'center', color: '#635B55', fontStyle: 'italic' }}>Không tìm thấy phiên bản chính sách nào</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {versions.map((v) => {
@@ -585,20 +585,21 @@ export const PolicyManagement: React.FC = () => {
                     <div
                       key={v.id}
                       style={{
-                        border: '1px solid #E8E2D5',
-                        borderRadius: '8px',
-                        padding: '16px',
+                        border: 'none',
+                        borderBottom: '1px solid #E8E2D5',
+                        borderRadius: 0,
+                        padding: '16px 12px',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         backgroundColor: isActive ? '#FFF9F9' : 'transparent',
-                        borderColor: isActive ? '#4A0E17' : '#E8E2D5'
+                        boxShadow: isActive ? 'inset 3px 0 0 #4A0E17' : 'none'
                       }}
                     >
                       <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                         <div style={{
                           width: '36px', height: '36px', borderRadius: '50%', backgroundColor: isActive ? '#4A0E17' : '#E8E2D5',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: isActive ? 'white' : '#7A7A7A', fontWeight: 800, fontSize: '14px'
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: isActive ? 'white' : '#635B55', fontWeight: 800, fontSize: '14px'
                         }}>
                           v{v.version}
                         </div>
@@ -608,15 +609,15 @@ export const PolicyManagement: React.FC = () => {
                             <span style={{
                               padding: '2px 6px', borderRadius: '4px', fontSize: '11px', fontWeight: 700,
                               backgroundColor: isActive ? '#F0FDF4' : isDraft ? '#FEF3C7' : '#F6F1EA',
-                              color: isActive ? '#166534' : isDraft ? '#92400E' : '#7A7A7A'
+                              color: isActive ? '#166534' : isDraft ? '#92400E' : '#635B55'
                             }}>
                               {v.status === 'ACTIVE' ? 'ĐANG CHẠY' : v.status === 'DRAFT' ? 'DRAFT' : 'ARCHIVED'}
                             </span>
                           </div>
-                          <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#7A7A7A' }}>
+                          <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#635B55' }}>
                             {v.description || 'Không có mô tả chi tiết'}
                           </p>
-                          <span style={{ display: 'block', fontSize: '11px', color: '#B89047', marginTop: '6px', fontWeight: 600 }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#855A14', marginTop: '6px', fontWeight: 600 }}>
                             Tạo ngày: {new Date(v.createdAt).toLocaleDateString('vi-VN')} {v.activatedAt && `• Kích hoạt: ${new Date(v.activatedAt).toLocaleDateString('vi-VN')}`}
                           </span>
                         </div>

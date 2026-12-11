@@ -90,7 +90,7 @@
 .pstaff-kpi-label {
   font-size: 12px;
   font-weight: 600;
-  color: #7d736b;
+  color: #635B55;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -254,10 +254,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #e7dac9;
-  background: #fcfaf6;
+  padding: 10px 0 0;
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid #e7dac9;
+  background: transparent;
 }
 
 .pstaff-daily-toggle {
@@ -405,7 +406,7 @@
 
 .pstaff-metric-lbl {
   font-size: 11px;
-  color: #7d736b;
+  color: #635B55;
 }
 
 .pstaff-actions {

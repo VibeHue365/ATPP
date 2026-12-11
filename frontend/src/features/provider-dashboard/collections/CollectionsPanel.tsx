@@ -383,7 +383,7 @@ export function CollectionsPanel({
 
               {/* Card 2: Sản phẩm đang bán */}
               <div className="ps-metric-card">
-                <div className="ps-metric-icon" style={{ backgroundColor: '#FFFBEB', color: '#D97706' }}>
+                <div className="ps-metric-icon" style={{ backgroundColor: '#FFFBEB', color: '#92400E' }}>
                   <Star size={20} />
                 </div>
                 <div>
@@ -519,9 +519,9 @@ export function CollectionsPanel({
             ) : displayProducts.length === 0 ? (
               <div style={{ padding: '80px 40px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: 14, border: '1px dashed #E5DFD5' }}>
                 <Layers size={48} style={{ color: '#D1C7B7', marginBottom: 12, margin: '0 auto' }} />
-                <h4 style={{ fontSize: '16px', fontWeight: 700, color: '#231F20', margin: '0 0 6px 0' }}>
+                <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#231F20', margin: '0 0 6px 0' }}>
                   Chưa tìm thấy mẫu áo dài nào
-                </h4>
+                </h2>
                 <p style={{ fontSize: '13px', color: '#665B54', margin: '0 0 18px 0' }}>
                   Hãy thử thay đổi từ khóa tìm kiếm hoặc nhấn thêm mới áo dài.
                 </p>
@@ -582,9 +582,9 @@ export function CollectionsPanel({
 
                       {/* Card Body */}
                       <div className="ps-card-body">
-                        <h4 className="ps-card-title" title={p.name}>
+                        <h2 className="ps-card-title" title={p.name}>
                           {p.name}
-                        </h4>
+                        </h2>
                         <div className="ps-card-cat">{catName}</div>
 
                         {/* Color Swatches */}
@@ -1301,7 +1301,7 @@ export function CollectionsPanel({
                                   )}
                                 </div>
                                 <div style={{ textAlign: 'right' }}>
-                                  <span style={{ color: typeof qty === 'number' && qty > 0 ? '#059669' : '#665B54', fontWeight: 700 }}>
+                                  <span style={{ color: typeof qty === 'number' && qty > 0 ? '#047857' : '#665B54', fontWeight: 700 }}>
                                     {typeof qty === 'number' ? `${qty} chiếc` : 'Xem tab Kho'}
                                   </span>
                                 </div>
@@ -1329,7 +1329,7 @@ export function CollectionsPanel({
                                 <strong>{row.size ? `Size ${row.size}` : 'Tổng kho sản phẩm'}</strong>
                                 {row.color ? ` · Màu ${row.color}` : ''}
                               </div>
-                              <div style={{ textAlign: 'right', color: '#059669', fontWeight: 700 }}>
+                              <div style={{ textAlign: 'right', color: '#047857', fontWeight: 700 }}>
                                 {Number(row.available ?? row.availableCount ?? 0)} / {Number(row.total ?? row.totalCount ?? 0)} sẵn sàng
                               </div>
                             </div>

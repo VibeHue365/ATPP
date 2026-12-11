@@ -417,9 +417,9 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#665B54', fontSize: 12, fontWeight: 600 }}>
             <span>ĐANG LƯU MÃ HÓA (ACTIVE)</span>
-            <Lock size={16} color="#059669" />
+            <Lock size={16} color="#047857" />
           </div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: '#059669', margin: '6px 0 4px' }}>
+          <div style={{ fontSize: 26, fontWeight: 800, color: '#047857', margin: '6px 0 4px' }}>
             {loadingOverview ? '…' : overview?.documents.active ?? 0}
           </div>
           <div style={{ fontSize: 12, color: '#665B54' }}>
@@ -437,7 +437,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#665B54', fontSize: 12, fontWeight: 600 }}>
             <span>ĐÓNG BĂNG (LEGAL HOLD)</span>
-            <Clock size={16} color="#D97706" />
+            <Clock size={16} color="#92400E" />
           </div>
           <div style={{ fontSize: 26, fontWeight: 800, color: '#B45309', margin: '6px 0 4px' }}>
             {loadingOverview ? '…' : overview?.documents.legalHold ?? 0}
@@ -704,7 +704,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                               display: 'inline-block',
                               padding: '2px 8px',
                               borderRadius: 999,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 700,
                               background:
                                 row.purpose === 'PROVIDER_KYC' ? '#EFF6FF' : '#FFF1F2',
@@ -718,7 +718,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                           <div style={{ fontWeight: 700, color: '#231F20' }}>
                             {row.contextCode || row.contextId.slice(-8).toUpperCase()}
                           </div>
-                          <div style={{ fontSize: 11, color: '#665B54' }}>
+                          <div style={{ fontSize: 12, color: '#665B54' }}>
                             ID: {row.contextId}
                           </div>
                         </td>
@@ -727,7 +727,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                           <div style={{ color: '#5C5052', fontFamily: 'monospace' }}>
                             {row.idNumberMasked || 'Chưa có số che'}
                           </div>
-                          <div style={{ fontSize: 11, color: '#665B54' }}>
+                          <div style={{ fontSize: 12, color: '#665B54' }}>
                             Consent: {row.consentAccepted ? `Đã đồng ý (${row.consentVersion || 'NĐ13'})` : 'Chưa'}
                           </div>
                         </td>
@@ -742,7 +742,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                               marginTop: 4,
                               padding: '2px 7px',
                               borderRadius: 999,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 600,
                               background: ocr.bg,
                               color: ocr.color,
@@ -758,7 +758,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                               display: 'inline-block',
                               padding: '2px 8px',
                               borderRadius: 999,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 700,
                               background:
                                 rStatus === 'PURGED'
@@ -965,7 +965,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                             display: 'inline-block',
                             padding: '2px 8px',
                             borderRadius: 999,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: 700,
                             ...getActionBadgeStyle(entry.action),
                           }}
@@ -973,7 +973,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                           {IDENTITY_AUDIT_ACTION_LABELS[entry.action] || entry.action}
                         </span>
                         {entry.side && (
-                          <span style={{ marginLeft: 6, fontSize: 11, color: '#665B54' }}>
+                          <span style={{ marginLeft: 6, fontSize: 12, color: '#665B54' }}>
                             ({entry.side === 'front' ? 'Mặt trước' : 'Mặt sau'})
                           </span>
                         )}
@@ -984,7 +984,7 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                           {entry.actorLabel || entry.actorUserId || 'SYSTEM'}
                         </div>
                         {entry.ipAddress && (
-                          <div style={{ fontSize: 11, color: '#665B54' }}>
+                          <div style={{ fontSize: 12, color: '#665B54' }}>
                             IP: {entry.ipAddress}
                           </div>
                         )}
@@ -993,11 +993,11 @@ export const IdentitySecurityAuditPanel: React.FC = () => {
                         <div style={{ fontWeight: 600 }}>
                           {PURPOSE_LABELS[entry.purpose] || entry.purpose}
                         </div>
-                        <div style={{ fontSize: 11, color: '#665B54', fontFamily: 'monospace' }}>
+                        <div style={{ fontSize: 12, color: '#665B54', fontFamily: 'monospace' }}>
                           {entry.contextId}
                         </div>
                         {entry.watermarkApplied && (
-                          <span style={{ fontSize: 11, color: '#047857', fontWeight: 600 }}>
+                          <span style={{ fontSize: 12, color: '#047857', fontWeight: 600 }}>
                             ✓ Watermark động
                           </span>
                         )}

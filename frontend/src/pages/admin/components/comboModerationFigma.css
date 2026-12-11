@@ -183,7 +183,7 @@
 }
 
 .lume-combo-metric-trend {
-  font-size: 11px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -191,7 +191,7 @@
 }
 
 .lume-combo-metric-trend.up {
-  color: #16a34a;
+  color: #047857;
 }
 
 .lume-combo-metric-trend.up-red {
@@ -203,7 +203,7 @@
 }
 
 .lume-combo-metric-trend.amber {
-  color: #d97706;
+  color: #92400E;
 }
 
 /* 4. Filter & Search Bar */

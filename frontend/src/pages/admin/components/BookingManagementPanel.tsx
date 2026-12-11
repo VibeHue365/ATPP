@@ -670,7 +670,8 @@ export const BookingManagementPanel: React.FC = () => {
               {/* Filter: Khoảng thời gian */}
               <div className="lume-booking-filter-group" style={{ flex: 1.2 }}>
                 <label>Khoảng thời gian</label>
-                <div
+                <button
+                  type="button"
                   className="lume-booking-date-btn"
                   onClick={() => {
                     Swal.fire({
@@ -710,7 +711,7 @@ export const BookingManagementPanel: React.FC = () => {
                       : 'Chọn khoảng thời gian'}
                   </span>
                   <Calendar size={14} color="#665B54" />
-                </div>
+                </button>
               </div>
 
               <div className="lume-booking-filter-group">

@@ -98,7 +98,6 @@ export function ServiceProfilePanel({
     <main className="provider-service-page" style={{ backgroundColor: 'var(--color-light-bg)' }}>
       <div className="provider-service-header">
         <div>
-          <p className="provider-service-eyebrow">THIẾT LẬP NHÀ CUNG CẤP</p>
           <h2>Thông tin dịch vụ</h2>
           <p>Hoàn thiện từng phần thay vì điền một biểu mẫu dài. Địa chỉ chính xác chỉ dùng nội bộ để phục vụ đặt lịch và giao nhận.</p>
         </div>
@@ -224,13 +223,13 @@ export function ServiceProfilePanel({
                   <div
                     style={{
                       marginTop: 12,
-                      borderRadius: 14,
+                      borderRadius: 0,
                       overflow: 'hidden',
                       height: 160,
                       background: `url(${coverUrl}) center/cover no-repeat`,
-                      border: '2px solid rgba(161, 30, 34, 0.15)',
+                      border: 'none',
                       position: 'relative',
-                      boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
+                      boxShadow: 'none',
                     }}
                   >
                     <div
@@ -258,8 +257,10 @@ export function ServiceProfilePanel({
                     style={{
                       marginTop: 12,
                       padding: '24px 20px',
-                      borderRadius: 14,
-                      border: '2px dashed #e3d7cb',
+                      borderRadius: 0,
+                      border: 'none',
+                      borderTop: '1px dashed #e3d7cb',
+                      borderBottom: '1px dashed #e3d7cb',
                       background: '#fffdfa',
                       textAlign: 'center',
                       cursor: 'pointer',

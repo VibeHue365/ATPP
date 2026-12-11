@@ -56,6 +56,7 @@
   color: #665B54;
   max-width: 680px;
   line-height: 1.5;
+  text-wrap: balance;
 }
 
 .rr-guide-btn {
@@ -178,7 +179,7 @@
 }
 
 .rr-trend-green {
-  color: #16a34a;
+  color: #047857;
 }
 
 .rr-trend-orange {

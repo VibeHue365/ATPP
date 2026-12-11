@@ -69,7 +69,7 @@ export const RefundManagement: React.FC = () => {
       showCancelButton: true,
       confirmButtonText: 'Xác nhận',
       cancelButtonText: 'Hủy',
-      confirmButtonColor: name === 'reject' ? '#EF4444' : '#4A0E17',
+      confirmButtonColor: name === 'reject' ? '#B91C1C' : '#4A0E17',
     });
     if (!result.isConfirmed) return;
 
@@ -151,7 +151,7 @@ export const RefundManagement: React.FC = () => {
           <h2 style={{ fontFamily: 'var(--font-header)', fontSize: '24px', fontWeight: 800, color: '#4A0E17', margin: 0 }}>
             Quản Lý Hoàn Tiền (Refunds)
           </h2>
-          <p style={{ fontSize: '14px', color: '#7A7A7A', marginTop: '6px', margin: 0 }}>
+          <p style={{ fontSize: '14px', color: '#635B55', marginTop: '6px', margin: 0 }}>
             Theo dõi, phê duyệt và thực thi yêu cầu hoàn tiền cọc & hủy đơn hàng cho khách hàng qua cổng PayOS.
           </p>
         </div>
@@ -161,20 +161,20 @@ export const RefundManagement: React.FC = () => {
       {/* Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
         <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E8E2D5', padding: '16px 20px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', textTransform: 'uppercase' }}>Tổng yêu cầu</span>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#635B55', textTransform: 'uppercase' }}>Tổng yêu cầu</span>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#4A0E17', marginTop: '4px' }}>{items.length}</div>
         </div>
         <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #FEF3C7', padding: '16px 20px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#D97706', textTransform: 'uppercase' }}>⏳ Đang chờ duyệt</span>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#D97706', marginTop: '4px' }}>{pendingCount}</div>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#92400E', textTransform: 'uppercase' }}>⏳ Đang chờ duyệt</span>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: '#92400E', marginTop: '4px' }}>{pendingCount}</div>
         </div>
         <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #EFF6FF', padding: '16px 20px' }}>
           <span style={{ fontSize: '11px', fontWeight: 700, color: '#1D4ED8', textTransform: 'uppercase' }}>✓ Đã duyệt (Chờ hoàn)</span>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#1D4ED8', marginTop: '4px' }}>{approvedCount}</div>
         </div>
         <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #D1FAE5', padding: '16px 20px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>💰 Đã hoàn thành</span>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{formatCurrency(totalProcessedAmount)}</div>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#047857', textTransform: 'uppercase' }}>💰 Đã hoàn thành</span>
+          <div style={{ fontSize: '20px', fontWeight: 800, color: '#047857', marginTop: '4px' }}>{formatCurrency(totalProcessedAmount)}</div>
         </div>
       </div>
 
@@ -195,7 +195,7 @@ export const RefundManagement: React.FC = () => {
               style={{
                 padding: '8px 14px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, border: 'none',
                 backgroundColor: activeTab === tab.key ? '#4A0E17' : '#FAF6F0',
-                color: activeTab === tab.key ? 'white' : '#7A7A7A', cursor: 'pointer',
+                color: activeTab === tab.key ? 'white' : '#635B55', cursor: 'pointer',
               }}
             >
               {tab.label}
@@ -221,9 +221,9 @@ export const RefundManagement: React.FC = () => {
       {/* Table */}
       <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E8E2D5', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.03)' }}>
         {loading ? (
-          <div style={{ padding: '60px', textAlign: 'center', color: '#7A7A7A', fontWeight: 600 }}>Đang tải danh sách hoàn tiền...</div>
+          <div style={{ padding: '60px', textAlign: 'center', color: '#635B55', fontWeight: 600 }}>Đang tải danh sách hoàn tiền...</div>
         ) : filteredItems.length === 0 ? (
-          <div style={{ padding: '60px', textAlign: 'center', color: '#7A7A7A' }}>
+          <div style={{ padding: '60px', textAlign: 'center', color: '#635B55' }}>
             <AlertTriangle size={36} style={{ color: '#665B54', marginBottom: '12px' }} />
             <p style={{ margin: 0, fontWeight: 600, fontSize: '14px' }}>Không có yêu cầu hoàn tiền nào phù hợp.</p>
           </div>
@@ -231,12 +231,12 @@ export const RefundManagement: React.FC = () => {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ backgroundColor: '#FAF6F0', borderBottom: '1px solid #E8E2D5' }}>
-                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px', textTransform: 'uppercase' }}>MÃ HOÀN TIỀN</th>
-                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px', textTransform: 'uppercase' }}>MÃ ĐƠN HÀNG</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px', textTransform: 'uppercase' }}>LOẠI HOÀN TIỀN</th>
-                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#7A7A7A', fontSize: '11px', textTransform: 'uppercase' }}>SỐ TIỀN</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px', textTransform: 'uppercase' }}>TRẠNG THÁI</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px', textTransform: 'uppercase' }}>THAO TÁC</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#635B55', fontSize: '11px', textTransform: 'uppercase' }}>MÃ HOÀN TIỀN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#635B55', fontSize: '11px', textTransform: 'uppercase' }}>MÃ ĐƠN HÀNG</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px', textTransform: 'uppercase' }}>LOẠI HOÀN TIỀN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#635B55', fontSize: '11px', textTransform: 'uppercase' }}>SỐ TIỀN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px', textTransform: 'uppercase' }}>TRẠNG THÁI</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px', textTransform: 'uppercase' }}>THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
@@ -265,7 +265,7 @@ export const RefundManagement: React.FC = () => {
                             type="button"
                             disabled={pendingId === item._id}
                             onClick={() => void action(item, 'approve')}
-                            style={{ padding: '6px 12px', backgroundColor: '#10B981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                            style={{ padding: '6px 12px', backgroundColor: '#047857', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                           >
                             Duyệt
                           </button>
@@ -273,7 +273,7 @@ export const RefundManagement: React.FC = () => {
                             type="button"
                             disabled={pendingId === item._id}
                             onClick={() => void action(item, 'reject')}
-                            style={{ padding: '6px 12px', backgroundColor: '#EF4444', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                            style={{ padding: '6px 12px', backgroundColor: '#B91C1C', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                           >
                             Từ chối
                           </button>
@@ -294,7 +294,7 @@ export const RefundManagement: React.FC = () => {
                           type="button"
                           disabled={pendingId === item._id}
                           onClick={() => void action(item, 'retry')}
-                          style={{ padding: '6px 12px', backgroundColor: '#D97706', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                          style={{ padding: '6px 12px', backgroundColor: '#92400E', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                         >
                           Thử lại
                         </button>

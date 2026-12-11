@@ -600,7 +600,7 @@ export const CombosPanel: React.FC<CombosPanelProps> = ({
                   <div className="cb-empty-icon">
                     <Layers size={24} />
                   </div>
-                  <h3 className="cb-empty-title">Chưa có combo nào</h3>
+                  <h2 className="cb-empty-title">Chưa có combo nào</h2>
                   <p className="cb-empty-desc">
                     {searchQuery || statusFilter !== 'all'
                       ? 'Không tìm thấy combo nào phù hợp với bộ lọc hiện tại.'

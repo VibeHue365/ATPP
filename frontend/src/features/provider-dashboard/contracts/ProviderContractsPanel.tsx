@@ -297,7 +297,7 @@ export const ProviderContractsPanel: React.FC = () => {
 
                 <div style={{ padding: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flex: 1, minWidth: '280px' }}>
-                    <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: isAccepted ? '#ecfdf5' : '#fffbeb', color: isAccepted ? '#059669' : '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: isAccepted ? '#ecfdf5' : '#fffbeb', color: isAccepted ? '#047857' : '#92400E', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       {isQuick ? <CheckCircle2 size={20} /> : <FileText size={20} />}
                     </div>
 
@@ -321,11 +321,11 @@ export const ProviderContractsPanel: React.FC = () => {
 
                       <div>
                         {isAccepted ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: '#059669', backgroundColor: '#ecfdf5', padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: '#047857', backgroundColor: '#ecfdf5', padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
                             <CheckCircle2 size={13} /> Khách hàng đã ký chấp thuận
                           </span>
                         ) : (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: '#d97706', backgroundColor: '#fffbeb', padding: '2px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: '#92400E', backgroundColor: '#fffbeb', padding: '2px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
                             <Clock size={13} /> Chờ khách hàng chấp thuận
                           </span>
                         )}

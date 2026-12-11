@@ -23,11 +23,11 @@
   --po-text-muted: #665B54;
   --po-text-subtle: #6D5D61;
   
-  --po-green-text: #059669;
+  --po-green-text: #047857;
   --po-green-bg: #ECFDF5;
   --po-green-dot: #10B981;
   
-  --po-amber-text: #D97706;
+  --po-amber-text: #92400E;
   --po-amber-bg: #FFFBEB;
   --po-amber-dot: #F59E0B;
   
@@ -730,12 +730,12 @@
 
 .po-task-badge.urgent {
   background: #FEE2E2;
-  color: #DC2626;
+  color: #B91C1C;
 }
 
 .po-task-badge.today {
   background: #FEF3C7;
-  color: #D97706;
+  color: #92400E;
 }
 
 .po-task-badge.pending {
@@ -773,7 +773,7 @@
   justify-content: center;
 }
 
-.po-rank-badge.rank-1 { background: #FEF3C7; color: #D97706; }
+.po-rank-badge.rank-1 { background: #FEF3C7; color: #92400E; }
 .po-rank-badge.rank-2 { background: #EAE2D8; color: #5C5052; }
 .po-rank-badge.rank-3 { background: #FFEDD5; color: #C2410C; }
 .po-rank-badge.rank-other { background: #F6F1EA; color: #665B54; }
@@ -874,7 +874,7 @@
 }
 
 .po-activity-desc {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--po-text-subtle);
 }
 
@@ -985,7 +985,7 @@
 }
 
 .po-perf-note {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 15px;
   color: var(--po-text-subtle);
 }
@@ -995,10 +995,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  background: #FFF3F1;
-  border: 1px solid var(--po-rose-border);
-  border-radius: 12px;
+  padding: 14px 4px 0;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--po-rose-border);
+  border-radius: 0;
   text-decoration: none;
   cursor: pointer;
   transition: all 0.15s ease;

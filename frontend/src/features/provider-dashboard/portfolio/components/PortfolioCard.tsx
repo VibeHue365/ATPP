@@ -110,9 +110,9 @@ export function PortfolioCard({
 
       {/* 2. CARD CONTENT BODY */}
       <div className="portfolio-card__body">
-        <h3 className="portfolio-card__title" title={portfolioItem.title}>
+        <h2 className="portfolio-card__title" title={portfolioItem.title}>
           {portfolioItem.title || 'Tác phẩm chưa đặt tên'}
-        </h3>
+        </h2>
         <p className="portfolio-card__desc">
           {portfolioItem.description || 'Chưa có mô tả bối cảnh hoặc phong cách cho tác phẩm này.'}
         </p>

@@ -151,9 +151,6 @@ export function PortfolioPanel({
             <Camera size={24} />
           </div>
           <div className="portfolio-header__title-wrap">
-            <p className="portfolio-header__eyebrow">
-              <Camera size={14} /> BỘ SƯU TẬP & TÁC PHẨM
-            </p>
             <h1 className="portfolio-header__title">Quản lý Portfolio</h1>
             <p className="portfolio-header__subtitle">
               Đăng tải và quản lý các tác phẩm mẫu, dự án đã thực hiện để khách hàng chiêm ngưỡng phong cách và tay nghề của bạn.
@@ -326,7 +323,7 @@ export function PortfolioPanel({
           <div className="portfolio-empty-state__icon-box">
             <Camera size={32} />
           </div>
-          <h3>Chưa có tác phẩm nào trong Portfolio</h3>
+          <h2>Chưa có tác phẩm nào trong Portfolio</h2>
           <p>
             Đăng tải các tác phẩm chất lượng cao để khách hàng chiêm ngưỡng phong cách chụp ảnh và tin tưởng đặt lịch với bạn.
           </p>
@@ -346,7 +343,7 @@ export function PortfolioPanel({
           <div className="portfolio-empty-state__icon-box">
             <Search size={28} />
           </div>
-          <h3>Không tìm thấy tác phẩm phù hợp</h3>
+          <h2>Không tìm thấy tác phẩm phù hợp</h2>
           <p>Thử điều chỉnh từ khóa tìm kiếm hoặc chọn bộ lọc trạng thái khác.</p>
           <button
             type="button"

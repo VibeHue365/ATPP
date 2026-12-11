@@ -303,7 +303,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return {
           icon: <FileCheck size={20} strokeWidth={2.2} />,
           bg: "#FEF3C7",
-          color: "#D97706",
+          color: "#92400E",
           border: "#FDE68A",
           label: "Phê duyệt hồ sơ",
         };
@@ -311,7 +311,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return {
           icon: <AlertTriangle size={20} strokeWidth={2.2} />,
           bg: "#FFF1F2",
-          color: "#E11D48",
+          color: "#BE123C",
           border: "#FECDD3",
           label: "Tranh chấp",
         };
@@ -663,7 +663,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
               gap: "8px",
               marginBottom: "20px",
               fontSize: "13px",
-              color: "#7A7A7A",
+              color: "#635B55",
             }}
           >
             <button
@@ -671,7 +671,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
               style={{
                 background: "none",
                 border: "none",
-                color: "#7A7A7A",
+                color: "#635B55",
                 cursor: "pointer",
                 padding: 0,
                 fontWeight: 500,
@@ -680,7 +680,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 e.currentTarget.style.color = "#4A0E17";
               }}
               onMouseOut={(e) => {
-                e.currentTarget.style.color = "#7A7A7A";
+                e.currentTarget.style.color = "#635B55";
               }}
             >
               Trang chủ
@@ -744,7 +744,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 style={{
                   margin: "6px 0 0 0",
                   fontSize: "13px",
-                  color: "#7A7A7A",
+                  color: "#635B55",
                 }}
               >
                 {pageSubtitle}
@@ -858,7 +858,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     cursor: "pointer",
                     backgroundColor:
                       activeTab === tab.id ? "#4A0E17" : "#FAF6F0",
-                    color: activeTab === tab.id ? "white" : "#7A7A7A",
+                    color: activeTab === tab.id ? "white" : "#635B55",
                     transition: "all 0.15s ease",
                     display: "flex",
                     alignItems: "center",
@@ -871,7 +871,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                       style={{
                         padding: "1px 6px",
                         borderRadius: "10px",
-                        fontSize: "10px",
+                        fontSize: "11px",
                         backgroundColor:
                           activeTab === tab.id
                             ? "rgba(255,255,255,0.2)"
@@ -895,7 +895,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                   left: "12px",
                   top: "50%",
                   transform: "translateY(-50%)",
-                  color: "#7A7A7A",
+                  color: "#635B55",
                 }}
               />
               <input
@@ -943,7 +943,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
               style={{
                 padding: "60px 20px",
                 textAlign: "center",
-                color: "#7A7A7A",
+                color: "#635B55",
               }}
             >
               <div
@@ -976,7 +976,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 color="#D4C5A9"
                 style={{ margin: "0 auto 16px" }}
               />
-              <h3
+              <h2
                 style={{
                   margin: 0,
                   fontSize: "16px",
@@ -985,12 +985,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 }}
               >
                 Không có thông báo nào
-              </h3>
+              </h2>
               <p
                 style={{
                   margin: "6px 0 0 0",
                   fontSize: "13px",
-                  color: "#7A7A7A",
+                  color: "#635B55",
                 }}
               >
                 {searchQuery
@@ -1083,7 +1083,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             flexWrap: "wrap",
                           }}
                         >
-                          <h4
+                          <h2
                             style={{
                               margin: 0,
                               fontSize: "15px",
@@ -1093,10 +1093,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             }}
                           >
                             {noti.title}
-                          </h4>
+                          </h2>
                           <span
                             style={{
-                              fontSize: "10px",
+                              fontSize: "11px",
                               fontWeight: 700,
                               padding: "2px 8px",
                               borderRadius: "4px",
@@ -1111,7 +1111,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <span
                           style={{
                             fontSize: "12px",
-                            color: "#7A7A7A",
+                            color: "#635B55",
                             whiteSpace: "nowrap",
                             display: "flex",
                             alignItems: "center",
@@ -1162,7 +1162,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         border: "1px solid #E8E2D5",
                         borderRadius: "7px",
                         padding: "7px",
-                        color: noti.isRead ? "#9B9488" : "#B89047",
+                        color: noti.isRead ? "#9B9488" : "#855A14",
                         cursor: noti.isRead ? "default" : "pointer",
                         backgroundColor: noti.isRead ? "#FAF8F5" : "white",
                         transition: "all 0.15s",
@@ -1176,7 +1176,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                       onMouseOut={(e) => {
                         if (noti.isRead) return;
                         e.currentTarget.style.backgroundColor = "white";
-                        e.currentTarget.style.color = "#B89047";
+                        e.currentTarget.style.color = "#855A14";
                       }}
                     >
                       {noti.isRead ? (
@@ -1208,7 +1208,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 <span
                   style={{
                     fontSize: "12px",
-                    color: "#7A7A7A",
+                    color: "#635B55",
                     fontWeight: 600,
                   }}
                 >

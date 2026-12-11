@@ -652,7 +652,7 @@ export const CategoryManagement: React.FC = () => {
             ================================================================= */}
         <div className="lume-category-tree-card">
           <div className="lume-category-tree-header">
-            <h3>Cấu trúc danh mục</h3>
+            <h2>Cấu trúc danh mục</h2>
             <button
               type="button"
               title="Đặt lại bộ lọc cây"
@@ -1140,7 +1140,7 @@ export const CategoryManagement: React.FC = () => {
           <div className="lume-category-detail-panel">
             {/* Header */}
             <div className="lume-category-detail-header">
-              <h3>Chi tiết danh mục</h3>
+              <h2>Chi tiết danh mục</h2>
               <button
                 type="button"
                 className="lume-category-detail-close-btn"

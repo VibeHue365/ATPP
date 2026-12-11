@@ -238,7 +238,7 @@
 }
 
 .cal-legend-icon-work {
-  color: #059669;
+  color: #047857;
 }
 
 .cal-legend-icon-block {
@@ -294,8 +294,8 @@
 }
 
 .cal-day-cell.other-month {
-  color: #665B54;
-  opacity: 0.6;
+  color: #635B55;
+  background-color: #FCF9F4;
 }
 
 .cal-day-cell.is-today:not(.selected) {
@@ -330,12 +330,12 @@
 
 .cal-day-badge-work {
   background-color: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .cal-day-badge-order {
   background-color: #ECFDF5;
-  color: #059669;
+  color: #047857;
 }
 
 .cal-day-badge-cancelled {
@@ -413,17 +413,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #EBE4D8;
-  background-color: #FAF8F5;
-  transition: all 0.15s ease;
+  padding: 10px 4px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid #EBE4D8;
+  background-color: transparent;
+  transition: background-color 0.15s ease;
 }
 
 .cal-order-card:hover {
-  background-color: #FFFFFF;
-  border-color: #D1C7B7;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  background-color: #FAF8F5;
+  border-color: #EBE4D8;
+  box-shadow: none;
 }
 
 .cal-order-left {
@@ -457,6 +458,7 @@
   color: #B45309;
 }
 
+.cal-order-info h3,
 .cal-order-info h4 {
   font-size: 13px;
   font-weight: 700;
@@ -558,10 +560,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid #EBE4D8;
-  background-color: #FAF8F5;
+  padding: 10px 2px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid #F0ECE4;
+  background-color: transparent;
 }
 
 .cal-stat-info {
@@ -614,10 +617,11 @@
 }
 
 .cal-tip-box {
-  background: #FFFBEB;
-  border: 1px solid #FDE68A;
-  border-radius: 10px;
-  padding: 14px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid #FDE68A;
+  border-radius: 0;
+  padding: 12px 2px 0;
   margin-top: auto;
 }
 
@@ -636,6 +640,7 @@
   color: #78350F;
   margin: 0;
   line-height: 1.5;
+  text-wrap: balance;
 }
 
 /* Capability Selector inside Card */

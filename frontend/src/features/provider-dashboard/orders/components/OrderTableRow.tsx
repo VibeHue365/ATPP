@@ -157,7 +157,7 @@ export function OrderTableRow({
           </div>
           <div>
             <div className="p-cust-name">{order.customerName || 'Khách vãng lai'}</div>
-            <div style={{ fontSize: '11px', color: '#665B54' }}>{order.customerEmail || ''}</div>
+            <div style={{ fontSize: '12px', color: '#665B54' }}>{order.customerEmail || ''}</div>
           </div>
         </div>
       </td>

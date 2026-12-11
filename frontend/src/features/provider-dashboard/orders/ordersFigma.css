@@ -75,6 +75,7 @@
   margin-bottom: 0;
   max-width: 600px;
   line-height: 1.5;
+  text-wrap: balance;
 }
 
 .p-orders-export-btn {
@@ -175,7 +176,7 @@
 }
 
 .p-kpi-growth-positive {
-  color: #10B981;
+  color: #047857;
   font-weight: 600;
 }
 
@@ -194,7 +195,7 @@
 }
 
 .p-kpi-urgent {
-  color: #D97706;
+  color: #92400E;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -300,7 +301,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  color: #D97706;
+  color: #92400E;
   background: #FEF3C7;
   border-radius: 50%;
   flex: 0 0 auto;
@@ -2030,7 +2031,7 @@
 
   .p-substepper-line-fill {
     height: 100%;
-    background-color: #10B981;
+    background-color: #047857;
     transition: width 0.3s ease;
   }
 
@@ -2066,8 +2067,8 @@
   }
 
   .p-substep-dot.done {
-    background-color: #10B981;
-    border-color: #10B981;
+    background-color: #047857;
+    border-color: #047857;
     color: #FFFFFF;
   }
 

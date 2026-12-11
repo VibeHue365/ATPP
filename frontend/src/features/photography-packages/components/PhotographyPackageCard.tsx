@@ -116,9 +116,9 @@ export function PhotographyPackageCard({
         )}
 
         {/* Title */}
-        <h3 className="photography-package-card__title">
+        <h2 className="photography-package-card__title">
           {photographyPackage.name || 'Tên gói chụp chưa đặt'}
-        </h3>
+        </h2>
 
         {/* Description */}
         <p className="photography-package-card__desc">

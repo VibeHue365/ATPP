@@ -147,7 +147,7 @@
 }
 
 .lume-booking-kpi-trend {
-  font-size: 11px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -155,7 +155,7 @@
 }
 
 .lume-booking-kpi-trend.green {
-  color: #16a34a;
+  color: #047857;
   font-weight: 600;
 }
 

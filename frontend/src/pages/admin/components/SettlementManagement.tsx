@@ -403,13 +403,13 @@ export const SettlementManagement: React.FC = () => {
           <p style="margin-bottom: 10px;">Số tiền giải ngân: <strong>${payableAmount.toLocaleString()}đ</strong></p>
           ${bankHtml}
           <div style="margin-bottom: 12px;">
-            <label style="font-weight: 700; display: block; margin-bottom: 4px; color: #7A7A7A;">
+            <label style="font-weight: 700; display: block; margin-bottom: 4px; color: #635B55;">
               MÃ THAM CHIẾU NGÂN HÀNG ${hasBank ? '(Để trống để Auto-Payout tự sinh mã)' : '*'}
             </label>
             <input id="swal-ref" class="swal2-input" style="width: 100%; margin: 0; box-sizing: border-box; height: 38px; font-size: 13px;" placeholder="${hasBank ? 'Để trống nếu dùng Auto-Payout' : 'Ví dụ: CTG182938192'}">
           </div>
           <div>
-            <label style="font-weight: 700; display: block; margin-bottom: 4px; color: #7A7A7A;">GHI CHÚ QUYẾT TOÁN</label>
+            <label style="font-weight: 700; display: block; margin-bottom: 4px; color: #635B55;">GHI CHÚ QUYẾT TOÁN</label>
             <textarea id="swal-note" class="swal2-textarea" style="width: 100%; margin: 0; box-sizing: border-box; height: 60px; font-size: 13px; font-family: inherit;" placeholder="Nhập ghi chú chi tiết nếu có..."></textarea>
           </div>
         </div>
@@ -574,15 +574,15 @@ export const SettlementManagement: React.FC = () => {
           style={{
             backgroundColor: 'white',
             borderRadius: '12px',
-            border: statusFilter === 'READY_TO_SETTLE' ? '1.5px solid #B89047' : '1px solid #E8E2D5',
+            border: statusFilter === 'READY_TO_SETTLE' ? '1.5px solid #855A14' : '1px solid #E8E2D5',
             padding: '20px',
             boxShadow: '0 2px 4px rgba(0,0,0,0.01)',
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Chờ quyết toán</div>
-          <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '6px', color: '#B89047' }}>{stats.pending.amount.toLocaleString('vi-VN')}đ</div>
-          <div style={{ fontSize: '11px', color: '#7A7A7A', marginTop: '4px' }}>{stats.pending.count.toLocaleString('vi-VN')} phiếu · {summaryScopeLabel}</div>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#635B55', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Chờ quyết toán</div>
+          <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '6px', color: '#855A14' }}>{stats.pending.amount.toLocaleString('vi-VN')}đ</div>
+          <div style={{ fontSize: '11px', color: '#635B55', marginTop: '4px' }}>{stats.pending.count.toLocaleString('vi-VN')} phiếu · {summaryScopeLabel}</div>
         </div>
 
         <div
@@ -604,7 +604,7 @@ export const SettlementManagement: React.FC = () => {
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Đã giải ngân</div>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#635B55', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Đã giải ngân</div>
           <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '6px', color: '#166534' }}>{stats.settled.amount.toLocaleString('vi-VN')}đ</div>
           <div style={{ fontSize: '11px', color: '#706E3B', marginTop: '4px', fontWeight: 600 }}>{stats.settled.count.toLocaleString('vi-VN')} phiếu · {summaryScopeLabel}</div>
         </div>
@@ -628,7 +628,7 @@ export const SettlementManagement: React.FC = () => {
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Đang tạm giữ</div>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#635B55', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Đang tạm giữ</div>
           <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '6px', color: '#4A0E17' }}>{stats.held.amount.toLocaleString('vi-VN')}đ</div>
           <div style={{ fontSize: '11px', color: '#991B1B', marginTop: '4px', fontWeight: 600 }}>{stats.held.count.toLocaleString('vi-VN')} phiếu · {summaryScopeLabel}</div>
         </div>
@@ -652,9 +652,9 @@ export const SettlementManagement: React.FC = () => {
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Đã hủy quyết toán</div>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#635B55', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Đã hủy quyết toán</div>
           <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '6px', color: '#2B6CB0' }}>{stats.cancelled.amount.toLocaleString('vi-VN')}đ</div>
-          <div style={{ fontSize: '11px', color: '#7A7A7A', marginTop: '4px' }}>{stats.cancelled.count.toLocaleString('vi-VN')} phiếu · {summaryScopeLabel}</div>
+          <div style={{ fontSize: '11px', color: '#635B55', marginTop: '4px' }}>{stats.cancelled.count.toLocaleString('vi-VN')} phiếu · {summaryScopeLabel}</div>
         </div>
       </div>
 
@@ -727,7 +727,7 @@ export const SettlementManagement: React.FC = () => {
         <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', fontWeight: 700, color: '#5F5A52' }}>
           TÌM KIẾM TRONG TRANG
           <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #D9D1C4', borderRadius: '6px', padding: '0 10px', backgroundColor: '#FAF6F0', height: '36px' }}>
-            <Search size={15} color="#7A7A7A" />
+            <Search size={15} color="#635B55" />
             <input
               type="text"
               placeholder="Tìm theo mã quyết toán, mã booking, nhà cung cấp..."
@@ -759,24 +759,24 @@ export const SettlementManagement: React.FC = () => {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ backgroundColor: '#FAF6F0', borderBottom: '1px solid #E8E2D5' }}>
-                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>MÃ YÊU CẦU</th>
-                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>NHÀ CUNG CẤP & STK</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>SỐ ĐƠN</th>
-                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>TỔNG TIỀN YÊU CẦU</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>TRẠNG THÁI</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>THAO TÁC</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>MÃ YÊU CẦU</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>NHÀ CUNG CẤP & STK</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>SỐ ĐƠN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>TỔNG TIỀN YÊU CẦU</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>TRẠNG THÁI</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
               {loadingRequests ? (
                 <tr>
-                  <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: '#7A7A7A', fontStyle: 'italic' }}>
+                  <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: '#635B55', fontStyle: 'italic' }}>
                     Đang tải danh sách yêu cầu quyết toán...
                   </td>
                 </tr>
               ) : payoutRequests.filter((r) => !searchQuery.trim() || r.requestCode.toLowerCase().includes(searchQuery.toLowerCase()) || providerLabel(r.providerId).toLowerCase().includes(searchQuery.toLowerCase())).length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: '#7A7A7A' }}>
+                  <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: '#635B55' }}>
                     Chưa có yêu cầu quyết toán toàn bộ nào từ nhà cung cấp.
                   </td>
                 </tr>
@@ -787,7 +787,7 @@ export const SettlementManagement: React.FC = () => {
                     <tr key={req._id} style={{ borderBottom: '1px solid #FAF6F0' }}>
                       <td style={{ padding: '16px 20px', fontWeight: 700, color: '#4A0E17' }}>
                         <div>{req.requestCode}</div>
-                        <div style={{ fontSize: '11px', color: '#7A7A7A', fontWeight: 500 }}>
+                        <div style={{ fontSize: '11px', color: '#635B55', fontWeight: 500 }}>
                           {new Date(req.createdAt).toLocaleString('vi-VN')}
                         </div>
                       </td>
@@ -797,7 +797,7 @@ export const SettlementManagement: React.FC = () => {
                           {req.bankSnapshot.bankCode ? `[${req.bankSnapshot.bankCode}] ` : ''}
                           {req.bankSnapshot.bankName} • {req.bankSnapshot.accountNumberMasked}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#7A7A7A' }}>
+                        <div style={{ fontSize: '11px', color: '#635B55' }}>
                           Chủ TK: {req.bankSnapshot.accountHolder}
                         </div>
                       </td>
@@ -840,7 +840,7 @@ export const SettlementManagement: React.FC = () => {
                             </button>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '12px', color: '#7A7A7A' }}>
+                          <span style={{ fontSize: '12px', color: '#635B55' }}>
                             {req.status === 'APPROVED'
                               ? `${req.payoutReferences?.length || req.settlementCount} GD`
                               : req.rejectionReason || 'Đã xử lý'}
@@ -858,20 +858,20 @@ export const SettlementManagement: React.FC = () => {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
               <tr style={{ backgroundColor: '#FAF6F0', borderBottom: '1px solid #E8E2D5' }}>
-                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>MÃ QUYẾT TOÁN</th>
-                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>ĐƠN HÀNG</th>
-                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>NHÀ CUNG CẤP</th>
-                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>TỔNG TIỀN</th>
-                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>HOA HỒNG</th>
-                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>SỐ TIỀN QUYẾT TOÁN</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>TRẠNG THÁI</th>
-                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#7A7A7A', fontSize: '11px' }}>THAO TÁC</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>MÃ QUYẾT TOÁN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>ĐƠN HÀNG</th>
+                <th style={{ padding: '14px 20px', textAlign: 'left', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>NHÀ CUNG CẤP</th>
+                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>TỔNG TIỀN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>HOA HỒNG</th>
+                <th style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>SỐ TIỀN QUYẾT TOÁN</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>TRẠNG THÁI</th>
+                <th style={{ padding: '14px 20px', textAlign: 'center', fontWeight: 700, color: '#635B55', fontSize: '11px' }}>THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} style={{ padding: '40px', textAlign: 'center', color: '#7A7A7A', fontStyle: 'italic' }}>Đang tải danh sách quyết toán...</td>
+                  <td colSpan={8} style={{ padding: '40px', textAlign: 'center', color: '#635B55', fontStyle: 'italic' }}>Đang tải danh sách quyết toán...</td>
                 </tr>
               ) : error ? (
                 <tr>
@@ -884,7 +884,7 @@ export const SettlementManagement: React.FC = () => {
                 </tr>
               ) : getFilteredSettlements().length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ padding: '40px', textAlign: 'center', color: '#7A7A7A', fontStyle: 'italic' }}>Không có giao dịch quyết toán nào phù hợp</td>
+                  <td colSpan={8} style={{ padding: '40px', textAlign: 'center', color: '#635B55', fontStyle: 'italic' }}>Không có giao dịch quyết toán nào phù hợp</td>
                 </tr>
               ) : (
                 getFilteredSettlements().map((s) => {
@@ -898,16 +898,16 @@ export const SettlementManagement: React.FC = () => {
                       <td style={{ padding: '16px 20px', color: '#4A0E17', fontWeight: 600 }}>{bCode}</td>
                       <td style={{ padding: '16px 20px' }}>
                         <div style={{ fontWeight: 600 }}>{providerLabel(s.providerId)}</div>
-                        <span style={{ fontSize: '11px', color: defaultAccount ? '#2D6A4F' : '#7A7A7A' }}>
+                        <span style={{ fontSize: '12px', color: defaultAccount ? '#2D6A4F' : '#635B55' }}>
                           {defaultAccount
                             ? `STK: ${defaultAccount.bankCode || defaultAccount.bankName} • ${defaultAccount.accountNumberMasked}`
                             : 'STK: Chưa cập nhật'}
                         </span>
                       </td>
                       <td style={{ padding: '16px 20px', textAlign: 'right', fontWeight: 600 }}>{(s.grossAmount ?? 0).toLocaleString()}đ</td>
-                      <td style={{ padding: '16px 20px', textAlign: 'right', color: '#B89047', fontWeight: 600 }}>
+                      <td style={{ padding: '16px 20px', textAlign: 'right', color: '#855A14', fontWeight: 600 }}>
                         -{(s.commissionAmount ?? 0).toLocaleString()}đ
-                        <span style={{ display: 'block', fontSize: '11px', color: '#7A7A7A' }}>{((s.commissionRate ?? 0) * 100).toLocaleString('vi-VN')}%</span>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#635B55' }}>{((s.commissionRate ?? 0) * 100).toLocaleString('vi-VN')}%</span>
                       </td>
                       <td
                         style={{
@@ -919,13 +919,13 @@ export const SettlementManagement: React.FC = () => {
                       >
                         <div>{(s.payableAmount ?? 0).toLocaleString('vi-VN')}đ</div>
                         {s.status === 'CANCELLED' && (s.payableAmount ?? 0) === 0 && (s.netAmount ?? 0) > 0 && (
-                          <span style={{ display: 'block', fontSize: '11px', color: '#7A7A7A', fontWeight: 600 }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#635B55', fontWeight: 600 }}>
                             Gốc: {(s.netAmount ?? 0).toLocaleString('vi-VN')}đ
                             {(s.refundAmount ?? 0) > 0 ? ' (đã hoàn)' : ' (đã hủy)'}
                           </span>
                         )}
                         {(s.compensationAmount ?? 0) > 0 && (
-                          <span style={{ display: 'block', fontSize: '11px', color: '#706E3B', fontWeight: 600 }}>
+                          <span style={{ display: 'block', fontSize: '12px', color: '#706E3B', fontWeight: 600 }}>
                             +{(s.compensationAmount ?? 0).toLocaleString('vi-VN')}đ bồi thường
                           </span>
                         )}
@@ -936,7 +936,7 @@ export const SettlementManagement: React.FC = () => {
                           const sMeta = getSettlementStatusMeta(s.status);
                           return (
                             <span style={{
-                              padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700,
+                              padding: '4px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 700,
                               backgroundColor: sMeta.bg,
                               color: sMeta.color,
                             }}>
@@ -987,12 +987,12 @@ export const SettlementManagement: React.FC = () => {
                             </button>
                           )}
                           {s.status === 'SETTLED' && (
-                            <span style={{ fontSize: '11px', color: '#7A7A7A', fontStyle: 'italic' }}>
+                            <span style={{ fontSize: '12px', color: '#635B55', fontStyle: 'italic' }}>
                               Ref: {s.payoutReference || 'Manual'}
                             </span>
                           )}
                            {s.status === 'CANCELLED' && (
-                            <span style={{ fontSize: '11px', color: '#7A7A7A', fontStyle: 'italic' }}>Quyết toán đã bị hủy</span>
+                            <span style={{ fontSize: '12px', color: '#635B55', fontStyle: 'italic' }}>Quyết toán đã bị hủy</span>
                           )}
                         </div>
                       </td>
@@ -1033,7 +1033,7 @@ export const SettlementManagement: React.FC = () => {
                 ['Số tiền quyết toán', formatMoney(selectedSettlement.payableAmount)],
               ].map(([label, value]) => (
                 <div key={label} style={{ border: '1px solid #E8E2D5', borderRadius: '7px', padding: '12px', background: '#FCFAF7' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#7A7A7A', marginBottom: '5px' }}>{label.toUpperCase()}</div>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#635B55', marginBottom: '5px' }}>{label.toUpperCase()}</div>
                   <div style={{ fontSize: '14px', fontWeight: 700, color: '#2A2A2A' }}>{value}</div>
                 </div>
               ))}

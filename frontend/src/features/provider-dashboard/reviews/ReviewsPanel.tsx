@@ -50,9 +50,9 @@ export function ReviewsPanel({ isLoadingProvider, reviewsData, handleReportRevie
             {!reviewsData?.reviews || reviewsData.reviews.length === 0 ? (
               <p style={{ color: 'var(--color-text-secondary)', textAlign: 'center', padding: '20px 0' }}>Chưa có lượt đánh giá nào cho cửa hàng của bạn.</p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                {reviewsData.reviews.map((r: any) => (
-                  <div key={r._id} style={{ padding: '16px', border: '1px solid var(--color-light-border)', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {reviewsData.reviews.map((r: any, idx: number) => (
+                  <div key={r._id} style={{ padding: '16px 0', borderBottom: idx < reviewsData.reviews.length - 1 ? '1px solid var(--color-light-border)' : 'none', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
                         <div style={{ display: 'flex', gap: '2px', color: 'var(--color-gold)' }}>
@@ -81,7 +81,7 @@ export function ReviewsPanel({ isLoadingProvider, reviewsData, handleReportRevie
 
                     {/* Reply display */}
                     {r.reply && (
-                      <div style={{ padding: '10px 14px', backgroundColor: 'var(--color-light-bg)', borderRadius: '8px', border: '1px solid var(--color-light-border)', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                      <div style={{ padding: '4px 0 4px 12px', backgroundColor: 'transparent', borderRadius: 0, borderLeft: '3px solid var(--color-light-border)', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
                         <strong>Phản hồi của shop: </strong> {r.reply}
                       </div>
                     )}

@@ -1276,7 +1276,7 @@ export function PartnerVerificationManagement() {
                         {isUpgrade && (
                           <span
                             className="pv-docs-health-pill"
-                            style={{ background: '#ecfdf5', color: '#047857' }}
+                            style={{ background: '#ecfdf5', color: '#047857', padding: '2px 8px', borderRadius: '999px', width: 'fit-content' }}
                           >
                             <span>Đã KYC</span>
                           </span>

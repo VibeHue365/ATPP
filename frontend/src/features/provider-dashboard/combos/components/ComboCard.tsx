@@ -119,9 +119,9 @@ export const ComboCard: React.FC<ComboCardProps> = ({ combo, onEdit, onDelete })
 
         {/* 2. Title & Details */}
         <div className="cb-col-info">
-          <h4 className="cb-row-title" title={combo.name}>
+          <h2 className="cb-row-title" title={combo.name}>
             {combo.name || 'Combo chưa đặt tên'}
-          </h4>
+          </h2>
           <p className="cb-row-desc">
             {combo.description || 'Chưa có mô tả quyền lợi cho combo này.'}
           </p>

@@ -101,7 +101,7 @@ export function ProviderSidebar({
           </div>
           {!isSidebarCollapsed && (
             <div className="p-brand-info">
-              <h1 className="p-brand-title">TàGo</h1>
+              <span className="p-brand-title">TàGo</span>
               <p className="p-brand-subtitle">Kênh dành cho Đối tác</p>
             </div>
           )}
@@ -385,7 +385,7 @@ export function ProviderSidebar({
                   <Headphones size={20} />
                 </div>
                 <div className="p-support-text">
-                  <h4 className="p-support-title">Cần hỗ trợ?</h4>
+                  <p className="p-support-title">Cần hỗ trợ?</p>
                   <p className="p-support-desc">Liên hệ đội ngũ TàGo</p>
                 </div>
               </div>

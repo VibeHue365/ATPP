@@ -245,9 +245,6 @@ export function PhotographyPackageManager({ enabled }: PhotographyPackageManager
             <Camera size={24} />
           </div>
           <div className="photography-package-manager__title-wrap">
-            <p className="photography-package-manager__eyebrow">
-              <Camera size={14} /> DỊCH VỤ NHIẾP ẢNH & GÓI CHỤP
-            </p>
             <h1 className="photography-package-manager__title">Quản lý gói chụp ảnh</h1>
             <p className="photography-package-manager__subtitle">
               Tạo và quản lý các gói dịch vụ chụp ảnh với quyền lợi, thời lượng và ảnh thành phẩm rõ ràng để khách hàng dễ dàng đặt lịch.
@@ -427,7 +424,7 @@ export function PhotographyPackageManager({ enabled }: PhotographyPackageManager
           <div className="photography-package-manager__empty-icon">
             <Camera size={32} />
           </div>
-          <h3>Bạn chưa có gói chụp ảnh nào</h3>
+          <h2>Bạn chưa có gói chụp ảnh nào</h2>
           <p>
             Tạo các gói dịch vụ giúp khách hàng hiểu rõ giá cả, thời lượng, số lượng ảnh chỉnh sửa và dễ dàng đặt lịch với bạn.
           </p>
@@ -444,7 +441,7 @@ export function PhotographyPackageManager({ enabled }: PhotographyPackageManager
           <div className="photography-package-manager__empty-icon">
             <Search size={28} />
           </div>
-          <h3>Không tìm thấy gói chụp nào phù hợp</h3>
+          <h2>Không tìm thấy gói chụp nào phù hợp</h2>
           <p>Thử điều chỉnh từ khóa tìm kiếm hoặc chọn bộ lọc trạng thái khác.</p>
           <button
             type="button"

@@ -144,7 +144,7 @@ export const OverviewComboChart: React.FC<OverviewComboChartProps> = ({
     <div className="lume-chart-card">
       <div className="lume-chart-card__header">
         <div className="lume-chart-card__title-group">
-          <h3>{revenueOnly?.title ?? 'Booking & Giá trị giao dịch'}</h3>
+          <h2>{revenueOnly?.title ?? 'Booking & Giá trị giao dịch'}</h2>
           <p>{revenueOnly?.description ?? 'Số lượng booking và GMV theo thời gian'}</p>
         </div>
 
