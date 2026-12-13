@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { httpClient } from '../../../services/httpClient';
-import { ArrowUp, Sparkles, Brain, Cpu, Image, RotateCcw, X, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ArrowUp, Sparkles, Brain, Cpu, Image, LogIn, RotateCcw, X, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useToast } from '../../../components/feedback/Toast';
 import { getMediaUrl } from '../../../shared/media/mediaUrl';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { ROUTES } from '../../../config/routes';
 
 interface RecommendedProduct {
   _id?: string;
@@ -31,6 +33,7 @@ interface Message {
   category?: string;
   source?: string;
   confidence?: number;
+  requiresAuth?: boolean;
 }
 
 const SESSION_ID_STORAGE_KEY = 'tago_stylist_session_id';
@@ -170,6 +173,18 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
 }) => {
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
+
+  const handleGoToLogin = () => {
+    onClose?.();
+    navigate(ROUTES.LOGIN, {
+      state: {
+        from: location,
+        message: 'Vui lòng đăng nhập để trò chuyện cùng TàGo Stylist AI.',
+      },
+    });
+  };
   const [messages, setMessages] = useState<Message[]>(() =>
     loadPersistedMessages(storageKey),
   );
@@ -270,6 +285,19 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
         image: imgToSend ? imgToSend.previewUrl : undefined,
       },
     ]);
+
+    if (!isAuthenticated) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: 'ai',
+          text: 'Vui lòng đăng nhập để trò chuyện và nhận tư vấn riêng từ TàGo Stylist AI.',
+          requiresAuth: true,
+        },
+      ]);
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -311,14 +339,26 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
           turn_id: res.turn_id,
         },
       ]);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: 'ai',
-          text: 'Rất tiếc, kết nối đến Stylist AI đang gián đoạn trong giây lát. Bạn vui lòng thử lại sau ít phút nhé! ✨',
-        },
-      ]);
+    } catch (err: any) {
+      const status = err?.status ?? err?.response?.status;
+      if (status === 401) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            sender: 'ai',
+            text: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục trò chuyện cùng TàGo Stylist AI.',
+            requiresAuth: true,
+          },
+        ]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            sender: 'ai',
+            text: 'Rất tiếc, kết nối đến Stylist AI đang gián đoạn trong giây lát. Bạn vui lòng thử lại sau ít phút nhé! ✨',
+          },
+        ]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -570,6 +610,30 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
               {msg.sender === 'ai' && (IS_CHATBOT_V2_UI || msg.chatbot_v2)
                 ? stripMarkdownForDisplay(msg.text)
                 : msg.text}
+              {msg.sender === 'ai' && msg.requiresAuth && (
+                <div style={{ marginTop: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={handleGoToLogin}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '7px 14px',
+                      borderRadius: '999px',
+                      border: 'none',
+                      background: '#8E1B2E',
+                      color: '#FFFFFF',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <LogIn size={13} />
+                    <span>Đăng nhập ngay</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Recommended Products Carousel Cards */}
@@ -1043,7 +1107,7 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
       </div>
 
       {/* Suggested Prompts - Minimalist Floating Pills */}
-      {messages.length === 1 && (
+      {isAuthenticated && messages.length === 1 && (
         <div
           style={{
             padding: '4px 18px 10px',
@@ -1149,113 +1213,152 @@ export const AIChatBot: React.FC<AIChatBotProps> = ({
           borderTop: '1px solid rgba(0, 0, 0, 0.05)',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: '#F5F3EF',
-            borderRadius: '24px',
-            padding: '5px 6px 5px 14px',
-            border: '1px solid rgba(0, 0, 0, 0.06)',
-            transition: 'all 0.2s ease',
-            boxShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.02)',
-          }}
-        >
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            accept="image/*"
-            style={{ display: 'none' }}
-          />
-
-          <input
-            type="text"
-            placeholder="Hỏi về kiểu dáng hoặc gửi ảnh mẫu..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            disabled={isLoading}
+        {!isAuthenticated ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <p
+              style={{
+                margin: 0,
+                fontSize: '12.5px',
+                lineHeight: 1.5,
+                color: '#44403C',
+                textAlign: 'center',
+              }}
+            >
+              Vui lòng đăng nhập để trò chuyện cùng TàGo Stylist AI và nhận gợi ý trang phục phù hợp.
+            </p>
+            <button
+              type="button"
+              onClick={handleGoToLogin}
+              style={{
+                width: '100%',
+                height: '40px',
+                borderRadius: '999px',
+                border: 'none',
+                background: '#8E1B2E',
+                color: '#FFFFFF',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                transition: 'opacity 0.2s ease',
+              }}
+            >
+              <LogIn size={15} />
+              <span>Đăng nhập để trò chuyện</span>
+            </button>
+          </div>
+        ) : (
+          <div
             style={{
-              flex: 1,
-              height: '34px',
-              background: 'transparent',
-              border: 'none',
-              fontSize: '13px',
-              color: '#1C1917',
-              outline: 'none',
-            }}
-          />
-
-          {/* Photo attach button */}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isLoading}
-            title="Đính kèm ảnh mẫu áo dài"
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              background: 'transparent',
-              border: 'none',
-              color: selectedImage ? '#8E1B2E' : '#78716C',
-              cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
+              gap: '8px',
+              background: '#F5F3EF',
+              borderRadius: '24px',
+              padding: '5px 6px 5px 14px',
+              border: '1px solid rgba(0, 0, 0, 0.06)',
               transition: 'all 0.2s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = '#1C1917';
-              e.currentTarget.style.background = 'rgba(0, 0, 0, 0.05)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = selectedImage ? '#8E1B2E' : '#78716C';
-              e.currentTarget.style.background = 'transparent';
+              boxShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.02)',
             }}
           >
-            <Image size={17} />
-          </button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept="image/*"
+              style={{ display: 'none' }}
+            />
 
-          {/* Modern Circular Send Button with Up Arrow */}
-          <button
-            onClick={() => handleSend()}
-            disabled={isLoading || !hasContentToSend}
-            aria-label="Gửi tin nhắn"
-            style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: '50%',
-              border: 'none',
-              cursor: isLoading || !hasContentToSend ? 'not-allowed' : 'pointer',
-              background: hasContentToSend
-                ? 'linear-gradient(135deg, #1C1917 0%, #3D3535 100%)'
-                : 'rgba(0, 0, 0, 0.08)',
-              color: hasContentToSend ? '#FFFFFF' : '#A8A29E',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-              boxShadow: hasContentToSend ? '0 2px 8px rgba(0, 0, 0, 0.2)' : 'none',
-            }}
-            onMouseEnter={(e) => {
-              if (hasContentToSend) {
-                e.currentTarget.style.background = 'linear-gradient(135deg, #8E1B2E 0%, #941B35 100%)';
-                e.currentTarget.style.transform = 'scale(1.05)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (hasContentToSend) {
-                e.currentTarget.style.background = 'linear-gradient(135deg, #1C1917 0%, #3D3535 100%)';
-                e.currentTarget.style.transform = 'scale(1)';
-              }
-            }}
-          >
-            <ArrowUp size={17} strokeWidth={2.4} />
-          </button>
-        </div>
+            <input
+              type="text"
+              placeholder="Hỏi về kiểu dáng hoặc gửi ảnh mẫu..."
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+              disabled={isLoading}
+              style={{
+                flex: 1,
+                height: '34px',
+                background: 'transparent',
+                border: 'none',
+                fontSize: '13px',
+                color: '#1C1917',
+                outline: 'none',
+              }}
+            />
+
+            {/* Photo attach button */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading}
+              title="Đính kèm ảnh mẫu áo dài"
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                background: 'transparent',
+                border: 'none',
+                color: selectedImage ? '#8E1B2E' : '#78716C',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.2s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = '#1C1917';
+                e.currentTarget.style.background = 'rgba(0, 0, 0, 0.05)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = selectedImage ? '#8E1B2E' : '#78716C';
+                e.currentTarget.style.background = 'transparent';
+              }}
+            >
+              <Image size={17} />
+            </button>
+
+            {/* Modern Circular Send Button with Up Arrow */}
+            <button
+              onClick={() => handleSend()}
+              disabled={isLoading || !hasContentToSend}
+              aria-label="Gửi tin nhắn"
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                border: 'none',
+                cursor: isLoading || !hasContentToSend ? 'not-allowed' : 'pointer',
+                background: hasContentToSend
+                  ? 'linear-gradient(135deg, #1C1917 0%, #3D3535 100%)'
+                  : 'rgba(0, 0, 0, 0.08)',
+                color: hasContentToSend ? '#FFFFFF' : '#A8A29E',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                boxShadow: hasContentToSend ? '0 2px 8px rgba(0, 0, 0, 0.2)' : 'none',
+              }}
+              onMouseEnter={(e) => {
+                if (hasContentToSend) {
+                  e.currentTarget.style.background = 'linear-gradient(135deg, #8E1B2E 0%, #941B35 100%)';
+                  e.currentTarget.style.transform = 'scale(1.05)';
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (hasContentToSend) {
+                  e.currentTarget.style.background = 'linear-gradient(135deg, #1C1917 0%, #3D3535 100%)';
+                  e.currentTarget.style.transform = 'scale(1)';
+                }
+              }}
+            >
+              <ArrowUp size={17} strokeWidth={2.4} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
