@@ -23,6 +23,7 @@ import { TryonService } from '../services/tryon.service';
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_CATEGORIES = new Set(['one-pieces', 'tops', 'bottoms']);
+const ALLOWED_PHOTO_TYPES = new Set(['flat-lay', 'model']);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const DAY_WINDOW_SECONDS = 86_400;
 
@@ -81,7 +82,7 @@ export class TryonController {
       person_image?: Express.Multer.File[];
       cloth_image?: Express.Multer.File[];
     },
-    @Body() body: { category?: string; num_timesteps?: string },
+    @Body() body: { category?: string; num_timesteps?: string; garment_photo_type?: string },
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     this.tryonService.assertEnabled();
@@ -122,8 +123,11 @@ export class TryonController {
     const category = ALLOWED_CATEGORIES.has(body?.category ?? '')
       ? (body.category as string)
       : 'one-pieces';
+    const garmentPhotoType = ALLOWED_PHOTO_TYPES.has(body?.garment_photo_type ?? '')
+      ? (body.garment_photo_type as string)
+      : 'flat-lay';
     const parsedSteps = Number.parseInt(body?.num_timesteps ?? '10', 10);
-    const numTimesteps = Number.isFinite(parsedSteps) ? Math.max(8, Math.min(parsedSteps, 30)) : 10;
+    const numTimesteps = Number.isFinite(parsedSteps) ? Math.max(8, Math.min(parsedSteps, 24)) : 10;
 
     const imageBuffer = await this.tryonService.generate2D({
       personBuffer: personFile.buffer,
@@ -134,6 +138,7 @@ export class TryonController {
       clothMimeType: clothFile.mimetype,
       category,
       numTimesteps,
+      garmentPhotoType,
     });
 
     response.setHeader('Content-Type', 'image/png');
