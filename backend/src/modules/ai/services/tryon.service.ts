@@ -23,6 +23,7 @@ export interface ForwardTryOnParams {
   clothMimeType: string;
   category: string;
   numTimesteps: number;
+  garmentPhotoType?: string;
 }
 
 export interface TryOnHealthResult {
@@ -113,6 +114,10 @@ export class TryonService {
   }
 
   private getAuthHeaders(): Record<string, string> {
+    const baseUrl = this.getBaseUrl().toLowerCase();
+    if (!baseUrl.includes('hf.space') && !baseUrl.includes('huggingface.co')) {
+      return {};
+    }
     const token = this.config.get<string>('HF_TOKEN', '').trim();
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
@@ -136,6 +141,9 @@ export class TryonService {
     );
     formData.append('category', params.category);
     formData.append('num_timesteps', String(params.numTimesteps));
+    if (params.garmentPhotoType) {
+      formData.append('garment_photo_type', params.garmentPhotoType);
+    }
     return formData;
   }
 

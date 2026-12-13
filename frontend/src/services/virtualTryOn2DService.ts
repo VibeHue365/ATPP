@@ -25,6 +25,7 @@ export interface TryOn2DParams {
   clothFile: File | Blob;
   category?: 'one-pieces' | 'tops' | 'bottoms';
   timesteps?: number;
+  garmentPhotoType?: 'flat-lay' | 'model';
 }
 
 export interface TryOn2DResult {
@@ -95,6 +96,7 @@ export const virtualTryOn2DService = {
     formData.append('cloth_image', params.clothFile, 'cloth.jpg');
     formData.append('category', params.category || 'one-pieces');
     formData.append('num_timesteps', String(params.timesteps || 10));
+    formData.append('garment_photo_type', params.garmentPhotoType || 'flat-lay');
 
     const startTime = performance.now();
 
@@ -137,7 +139,19 @@ export const virtualTryOn2DService = {
         const timeSeconds = Math.round((performance.now() - startTime) / 100) / 10;
         return { imageUrl, imageBlob, timeSeconds };
       }
-    } catch (err) {
+
+      if ([400, 422, 429, 503].includes(response.status)) {
+        let errorMsg = 'Lỗi máy chủ AI khi ghép ảnh 2D';
+        try {
+          const errJson = await response.json();
+          if (errJson.detail) errorMsg = errJson.detail;
+        } catch (_) {}
+        throw new Error(errorMsg);
+      }
+    } catch (err: any) {
+      if (err instanceof Error && err.message !== 'Failed to fetch' && !err.message.includes('NetworkError')) {
+        throw err;
+      }
       console.warn('Endpoint /api/v1/tryon-2d failed, trying fallback...', err);
     }
 

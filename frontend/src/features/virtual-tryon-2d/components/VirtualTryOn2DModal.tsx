@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Sparkles, Upload, RefreshCw, Download, Camera, Check,
   Layers, ShieldCheck 
@@ -13,6 +13,12 @@ export interface VirtualTryOn2DModalProps {
   productName?: string;
 }
 
+const revokeIfBlob = (url: string | null) => {
+  if (url && url.startsWith('blob:')) {
+    URL.revokeObjectURL(url);
+  }
+};
+
 export const VirtualTryOn2DModal: React.FC<VirtualTryOn2DModalProps> = ({
   isOpen,
   onClose,
@@ -24,7 +30,9 @@ export const VirtualTryOn2DModal: React.FC<VirtualTryOn2DModalProps> = ({
   const [personPreview, setPersonPreview] = useState<string | null>(null);
   const [clothFile, setClothFile] = useState<File | null>(null);
   const [clothPreview, setClothPreview] = useState<string | null>(productImage || null);
-  const category = 'one-pieces';
+  const [category, setCategory] = useState<'one-pieces' | 'tops'>('one-pieces');
+  const [garmentPhotoType, setGarmentPhotoType] = useState<'flat-lay' | 'model'>('flat-lay');
+  const [quality, setQuality] = useState<'fast' | 'hd'>('fast');
   
   const [loading, setLoading] = useState(false);
   const [stepMessage, setStepMessage] = useState('');
@@ -41,11 +49,36 @@ export const VirtualTryOn2DModal: React.FC<VirtualTryOn2DModalProps> = ({
     { name: 'Mẫu 3', url: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=500' },
   ];
 
+  const previewsRef = useRef<{ person: string | null; cloth: string | null; result: string | null }>({
+    person: null,
+    cloth: null,
+    result: null,
+  });
+
   useEffect(() => {
-    if (productImage) {
-      setClothPreview(productImage);
-    }
+    previewsRef.current = { person: personPreview, cloth: clothPreview, result: resultImageUrl };
+  }, [personPreview, clothPreview, resultImageUrl]);
+
+  useEffect(() => {
+    setClothFile(null);
+    setClothPreview((prev) => {
+      revokeIfBlob(prev);
+      return productImage || null;
+    });
+    setResultImageUrl((prev) => {
+      revokeIfBlob(prev);
+      return null;
+    });
+    setProcessTime(null);
   }, [productImage]);
+
+  useEffect(() => {
+    return () => {
+      revokeIfBlob(previewsRef.current.person);
+      revokeIfBlob(previewsRef.current.cloth);
+      revokeIfBlob(previewsRef.current.result);
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -53,8 +86,14 @@ export const VirtualTryOn2DModal: React.FC<VirtualTryOn2DModalProps> = ({
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setPersonFile(file);
-      setPersonPreview(URL.createObjectURL(file));
-      setResultImageUrl(null);
+      setPersonPreview((prev) => {
+        revokeIfBlob(prev);
+        return URL.createObjectURL(file);
+      });
+      setResultImageUrl((prev) => {
+        revokeIfBlob(prev);
+        return null;
+      });
     }
   };
 
@@ -62,14 +101,26 @@ export const VirtualTryOn2DModal: React.FC<VirtualTryOn2DModalProps> = ({
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setClothFile(file);
-      setClothPreview(URL.createObjectURL(file));
-      setResultImageUrl(null);
+      setClothPreview((prev) => {
+        revokeIfBlob(prev);
+        return URL.createObjectURL(file);
+      });
+      setResultImageUrl((prev) => {
+        revokeIfBlob(prev);
+        return null;
+      });
     }
   };
 
   const handleSelectSampleModel = async (url: string) => {
-    setPersonPreview(url);
-    setResultImageUrl(null);
+    setPersonPreview((prev) => {
+      revokeIfBlob(prev);
+      return url;
+    });
+    setResultImageUrl((prev) => {
+      revokeIfBlob(prev);
+      return null;
+    });
     try {
       const file = await virtualTryOn2DService.convertUrlToFile(url, 'sample_person.jpg');
       setPersonFile(file);
@@ -122,13 +173,17 @@ export const VirtualTryOn2DModal: React.FC<VirtualTryOn2DModalProps> = ({
         personFile: finalPersonFile!,
         clothFile: finalClothFile!,
         category,
-        timesteps: 10,
+        timesteps: quality === 'hd' ? 16 : 10,
+        garmentPhotoType,
       });
 
       clearInterval(progressTimer);
       setProgressPercent(100);
       setStepMessage('Hoàn tất!');
-      setResultImageUrl(res.imageUrl);
+      setResultImageUrl((prev) => {
+        revokeIfBlob(prev);
+        return res.imageUrl;
+      });
       setProcessTime(res.timeSeconds || 12);
       setActiveTab('result');
       toast.success('Ướm thử Áo Dài thành công!');
@@ -286,6 +341,48 @@ export const VirtualTryOn2DModal: React.FC<VirtualTryOn2DModalProps> = ({
                   </div>
                 )}
               </label>
+            </div>
+
+            {/* Tùy chọn kiểu áo, nguồn ảnh & chất lượng */}
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setCategory('one-pieces')}
+                className={`py-2 px-2.5 font-semibold rounded-xl border transition ${
+                  category === 'one-pieces'
+                    ? 'bg-[#8E1B2E] text-white border-[#8E1B2E] shadow-sm'
+                    : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                Áo Dài Toàn Thân
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategory('tops')}
+                className={`py-2 px-2.5 font-semibold rounded-xl border transition ${
+                  category === 'tops'
+                    ? 'bg-[#8E1B2E] text-white border-[#8E1B2E] shadow-sm'
+                    : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                Áo Cách Tân
+              </button>
+              <button
+                type="button"
+                onClick={() => setGarmentPhotoType(garmentPhotoType === 'flat-lay' ? 'model' : 'flat-lay')}
+                className="py-1.5 px-2.5 font-medium rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition"
+                title="Chọn loại ảnh trang phục"
+              >
+                Ảnh áo: {garmentPhotoType === 'flat-lay' ? 'Đồ phẳng' : 'Mẫu đang mặc'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuality(quality === 'fast' ? 'hd' : 'fast')}
+                className="py-1.5 px-2.5 font-medium rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition"
+                title="Chọn tốc độ hoặc độ sắc nét"
+              >
+                Chế độ: {quality === 'fast' ? 'Nhanh (10 bước)' : 'Nét cao (16 bước)'}
+              </button>
             </div>
 
             {/* Nút Thực Hiện */}

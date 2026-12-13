@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Sparkles, Camera, Upload, RefreshCw, Download,
   Check, Layers, ShieldCheck 
@@ -6,13 +6,21 @@ import {
 import { virtualTryOn2DService } from '../../services/virtualTryOn2DService';
 import { useToast } from '../../components/feedback/Toast';
 
+const revokeIfBlob = (url: string | null) => {
+  if (url && url.startsWith('blob:')) {
+    URL.revokeObjectURL(url);
+  }
+};
+
 export const VirtualTryOn2DPage: React.FC = () => {
   const toast = useToast();
   const [personFile, setPersonFile] = useState<File | null>(null);
   const [personPreview, setPersonPreview] = useState<string | null>(null);
   const [clothFile, setClothFile] = useState<File | null>(null);
   const [clothPreview, setClothPreview] = useState<string | null>(null);
-  const category = 'one-pieces';
+  const [category, setCategory] = useState<'one-pieces' | 'tops'>('one-pieces');
+  const [garmentPhotoType, setGarmentPhotoType] = useState<'flat-lay' | 'model'>('flat-lay');
+  const [quality, setQuality] = useState<'fast' | 'hd'>('fast');
   
   const [loading, setLoading] = useState(false);
   const [stepMessage, setStepMessage] = useState('');
@@ -22,12 +30,36 @@ export const VirtualTryOn2DPage: React.FC = () => {
   const [processTime, setProcessTime] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'result' | 'original'>('result');
 
+  const previewsRef = useRef<{ person: string | null; cloth: string | null; result: string | null }>({
+    person: null,
+    cloth: null,
+    result: null,
+  });
+
+  useEffect(() => {
+    previewsRef.current = { person: personPreview, cloth: clothPreview, result: resultImageUrl };
+  }, [personPreview, clothPreview, resultImageUrl]);
+
+  useEffect(() => {
+    return () => {
+      revokeIfBlob(previewsRef.current.person);
+      revokeIfBlob(previewsRef.current.cloth);
+      revokeIfBlob(previewsRef.current.result);
+    };
+  }, []);
+
   const handlePersonUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setPersonFile(file);
-      setPersonPreview(URL.createObjectURL(file));
-      setResultImageUrl(null);
+      setPersonPreview((prev) => {
+        revokeIfBlob(prev);
+        return URL.createObjectURL(file);
+      });
+      setResultImageUrl((prev) => {
+        revokeIfBlob(prev);
+        return null;
+      });
     }
   };
 
@@ -35,8 +67,14 @@ export const VirtualTryOn2DPage: React.FC = () => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setClothFile(file);
-      setClothPreview(URL.createObjectURL(file));
-      setResultImageUrl(null);
+      setClothPreview((prev) => {
+        revokeIfBlob(prev);
+        return URL.createObjectURL(file);
+      });
+      setResultImageUrl((prev) => {
+        revokeIfBlob(prev);
+        return null;
+      });
     }
   };
 
@@ -84,13 +122,17 @@ export const VirtualTryOn2DPage: React.FC = () => {
         personFile: finalPersonFile!,
         clothFile: finalClothFile!,
         category,
-        timesteps: 10,
+        timesteps: quality === 'hd' ? 16 : 10,
+        garmentPhotoType,
       });
 
       clearInterval(progressTimer);
       setProgressPercent(100);
       setStepMessage('Hoàn tất!');
-      setResultImageUrl(res.imageUrl);
+      setResultImageUrl((prev) => {
+        revokeIfBlob(prev);
+        return res.imageUrl;
+      });
       setProcessTime(res.timeSeconds || 12);
       setActiveTab('result');
       toast.success('Ướm thử Áo Dài 2D hoàn tất thành công!');
@@ -222,6 +264,45 @@ export const VirtualTryOn2DPage: React.FC = () => {
                   </div>
                 )}
               </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setCategory('one-pieces')}
+                className={`py-2.5 px-3 font-bold rounded-xl border transition ${
+                  category === 'one-pieces'
+                    ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                    : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                Áo Dài Toàn Thân
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategory('tops')}
+                className={`py-2.5 px-3 font-bold rounded-xl border transition ${
+                  category === 'tops'
+                    ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                    : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                Áo Dài Cách Tân
+              </button>
+              <button
+                type="button"
+                onClick={() => setGarmentPhotoType(garmentPhotoType === 'flat-lay' ? 'model' : 'flat-lay')}
+                className="py-2 px-3 font-semibold rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition"
+              >
+                Ảnh áo: {garmentPhotoType === 'flat-lay' ? 'Đồ phẳng' : 'Mẫu đang mặc'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuality(quality === 'fast' ? 'hd' : 'fast')}
+                className="py-2 px-3 font-semibold rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition"
+              >
+                Chế độ: {quality === 'fast' ? 'Nhanh (10 bước)' : 'Nét cao (16 bước)'}
+              </button>
             </div>
 
             <button
