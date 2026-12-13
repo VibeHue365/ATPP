@@ -641,12 +641,56 @@ export class BookingStatusService {
               session,
             );
 
+      const snapshotRules = (booking as any).cancellationPolicySnapshot
+        ?.refundRules as
+        | Array<{ noticeDays?: number; refundPercent?: number }>
+        | undefined;
+      const applicableSnapshotRule =
+        isCustomer &&
+        booking.status !== BookingStatus.PendingPayment &&
+        diffInHours !== undefined &&
+        Array.isArray(snapshotRules)
+          ? snapshotRules
+              .filter(
+                (rule) =>
+                  Number.isInteger(rule?.noticeDays) &&
+                  Number.isFinite(rule?.refundPercent) &&
+                  (rule?.noticeDays || 0) >= 0 &&
+                  (rule?.refundPercent || 0) >= 0 &&
+                  (rule?.refundPercent || 0) <= 100,
+              )
+              .sort((a, b) => (b.noticeDays || 0) - (a.noticeDays || 0))
+              .find(
+                (rule) =>
+                  diffInHours >= (rule.noticeDays || 0) * 24,
+              ) ||
+            snapshotRules
+              .filter(
+                (rule) =>
+                  Number.isInteger(rule?.noticeDays) &&
+                  Number.isFinite(rule?.refundPercent),
+              )
+              .sort((a, b) => (a.noticeDays || 0) - (b.noticeDays || 0))[0]
+          : undefined;
+
       let penaltyAmount = 0;
       refundAmount = 0;
 
       if (booking.status === BookingStatus.PendingPayment) {
         refundAmount = 0;
         penaltyAmount = 0;
+      } else if (applicableSnapshotRule) {
+        const refundPercent = Math.max(
+          0,
+          Math.min(100, Number(applicableSnapshotRule.refundPercent) || 0),
+        );
+        refundAmount = Math.round((refundable * refundPercent) / 100);
+        penaltyAmount = Math.max(0, refundable - refundAmount);
+        isFreeCancel = refundPercent === 100;
+        penaltyReason =
+          refundPercent === 100
+            ? ''
+            : `Áp dụng điều khoản hoàn tiền đã chấp thuận khi đặt đơn: hoàn ${refundPercent}% khoản thanh toán.`;
       } else if (isFreeCancel) {
         refundAmount = refundable;
         penaltyAmount = 0;

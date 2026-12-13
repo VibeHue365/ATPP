@@ -199,6 +199,44 @@ export class BookingCreationService {
     return new Date(Date.now() + holdMinutes * 60 * 1000);
   }
 
+  private async getCancellationPolicySnapshot(
+    providerId: Types.ObjectId,
+    session?: any,
+  ): Promise<
+    | {
+        refundRules: Array<{ noticeDays: number; refundPercent: number }>;
+        additionalNotes?: string | null;
+      }
+    | undefined
+  > {
+    const query = this.providerModel
+      .findById(providerId)
+      .select('policies.cancellationPolicyConfig');
+    if (session) query.session(session);
+    const provider = await query.lean();
+    const config = (provider as any)?.policies?.cancellationPolicyConfig;
+    if (!Array.isArray(config?.refundRules) || config.refundRules.length === 0) {
+      return undefined;
+    }
+    const refundRules = config.refundRules
+      .filter(
+        (rule: any) =>
+          Number.isInteger(rule?.noticeDays) &&
+          rule.noticeDays >= 0 &&
+          rule.noticeDays <= 365 &&
+          Number.isFinite(rule?.refundPercent) &&
+          rule.refundPercent >= 0 &&
+          rule.refundPercent <= 100,
+      )
+      .map((rule: any) => ({
+        noticeDays: rule.noticeDays,
+        refundPercent: rule.refundPercent,
+      }));
+    return refundRules.length
+      ? { refundRules, additionalNotes: config.additionalNotes || null }
+      : undefined;
+  }
+
   private async resolveAodaiProviderSchedule(
     providerId: Types.ObjectId,
     session?: any,
@@ -671,6 +709,7 @@ export class BookingCreationService {
   async createBooking(
     userIdStr: string,
     dto: CreateBookingDto,
+    idempotencyKey?: string,
   ): Promise<BookingDocument> {
     if (!Array.isArray(dto?.items) || dto.items.length === 0) {
       throw new BadRequestException('Đơn hàng phải có ít nhất 1 sản phẩm.');
@@ -746,6 +785,17 @@ export class BookingCreationService {
     }
 
     const customerId = new Types.ObjectId(userIdStr);
+    const normalizedIdempotencyKey = idempotencyKey?.trim() || undefined;
+    if (normalizedIdempotencyKey && normalizedIdempotencyKey.length > 160) {
+      throw new BadRequestException('Idempotency-Key tối đa 160 ký tự.');
+    }
+    if (normalizedIdempotencyKey) {
+      const existing = await this.bookingsRepository.findOneBooking({
+        customerId,
+        rentalCheckoutIdempotencyKey: normalizedIdempotencyKey,
+      });
+      if (existing) return existing;
+    }
     await this.assertCustomerNotRestricted(customerId);
 
     const session = await this.bookingsRepository.startSession();
@@ -1478,9 +1528,15 @@ export class BookingCreationService {
         }
       }
 
-      const holdExpiresAt =
-        contractFlowVersion === 2
-          ? await this.getBookingHoldExpiresAt()
+      // Every unpaid rental must release inventory on the same deadline shown
+      // to the customer; legacy bookings use this persisted deadline too.
+      const holdExpiresAt = await this.getBookingHoldExpiresAt();
+      const cancellationPolicySnapshot =
+        providerIdsSet.size === 1
+          ? await this.getCancellationPolicySnapshot(
+              new Types.ObjectId(Array.from(providerIdsSet)[0]),
+              session,
+            )
           : undefined;
 
       booking = await this.bookingsRepository.createBooking(
@@ -1491,9 +1547,13 @@ export class BookingCreationService {
             (id) => new Types.ObjectId(id),
           ),
           bookingType: dto.bookingType || BookingType.AoDaiRental,
+          ...(normalizedIdempotencyKey
+            ? { rentalCheckoutIdempotencyKey: normalizedIdempotencyKey }
+            : {}),
           status: BookingStatus.PendingPayment,
           contractFlowVersion,
           ...(holdExpiresAt ? { holdExpiresAt } : {}),
+          ...(cancellationPolicySnapshot ? { cancellationPolicySnapshot } : {}),
           pricingSummary: {
             subTotal: pricingResult.subTotal,
             depositTotal: pricingResult.depositTotal,
@@ -1564,6 +1624,7 @@ export class BookingCreationService {
           if (matchedRes) {
             matchedRes.bookingId = booking._id;
             matchedRes.bookingItemId = savedItem._id;
+            if (holdExpiresAt) matchedRes.expiresAt = holdExpiresAt;
             await matchedRes.save({ session });
           }
 
@@ -1593,7 +1654,7 @@ export class BookingCreationService {
                   }),
                 ),
                 status: SlotLeaseStatus.Temp,
-                expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+                expiresAt: holdExpiresAt || new Date(Date.now() + 30 * 60 * 1000),
               },
               session,
             );
@@ -1704,8 +1765,15 @@ export class BookingCreationService {
       }
 
       return booking;
-    } catch (err) {
+    } catch (err: any) {
       await session.abortTransaction();
+      if (normalizedIdempotencyKey && err?.code === 11000) {
+        const existing = await this.bookingsRepository.findOneBooking({
+          customerId,
+          rentalCheckoutIdempotencyKey: normalizedIdempotencyKey,
+        });
+        if (existing) return existing;
+      }
       throw err;
     } finally {
       await session.endSession();
@@ -2151,10 +2219,12 @@ export class BookingCreationService {
       }
       const contractFlowVersion: 2 | null =
         provStatus === 'CONTRACT_ACTIVE' ? 2 : null;
-      const holdExpiresAt =
-        contractFlowVersion === 2
-          ? await this.getBookingHoldExpiresAt()
-          : undefined;
+      // Do not leave legacy checkout reservations on the old 30-minute TTL.
+      const holdExpiresAt = await this.getBookingHoldExpiresAt();
+      const cancellationPolicySnapshot = await this.getCancellationPolicySnapshot(
+        product.providerId,
+        session,
+      );
 
       const savedBooking = await this.bookingsRepository.createBooking(
         {
@@ -2165,6 +2235,7 @@ export class BookingCreationService {
           status: BookingStatus.PendingPayment,
           contractFlowVersion,
           ...(holdExpiresAt ? { holdExpiresAt } : {}),
+          ...(cancellationPolicySnapshot ? { cancellationPolicySnapshot } : {}),
           pricingSummary: {
             subTotal,
             depositTotal,
@@ -2228,6 +2299,7 @@ export class BookingCreationService {
 
         reservation.bookingId = savedBooking._id;
         reservation.bookingItemId = savedBookingItem._id;
+        if (holdExpiresAt) reservation.expiresAt = holdExpiresAt;
         await reservation.save({ session });
 
         let slotLeasesCreated = false;
@@ -2253,7 +2325,7 @@ export class BookingCreationService {
                 slotIndex: s.slotIndex,
               })),
               status: SlotLeaseStatus.Temp,
-              expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+              expiresAt: holdExpiresAt || new Date(Date.now() + 30 * 60 * 1000),
             },
             session,
           );

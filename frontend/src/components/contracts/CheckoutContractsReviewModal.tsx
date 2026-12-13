@@ -25,7 +25,9 @@ type ShopContractGroup = {
 interface Props {
   isOpen: boolean;
   bookings: Array<{ bookingId: string; bookingCode?: string }>;
+  holdExpiresAt?: string;
   onClose: () => void;
+  onHoldExpired?: () => void | Promise<void>;
   onAllAccepted: () => void | Promise<void>;
 }
 
@@ -161,7 +163,9 @@ function buildMergedShopContract(entries: ReviewEntry[]) {
 export const CheckoutContractsReviewModal: React.FC<Props> = ({
   isOpen,
   bookings,
+  holdExpiresAt,
   onClose,
+  onHoldExpired,
   onAllAccepted,
 }) => {
   const [entries, setEntries] = useState<ReviewEntry[]>([]);
@@ -170,7 +174,9 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const previewScrollRef = useRef<HTMLDivElement>(null);
+  const expiredHoldHandledRef = useRef(false);
 
   const buildGroups = useCallback((rows: ReviewEntry[]): ShopContractGroup[] => {
     const map = new Map<string, ReviewEntry[]>();
@@ -263,12 +269,38 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
     if (isOpen) void load();
   }, [isOpen, load]);
 
+  useEffect(() => {
+    if (!isOpen || !holdExpiresAt) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, holdExpiresAt]);
+
+  const holdSeconds = holdExpiresAt
+    ? Math.max(0, Math.ceil((new Date(holdExpiresAt).getTime() - now) / 1_000))
+    : null;
+  const holdCountdown = holdSeconds === null
+    ? null
+    : `${String(Math.floor(holdSeconds / 60)).padStart(2, '0')}:${String(holdSeconds % 60).padStart(2, '0')}`;
+  const isHoldExpired = holdSeconds === 0;
+
+  useEffect(() => {
+    if (!isHoldExpired || expiredHoldHandledRef.current) return;
+    expiredHoldHandledRef.current = true;
+    setError('Thời gian giữ chỗ đã hết. Hệ thống đang hủy giữ chỗ và mở lại giỏ hàng.');
+    void onHoldExpired?.();
+  }, [isHoldExpired, onHoldExpired]);
+
   const activeGroup = shopGroups[activeIndex];
   const allAccepted =
     shopGroups.length > 0 && shopGroups.every((group) => group.status === 'ACCEPTED');
   const acceptedCount = shopGroups.filter((group) => group.status === 'ACCEPTED').length;
 
   const acceptActive = async () => {
+    if (isHoldExpired) {
+      setError('Thời gian giữ chỗ đã hết. Vui lòng chọn lại lịch thuê.');
+      return;
+    }
     if (!activeGroup || !agreed) return;
     const pendingEntries = activeGroup.entries.filter((entry) => entry.status !== 'ACCEPTED');
     for (const entry of pendingEntries) {
@@ -367,6 +399,11 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
         <div style={{ padding: '12px 22px', borderBottom: '1px solid #e5e7eb', fontSize: 13 }}>
           Đã chấp thuận <strong>{acceptedCount}/{shopGroups.length}</strong> hợp đồng cửa hàng.
           Các trang phục cùng cửa hàng được gom chung để bạn ký 1 lần và thanh toán chung; mỗi lịch thuê vẫn giữ đơn vận hành riêng để shop giao/nhận đúng ngày.
+          {holdCountdown && (
+            <div style={{ marginTop: 8, color: holdSeconds === 0 ? '#b91c1c' : '#92400e', fontWeight: 700 }}>
+              Thời gian giữ chỗ còn lại: {holdCountdown}. Hãy hoàn tất chấp thuận và thanh toán trước khi hết hạn.
+            </div>
+          )}
         </div>
         {error && <div style={{ margin: '14px 22px', color: '#b91c1c' }}>{error}</div>}
         {loading ? (
@@ -444,6 +481,7 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
                     <input
                       type="checkbox"
                       checked={agreed}
+                      disabled={isHoldExpired}
                       onChange={(event) => setAgreed(event.target.checked)}
                     />{' '}
                     Tôi đã đọc và đồng ý hợp đồng đang mở
@@ -453,7 +491,7 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
                   <button
                     type="button"
                     className="vh-btn-accept"
-                    disabled={!agreed || submitting}
+                    disabled={!agreed || submitting || isHoldExpired}
                     onClick={() => void acceptActive()}
                   >
                     <CheckCircle2 size={16} /> Chấp thuận hợp đồng này
@@ -463,7 +501,7 @@ export const CheckoutContractsReviewModal: React.FC<Props> = ({
                   <button
                     type="button"
                     className="vh-btn-accept"
-                    disabled={submitting}
+                    disabled={submitting || isHoldExpired}
                     onClick={() => void onAllAccepted()}
                   >
                     Tiếp tục thanh toán

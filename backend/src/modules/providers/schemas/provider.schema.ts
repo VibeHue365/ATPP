@@ -72,6 +72,11 @@ export interface ProviderMedia {
 export interface ProviderPolicies {
   cancellationPolicy?: string | null;
   rentalPolicy?: string | null;
+  /** Structured rules used by the legacy service-profile editor. */
+  cancellationPolicyConfig?: {
+    refundRules: Array<{ noticeDays: number; refundPercent: number }>;
+    additionalNotes?: string | null;
+  } | null;
 }
 
 export interface PaymentAccount {
@@ -163,6 +168,22 @@ export class Provider {
     type: {
       cancellationPolicy: { type: String, default: null },
       rentalPolicy: { type: String, default: null },
+      cancellationPolicyConfig: {
+        type: {
+          refundRules: {
+            type: [
+              {
+                _id: false,
+                noticeDays: { type: Number, required: true, min: 0, max: 365 },
+                refundPercent: { type: Number, required: true, min: 0, max: 100 },
+              },
+            ],
+            default: [],
+          },
+          additionalNotes: { type: String, default: null, trim: true },
+        },
+        default: null,
+      },
     },
     default: {},
   })

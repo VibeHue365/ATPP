@@ -154,7 +154,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
               });
 
               if (duplicateIndex > -1) {
-                mergedCart[duplicateIndex].quantity += guestItem.quantity;
+                const existing = mergedCart[duplicateIndex];
+                mergedCart[duplicateIndex] = {
+                  ...existing,
+                  quantity: existing.quantity + guestItem.quantity,
+                };
               } else {
                 mergedCart.push(guestItem);
               }
@@ -218,10 +222,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       if (existingItemIndex > -1) {
-        // Increase quantity
-        const updatedCart = [...prevCart];
-        updatedCart[existingItemIndex].quantity += qtyToAdd;
-        return updatedCart;
+        // Never mutate an item from the previous state. React StrictMode may
+        // replay state updaters, and mutation would increment it twice.
+        return prevCart.map((item, index) =>
+          index === existingItemIndex
+            ? { ...item, quantity: item.quantity + qtyToAdd }
+            : item,
+        );
       }
 
       // Add as new item

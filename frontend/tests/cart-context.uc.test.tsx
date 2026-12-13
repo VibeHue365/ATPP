@@ -121,8 +121,7 @@ describe('UC-33 Add To Cart (NgocL)', () => {
     expect(() => renderHook(() => useCart())).toThrow('useCart must be used within a CartProvider');
   });
 
-  // Known defect UT-DEF-33-01: addToCart mutates the previous cart item inside the state updater.
-  it.fails('UT-33 UTCID10 adds exactly one unit per click in React StrictMode', () => {
+  it('UT-33 UTCID10 adds exactly one unit per click in React StrictMode', () => {
     const { result } = renderCart(true);
 
     act(() => result.current.addToCart(product));

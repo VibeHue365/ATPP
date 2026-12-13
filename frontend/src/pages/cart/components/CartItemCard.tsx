@@ -12,6 +12,7 @@ interface CartItemCardProps {
   isEditing: boolean;
   onToggleEdit: () => void;
   itemStocks: Record<string, number>;
+  isStockUnverified?: boolean;
   groupType: 'SUCCESS' | 'MISMATCH' | 'OTHERS';
   groupSyncDate?: string;
   onQuantityChange: (qty: number) => void;
@@ -26,6 +27,7 @@ export const CartItemCard: React.FC<CartItemCardProps> = ({
   isEditing,
   onToggleEdit,
   itemStocks,
+  isStockUnverified = false,
   groupType,
   groupSyncDate,
   onQuantityChange,
@@ -140,7 +142,11 @@ export const CartItemCard: React.FC<CartItemCardProps> = ({
                     <span>
                       Nơi nhận: <strong>{item.providerCity || 'Thừa Thiên Huế'}</strong>
                     </span>
-                    {itemStocks[item.id] !== undefined && (
+                    {isStockUnverified ? (
+                      <span style={{ fontSize: '11px', color: '#b54708', fontWeight: 600, marginTop: '2px' }}>
+                        (Chưa kiểm tra được tồn kho — vui lòng thử lại)
+                      </span>
+                    ) : itemStocks[item.id] !== undefined && (
                       <span
                         style={{
                           fontSize: '11px',
@@ -217,9 +223,9 @@ export const CartItemCard: React.FC<CartItemCardProps> = ({
             <span className="vh-cart-quantity-val">{item.quantity}</span>
             <button
               onClick={() => onQuantityChange(item.quantity + 1)}
-              disabled={item.quantity >= (itemStocks[item.id] ?? 999)}
+              disabled={isStockUnverified || item.quantity >= (itemStocks[item.id] ?? 0)}
               className="vh-cart-quantity-btn"
-              style={{ opacity: item.quantity >= (itemStocks[item.id] ?? 999) ? 0.3 : 1 }}
+              style={{ opacity: isStockUnverified || item.quantity >= (itemStocks[item.id] ?? 0) ? 0.3 : 1 }}
             >
               +
             </button>
@@ -240,7 +246,7 @@ export const CartItemCard: React.FC<CartItemCardProps> = ({
                 display: 'inline-block',
               }}
             >
-              Tiền cọc: {item.depositAmount?.toLocaleString('vi-VN')}đ (Hoàn trả khi nhận đồ)
+              Tiền cọc: {item.depositAmount?.toLocaleString('vi-VN')}đ (Hoàn trả sau khi trả đồ và Shop xác nhận)
             </span>
           </div>
         )}

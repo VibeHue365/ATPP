@@ -19,6 +19,8 @@ interface CartOrderSummaryProps {
   hasRentalProduct: boolean;
   hasCityMismatch: boolean;
   hasUnavailableItem?: boolean;
+  hasUnverifiedAvailability?: boolean;
+  onRetryAvailability?: () => void;
   isLoading: boolean;
   onCheckout: () => void;
   selectedVoucher?: ApplicableVoucherItem | null;
@@ -33,6 +35,8 @@ export const CartOrderSummary: React.FC<CartOrderSummaryProps> = ({
   hasRentalProduct,
   hasCityMismatch,
   hasUnavailableItem = false,
+  hasUnverifiedAvailability = false,
+  onRetryAvailability,
   isLoading,
   onCheckout,
   selectedVoucher,
@@ -49,7 +53,9 @@ export const CartOrderSummary: React.FC<CartOrderSummaryProps> = ({
         <h3 className="font-header vh-cart-summary-title">Tóm tắt đơn hàng</h3>
         {hasUnavailableItem && (
           <div style={{ color: '#b42318', background: '#fff1f0', border: '1px solid #f3b5b0', borderRadius: 8, padding: '10px 12px', marginBottom: 14, fontSize: 13 }}>
-            Có sản phẩm không còn khả dụng trong lịch đã chọn. Vui lòng sửa lịch hoặc đổi size/màu trước khi thanh toán.
+            {hasUnverifiedAvailability
+              ? <>Chưa kiểm tra được tồn kho cho lịch thuê đã chọn.{' '}<button type="button" onClick={onRetryAvailability} style={{ border: 0, background: 'transparent', color: '#8E1B2E', padding: 0, fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Thử lại</button></>
+              : 'Có sản phẩm không còn khả dụng trong lịch đã chọn. Vui lòng sửa lịch hoặc đổi size/màu trước khi thanh toán.'}
           </div>
         )}
 

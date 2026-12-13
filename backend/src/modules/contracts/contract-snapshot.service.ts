@@ -145,6 +145,35 @@ export class ContractSnapshotService {
             : 'AO_DAI_RENTAL';
 
     const policies = await this.resolvePolicySnapshot(provider);
+    const bookingCancellationPolicy = (booking as any)
+      .cancellationPolicySnapshot as
+      | {
+          refundRules?: Array<{ noticeDays?: number; refundPercent?: number }>;
+          additionalNotes?: string | null;
+        }
+      | undefined;
+    if (Array.isArray(bookingCancellationPolicy?.refundRules)) {
+      const refundRules = bookingCancellationPolicy.refundRules
+        .filter(
+          (rule) =>
+            Number.isInteger(rule?.noticeDays) &&
+            Number.isFinite(rule?.refundPercent) &&
+            (rule?.noticeDays || 0) >= 0 &&
+            (rule?.refundPercent || 0) >= 0 &&
+            (rule?.refundPercent || 0) <= 100,
+        )
+        .map((rule) => ({
+          daysBeforeRental: rule.noticeDays!,
+          refundPercentage: rule.refundPercent!,
+        }));
+      if (refundRules.length > 0) {
+        (policies as any).providerCancellationPolicy = {
+          ...(policies as any).providerCancellationPolicy,
+          refundRules,
+          cancellationNotes: bookingCancellationPolicy.additionalNotes || null,
+        };
+      }
+    }
     if (contractScope === 'PHOTOGRAPHY' || contractScope === 'COMBO' || contractScope === 'MIXED_SERVICE') {
       (policies as any).contractScope = contractScope;
       const platformCancel =
