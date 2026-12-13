@@ -14,12 +14,12 @@ export const buildCancellationPolicySummary = (rules: CancellationRefundRule[], 
   const ruleLines = normalizedRules.map((rule, index) => {
     const previousRule = normalizedRules[index - 1];
     if (rule.noticeDays === 0 && previousRule) {
-      return `Hủy dưới ${previousRule.noticeDays} ngày: hoàn ${rule.refundPercent}% tiền cọc.`;
+      return `Hủy dưới ${previousRule.noticeDays} ngày: hoàn ${rule.refundPercent}% khoản thanh toán.`;
     }
     if (previousRule) {
-      return `Hủy từ ${rule.noticeDays} đến dưới ${previousRule.noticeDays} ngày: hoàn ${rule.refundPercent}% tiền cọc.`;
+      return `Hủy từ ${rule.noticeDays} đến dưới ${previousRule.noticeDays} ngày: hoàn ${rule.refundPercent}% khoản thanh toán.`;
     }
-    return `Hủy trước ít nhất ${rule.noticeDays} ngày: hoàn ${rule.refundPercent}% tiền cọc.`;
+    return `Hủy trước ít nhất ${rule.noticeDays} ngày: hoàn ${rule.refundPercent}% khoản thanh toán.`;
   });
   return [...ruleLines, additionalNotes.trim()].filter(Boolean).join(' ');
 };

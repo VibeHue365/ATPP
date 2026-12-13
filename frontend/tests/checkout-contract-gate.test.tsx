@@ -126,6 +126,9 @@ describe('Phase 7A.1: Checkout Entry Points Integration & Contract Gate Suite', 
       expect(httpClient.post).toHaveBeenCalledWith(
         '/bookings',
         expect.objectContaining({ bookingType: 'AODAI_RENTAL' }),
+        expect.objectContaining({
+          headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
+        }),
       );
     });
 

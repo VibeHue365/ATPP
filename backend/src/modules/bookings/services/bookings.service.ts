@@ -2081,11 +2081,13 @@ export class BookingsService implements OnApplicationBootstrap {
   async createBooking(
     userIdStr: string,
     dto: CreateBookingDto,
+    idempotencyKey?: string,
   ): Promise<BookingDocument> {
     if (this.bookingCreationService) {
       const result = await this.bookingCreationService.createBooking(
         userIdStr,
         dto,
+        idempotencyKey,
       );
       if (dto.items) {
         dto.items.forEach((it) => {

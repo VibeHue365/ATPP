@@ -77,6 +77,10 @@ export class UpdateProviderProfileDto {
   policies?: {
     cancellationPolicy?: string | null;
     rentalPolicy?: string | null;
+    cancellationPolicyConfig?: {
+      refundRules: Array<{ noticeDays: number; refundPercent: number }>;
+      additionalNotes?: string | null;
+    } | null;
   };
 
   @IsOptional()

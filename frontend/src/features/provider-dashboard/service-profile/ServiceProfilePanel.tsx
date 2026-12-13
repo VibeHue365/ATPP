@@ -557,14 +557,14 @@ export function ServiceProfilePanel({
                 </div>
                 <div className="provider-policy-builder">
                   <div className="provider-policy-builder-header">
-                    <div><strong>Mốc hoàn cọc chụp ảnh</strong><span>Nhập số ngày trước lịch hẹn và phần trăm hoàn tiền cọc tương ứng.</span></div>
+                    <div><strong>Mốc hoàn tiền chụp ảnh</strong><span>Nhập số ngày trước lịch hẹn và phần trăm hoàn trên khoản thanh toán tương ứng.</span></div>
                     <div className="provider-policy-builder-actions">
                       <button type="button" className="provider-policy-secondary-action" onClick={() => setCancellationRefundRules([{ noticeDays: 7, refundPercent: 100 }, { noticeDays: 3, refundPercent: 50 }, { noticeDays: 0, refundPercent: 0 }])}>Dùng mẫu phổ biến</button>
                       <button type="button" className="provider-policy-primary-action" onClick={() => setCancellationRefundRules((rules) => [...rules, { noticeDays: 0, refundPercent: 0 }])}><Plus size={15} /> Thêm mốc</button>
                     </div>
                   </div>
-                  {cancellationRefundRules.length === 0 ? <div className="provider-policy-empty"><strong>Chưa có mốc hoàn cọc cho dịch vụ chụp ảnh.</strong><span>Thêm mốc theo chính sách dịch vụ của cửa hàng.</span></div> : <div className="provider-policy-rules">
-                    <div className="provider-policy-rule-labels"><span>Hủy trước lịch</span><span>Tỷ lệ hoàn cọc</span><span /></div>
+                  {cancellationRefundRules.length === 0 ? <div className="provider-policy-empty"><strong>Chưa có mốc hoàn tiền cho dịch vụ chụp ảnh.</strong><span>Thêm mốc theo chính sách dịch vụ của cửa hàng.</span></div> : <div className="provider-policy-rules">
+                    <div className="provider-policy-rule-labels"><span>Hủy trước lịch</span><span>Tỷ lệ hoàn tiền</span><span /></div>
                     {cancellationRefundRules.map((rule, index) => <div className="provider-policy-rule" key={index}>
                       <label><input type="number" min="0" max="365" step="1" value={rule.noticeDays} onChange={(event) => setCancellationRefundRules((rules) => rules.map((item, itemIndex) => itemIndex === index ? { ...item, noticeDays: Number(event.target.value) } : item))} /><span>ngày</span></label>
                       <label><input type="number" min="0" max="100" step="1" value={rule.refundPercent} onChange={(event) => setCancellationRefundRules((rules) => rules.map((item, itemIndex) => itemIndex === index ? { ...item, refundPercent: Number(event.target.value) } : item))} /><span>% hoàn</span></label>

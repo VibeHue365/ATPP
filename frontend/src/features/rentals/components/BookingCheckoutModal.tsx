@@ -123,7 +123,11 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
         travelFee,
       };
 
-      const bookingRes: any = await httpClient.post('/bookings', bookingPayload);
+      const bookingRes: any = await httpClient.post('/bookings', bookingPayload, {
+        headers: {
+          'Idempotency-Key': `rental-modal-${Date.now()}-${crypto.randomUUID?.() || Math.random().toString(36).slice(2)}`,
+        },
+      });
       toast.info('Đơn đã được giữ tạm thời.');
 
       // If booking was explicitly marked as legacy (null), skip contracts completely

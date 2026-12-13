@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { ROUTES } from '../../config/routes';
@@ -63,7 +63,11 @@ export const CartPage: React.FC = () => {
   const toast = useToast();
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
   const [itemStocks, setItemStocks] = useState<Record<string, number>>({});
+  const [unverifiedStockItems, setUnverifiedStockItems] = useState<Record<string, true>>({});
+  const [availabilityRefreshNonce, setAvailabilityRefreshNonce] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const checkoutInFlightRef = useRef(false);
+  const checkoutAttemptIdRef = useRef<string | null>(null);
   const [realProductList, setRealProductList] = useState<any[]>([]);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
 
@@ -76,7 +80,7 @@ export const CartPage: React.FC = () => {
   // Contract states
   const [pendingContractBookingId, setPendingContractBookingId] = useState<string | null>(null);
   const [pendingCheckoutBookings, setPendingCheckoutBookings] = useState<
-    Array<{ bookingId: string; bookingCode?: string; paymentPurpose: string }>
+    Array<{ bookingId: string; bookingCode?: string; paymentPurpose: string; holdExpiresAt?: string | null }>
   >([]);
   const [pendingPaymentPurpose, setPendingPaymentPurpose] = useState<string>('FULL_PAYMENT');
   const [isContractModalOpen, setIsContractModalOpen] = useState(false);
@@ -136,24 +140,43 @@ export const CartPage: React.FC = () => {
             if (startTime) params.set('startTime', startTime);
             if (endTime) params.set('endTime', endTime);
           }
-          const availability = await httpClient
-            .get<any>(`/products/${item.productId}/availability?${params.toString()}`)
-            .catch(() => ({ availableQuantity: 0 }));
-          return { key: item.id, stock: Number(availability?.availableQuantity) || 0 };
+          try {
+            const availability = await httpClient.get<any>(
+              `/products/${item.productId}/availability?${params.toString()}`,
+            );
+            return {
+              key: item.id,
+              stock: Number(availability?.availableQuantity) || 0,
+              verified: true,
+            };
+          } catch {
+            return { key: item.id, stock: undefined, verified: false };
+          }
         }));
         if (!active) return;
         const stockByItemId = new Map(response.map((item) => [item.key, item.stock]));
+        const verifiedItemIds = new Set(
+          response.filter((item) => item.verified).map((item) => item.key),
+        );
         const stockMap = Object.fromEntries(
-          productItems.map((item) => [item.id, stockByItemId.get(item.id) ?? 0]),
+          productItems
+            .filter((item) => verifiedItemIds.has(item.id))
+            .map((item) => [item.id, stockByItemId.get(item.id) ?? 0]),
         );
         setItemStocks((prev) => ({ ...prev, ...stockMap }));
+        setUnverifiedStockItems(() =>
+          Object.fromEntries(
+            response
+              .filter((item) => !item.verified)
+              .map((item) => [item.key, true]),
+          ),
+        );
       } catch (error) {
         console.error('Error fetching stock batch:', error);
         if (active) {
-          setItemStocks((prev) => ({
-            ...prev,
-            ...Object.fromEntries(productItems.map((item) => [item.id, 999])),
-          }));
+          setUnverifiedStockItems(
+            Object.fromEntries(productItems.map((item) => [item.id, true])),
+          );
         }
       }
     }, 250);
@@ -162,7 +185,7 @@ export const CartPage: React.FC = () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [cartProductSignature]);
+  }, [cartProductSignature, availabilityRefreshNonce]);
 
   // Adjust item quantity if exceeds stock
   useEffect(() => {
@@ -697,6 +720,11 @@ export const CartPage: React.FC = () => {
       itemStocks[item.id] !== undefined &&
       itemStocks[item.id] < (item.quantity || 1),
   );
+  const hasUnverifiedSelectedAvailability = selectedItems.some(
+    (item) => item.itemType === 'PRODUCT' && unverifiedStockItems[item.id],
+  );
+  const hasCheckoutAvailabilityIssue =
+    hasUnavailableSelectedItem || hasUnverifiedSelectedAvailability;
 
   const baseTotals = useMemo(
     () => calculateCartTotals(enrichedCart, selectedItemIds),
@@ -830,7 +858,11 @@ export const CartPage: React.FC = () => {
   };
 
   const handleCheckout = async () => {
-    if (selectedItems.length === 0) return;
+    if (selectedItems.length === 0 || checkoutInFlightRef.current || isLoading) return;
+    if (hasUnverifiedSelectedAvailability) {
+      toast.error('Chưa kiểm tra được tồn kho cho lịch thuê đã chọn. Vui lòng thử lại trước khi thanh toán.');
+      return;
+    }
     if (!isAuthenticated) {
       const res = await ConfirmModal.requireAuth(
         'Đăng nhập để thanh toán',
@@ -843,6 +875,13 @@ export const CartPage: React.FC = () => {
       return;
     }
 
+    checkoutInFlightRef.current = true;
+    checkoutAttemptIdRef.current = `${Date.now()}-${crypto.randomUUID?.() || Math.random().toString(36).slice(2)}`;
+    const releaseCheckout = () => {
+      checkoutInFlightRef.current = false;
+      checkoutAttemptIdRef.current = null;
+      setIsLoading(false);
+    };
     setIsLoading(true);
 
     try {
@@ -852,7 +891,7 @@ export const CartPage: React.FC = () => {
         (item) => item.itemType === 'PRODUCT' && getProductValidationIssues(item).length > 0,
       );
       if (invalidProduct) {
-        setIsLoading(false);
+        releaseCheckout();
         const issues = getProductValidationIssues(invalidProduct).join(', ');
         toast.error(
           'Áo dài "' +
@@ -865,7 +904,7 @@ export const CartPage: React.FC = () => {
       }
 
       try {
-        await Promise.all(
+        const availability = await Promise.all(
           selectedItems
             .filter((item) => item.itemType === 'PRODUCT')
             .map(async (item) => {
@@ -882,26 +921,23 @@ export const CartPage: React.FC = () => {
                 item.startTime || undefined,
                 item.endTime || undefined,
               );
-              if (!result.available)
-                throw new Error(
-                  `${item.name || item.productName || 'Sản phẩm'} không còn đủ số lượng cho lịch đã chọn.`,
-                );
+              return { item, result };
             }),
         );
+        const unavailable = availability.filter(({ result }) => !result.available);
+        if (unavailable.length > 0) {
+          setItemStocks((prev) => ({
+            ...prev,
+            ...Object.fromEntries(unavailable.map(({ item }) => [item.id, 0])),
+          }));
+          releaseCheckout();
+          toast.error(
+            `${unavailable[0].item.name || unavailable[0].item.productName || 'Sản phẩm'} không còn đủ số lượng cho lịch đã chọn.`,
+          );
+          return;
+        }
       } catch (error: any) {
-        // The cart is not a reservation. A competing booking may have won the
-        // race after the last availability refresh. Reflect the authoritative
-        // checkout result immediately so the button is disabled and the row
-        // no longer claims that stock is available.
-        setItemStocks((prev) => ({
-          ...prev,
-          ...Object.fromEntries(
-            selectedItems
-              .filter((item) => item.itemType === 'PRODUCT')
-              .map((item) => [item.id, 0]),
-          ),
-        }));
-        setIsLoading(false);
+        releaseCheckout();
         toast.error(translateError(error?.message) || 'Không thể kiểm tra lịch thuê.');
         return;
       }
@@ -1008,14 +1044,14 @@ export const CartPage: React.FC = () => {
             if (!eligRes.eligible && eligRes.ineligibleItems.length > 0) {
               const firstFail = eligRes.ineligibleItems[0];
               toast.error(firstFail.message);
-              setIsLoading(false);
+              releaseCheckout();
               return; // Stop early: do NOT create booking or hold inventory!
             }
           }
         } catch (eligErr: any) {
           console.warn('Early contract eligibility check warning:', eligErr);
           toast.error(translateError(eligErr?.message) || 'Không thể kiểm tra điều kiện hợp đồng điện tử.');
-          setIsLoading(false);
+          releaseCheckout();
           return;
         }
       }
@@ -1026,6 +1062,8 @@ export const CartPage: React.FC = () => {
 
       // Nếu có nhiều hơn 1 đơn độc lập (ví dụ Combo + Áo dài lẻ, hoặc nhiều shop/lịch khác nhau):
       if (bookingUnits.length > 1) {
+        // Keep the synchronous lock while the confirmation dialog is open.
+        // React state alone can be stale during a rapid second click.
         setIsLoading(false);
 
         const hasCombo = bookingUnits.some((u) => u.type === 'COMBO');
@@ -1103,6 +1141,7 @@ export const CartPage: React.FC = () => {
         });
 
         if (!confirmRes.isConfirmed) {
+          releaseCheckout();
           return;
         }
       }
@@ -1113,6 +1152,7 @@ export const CartPage: React.FC = () => {
         bookingId: string;
         bookingCode?: string;
         contractFlowVersion?: number | null;
+        holdExpiresAt?: string | null;
         paymentPurpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT';
       }> = [];
 
@@ -1182,6 +1222,7 @@ export const CartPage: React.FC = () => {
             bookingId: holdRes.bookingId,
             bookingCode: holdRes.bookingCode || `BK-${String(holdRes.bookingId).slice(-4)}`,
             contractFlowVersion: holdRes?.contractFlowVersion,
+            holdExpiresAt: holdRes?.holdExpiresAt,
             paymentPurpose: 'DEPOSIT_PAYMENT',
           });
         } else if (unit.type === 'STANDALONE_PHOTO') {
@@ -1230,23 +1271,26 @@ export const CartPage: React.FC = () => {
             bookingId: holdRes.bookingId,
             bookingCode: holdRes.bookingCode || `PS-${String(holdRes.bookingId).slice(-4)}`,
             contractFlowVersion: holdRes?.contractFlowVersion,
+            holdExpiresAt: holdRes?.holdExpiresAt,
             paymentPurpose: 'DEPOSIT_PAYMENT',
           });
         } else if (unit.type === 'STANDALONE_RENTAL' && unit.rentalBatch) {
           const batchPayload = unit.rentalBatch.items.map(mapItemToRentalPayload);
 
+          const idempotencyKey = `cart-rental-${checkoutAttemptIdRef.current}-${uIdx}`;
           const bRes: any = await httpClient.post('/bookings', {
             bookingType: 'AODAI_RENTAL',
             items: batchPayload,
             travelFee: 0,
             serviceFee: 0,
             promoCode: unitPromoCode,
-          });
+          }, { headers: { 'Idempotency-Key': idempotencyKey } });
 
           createdBookings.push({
             bookingId: bRes._id,
             bookingCode: bRes.bookingCode || `RT-${String(bRes._id).slice(-4)}`,
             contractFlowVersion: bRes?.contractFlowVersion,
+            holdExpiresAt: bRes?.holdExpiresAt,
             paymentPurpose: 'FULL_PAYMENT',
           });
         }
@@ -1259,6 +1303,7 @@ export const CartPage: React.FC = () => {
         bookingId: b.bookingId,
         bookingCode: b.bookingCode,
         paymentPurpose: b.paymentPurpose,
+        holdExpiresAt: b.holdExpiresAt,
       }));
       setPendingCheckoutBookings(plannedBookings);
 
@@ -1282,12 +1327,14 @@ export const CartPage: React.FC = () => {
             setPendingContractBookingId(unreadyQueue[0].bookingId);
             setPendingPaymentPurpose(targetPaymentPurpose);
             setIsContractModalOpen(true);
+            // The contract modal owns the next action, but the checkout lock
+            // must remain held so it cannot create another booking underneath.
             setIsLoading(false);
             return;
           }
         } catch (readinessErr: any) {
           toast.error(translateError(readinessErr?.message) || 'Không thể kiểm tra trạng thái hợp đồng điện tử');
-          setIsLoading(false);
+          releaseCheckout();
           return;
         }
       }
@@ -1310,7 +1357,7 @@ export const CartPage: React.FC = () => {
       } else {
         toast.error(translateError(errMsg) || 'Thao tác thanh toán thất bại');
       }
-      setIsLoading(false);
+      releaseCheckout();
     }
   };
 
@@ -1357,6 +1404,8 @@ export const CartPage: React.FC = () => {
       }
     } catch (err: any) {
       toast.error(translateError(err?.message) || 'Thao tác thanh toán thất bại');
+      checkoutInFlightRef.current = false;
+      checkoutAttemptIdRef.current = null;
       setIsLoading(false);
     }
   };
@@ -1384,6 +1433,38 @@ export const CartPage: React.FC = () => {
     }
     toast.error('Mã giảm giá không hợp lệ hoặc không áp dụng cho đơn hàng này');
     return false;
+  };
+
+  const closePendingContractCheckout = async (expired = false) => {
+    const toCancel =
+      pendingCheckoutBookings.length > 0
+        ? pendingCheckoutBookings.map((b) => b.bookingId)
+        : pendingContractBookingId
+          ? [pendingContractBookingId]
+          : [];
+    setIsContractModalOpen(false);
+    setPendingContractBookingId(null);
+    setPendingCheckoutBookings([]);
+    checkoutInFlightRef.current = false;
+    checkoutAttemptIdRef.current = null;
+    try {
+      await Promise.allSettled(
+        toCancel.map((bId) =>
+          httpClient.post(`/bookings/${bId}/cancel`, {
+            reason: expired
+              ? 'Hết thời hạn giữ chỗ trước khi chấp thuận hợp đồng'
+              : 'Khách hàng đóng giao diện chấp thuận hợp đồng',
+          }),
+        ),
+      );
+      toast.info(
+        expired
+          ? 'Giữ chỗ đã hết hạn. Vui lòng kiểm tra lại lịch thuê trước khi đặt lại.'
+          : 'Đã hủy giữ chỗ. Số lượng sản phẩm đã được mở lại cho giỏ hàng.',
+      );
+    } catch (e) {
+      console.warn('Failed to cancel unaccepted contract booking:', e);
+    }
   };
 
   const handleOpenVoucherPicker = async () => {
@@ -1532,11 +1613,16 @@ export const CartPage: React.FC = () => {
                             setEditingItemId(isEditing ? null : item.id)
                           }
                           itemStocks={itemStocks}
+                          isStockUnverified={Boolean(unverifiedStockItems[item.id])}
                           groupType={group.type}
                           groupSyncDate={group.syncDate}
                           onQuantityChange={(qty) => {
                             if (qty < 1) return;
-                            const maxStock = itemStocks[item.id] ?? 999;
+                            const maxStock = itemStocks[item.id];
+                            if (maxStock === undefined || unverifiedStockItems[item.id]) {
+                              toast.error('Chưa kiểm tra được tồn kho. Vui lòng thử lại sau.');
+                              return;
+                            }
                             if (qty > maxStock) {
                               toast.error(
                                 `Chỉ còn ${maxStock} sản phẩm khả dụng cho kích cỡ và màu sắc này.`,
@@ -1581,7 +1667,9 @@ export const CartPage: React.FC = () => {
                 checkedGroups={[]}
                 hasRentalProduct={selectedItems.some((item) => item.itemType === 'PRODUCT')}
                 hasCityMismatch={false}
-                hasUnavailableItem={hasUnavailableSelectedItem}
+                hasUnavailableItem={hasCheckoutAvailabilityIssue}
+                hasUnverifiedAvailability={hasUnverifiedSelectedAvailability}
+                onRetryAvailability={() => setAvailabilityRefreshNonce((value) => value + 1)}
                 isLoading={isLoading}
                 onCheckout={handleCheckout}
                 selectedVoucher={selectedVoucher}
@@ -1616,27 +1704,12 @@ export const CartPage: React.FC = () => {
                 bookingCode: booking.bookingCode,
               }))
             : [{ bookingId: pendingContractBookingId }]}
-          onClose={async () => {
-            const toCancel =
-              pendingCheckoutBookings.length > 0
-                ? pendingCheckoutBookings.map((b) => b.bookingId)
-                : [pendingContractBookingId];
-            setIsContractModalOpen(false);
-            setPendingContractBookingId(null);
-            setPendingCheckoutBookings([]);
-            try {
-              await Promise.allSettled(
-                toCancel.map((bId) =>
-                  httpClient.post(`/bookings/${bId}/cancel`, {
-                    reason: 'Khách hàng đóng giao diện chấp thuận hợp đồng',
-                  }),
-                ),
-              );
-              toast.info('Đã hủy giữ chỗ. Số lượng sản phẩm đã được mở lại cho giỏ hàng.');
-            } catch (e) {
-              console.warn('Failed to auto-cancel unaccepted contract booking:', e);
-            }
-          }}
+          holdExpiresAt={pendingCheckoutBookings
+            .map((booking) => booking.holdExpiresAt)
+            .filter((value): value is string => Boolean(value))
+            .sort()[0]}
+          onClose={() => void closePendingContractCheckout()}
+          onHoldExpired={() => closePendingContractCheckout(true)}
           onAllAccepted={async () => {
             const checkoutTargets =
               pendingCheckoutBookings.length > 0
@@ -1682,7 +1755,7 @@ export const CartPage: React.FC = () => {
           depositToPayNow={totals.amountDueNow ?? totals.depositToPayNow}
           grandTotal={totals.grandTotal}
           isLoading={isLoading}
-          hasUnavailableItem={hasUnavailableSelectedItem}
+          hasUnavailableItem={hasCheckoutAvailabilityIssue}
           onCheckout={handleCheckout}
         />
       )}

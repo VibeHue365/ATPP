@@ -259,6 +259,32 @@ export class Booking {
   @Prop({ type: String, default: null, trim: true, maxlength: 160 })
   holdIdempotencyKey?: string | null;
 
+  /** Key from the client retrying a standalone rental checkout request. */
+  @Prop({ type: String, default: null, trim: true, maxlength: 160 })
+  rentalCheckoutIdempotencyKey?: string | null;
+
+  /** Immutable cancellation terms used for the customer's checkout. */
+  @Prop({
+    type: {
+      refundRules: {
+        type: [
+          {
+            _id: false,
+            noticeDays: { type: Number, required: true, min: 0, max: 365 },
+            refundPercent: { type: Number, required: true, min: 0, max: 100 },
+          },
+        ],
+        default: [],
+      },
+      additionalNotes: { type: String, default: null },
+    },
+    default: null,
+  })
+  cancellationPolicySnapshot?: {
+    refundRules: Array<{ noticeDays: number; refundPercent: number }>;
+    additionalNotes?: string | null;
+  } | null;
+
   /** Present only while a photography schedule is temporarily held. */
   @Prop({ type: Date, default: null, index: true })
   holdExpiresAt?: Date | null;
@@ -679,6 +705,13 @@ BookingSchema.index(
   {
     unique: true,
     partialFilterExpression: { holdIdempotencyKey: { $type: 'string' } },
+  },
+);
+BookingSchema.index(
+  { customerId: 1, rentalCheckoutIdempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { rentalCheckoutIdempotencyKey: { $type: 'string' } },
   },
 );
 BookingSchema.index({ providerIds: 1, status: 1, createdAt: -1 });

@@ -82,9 +82,14 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
   onRentNow,
 }) => {
   const isActionDisabled =
+    !selectedColor ||
+    !selectedSize ||
+    !Number.isInteger(bookingQty) ||
+    bookingQty < 1 ||
     isCurrentTimeSlotBusy ||
     availability.state === 'checking' ||
     availability.state === 'unavailable' ||
+    isVariantUnavailable?.(selectedSize, selectedColor) ||
     (rentalMode === 'DAILY' ? !startDate || !endDate : !singleDate || !startTime || !endTime);
 
   return (

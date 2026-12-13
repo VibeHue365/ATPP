@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Headers,
   Get,
   Param,
   Patch,
@@ -96,6 +97,7 @@ export class BookingsController {
   async create(
     @CurrentUser() user: AuthUser,
     @Body() body: Record<string, unknown>,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<BookingDocument> {
     if (body && 'items' in body && Array.isArray(body.items)) {
       const dto = plainToInstance(CreateBookingDto, body);
@@ -111,7 +113,14 @@ export class BookingsController {
           'Photography và combo phải được tạo qua API giữ lịch chuyên dụng.',
         );
       }
-      return this.bookingsService.createBooking(user.sub, dto);
+      const key = idempotencyKey?.trim();
+      if (!key) {
+        throw new BadRequestException('Cần gửi header Idempotency-Key khi tạo đơn thuê áo dài.');
+      }
+      if (key.length > 160) {
+        throw new BadRequestException('Idempotency-Key tối đa 160 ký tự.');
+      }
+      return this.bookingsService.createBooking(user.sub, dto, key);
     } else {
       const dto = plainToInstance(CreateProductBookingDto, body || {});
       const errors = await validate(dto, {
