@@ -21,6 +21,25 @@ function makeChain<T>(value: T) {
 }
 
 describe('ProviderStaffService (Phase 1 Core)', () => {
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-01T01:00:00.000Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    });
+  });
+  afterAll(() => jest.useRealTimers());
+
   const userId = new Types.ObjectId();
   const providerId = new Types.ObjectId();
 

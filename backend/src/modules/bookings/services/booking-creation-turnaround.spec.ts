@@ -24,6 +24,16 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
   });
   afterAll(() => jest.useRealTimers());
 
+  const makeProviderFindByIdQuery = (doc: any) => {
+    const query: any = {
+      select: jest.fn().mockImplementation(() => query),
+      session: jest.fn().mockImplementation(() => query),
+      lean: jest.fn().mockResolvedValue(doc),
+      then: (resolve: any, reject: any) => Promise.resolve(doc).then(resolve, reject),
+    };
+    return query;
+  };
+
   let service: BookingCreationService;
   let mockBookingsRepo: any;
   let mockProductModel: any;
@@ -187,13 +197,13 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
       }),
     });
 
-    mockProviderModel.findById.mockReturnValue({
-      session: jest.fn().mockResolvedValue({
+    mockProviderModel.findById.mockImplementation(() =>
+      makeProviderFindByIdQuery({
         _id: providerId,
         status: 'ACTIVE',
         useSlotLeases: false,
       }),
-    });
+    );
 
     mockInventoryItemModel.find.mockReturnValue({
       session: jest.fn().mockResolvedValue([
@@ -261,14 +271,14 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
       }),
     });
 
-    mockProviderModel.findById.mockReturnValue({
-      session: jest.fn().mockResolvedValue({
+    mockProviderModel.findById.mockImplementation(() =>
+      makeProviderFindByIdQuery({
         _id: providerId,
         status: 'ACTIVE',
         useSlotLeases: true,
         rentalSettings: { turnaroundSlots: 2 },
       }),
-    });
+    );
 
     mockInventoryItemModel.find.mockReturnValue({
       session: jest.fn().mockResolvedValue([
@@ -343,14 +353,14 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
       }),
     });
 
-    mockProviderModel.findById.mockReturnValue({
-      session: jest.fn().mockResolvedValue({
+    mockProviderModel.findById.mockImplementation(() =>
+      makeProviderFindByIdQuery({
         _id: providerId,
         status: 'ACTIVE',
         useSlotLeases: true,
         rentalSettings: { turnaroundSlots: 1 },
       }),
-    });
+    );
 
     mockInventoryItemModel.find.mockReturnValue({
       session: jest.fn().mockResolvedValue([
@@ -404,14 +414,14 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
       }),
     });
 
-    mockProviderModel.findById.mockReturnValue({
-      session: jest.fn().mockResolvedValue({
+    mockProviderModel.findById.mockImplementation(() =>
+      makeProviderFindByIdQuery({
         _id: providerId,
         status: 'ACTIVE',
         useSlotLeases: true,
         rentalSettings: { turnaroundSlots: 1 },
       }),
-    });
+    );
 
     mockInventoryItemModel.find.mockReturnValue({
       session: jest.fn().mockResolvedValue([
@@ -471,14 +481,14 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
       }),
     });
 
-    mockProviderModel.findById.mockReturnValue({
-      session: jest.fn().mockResolvedValue({
+    mockProviderModel.findById.mockImplementation(() =>
+      makeProviderFindByIdQuery({
         _id: providerId,
         status: 'ACTIVE',
         useSlotLeases: true,
         rentalSettings: { turnaroundSlots: 1 },
       }),
-    });
+    );
 
     // Item in CLEANING status with operationalAvailableFrom finishing at 12:00 VN
     // Customer requests rental starting at 11:00 VN -> candidate query excludes this item!
@@ -533,14 +543,14 @@ describe('BookingCreationService - Turnaround Integration (Phase 1)', () => {
       }),
     });
 
-    mockProviderModel.findById.mockReturnValue({
-      session: jest.fn().mockResolvedValue({
+    mockProviderModel.findById.mockImplementation(() =>
+      makeProviderFindByIdQuery({
         _id: providerId,
         status: 'ACTIVE',
         useSlotLeases: true,
         rentalSettings: { turnaroundSlots: 1 },
       }),
-    });
+    );
 
     // Saturday 2026-11-21 is an off day for this shop
     mockProviderScheduleModel.find.mockReturnValue({

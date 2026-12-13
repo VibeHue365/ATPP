@@ -25,6 +25,25 @@ import {
 import { bumpProviderAvailabilityVersion } from './provider-availability-version';
 
 describe('Ao Dai Schedule Workflow - Mandatory Acceptance Tests', () => {
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-01T01:00:00.000Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    });
+  });
+  afterAll(() => jest.useRealTimers());
+
   const providerId = new Types.ObjectId();
   const productId = new Types.ObjectId();
   const inventoryItemId = new Types.ObjectId();
@@ -96,22 +115,21 @@ describe('Ao Dai Schedule Workflow - Mandatory Acceptance Tests', () => {
     };
 
     const mockProviderModel: any = {
-      findById: jest.fn().mockImplementation(() => ({
-        select: jest.fn().mockReturnValue({
-          lean: jest.fn().mockResolvedValue({
-            _id: providerId,
-            status: 'ACTIVE',
-            useSlotLeases: true,
-            rentalSettings: { turnaroundSlots: 1 },
-          }),
-        }),
-        session: jest.fn().mockResolvedValue({
+      findById: jest.fn().mockImplementation(() => {
+        const doc = {
           _id: providerId,
           status: 'ACTIVE',
           useSlotLeases: true,
           rentalSettings: { turnaroundSlots: 1 },
-        }),
-      })),
+        };
+        const query: any = {
+          select: jest.fn().mockImplementation(() => query),
+          session: jest.fn().mockImplementation(() => query),
+          lean: jest.fn().mockResolvedValue(doc),
+          then: (resolve: any, reject: any) => Promise.resolve(doc).then(resolve, reject),
+        };
+        return query;
+      }),
     };
 
     const mockProductModel: any = {

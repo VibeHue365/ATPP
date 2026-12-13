@@ -327,16 +327,21 @@ describe('BookingCreation & Overlap Filter: turnaroundSlots = 0 vs 1 & Boundary 
       };
 
       const mockProviderModel: any = {
-        findById: jest.fn().mockImplementation(() => ({
-          session: jest.fn().mockImplementation(() =>
-            Promise.resolve({
-              _id: providerId,
-              status: 'ACTIVE',
-              useSlotLeases: true,
-              rentalSettings: { turnaroundSlots: currentTurnaroundSlots },
-            }),
-          ),
-        })),
+        findById: jest.fn().mockImplementation(() => {
+          const doc = {
+            _id: providerId,
+            status: 'ACTIVE',
+            useSlotLeases: true,
+            rentalSettings: { turnaroundSlots: currentTurnaroundSlots },
+          };
+          const query: any = {
+            select: jest.fn().mockImplementation(() => query),
+            session: jest.fn().mockImplementation(() => query),
+            lean: jest.fn().mockResolvedValue(doc),
+            then: (resolve: any, reject: any) => Promise.resolve(doc).then(resolve, reject),
+          };
+          return query;
+        }),
       };
 
       const defaultOpenSchedules = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
