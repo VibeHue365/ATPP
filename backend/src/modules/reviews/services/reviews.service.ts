@@ -6,6 +6,7 @@
 
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   Optional,
@@ -212,17 +213,27 @@ export class ReviewsService {
             ? 'PHOTOGRAPHY_PACKAGE'
             : null;
 
-    const review = await this.reviewModel.create({
-      bookingId,
-      bookingItemId,
-      customerId,
-      providerId,
-      comboPromotionId: targetComboId,
-      reviewTargetType,
-      rating: dto.rating,
-      comment: dto.comment || '',
-      images: dto.images || [],
-    });
+    let review: Review;
+    try {
+      review = await this.reviewModel.create({
+        bookingId,
+        bookingItemId,
+        customerId,
+        providerId,
+        comboPromotionId: targetComboId,
+        reviewTargetType,
+        rating: dto.rating,
+        comment: dto.comment || '',
+        images: dto.images || [],
+      });
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        throw new BadRequestException(
+          'Quý khách đã gửi đánh giá cho sản phẩm này của đơn hàng rồi.',
+        );
+      }
+      throw err;
+    }
 
     if (isComboBooking) {
       await this.bookingItemModel.updateMany(
@@ -296,16 +307,28 @@ export class ReviewsService {
     return review;
   }
 
-  async reportReview(reviewIdStr: string, reason: string): Promise<Review> {
+  async reportReview(
+    reviewIdStr: string,
+    reason: string,
+    reporterIdStr?: string,
+  ): Promise<Review> {
     const reviewId = new Types.ObjectId(reviewIdStr);
     const review = await this.reviewModel.findById(reviewId);
     if (!review) {
       throw new NotFoundException('Review not found');
     }
 
+    if (review.isReported && review.reportStatus === 'PENDING') {
+      throw new ConflictException('Đánh giá này đang có báo cáo chờ xử lý.');
+    }
+
     review.isReported = true;
     review.reportReason = reason;
+    review.reportStatus = 'PENDING';
     review.reportedAt = new Date();
+    if (reporterIdStr && Types.ObjectId.isValid(reporterIdStr)) {
+      review.reporterId = new Types.ObjectId(reporterIdStr);
+    }
     await review.save();
 
     return review;
@@ -318,7 +341,10 @@ export class ReviewsService {
       throw new NotFoundException('Provider profile not found');
     }
 
-    const reviews = await this.reviewModel.find({ providerId: provider._id });
+    const reviews = await this.reviewModel.find({
+      providerId: provider._id,
+      isHidden: { $ne: true },
+    });
     const totalReviews = reviews.length;
     const averageRating =
       totalReviews > 0

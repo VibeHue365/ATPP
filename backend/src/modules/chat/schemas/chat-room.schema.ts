@@ -12,6 +12,9 @@ export class ChatRoom {
   })
   participants: Types.ObjectId[];
 
+  @Prop({ type: String, unique: true, sparse: true })
+  participantPairKey?: string;
+
   @Prop({ type: Types.ObjectId, ref: 'ChatMessage', default: null })
   lastMessage?: Types.ObjectId | null;
 

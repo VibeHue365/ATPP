@@ -93,8 +93,16 @@ describe('Finance, review and Admin direct use-case contracts', () => {
       reportReview: jest.fn().mockResolvedValue({ status: 'REPORTED' }),
     };
     const controller = new ReviewsController(service as any, {} as any);
-    await controller.report('review-1', { reason: 'Spam' });
-    expect(service.reportReview).toHaveBeenCalledWith('review-1', 'Spam');
+    await controller.report(
+      { sub: 'reporter-1', roles: ['CUSTOMER'] } as any,
+      'review-1',
+      { reason: 'Spam' },
+    );
+    expect(service.reportReview).toHaveBeenCalledWith(
+      'review-1',
+      'Spam',
+      'reporter-1',
+    );
   });
 
   it('UC-56 retrieves provider review statistics', async () => {
