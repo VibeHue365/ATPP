@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { Types } from 'mongoose';
@@ -234,6 +238,21 @@ describe('UC-53 Review Service (HoangLVM)', () => {
     expect(productRating).toHaveBeenCalledWith(productId);
   });
 
+  it('BUG-005 translates E11000 duplicate key error on bookingItemId to BadRequestException', async () => {
+    const { service, reviewModel } = createService({
+      bookingItem: { productId: new Types.ObjectId() },
+    });
+    reviewModel.create.mockRejectedValueOnce({ code: 11000 });
+
+    await expect(
+      service.createReview(customerId.toString(), reviewInput()),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Quý khách đã gửi đánh giá cho sản phẩm này của đơn hàng rồi.',
+      ),
+    );
+  });
+
   it('UT-53 UTCID10 accepts ratings from 1 to 5 only', async () => {
     const base = { bookingId: 'b1', bookingItemId: 'i1' };
     await expect(
@@ -360,16 +379,46 @@ describe('UC-55 Report Review (HoangLVM)', () => {
     await expect(service.reportReview('review-1', 'Spam')).rejects.toThrow();
     expect(reviewModel.findById).not.toHaveBeenCalled();
   });
+
+  it('BUG-005 saves reporterId and prevents overwriting a PENDING report', async () => {
+    const reporterId = new Types.ObjectId();
+    const review = { save: jest.fn().mockResolvedValue(undefined) } as Row;
+    const { service } = createService({ review });
+
+    await service.reportReview(
+      new Types.ObjectId().toString(),
+      'Nội dung sai sự thật',
+      reporterId.toString(),
+    );
+
+    expect(review).toMatchObject({
+      isReported: true,
+      reportStatus: 'PENDING',
+      reporterId,
+    });
+
+    await expect(
+      service.reportReview(
+        new Types.ObjectId().toString(),
+        'Báo cáo ghi đè',
+        new Types.ObjectId().toString(),
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
 });
 
 describe('UC-56 Track Review (HoangLVM)', () => {
   it('UT-56 UTCID02 calculates the rounded average and the star breakdown', async () => {
-    const { service } = createService({
+    const { service, reviewModel } = createService({
       reviews: [{ rating: 5 }, { rating: 4 }, { rating: 4 }],
     });
 
     const stats = await service.getReviewStats(providerUserId);
 
+    expect(reviewModel.find).toHaveBeenCalledWith({
+      providerId,
+      isHidden: { $ne: true },
+    });
     expect(stats).toMatchObject({
       averageRating: 4.3,
       totalReviews: 3,

@@ -65,6 +65,7 @@ describe('WeatherCancellationsController', () => {
     expect(mockService.getBookingCancellationRequest).toHaveBeenCalledWith(
       'bk-100',
       'user-123',
+      mockUser.roles,
     );
     expect(res).toEqual({ _id: 'req-1' });
   });
@@ -74,10 +75,11 @@ describe('WeatherCancellationsController', () => {
       _id: 'req-1',
     });
 
-    const res = await controller.getCancellationById('req-1');
+    const res = await controller.getCancellationById('req-1', mockUser);
 
     expect(mockService.getCancellationRequestById).toHaveBeenCalledWith(
       'req-1',
+      mockUser,
     );
     expect(res).toEqual({ _id: 'req-1' });
   });

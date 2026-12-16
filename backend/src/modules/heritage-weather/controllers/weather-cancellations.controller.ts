@@ -42,6 +42,7 @@ export class WeatherCancellationsController {
     return this.weatherCancellationsService.getBookingCancellationRequest(
       bookingId,
       user.sub,
+      user.roles,
     );
   }
 
@@ -51,7 +52,13 @@ export class WeatherCancellationsController {
    */
   @Get(':id')
   @UseGuards(JwtAuthGuard)
-  async getCancellationById(@Param('id') id: string) {
-    return this.weatherCancellationsService.getCancellationRequestById(id);
+  async getCancellationById(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.weatherCancellationsService.getCancellationRequestById(
+      id,
+      user,
+    );
   }
 }

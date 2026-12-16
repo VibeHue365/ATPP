@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -60,6 +60,7 @@ import { ProductAiSizeModal } from './product-detail/components/ProductAiSizeMod
 import { ProductSizeChartSection } from './product-detail/components/ProductSizeChartSection';
 import { ProductWriteReviewModal } from './product-detail/components/ProductWriteReviewModal';
 import { ProductMobileStickyBar } from './product-detail/components/ProductMobileStickyBar';
+import { getMatchingProductCartQuantity } from './product-detail/utils/cartSelection';
 
 import './product-detail/ProductDetailPage.css';
 
@@ -76,7 +77,9 @@ export const ProductDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const { addToCart } = useCart();
+  const { cart, addToCart } = useCart();
+  const cartActionLockRef = useRef(false);
+  const [pendingCartAction, setPendingCartAction] = useState<'add' | 'rent' | null>(null);
   const {
     isAuthenticated,
     user,
@@ -1310,142 +1313,109 @@ export const ProductDetailPage: React.FC = () => {
     return true;
   };
 
-  // Add to cart & Rent now
-  const handleAddToCart = async () => {
-    if (!isAuthenticated) {
-      const result = await ConfirmModal.requireAuth(
-        'Yêu cầu đăng nhập',
-        'Vui lòng đăng nhập để thêm trang phục vào giỏ hàng!',
-        { confirmButtonText: 'Đăng nhập ngay' },
-      );
-      if (result.isConfirmed) {
-        navigate(ROUTES.LOGIN, { state: { from: location } });
-      }
-      return;
-    }
-    if (!validateBookingForm()) return;
-    const rentalFrom = rentalMode === 'DAILY' ? startDate : singleDate;
-    const rentalTo = rentalMode === 'DAILY' ? endDate : singleDate;
+  // Add to cart & Rent now (sync ref lock prevents double-clicks; checks existing cart qty vs stock)
+  const handleCartAction = async (mode: 'add' | 'rent') => {
+    if (cartActionLockRef.current) return;
+    cartActionLockRef.current = true;
+    setPendingCartAction(mode);
     try {
-      const avail = await checkProductAvailability(
-        product?._id || '',
-        selectedSize,
-        selectedColor,
-        rentalFrom,
-        rentalTo,
-        bookingQty,
-        rentalMode,
-        rentalMode === 'HOURLY' ? startTime : undefined,
-        rentalMode === 'HOURLY' ? endTime : undefined,
-      );
-      if (!avail.available) {
-        toast.error(`Chỉ còn ${avail.availableQuantity} sản phẩm phù hợp trong lịch đã chọn.`);
+      if (!isAuthenticated) {
+        const result = await ConfirmModal.requireAuth(
+          'Yêu cầu đăng nhập',
+          mode === 'rent'
+            ? 'Vui lòng đăng nhập để tiếp tục đặt thuê trang phục!'
+            : 'Vui lòng đăng nhập để thêm trang phục vào giỏ hàng!',
+          { confirmButtonText: 'Đăng nhập ngay' },
+        );
+        if (result.isConfirmed) {
+          navigate(ROUTES.LOGIN, { state: { from: location } });
+        }
         return;
       }
-    } catch (error: any) {
-      toast.error(error.message || 'Không thể kiểm tra lịch thuê.');
-      return;
-    }
+      if (!validateBookingForm()) return;
 
-    const computedPrice = numericComputedPrice;
+      const rentalFrom = rentalMode === 'DAILY' ? startDate : singleDate;
+      const rentalTo = rentalMode === 'DAILY' ? endDate : singleDate;
+      const startTimeValue = rentalMode === 'HOURLY' ? startTime : undefined;
+      const endTimeValue = rentalMode === 'HOURLY' ? endTime : undefined;
+      const productIdStr = product?._id ? product._id.toString() : '';
+      const existingCartQty = getMatchingProductCartQuantity(cart, {
+        productId: productIdStr,
+        rentalType: rentalMode,
+        startDate: rentalFrom,
+        endDate: rentalTo,
+        startTime: startTimeValue,
+        endTime: endTimeValue,
+        size: selectedSize,
+        color: selectedColor,
+      });
+      const desiredTotalQty = existingCartQty + bookingQty;
 
-    const rawProvId = typeof product?.providerId === 'object' ? product?.providerId?._id : product?.providerId;
-    const cartPayload = {
-      itemType: 'PRODUCT' as const,
-      productId: product?._id ? product._id.toString() : undefined,
-      providerId: rawProvId ? rawProvId.toString() : null,
-      name: product?.name,
-      image:
-        imagesForColor(product, selectedColor)[0] ||
-        product?.images?.[0] ||
-        'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b',
-      basePrice: computedPrice,
-      depositAmount: product?.depositAmount,
-      size: selectedSize,
-      color: selectedColor,
-      rentalType: rentalMode,
-      startDate: rentalMode === 'DAILY' ? startDate : singleDate,
-      endDate: rentalMode === 'DAILY' ? endDate : singleDate,
-      startTime: rentalMode === 'HOURLY' ? startTime : undefined,
-      endTime: rentalMode === 'HOURLY' ? endTime : undefined,
-      providerCity: product?.providerId?.address?.city || 'Thừa Thiên Huế',
-      providerAddress: product?.providerId?.address?.addressLine || '',
-      comboDiscountPercent: (product?.providerId as any)?.comboDiscountPercent,
-      quantity: bookingQty,
-    };
-
-    addToCart(cartPayload);
-    toast.success('Đã thêm sản phẩm áo dài vào giỏ hàng thành công!');
-  };
-
-  const handleBookingSubmit = async () => {
-    if (!isAuthenticated) {
-      const result = await ConfirmModal.requireAuth(
-        'Yêu cầu đăng nhập',
-        'Vui lòng đăng nhập để tiếp tục đặt thuê trang phục!',
-        { confirmButtonText: 'Đăng nhập ngay' },
-      );
-      if (result.isConfirmed) {
-        navigate(ROUTES.LOGIN, { state: { from: location } });
-      }
-      return;
-    }
-    if (!validateBookingForm()) return;
-
-    const rentalFrom = rentalMode === 'DAILY' ? startDate : singleDate;
-    const rentalTo = rentalMode === 'DAILY' ? endDate : singleDate;
-    try {
-      const avail = await checkProductAvailability(
-        product?._id || '',
-        selectedSize,
-        selectedColor,
-        rentalFrom,
-        rentalTo,
-        bookingQty,
-        rentalMode,
-        rentalMode === 'HOURLY' ? startTime : undefined,
-        rentalMode === 'HOURLY' ? endTime : undefined,
-      );
-      if (!avail.available) {
-        toast.error(`Chỉ còn ${avail.availableQuantity} sản phẩm phù hợp trong lịch đã chọn.`);
+      try {
+        const avail = await checkProductAvailability(
+          productIdStr,
+          selectedSize,
+          selectedColor,
+          rentalFrom,
+          rentalTo,
+          desiredTotalQty,
+          rentalMode,
+          startTimeValue,
+          endTimeValue,
+        );
+        if (!avail.available) {
+          toast.error(
+            existingCartQty > 0
+              ? `Chỉ còn ${avail.availableQuantity} sản phẩm phù hợp trong lịch đã chọn (trong giỏ đã có ${existingCartQty} bộ).`
+              : `Chỉ còn ${avail.availableQuantity} sản phẩm phù hợp trong lịch đã chọn.`,
+          );
+          return;
+        }
+      } catch (error: any) {
+        toast.error(error.message || 'Không thể kiểm tra lịch thuê.');
         return;
       }
-    } catch (error: any) {
-      toast.error(error.message || 'Không thể kiểm tra lịch thuê.');
-      return;
+
+      const rawProvId = typeof product?.providerId === 'object' ? product?.providerId?._id : product?.providerId;
+      const cartPayload = {
+        itemType: 'PRODUCT' as const,
+        productId: productIdStr || undefined,
+        providerId: rawProvId ? rawProvId.toString() : null,
+        name: product?.name,
+        image:
+          imagesForColor(product, selectedColor)[0] ||
+          product?.images?.[0] ||
+          'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b',
+        basePrice: numericComputedPrice,
+        depositAmount: product?.depositAmount,
+        size: selectedSize,
+        color: selectedColor,
+        rentalType: rentalMode,
+        startDate: rentalFrom,
+        endDate: rentalTo,
+        startTime: startTimeValue,
+        endTime: endTimeValue,
+        providerCity: product?.providerId?.address?.city || 'Thừa Thiên Huế',
+        providerAddress: product?.providerId?.address?.addressLine || '',
+        comboDiscountPercent: (product?.providerId as any)?.comboDiscountPercent,
+        quantity: bookingQty,
+      };
+
+      addToCart(cartPayload);
+      if (mode === 'rent') {
+        toast.success('Đã thêm sản phẩm áo dài vào giỏ hàng!');
+        navigate(ROUTES.CART);
+      } else {
+        toast.success('Đã thêm sản phẩm áo dài vào giỏ hàng thành công!');
+      }
+    } finally {
+      cartActionLockRef.current = false;
+      setPendingCartAction(null);
     }
-
-    const computedPrice = numericComputedPrice;
-
-    const rawProvId = typeof product?.providerId === 'object' ? product?.providerId?._id : product?.providerId;
-    const cartPayload = {
-      itemType: 'PRODUCT' as const,
-      productId: product?._id ? product._id.toString() : undefined,
-      providerId: rawProvId ? rawProvId.toString() : null,
-      name: product?.name,
-      image:
-        imagesForColor(product, selectedColor)[0] ||
-        product?.images?.[0] ||
-        'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b',
-      basePrice: computedPrice,
-      depositAmount: product?.depositAmount,
-      size: selectedSize,
-      color: selectedColor,
-      rentalType: rentalMode,
-      startDate: rentalMode === 'DAILY' ? startDate : singleDate,
-      endDate: rentalMode === 'DAILY' ? endDate : singleDate,
-      startTime: rentalMode === 'HOURLY' ? startTime : undefined,
-      endTime: rentalMode === 'HOURLY' ? endTime : undefined,
-      providerCity: product?.providerId?.address?.city || 'Thừa Thiên Huế',
-      providerAddress: product?.providerId?.address?.addressLine || '',
-      comboDiscountPercent: (product?.providerId as any)?.comboDiscountPercent,
-      quantity: bookingQty,
-    };
-
-    addToCart(cartPayload);
-    toast.success('Đã thêm sản phẩm áo dài vào giỏ hàng!');
-    navigate(ROUTES.CART);
   };
+
+  const handleAddToCart = () => handleCartAction('add');
+  const handleBookingSubmit = () => handleCartAction('rent');
 
   if (loading) {
     return (
@@ -1590,6 +1560,7 @@ export const ProductDetailPage: React.FC = () => {
               onChangeBookingQty={setBookingQty}
               onAddToCart={handleAddToCart}
               onRentNow={handleBookingSubmit}
+              pendingAction={pendingCartAction}
             />
           </div>
         </div>
@@ -1668,6 +1639,7 @@ export const ProductDetailPage: React.FC = () => {
         rentalMode={rentalMode}
         onRentNow={handleBookingSubmit}
         onAddToCart={handleAddToCart}
+        pendingAction={pendingCartAction}
       />
     </div>
   );

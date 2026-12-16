@@ -1,8 +1,11 @@
+import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import {
   BookingScheduleStatus,
   BookingScheduleType,
 } from '../schemas/booking-schedule.schema';
+import { ComboPromotionStatus } from '../../products/schemas/combo-promotion.schema';
+import { VoucherPricingService } from '../../products/services/voucher-pricing.service';
 import { PhotographyHoldService } from './photography-hold.service';
 
 function queryResult<T>(value: T) {
@@ -298,5 +301,242 @@ describe('PhotographyHoldService.confirmForBooking', () => {
     expect(inventoryModel.find).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'AVAILABLE' }),
     );
+  });
+});
+
+describe('PhotographyHoldService.createComboHoldInTransaction combo discounts', () => {
+  function setupComboService(comboPromotionDoc: Record<string, unknown> | null) {
+    const bookingId = new Types.ObjectId();
+    const customerId = new Types.ObjectId();
+    const packageId = new Types.ObjectId();
+    const photoProviderId = new Types.ObjectId();
+    const shopProviderId = new Types.ObjectId();
+    const productId = new Types.ObjectId();
+    const inventoryId = new Types.ObjectId();
+    const createdBookings: any[] = [];
+    const createdBookingItems: any[] = [];
+
+    const BookingModelMock: any = jest.fn().mockImplementation((doc: any) => {
+      const instance = {
+        ...doc,
+        _id: bookingId,
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+      createdBookings.push(instance);
+      return instance;
+    });
+    BookingModelMock.findOne = jest.fn().mockReturnValue(queryResult(null));
+    BookingModelMock.countDocuments = jest.fn().mockReturnValue({
+      session: jest.fn().mockResolvedValue(0),
+    });
+
+    const BookingItemModelMock: any = jest
+      .fn()
+      .mockImplementation((doc: any) => {
+        const instance = {
+          ...doc,
+          _id: new Types.ObjectId(),
+          save: jest.fn().mockResolvedValue(undefined),
+        };
+        createdBookingItems.push(instance);
+        return instance;
+      });
+
+    const packageModel = {
+      findOne: jest.fn().mockReturnValue(
+        queryResult({
+          _id: packageId,
+          providerId: photoProviderId,
+          name: 'Dáng Ngọc Cố Đô',
+          price: 300000,
+          durationHours: 5,
+          status: 'ACTIVE',
+          moderationStatus: 'APPROVED',
+        }),
+      ),
+    };
+    const bookingScheduleModel = { insertMany: jest.fn().mockResolvedValue([]) };
+    const inventoryReservationModel = {
+      create: jest.fn().mockResolvedValue([]),
+    };
+    const comboPromotionModel = {
+      findById: jest.fn().mockReturnValue(queryResult(comboPromotionDoc)),
+      updateOne: jest.fn().mockReturnValue({
+        session: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+      }),
+    };
+
+    const service = new PhotographyHoldService(
+      BookingModelMock,
+      BookingItemModelMock,
+      bookingScheduleModel as any,
+      {} as any,
+      packageModel as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      inventoryReservationModel as any,
+      {} as any,
+      {} as any,
+      new VoucherPricingService(),
+      {} as any,
+      undefined,
+      undefined,
+      comboPromotionModel as any,
+    );
+
+    jest
+      .spyOn(service as any, 'assertProviderServiceRadius')
+      .mockResolvedValue(undefined);
+    jest.spyOn(service as any, 'acquireLocks').mockResolvedValue(undefined);
+    jest
+      .spyOn(service as any, 'assertCapacityAndAssignStaff')
+      .mockResolvedValue(new Map());
+    jest.spyOn(service as any, 'calculateQuote').mockReturnValue({
+      totalAmount: 300000,
+      overtimeAmount: 0,
+      overtimeMinutesByClientId: {},
+      breakdown: [],
+    });
+    jest.spyOn(service as any, 'reserveComboAoDaiItem').mockResolvedValue({
+      product: {
+        _id: productId,
+        providerId: shopProviderId,
+        name: 'Mây Trắng Ngàn Năm',
+        basePrice: 200000,
+        depositAmount: 140000,
+      },
+      unitPrice: 200000,
+      depositAmount: 140000,
+      quantity: 1,
+      rentalFrom: new Date('2026-12-17T00:00:00.000Z'),
+      rentalTo: new Date('2026-12-17T23:59:59.000Z'),
+      selectedSize: 'L',
+      selectedColor: 'RED',
+      pickupReturnLocationSnapshot: {},
+      inventoryItemIds: [inventoryId],
+    });
+    jest
+      .spyOn(service as any, 'determineShopContractStatus')
+      .mockResolvedValue('LEGACY');
+    jest
+      .spyOn(service as any, 'findOrCreatePriceVersion')
+      .mockResolvedValue({ _id: new Types.ObjectId() });
+    jest
+      .spyOn(service as any, 'findOrCreateProductPriceVersion')
+      .mockResolvedValue({ _id: new Types.ObjectId() });
+    jest.spyOn(service as any, 'toLocationSnapshot').mockReturnValue(null);
+    jest
+      .spyOn(service as any, 'toComboHoldResponse')
+      .mockImplementation(async (booking: any) => booking);
+
+    return {
+      service,
+      customerId,
+      packageId,
+      productId,
+      createdBookings,
+      createdBookingItems,
+      comboPromotionModel,
+    };
+  }
+
+  const runComboTransaction = (
+    fixture: ReturnType<typeof setupComboService>,
+    comboPromotionId?: string,
+  ) =>
+    (fixture.service as any).createComboHoldInTransaction(
+      fixture.customerId,
+      {
+        packageId: fixture.packageId.toString(),
+        comboPromotionId,
+        sessions: [],
+        aodaiItems: [
+          {
+            productId: fixture.productId.toString(),
+            selectedSize: 'L',
+            selectedColor: 'RED',
+            rentalFrom: '2026-12-17',
+            rentalTo: '2026-12-17',
+            quantity: 1,
+          },
+        ],
+      },
+      `idem-${comboPromotionId ?? 'fallback'}`,
+      [
+        {
+          clientId: 'session-1',
+          startsAt: new Date('2026-12-17T01:00:00.000Z'),
+          endsAt: new Date('2026-12-17T06:00:00.000Z'),
+          providerLocalDate: '2026-12-17',
+          durationMinutes: 300,
+          locationAddress: 'Huế',
+        },
+      ],
+      {} as any,
+    );
+
+  it('applies ComboPromotion.discountPercent (15%) instead of hardcoded 10%', async () => {
+    const comboId = new Types.ObjectId();
+    const fixture = setupComboService({
+      _id: comboId,
+      status: ComboPromotionStatus.Active,
+      discountPercent: 15,
+      validFrom: new Date(Date.now() - 86_400_000),
+      validTo: new Date(Date.now() + 86_400_000),
+      maxUsage: 10,
+      usedCount: 0,
+    });
+
+    await runComboTransaction(fixture, comboId.toString());
+
+    expect(fixture.createdBookings).toHaveLength(1);
+    const savedBooking = fixture.createdBookings[0];
+    expect(savedBooking.pricingSummary.subTotal).toBe(500000);
+    expect(savedBooking.pricingSummary.depositTotal).toBe(140000);
+    expect(savedBooking.pricingSummary.comboDiscountTotal).toBe(75000);
+    expect(savedBooking.pricingSummary.amountDueNow).toBe(565000);
+    expect(savedBooking.pricingSummary.grandTotal).toBe(565000);
+
+    expect(fixture.createdBookingItems).toHaveLength(2);
+    expect(fixture.createdBookingItems[0].comboDiscountPercent).toBe(15);
+    expect(fixture.createdBookingItems[0].comboDiscountAmount).toBe(45000);
+    expect(fixture.createdBookingItems[1].comboDiscountPercent).toBe(15);
+    expect(fixture.createdBookingItems[1].comboDiscountAmount).toBe(30000);
+    expect(fixture.comboPromotionModel.updateOne).toHaveBeenCalledWith(
+      { _id: comboId },
+      { $inc: { usedCount: 1 } },
+    );
+  });
+
+  it('rejects inactive or expired ComboPromotion', async () => {
+    const comboId = new Types.ObjectId();
+    const fixture = setupComboService({
+      _id: comboId,
+      status: ComboPromotionStatus.Inactive,
+      discountPercent: 15,
+      validFrom: new Date(Date.now() - 86_400_000),
+      validTo: new Date(Date.now() + 86_400_000),
+      maxUsage: 10,
+      usedCount: 0,
+    });
+
+    await expect(runComboTransaction(fixture, comboId.toString())).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('falls back to 10% discount when comboPromotionId is omitted', async () => {
+    const fixture = setupComboService(null);
+
+    await runComboTransaction(fixture, undefined);
+
+    const savedBooking = fixture.createdBookings[0];
+    expect(savedBooking.pricingSummary.comboDiscountTotal).toBe(50000);
+    expect(savedBooking.pricingSummary.amountDueNow).toBe(590000);
+    expect(fixture.createdBookingItems[0].comboDiscountPercent).toBe(10);
+    expect(fixture.createdBookingItems[1].comboDiscountPercent).toBe(10);
   });
 });

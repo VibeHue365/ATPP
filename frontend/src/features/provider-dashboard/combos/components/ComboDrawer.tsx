@@ -12,6 +12,12 @@ import {
 } from 'lucide-react';
 import { Modal } from '../../../../components/common/Modal';
 import { getImageUrl } from '../../shared/mediaHelpers';
+import {
+  formatComboStockBadge,
+  getProductStockSummary,
+  validateComboAoDaiQuantity,
+  type InventorySummaryRow,
+} from '../comboStock';
 
 interface ComboDrawerProps {
   isOpen: boolean;
@@ -42,7 +48,7 @@ interface ComboDrawerProps {
   myProductsList: any[];
   photoPackages: any[];
   combos?: any[];
-  inventorySummary: any;
+  inventorySummary?: InventorySummaryRow[];
   onSubmit: (e: React.FormEvent) => Promise<void>;
   // Sub-modal pickers
   isAoDaiModalOpen: boolean;
@@ -131,10 +137,19 @@ export const ComboDrawer: React.FC<ComboDrawerProps> = ({
       ? currentEditingCombo.photographyPackageId
       : null);
 
-  const selectedProductStock =
-    (inventorySummary?.products || []).find(
-      (item: any) => item.productId === (selectedProduct?._id || selectedProduct?.id || cProductId)
-    )?.availableStock ?? null;
+  const hasSelectedProduct = Boolean(selectedProduct || cProductId);
+  const selectedProductStockInfo = hasSelectedProduct
+    ? getProductStockSummary(
+        inventorySummary,
+        selectedProduct?._id || selectedProduct?.id || cProductId,
+      )
+    : null;
+  const selectedProductStockBadge = hasSelectedProduct
+    ? formatComboStockBadge(selectedProductStockInfo)
+    : null;
+  const aoDaiQtyValidation = hasSelectedProduct
+    ? validateComboAoDaiQuantity(cAoDaiQuantity, selectedProductStockInfo)
+    : { error: null, warning: null };
 
   const selectedPackageMaxPeople = selectedPackage?.maxPeople ?? null;
 
@@ -287,9 +302,16 @@ export const ComboDrawer: React.FC<ComboDrawerProps> = ({
                               {selectedProduct.basePrice?.toLocaleString('vi-VN')}đ
                             </strong>
                           </span>
-                          {selectedProductStock !== null && (
-                            <span className="cb-picker-stock-tag">
-                              Tồn kho: {selectedProductStock}
+                          {selectedProductStockBadge && (
+                            <span
+                              className="cb-picker-stock-tag"
+                              style={
+                                selectedProductStockBadge.isWarning
+                                  ? { backgroundColor: '#FEF3C7', color: '#92400E', borderColor: '#FCD34D' }
+                                  : undefined
+                              }
+                            >
+                              {selectedProductStockBadge.label}
                             </span>
                           )}
                         </>
@@ -555,7 +577,16 @@ export const ComboDrawer: React.FC<ComboDrawerProps> = ({
                 <input
                   type="number"
                   min="1"
+                  step="1"
+                  max={selectedProductStockInfo && selectedProductStockInfo.total > 0 ? selectedProductStockInfo.total : undefined}
                   className="cb-input-text"
+                  style={
+                    aoDaiQtyValidation.error
+                      ? { borderColor: '#E11D48', backgroundColor: '#FFF5F5' }
+                      : aoDaiQtyValidation.warning
+                        ? { borderColor: '#D97706', backgroundColor: '#FFFBEB' }
+                        : undefined
+                  }
                   placeholder="VD: 1"
                   required
                   value={cAoDaiQuantity}
@@ -563,11 +594,21 @@ export const ComboDrawer: React.FC<ComboDrawerProps> = ({
                     setCAoDaiQuantity(e.target.value === '' ? '' : Number(e.target.value))
                   }
                 />
-                <span className="cb-field-hint">
-                  {selectedProductStock !== null
-                    ? `Tồn kho: ${selectedProductStock} bộ`
-                    : 'Theo kho'}
-                </span>
+                {aoDaiQtyValidation.error ? (
+                  <span style={{ color: '#E11D48', fontSize: 11, fontWeight: 600, marginTop: 4, display: 'block' }}>
+                    {aoDaiQtyValidation.error}
+                  </span>
+                ) : aoDaiQtyValidation.warning ? (
+                  <span style={{ color: '#B45309', fontSize: 11, fontWeight: 600, marginTop: 4, display: 'block' }}>
+                    {aoDaiQtyValidation.warning}
+                  </span>
+                ) : (
+                  <span className="cb-field-hint">
+                    {selectedProductStockInfo && selectedProductStockInfo.total > 0
+                      ? `Kho: ${selectedProductStockInfo.total} bộ (${selectedProductStockInfo.available} sẵn sàng)`
+                      : 'Theo kho'}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -628,16 +669,18 @@ export const ComboDrawer: React.FC<ComboDrawerProps> = ({
                 const prodId = prod._id || prod.id;
                 const isSelected = String(cProductId) === String(prodId);
                 const img = prod.images?.[0] ? getImageUrl(prod.images[0]) : '';
-                const stock =
-                  (inventorySummary?.products || []).find(
-                    (item: any) => item.productId === prodId
-                  )?.availableStock ?? null;
+                const stockInfo = getProductStockSummary(inventorySummary, prodId);
+                const stockBadge = formatComboStockBadge(stockInfo);
 
                 return (
                   <div
                     key={prodId}
                     onClick={() => {
                       setCProductId(prodId);
+                      const currentQty = cAoDaiQuantity === '' ? 1 : Number(cAoDaiQuantity);
+                      if (stockInfo && stockInfo.total > 0 && currentQty > stockInfo.total) {
+                        setCAoDaiQuantity(stockInfo.total);
+                      }
                       setIsAoDaiModalOpen(false);
                     }}
                     style={{
@@ -690,7 +733,7 @@ export const ComboDrawer: React.FC<ComboDrawerProps> = ({
                           <strong style={{ color: 'var(--cb-primary)' }}>
                             {prod.basePrice?.toLocaleString('vi-VN')}đ
                           </strong>
-                          {stock !== null && ` • Tồn kho khả dụng: ${stock}`}
+                          {` • ${stockBadge.label}`}
                         </div>
                       </div>
                     </div>

@@ -239,74 +239,106 @@ export const CartOrderSummary: React.FC<CartOrderSummaryProps> = ({
             </div>
           )}
 
-          {totals.comboDiscountTotal > 0 && (
-            <>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '14px',
-                  color: '#27AE60',
-                  marginTop: '4px',
-                }}
-              >
-                <span>Giảm giá Combo</span>
-                <span style={{ fontWeight: 700 }}>
-                  -{totals.comboDiscountTotal.toLocaleString('vi-VN')}đ
-                </span>
-              </div>
-              <div
-                style={{
-                  padding: '8px 12px',
-                  backgroundColor: '#E8F8F5',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  color: '#27AE60',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px',
-                  marginTop: '6px',
-                  textAlign: 'left',
-                }}
-              >
-                {checkedGroups
-                  .filter((g: any) => g.type === 'SUCCESS')
-                  .map((group, gIdx) => {
-                    const prod = group.items.find((i: any) => i.itemType === 'PRODUCT');
-                    const photo = group.items.find((i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE');
-                    return (
-                      <div key={gIdx} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                        {prod && prod.comboDiscountPercent !== 0 && (
-                          <div>
-                            • Cửa hàng giảm {prod.comboDiscountPercent ?? 10}% áo dài (-
-                            {(
-                              ((prod.basePrice || 0) * (prod.comboDiscountPercent ?? 10)) /
-                              100
-                            ).toLocaleString('vi-VN')}
-                            đ)
-                          </div>
-                        )}
-                        {photo && photo.comboDiscountPercent !== 0 && (
-                          <div>
-                            • Thợ ảnh giảm {photo.comboDiscountPercent ?? 10}% gói chụp (-
-                            {(
-                              ((photo.basePrice || 0) * (photo.comboDiscountPercent ?? 10)) /
-                              100
-                            ).toLocaleString('vi-VN')}
-                            đ)
-                          </div>
-                        )}
-                        {photo && photo.comboDiscountPercent === 0 && (
-                          <div style={{ color: '#7F8C8D' }}>
-                            • Thợ ảnh {photo.photographerName} không áp dụng giảm giá Combo
-                          </div>
-                        )}
-                      </div>
+          {totals.comboDiscountTotal > 0 && (() => {
+            const comboBreakdownNodes = checkedGroups
+              .filter(
+                (g: any) =>
+                  g?.type === 'SUCCESS' && Array.isArray(g.items) && g.items.length > 0,
+              )
+              .map((group: any, gIdx: number) => {
+                const prods = group.items.filter((i: any) => i.itemType === 'PRODUCT');
+                const photos = group.items.filter(
+                  (i: any) => i.itemType === 'PHOTOGRAPHY_PACKAGE',
+                );
+                const lines: React.ReactNode[] = [];
+
+                prods.forEach((prod: any, pIdx: number) => {
+                  const pct = Math.max(0, Math.min(100, prod.comboDiscountPercent ?? 0));
+                  if (pct > 0) {
+                    const discountAmt = Math.round(
+                      (prod.basePrice || 0) * (prod.quantity || 1) * (pct / 100),
                     );
-                  })}
-              </div>
-            </>
-          )}
+                    lines.push(
+                      <div key={`prod-${gIdx}-${pIdx}`}>
+                        • Cửa hàng giảm {pct}% áo dài (-
+                        {discountAmt.toLocaleString('vi-VN')}
+                        đ)
+                      </div>,
+                    );
+                  }
+                });
+
+                photos.forEach((photo: any, phIdx: number) => {
+                  const pct = Math.max(0, Math.min(100, photo.comboDiscountPercent ?? 0));
+                  if (pct > 0) {
+                    const discountAmt = Math.round(
+                      (photo.basePrice || 0) * (photo.quantity || 1) * (pct / 100),
+                    );
+                    lines.push(
+                      <div key={`photo-${gIdx}-${phIdx}`}>
+                        • Thợ ảnh giảm {pct}% gói chụp (-
+                        {discountAmt.toLocaleString('vi-VN')}
+                        đ)
+                      </div>,
+                    );
+                  } else if (photo.comboDiscountPercent === 0) {
+                    lines.push(
+                      <div key={`photo-none-${gIdx}-${phIdx}`} style={{ color: '#7F8C8D' }}>
+                        • Thợ ảnh {photo.photographerName} không áp dụng giảm giá Combo
+                      </div>,
+                    );
+                  }
+                });
+
+                if (lines.length === 0) {
+                  return null;
+                }
+
+                return (
+                  <div key={gIdx} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    {lines}
+                  </div>
+                );
+              })
+              .filter(Boolean);
+
+            return (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '14px',
+                    color: '#27AE60',
+                    marginTop: '4px',
+                  }}
+                >
+                  <span>Giảm giá Combo</span>
+                  <span style={{ fontWeight: 700 }}>
+                    -{totals.comboDiscountTotal.toLocaleString('vi-VN')}đ
+                  </span>
+                </div>
+                {comboBreakdownNodes.length > 0 && (
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      backgroundColor: '#E8F8F5',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      color: '#27AE60',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                      marginTop: '6px',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {comboBreakdownNodes}
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           {/* Voucher Discount Line */}
           {(totals.voucherDiscountTotal || 0) > 0 && (

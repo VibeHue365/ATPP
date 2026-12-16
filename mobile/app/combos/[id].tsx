@@ -280,15 +280,16 @@ export default function ComboDetailScreen() {
       comboPromotionId: combo._id,
       comboName: combo.name,
       publishedDiscountPercent: combo.discountPercent,
-      backendComboDiscountPercent: 10,
+      comboDiscountPercent: combo.discountPercent,
     };
+    const comboRentalBasePrice = applyCampaignToRate(combo.productId.basePrice, campaign, date);
     addItem({
       itemType: 'PRODUCT',
       comboId: combo._id,
       productId: combo.productId._id,
       name: combo.productId.name,
       image: combo.productId.images?.[0] ?? combo.image,
-      basePrice: applyCampaignToRate(combo.productId.basePrice, campaign, date),
+      basePrice: comboRentalBasePrice,
       depositAmount: combo.productId.depositAmount ?? 0,
       size,
       color,
@@ -297,7 +298,14 @@ export default function ComboDetailScreen() {
       rentalTo: date,
       providerAddress: effectiveAddress,
       quantity: combo.aoDaiQuantity ?? 1,
-      metadata: { ...metadata, providerId: combo.providerId._id },
+      metadata: {
+        ...metadata,
+        providerId: combo.providerId._id,
+        rawBasePrice: combo.productId.basePrice,
+        activeCampaign: campaign ?? null,
+        unitPrice: comboRentalBasePrice,
+        rentalDays: 1,
+      },
     });
     addItem({
       itemType: 'PHOTOGRAPHY_PACKAGE',

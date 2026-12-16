@@ -212,6 +212,9 @@ export default function ProductDetail() {
       metadata: {
         providerId: provider?._id,
         unitPrice: mode === 'HOURLY' ? hourlyRate : Math.round(currentRentalPrice / rentalDays),
+        rawBasePrice: product.basePrice,
+        rawHourlyPrice: product.hourlyPrice ?? null,
+        activeCampaign: campaign ?? null,
         rentalDays,
         rentalHours,
       },

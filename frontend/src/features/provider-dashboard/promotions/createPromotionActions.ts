@@ -4,6 +4,7 @@ import { ConfirmModal } from '../../../utils/confirmModal';
 import { promotionsApi } from '../api/providerDashboardApi';
 import type { useProviderInventoryState } from '../inventory/useProviderInventoryState';
 import { toLocalDateKey } from '../shared/dateHelpers';
+import { getProductStockSummary, validateComboAoDaiQuantity } from '../combos/comboStock';
 import type { useProviderPromotionsState } from './useProviderPromotionsState';
 
 type Dependencies = Pick<ReturnType<typeof useProviderPromotionsState>,
@@ -174,13 +175,10 @@ export function createPromotionActions({
       }
     }
 
-    const selectedAoDaiStock = cProductId && inventorySummary
-      ? inventorySummary
-        .filter((item: any) => item.productId === cProductId)
-        .reduce((sum: number, item: any) => sum + (item.available || 0), 0)
-      : 0;
-    if (selectedAoDaiStock > 0 && Number(cAoDaiQuantity || 1) > selectedAoDaiStock) {
-      toast.error(`Số lượng áo dài trong combo (${cAoDaiQuantity}) không được vượt quá số lượng tồn kho khả dụng (${selectedAoDaiStock})`);
+    const selectedAoDaiStock = getProductStockSummary(inventorySummary, cProductId);
+    const aoDaiQtyValidation = validateComboAoDaiQuantity(cAoDaiQuantity, selectedAoDaiStock);
+    if (aoDaiQtyValidation.error) {
+      toast.error(aoDaiQtyValidation.error);
       return false;
     }
     if (!cName.trim()) {
@@ -212,7 +210,7 @@ export function createPromotionActions({
       validFrom: new Date(cValidFrom).toISOString(),
       validTo: new Date(cValidTo).toISOString(),
       maxUsage: Number(cMaxUsage),
-      aoDaiQuantity: Number(cAoDaiQuantity || 1),
+      aoDaiQuantity: cAoDaiQuantity === '' ? 1 : Number(cAoDaiQuantity),
       shootPeopleCount: Number(cShootPeopleCount || 1),
     };
 

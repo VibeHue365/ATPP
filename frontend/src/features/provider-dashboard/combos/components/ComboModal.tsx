@@ -34,6 +34,12 @@ import { Modal } from '../../../../components/common/Modal';
 import { getImageUrl } from '../../shared/mediaHelpers';
 import { httpClient } from '../../../../services/httpClient';
 import { useToast } from '../../../../components/feedback/Toast';
+import {
+  formatComboStockBadge,
+  getProductStockSummary,
+  validateComboAoDaiQuantity,
+  type InventorySummaryRow,
+} from '../comboStock';
 
 interface ComboModalProps {
   isOpen: boolean;
@@ -64,7 +70,7 @@ interface ComboModalProps {
   myProductsList: any[];
   photoPackages: any[];
   combos?: any[];
-  inventorySummary: any;
+  inventorySummary?: InventorySummaryRow[];
   onSubmit: (e: React.FormEvent) => Promise<void>;
   // Sub-modal pickers
   isAoDaiModalOpen: boolean;
@@ -159,10 +165,19 @@ export const ComboModal: React.FC<ComboModalProps> = ({
       ? currentEditingCombo.photographyPackageId
       : null);
 
-  const selectedProductStock =
-    (inventorySummary?.products || []).find(
-      (item: any) => item.productId === (selectedProduct?._id || selectedProduct?.id || cProductId)
-    )?.availableStock ?? null;
+  const selectedProductStockInfo = selectedProduct || cProductId
+    ? getProductStockSummary(
+        inventorySummary,
+        selectedProduct?._id || selectedProduct?.id || cProductId,
+      )
+    : null;
+  const hasSelectedProduct = Boolean(selectedProduct || cProductId);
+  const selectedProductStockBadge = hasSelectedProduct
+    ? formatComboStockBadge(selectedProductStockInfo)
+    : null;
+  const aoDaiQtyValidation = hasSelectedProduct
+    ? validateComboAoDaiQuantity(cAoDaiQuantity, selectedProductStockInfo)
+    : { error: null, warning: null };
 
   const selectedPackageMaxPeople = selectedPackage?.maxPeople ?? null;
 
@@ -599,9 +614,16 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                                     {selectedProduct.basePrice?.toLocaleString('vi-VN')}đ
                                   </strong>
                                 </span>
-                                {selectedProductStock !== null && (
-                                  <span className="cb-picker-stock-tag">
-                                    Tồn kho: {selectedProductStock}
+                                {selectedProductStockBadge && (
+                                  <span
+                                    className="cb-picker-stock-tag"
+                                    style={
+                                      selectedProductStockBadge.isWarning
+                                        ? { backgroundColor: '#FEF3C7', color: '#92400E', borderColor: '#FCD34D' }
+                                        : undefined
+                                    }
+                                  >
+                                    {selectedProductStockBadge.label}
                                   </span>
                                 )}
                               </>
@@ -889,12 +911,15 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                       <input
                         type="number"
                         min="1"
-                        max={selectedProductStock !== null && selectedProductStock > 0 ? selectedProductStock : undefined}
+                        step="1"
+                        max={selectedProductStockInfo && selectedProductStockInfo.total > 0 ? selectedProductStockInfo.total : undefined}
                         className="cb-input-text"
                         style={
-                          selectedProductStock !== null && selectedProductStock > 0 && Number(cAoDaiQuantity || 1) > selectedProductStock
+                          aoDaiQtyValidation.error
                             ? { borderColor: '#E11D48', backgroundColor: '#FFF5F5' }
-                            : undefined
+                            : aoDaiQtyValidation.warning
+                              ? { borderColor: '#D97706', backgroundColor: '#FFFBEB' }
+                              : undefined
                         }
                         placeholder="Số áo"
                         required
@@ -903,14 +928,18 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                           setCAoDaiQuantity(e.target.value === '' ? '' : Number(e.target.value))
                         }
                       />
-                      {selectedProductStock !== null && selectedProductStock > 0 && Number(cAoDaiQuantity || 1) > selectedProductStock ? (
+                      {aoDaiQtyValidation.error ? (
                         <span style={{ color: '#E11D48', fontSize: 11, fontWeight: 600, marginTop: 4, display: 'block' }}>
-                          Số áo ({cAoDaiQuantity}) vượt quá tồn kho khả dụng ({selectedProductStock} áo)
+                          {aoDaiQtyValidation.error}
+                        </span>
+                      ) : aoDaiQtyValidation.warning ? (
+                        <span style={{ color: '#B45309', fontSize: 11, fontWeight: 600, marginTop: 4, display: 'block' }}>
+                          {aoDaiQtyValidation.warning}
                         </span>
                       ) : (
                         <span className="cb-field-hint">
-                          {selectedProductStock !== null
-                            ? `Tồn khả dụng: ${selectedProductStock} áo`
+                          {selectedProductStockInfo && selectedProductStockInfo.total > 0
+                            ? `Kho: ${selectedProductStockInfo.total} bộ (${selectedProductStockInfo.available} sẵn sàng)`
                             : 'Theo kho'}
                         </span>
                       )}
@@ -1140,18 +1169,17 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                 const prodId = prod._id || prod.id;
                 const isSelected = String(cProductId) === String(prodId);
                 const img = prod.images?.[0] ? getImageUrl(prod.images[0]) : '';
-                const stock =
-                  (inventorySummary?.products || []).find(
-                    (item: any) => item.productId === prodId
-                  )?.availableStock ?? null;
+                const stockInfo = getProductStockSummary(inventorySummary, prodId);
+                const stockBadge = formatComboStockBadge(stockInfo);
 
                 return (
                   <div
                     key={prodId}
                     onClick={() => {
                       setCProductId(prodId);
-                      if (stock !== null && stock > 0 && Number(cAoDaiQuantity || 1) > stock) {
-                        setCAoDaiQuantity(stock);
+                      const currentQty = cAoDaiQuantity === '' ? 1 : Number(cAoDaiQuantity);
+                      if (stockInfo && stockInfo.total > 0 && currentQty > stockInfo.total) {
+                        setCAoDaiQuantity(stockInfo.total);
                       }
                       setIsAoDaiModalOpen(false);
                     }}
@@ -1205,7 +1233,7 @@ export const ComboModal: React.FC<ComboModalProps> = ({
                           <strong style={{ color: 'var(--cb-primary)' }}>
                             {prod.basePrice?.toLocaleString('vi-VN')}đ
                           </strong>
-                          {stock !== null && ` • Tồn kho khả dụng: ${stock}`}
+                          {` • ${stockBadge.label}`}
                         </div>
                       </div>
                     </div>

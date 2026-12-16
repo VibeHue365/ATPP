@@ -59,7 +59,11 @@ import {
 import { PromotionsService } from '../../products/services/promotions.service';
 import { VoucherPricingService } from '../../products/services/voucher-pricing.service';
 import { DiscountCampaignService } from '../../products/services/discount-campaign.service';
-import { applyCampaignToRate, countRentalDays } from '../../products/utils/campaign-pricing.util';
+import { applyCampaignToRate, countRentalDays, toVnDayKey } from '../../products/utils/campaign-pricing.util';
+import {
+  ComboPromotion,
+  ComboPromotionStatus,
+} from '../../products/schemas/combo-promotion.schema';
 import {
   AodaiScheduleResolverService,
   parseClockToMinutes,
@@ -141,6 +145,9 @@ export class PhotographyHoldService {
     private readonly staffAvailabilityService?: StaffAvailabilityService,
     @Optional()
     private readonly scheduleResolver?: AodaiScheduleResolverService,
+    @Optional()
+    @InjectModel(ComboPromotion.name)
+    private readonly comboPromotionModel?: Model<ComboPromotion>,
   ) {}
 
   async createHold(
@@ -313,8 +320,12 @@ export class PhotographyHoldService {
       );
     }
 
+    const { resolvedComboPromotionId, comboDiscountPercent } =
+      await this.resolveComboPromotionDiscount(dto.comboPromotionId, session);
+    const comboDiscountRate = comboDiscountPercent / 100;
+
     const photoDeposit = quote.totalAmount; // 100% thanh toán trước cho thợ chụp
-    const photoDiscount = Math.round(quote.totalAmount * 0.1);
+    const photoDiscount = Math.round(quote.totalAmount * comboDiscountRate);
     const productRentalTotal = aodaiReservations.reduce(
       (sum, item) => sum + item.unitPrice * item.quantity,
       0,
@@ -323,8 +334,12 @@ export class PhotographyHoldService {
       (sum, item) => sum + item.depositAmount * item.quantity,
       0,
     );
-    const productDiscountTotal = aodaiReservations.reduce(
-      (sum, item) => sum + Math.round(item.unitPrice * item.quantity * 0.1),
+    const reservationItemDiscounts = aodaiReservations.map((reservation) =>
+      this.allocateReservationComboDiscount(reservation, comboDiscountRate),
+    );
+    const productDiscountTotal = reservationItemDiscounts.reduce(
+      (sum, itemDiscounts) =>
+        sum + itemDiscounts.reduce((inner, value) => inner + value, 0),
       0,
     );
     const comboDiscountTotal = photoDiscount + productDiscountTotal;
@@ -349,20 +364,12 @@ export class PhotographyHoldService {
       comboDiscountAmount: number;
     }> = [];
 
-    for (const reservation of aodaiReservations) {
-      const totalDiscount = Math.round(
-        reservation.unitPrice * reservation.quantity * 0.1,
-      );
-      let distributedDiscount = 0;
+    for (const [reservationIndex, reservation] of aodaiReservations.entries()) {
+      const perUnitDiscounts = reservationItemDiscounts[reservationIndex] ?? [];
       for (const [
         index,
         inventoryItemId,
       ] of reservation.inventoryItemIds.entries()) {
-        const itemDiscount =
-          index === reservation.inventoryItemIds.length - 1
-            ? totalDiscount - distributedDiscount
-            : Math.round(totalDiscount / reservation.quantity);
-        distributedDiscount += itemDiscount;
         aodaiPricingItems.push({
           id: `aodai_${inventoryItemId.toString()}`,
           productId: reservation.product._id.toString(),
@@ -371,7 +378,7 @@ export class PhotographyHoldService {
           unitPrice: reservation.unitPrice,
           quantity: 1,
           depositAmount: reservation.depositAmount,
-          comboDiscountAmount: itemDiscount,
+          comboDiscountAmount: perUnitDiscounts[index] ?? 0,
         });
       }
     }
@@ -467,10 +474,6 @@ export class PhotographyHoldService {
       contractFlowVersion = 2;
     }
 
-    let resolvedComboPromotionId: Types.ObjectId | null =
-      dto.comboPromotionId && Types.ObjectId.isValid(dto.comboPromotionId)
-        ? new Types.ObjectId(dto.comboPromotionId)
-        : null;
     // A shared checkout for an ao dai and a photoshoot is not automatically a
     // commercial Combo. Only the cart's explicit comboPromotionId may create
     // that relationship (and its discount/labeling side effects).
@@ -567,7 +570,7 @@ export class PhotographyHoldService {
       },
       priceBreakdown: quote.breakdown,
       scheduleSchemaVersion: 2,
-      comboDiscountPercent: 10,
+      comboDiscountPercent,
       comboDiscountAmount: photoDiscount,
       shopVoucherDiscountAmount:
         pricingResult.itemAllocations[0]?.shopVoucherDiscountAmount || 0,
@@ -605,7 +608,8 @@ export class PhotographyHoldService {
     bumpProviderAvailabilityVersion(photographyPackage.providerId.toString());
 
     let aodaiAllocationIndex = 1;
-    for (const reservation of aodaiReservations) {
+    for (const [reservationIndex, reservation] of aodaiReservations.entries()) {
+      const perUnitDiscounts = reservationItemDiscounts[reservationIndex] ?? [];
       if (reservation.inventoryItemIds.length !== reservation.quantity) {
         throw new ConflictException(
           'Số đơn vị tồn kho được giữ không khớp số lượng áo dài yêu cầu.',
@@ -615,19 +619,11 @@ export class PhotographyHoldService {
         reservation.product,
         session,
       );
-      const totalDiscount = Math.round(
-        reservation.unitPrice * reservation.quantity * 0.1,
-      );
-      let distributedDiscount = 0;
       for (const [
         index,
         inventoryItemId,
       ] of reservation.inventoryItemIds.entries()) {
-        const itemDiscount =
-          index === reservation.inventoryItemIds.length - 1
-            ? totalDiscount - distributedDiscount
-            : Math.round(totalDiscount / reservation.quantity);
-        distributedDiscount += itemDiscount;
+        const itemDiscount = perUnitDiscounts[index] ?? 0;
         const allocation =
           pricingResult.itemAllocations[aodaiAllocationIndex++];
         const bookingItem = new this.bookingItemModel({
@@ -654,7 +650,7 @@ export class PhotographyHoldService {
           ),
           customRequests: null,
           priceBreakdown: [],
-          comboDiscountPercent: 10,
+          comboDiscountPercent,
           comboDiscountAmount: itemDiscount,
           shopVoucherDiscountAmount: allocation?.shopVoucherDiscountAmount || 0,
           platformVoucherDiscountAmount:
@@ -680,21 +676,128 @@ export class PhotographyHoldService {
 
     // Increment usedCount on ComboPromotion
     if (resolvedComboPromotionId) {
-      try {
-        await this.bookingModel.db
-          .model('ComboPromotion')
-          .updateOne(
-            { _id: resolvedComboPromotionId },
-            { $inc: { usedCount: 1 } },
-          )
-          .session(session)
-          .exec();
-      } catch (e) {
-        console.warn('Failed to increment ComboPromotion usedCount:', e);
+      const comboModel = this.getComboPromotionModel();
+      if (comboModel) {
+        try {
+          await comboModel
+            .updateOne(
+              { _id: resolvedComboPromotionId },
+              { $inc: { usedCount: 1 } },
+            )
+            .session(session)
+            .exec();
+        } catch (e) {
+          console.warn('Failed to increment ComboPromotion usedCount:', e);
+        }
       }
     }
 
     return this.toComboHoldResponse(booking, session);
+  }
+
+  private getComboPromotionModel(): Model<ComboPromotion> | null {
+    if (this.comboPromotionModel) {
+      return this.comboPromotionModel;
+    }
+    try {
+      return (
+        (this.bookingModel.db?.model?.(
+          ComboPromotion.name,
+        ) as Model<ComboPromotion>) ?? null
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  private async resolveComboPromotionDiscount(
+    comboPromotionId: string | undefined,
+    session: ClientSession,
+  ): Promise<{
+    resolvedComboPromotionId: Types.ObjectId | null;
+    comboDiscountPercent: number;
+  }> {
+    if (!comboPromotionId) {
+      return {
+        resolvedComboPromotionId: null,
+        comboDiscountPercent: 10,
+      };
+    }
+    if (!Types.ObjectId.isValid(comboPromotionId)) {
+      throw new BadRequestException('Gói combo khuyến mãi không hợp lệ.');
+    }
+
+    const resolvedComboPromotionId = new Types.ObjectId(comboPromotionId);
+    const comboModel = this.getComboPromotionModel();
+    if (!comboModel) {
+      return {
+        resolvedComboPromotionId,
+        comboDiscountPercent: 10,
+      };
+    }
+
+    const comboPromotion = await comboModel
+      .findById(resolvedComboPromotionId)
+      .session(session)
+      .exec();
+    if (!comboPromotion) {
+      throw new NotFoundException('Không tìm thấy gói combo khuyến mãi.');
+    }
+    if (comboPromotion.status !== ComboPromotionStatus.Active) {
+      throw new BadRequestException('Gói combo khuyến mãi hiện không khả dụng.');
+    }
+
+    const todayVnKey = toVnDayKey(new Date());
+    if (
+      (comboPromotion.validFrom &&
+        todayVnKey < toVnDayKey(comboPromotion.validFrom)) ||
+      (comboPromotion.validTo &&
+        todayVnKey > toVnDayKey(comboPromotion.validTo))
+    ) {
+      throw new BadRequestException(
+        'Gói combo khuyến mãi đã hết hạn hoặc chưa đến thời gian áp dụng.',
+      );
+    }
+
+    if (
+      comboPromotion.maxUsage != null &&
+      (comboPromotion.usedCount ?? 0) >= comboPromotion.maxUsage
+    ) {
+      throw new ConflictException('Gói combo khuyến mãi đã hết lượt sử dụng.');
+    }
+
+    const comboDiscountPercent = Math.max(
+      0,
+      Math.min(100, Number(comboPromotion.discountPercent ?? 0)),
+    );
+    return {
+      resolvedComboPromotionId,
+      comboDiscountPercent,
+    };
+  }
+
+  private allocateReservationComboDiscount(
+    reservation: ComboAoDaiReservation,
+    comboDiscountRate: number,
+  ): number[] {
+    if (reservation.inventoryItemIds.length !== reservation.quantity) {
+      throw new ConflictException(
+        'Số đơn vị tồn kho được giữ không khớp số lượng áo dài yêu cầu.',
+      );
+    }
+
+    const totalDiscount = Math.round(
+      reservation.unitPrice * reservation.quantity * comboDiscountRate,
+    );
+    let distributedDiscount = 0;
+    return reservation.inventoryItemIds.map((_, index) => {
+      const itemDiscount =
+        index === reservation.inventoryItemIds.length - 1
+          ? totalDiscount - distributedDiscount
+          : Math.round(totalDiscount / reservation.quantity);
+      distributedDiscount += itemDiscount;
+      return itemDiscount;
+    });
   }
 
   private async reserveComboAoDaiItem(

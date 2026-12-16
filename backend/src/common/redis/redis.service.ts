@@ -82,6 +82,30 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Atomic SET NX EX lock. Returns:
+   * - 'OK' when lock acquired,
+   * - 'EXISTS' when another owner already holds the key,
+   * - 'UNAVAILABLE' when Redis is disconnected so callers can rely on DB checks.
+   */
+  async setIfNotExists(
+    key: string,
+    value: unknown,
+    ttlSeconds?: number,
+  ): Promise<'OK' | 'EXISTS' | 'UNAVAILABLE'> {
+    if (!this.client || !this.isConnected) return 'UNAVAILABLE';
+    try {
+      const serialized = JSON.stringify(value);
+      const res =
+        ttlSeconds && ttlSeconds > 0
+          ? await this.client.set(key, serialized, 'EX', ttlSeconds, 'NX')
+          : await this.client.set(key, serialized, 'NX');
+      return res === 'OK' ? 'OK' : 'EXISTS';
+    } catch {
+      return 'UNAVAILABLE';
+    }
+  }
+
   async del(key: string): Promise<boolean> {
     if (!this.client || !this.isConnected) return false;
     try {

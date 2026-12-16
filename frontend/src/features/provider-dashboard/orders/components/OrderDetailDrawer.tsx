@@ -124,6 +124,101 @@ export function OrderDetailDrawer(props: OrderDetailDrawerProps) {
   return <OrderDetailDrawerContent {...props} order={props.order} />;
 }
 
+const formatRescheduleVnDate = (value?: string | Date | null): string => {
+  if (!value) return '';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    const [y, m, d] = value.trim().split('-');
+    return `${d}/${m}/${y}`;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+};
+
+export function formatRescheduleBannerData(
+  item: any,
+  nowMs = Date.now(),
+): {
+  oldScheduleText: string;
+  newScheduleText: string;
+  remainingText: string | null;
+  reasonText: string | null;
+} {
+  const req = item?.rescheduleRequest || {};
+  const isPhotoshoot =
+    Boolean(req.newShootDate || req.newShootTimeSlot) ||
+    item?.itemType === 'PHOTOGRAPHY_PACKAGE' ||
+    (Boolean(item?.photographyPackageId) && !item?.productId);
+
+  let oldScheduleText = 'Chưa xác định';
+  let newScheduleText = 'Chưa xác định';
+
+  if (isPhotoshoot) {
+    const oldDate = formatRescheduleVnDate(item?.shootDate);
+    const oldSlot = item?.shootTimeSlot || '';
+    oldScheduleText =
+      [oldDate, oldSlot].filter(Boolean).join(' • ') || 'Chưa xác định';
+
+    const newDate = formatRescheduleVnDate(req.newShootDate);
+    const newSlot = req.newShootTimeSlot || '';
+    newScheduleText =
+      [newDate, newSlot].filter(Boolean).join(' • ') || 'Chưa xác định';
+  } else {
+    const oldFrom = formatRescheduleVnDate(item?.rentalFrom || item?.startDate);
+    const oldTo = formatRescheduleVnDate(item?.rentalTo || item?.endDate);
+    const oldTime =
+      item?.startTime && item?.endTime ? `${item.startTime} - ${item.endTime}` : '';
+    const oldRange =
+      oldFrom && oldTo && oldFrom !== oldTo
+        ? `${oldFrom} - ${oldTo}`
+        : oldFrom || oldTo;
+    oldScheduleText =
+      [oldRange, oldTime].filter(Boolean).join(' • ') || 'Chưa xác định';
+
+    const newFrom = formatRescheduleVnDate(req.newRentalFrom);
+    const newTo = formatRescheduleVnDate(req.newRentalTo);
+    const newTime =
+      req.newStartTime && req.newEndTime
+        ? `${req.newStartTime} - ${req.newEndTime}`
+        : '';
+    const newRange =
+      newFrom && newTo && newFrom !== newTo
+        ? `${newFrom} - ${newTo}`
+        : newFrom || newTo;
+    newScheduleText =
+      [newRange, newTime].filter(Boolean).join(' • ') || 'Chưa xác định';
+  }
+
+  let remainingText: string | null = null;
+  if (req.lockedExpiresAt) {
+    const expiresMs = new Date(req.lockedExpiresAt).getTime();
+    if (!Number.isNaN(expiresMs)) {
+      const diffMs = expiresMs - nowMs;
+      if (diffMs <= 0) {
+        remainingText = 'Đã hết hạn phản hồi';
+      } else if (diffMs < 60 * 60 * 1000) {
+        remainingText = `Còn ${Math.max(1, Math.ceil(diffMs / 60000))} phút`;
+      } else {
+        remainingText = `Còn ${Math.ceil(diffMs / 3600000)} giờ`;
+      }
+    }
+  }
+
+  const rawReason =
+    typeof req.customerReason === 'string' ? req.customerReason.trim() : '';
+
+  return {
+    oldScheduleText,
+    newScheduleText,
+    remainingText,
+    reasonText: rawReason || null,
+  };
+}
+
 function OrderDetailDrawerContent({
   order,
   orders,
@@ -145,6 +240,8 @@ function OrderDetailDrawerContent({
   const [selectedEvidenceImage, setSelectedEvidenceImage] = useState<string | null>(null);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [isResolvingReschedule, setIsResolvingReschedule] = useState(false);
+  const resolvingRescheduleRef = useRef(false);
   const [locallySubmittedPickupIds, setLocallySubmittedPickupIds] = useState<Set<string>>(new Set());
   const [locallyReturnedIds, setLocallyReturnedIds] = useState<Set<string>>(new Set());
   const [locallySettledIds, setLocallySettledIds] = useState<Set<string>>(new Set());
@@ -2522,59 +2619,76 @@ function OrderDetailDrawerContent({
                 )}
 
                 {/* Reschedule Alert Banner */}
-                {(pendingRescheduleItem || order.items?.some((i: any) => i?.rescheduleRequest?.status === 'PENDING') || (order as any).hasRescheduleDemo) && (
-                  <div className="p-reschedule-box">
-                    <div className="p-reschedule-top">
-                      <span className="p-reschedule-title">
-                        <Clock size={16} />
-                        <span>Khách yêu cầu đổi lịch</span>
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span className="p-reschedule-badge">Chờ bạn phản hồi</span>
-                        <span style={{ fontSize: '11px', color: '#D97706', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                          <Clock size={11} /> Còn 12 giờ
-                        </span>
-                      </div>
-                    </div>
+                {pendingRescheduleItem && (() => {
+                  const rescheduleDisplay = formatRescheduleBannerData(pendingRescheduleItem);
+                  const handleRescheduleAction = async (approved: boolean) => {
+                    if (resolvingRescheduleRef.current) return;
+                    resolvingRescheduleRef.current = true;
+                    setIsResolvingReschedule(true);
+                    try {
+                      await resolveRescheduleRequest(order, pendingRescheduleItem, approved);
+                    } finally {
+                      resolvingRescheduleRef.current = false;
+                      setIsResolvingReschedule(false);
+                    }
+                  };
 
-                    <div className="p-reschedule-details">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ color: '#665B54', textDecoration: 'line-through' }}>
-                          Lịch cũ: 27/07/2024 • 08:00 - 12:00
+                  return (
+                    <div className="p-reschedule-box">
+                      <div className="p-reschedule-top">
+                        <span className="p-reschedule-title">
+                          <Clock size={16} />
+                          <span>Khách yêu cầu đổi lịch</span>
                         </span>
-                        <span style={{ fontWeight: 700, color: '#231F20' }}>
-                          Lịch mới: 28/07/2024 • 09:00 - 13:00
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span className="p-reschedule-badge">Chờ bạn phản hồi</span>
+                          {rescheduleDisplay.remainingText && (
+                            <span style={{ fontSize: '11px', color: '#D97706', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                              <Clock size={11} /> {rescheduleDisplay.remainingText}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div style={{ marginTop: '5px', fontStyle: 'italic', color: '#5C5052', fontSize: '12px' }}>
-                        Lý do: &quot;Em muốn dời sang ngày 28 vì có việc đột xuất. Mong anh/chị hỗ trợ ạ!&quot;
-                      </div>
-                    </div>
 
-                    <div className="p-reschedule-actions">
-                      <button
-                        type="button"
-                        className="p-reschedule-reject-btn"
-                        onClick={() => {
-                          if (pendingRescheduleItem) resolveRescheduleRequest(order, pendingRescheduleItem, false);
-                          else toast.info('Đã gửi phản hồi từ chối yêu cầu đổi lịch.');
-                        }}
-                      >
-                        Từ chối
-                      </button>
-                      <button
-                        type="button"
-                        className="p-reschedule-accept-btn"
-                        onClick={() => {
-                          if (pendingRescheduleItem) resolveRescheduleRequest(order, pendingRescheduleItem, true);
-                          else toast.success('Đã chấp thuận yêu cầu đổi lịch của khách!');
-                        }}
-                      >
-                        Chấp nhận
-                      </button>
+                      <div className="p-reschedule-details">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ color: '#665B54', textDecoration: 'line-through' }}>
+                            Lịch cũ: {rescheduleDisplay.oldScheduleText}
+                          </span>
+                          <span style={{ fontWeight: 700, color: '#231F20' }}>
+                            Lịch mới: {rescheduleDisplay.newScheduleText}
+                          </span>
+                        </div>
+                        {rescheduleDisplay.reasonText && (
+                          <div style={{ marginTop: '5px', fontStyle: 'italic', color: '#5C5052', fontSize: '12px' }}>
+                            Lý do: &quot;{rescheduleDisplay.reasonText}&quot;
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="p-reschedule-actions">
+                        <button
+                          type="button"
+                          className="p-reschedule-reject-btn"
+                          disabled={isResolvingReschedule}
+                          style={isResolvingReschedule ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}
+                          onClick={() => void handleRescheduleAction(false)}
+                        >
+                          {isResolvingReschedule ? 'Đang xử lý...' : 'Từ chối'}
+                        </button>
+                        <button
+                          type="button"
+                          className="p-reschedule-accept-btn"
+                          disabled={isResolvingReschedule}
+                          style={isResolvingReschedule ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}
+                          onClick={() => void handleRescheduleAction(true)}
+                        >
+                          {isResolvingReschedule ? 'Đang xử lý...' : 'Chấp nhận'}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* Pickup Damage Alert */}
                 {order.pickupDamageReport && (

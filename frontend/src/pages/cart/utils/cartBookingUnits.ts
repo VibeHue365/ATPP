@@ -120,6 +120,21 @@ const toApplicableItemPayload = (
 ): ApplicableUnitPayloadItem => {
   const itemMeta = item as CartItemWithMeta;
   const { providerId } = resolveCartItemShopInfo(item, realProductList);
+  const explicitComboDiscount =
+    typeof itemMeta.comboDiscountAmount === 'number'
+      ? itemMeta.comboDiscountAmount
+      : undefined;
+  const comboDiscountPct = item.comboPromotionId
+    ? Math.max(0, Math.min(100, item.comboDiscountPercent ?? 0))
+    : 0;
+  const comboDiscountAmount =
+    explicitComboDiscount ??
+    (item.comboPromotionId
+      ? Math.round(
+          (item.basePrice || 0) * (item.quantity || 1) * (comboDiscountPct / 100),
+        )
+      : 0);
+
   return {
     id: item.id || `item_${idx}`,
     productId: item.productId || undefined,
@@ -129,7 +144,7 @@ const toApplicableItemPayload = (
     unitPrice: item.basePrice || 0,
     quantity: item.quantity || 1,
     depositAmount: item.depositAmount || 0,
-    comboDiscountAmount: itemMeta.comboDiscountAmount || 0,
+    comboDiscountAmount,
   };
 };
 

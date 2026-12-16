@@ -47,8 +47,11 @@ export class WeatherProposalsController {
    */
   @Get('bookings/:bookingId')
   @UseGuards(JwtAuthGuard)
-  async listProposalsForBooking(@Param('bookingId') bookingId: string) {
-    return this.weatherProposalsService.listProposalsByBooking(bookingId);
+  async listProposalsForBooking(
+    @Param('bookingId') bookingId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.weatherProposalsService.listProposalsByBooking(bookingId, user);
   }
 
   /**
@@ -57,8 +60,8 @@ export class WeatherProposalsController {
    */
   @Get(':id')
   @UseGuards(JwtAuthGuard)
-  async getProposal(@Param('id') id: string) {
-    return this.weatherProposalsService.getProposal(id);
+  async getProposal(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.weatherProposalsService.getProposal(id, user);
   }
 
   /**

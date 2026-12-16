@@ -177,8 +177,12 @@ export class ReviewsController {
 
   @Post(':id/report')
   @UseGuards(JwtAuthGuard)
-  async report(@Param('id') id: string, @Body() dto: ReportReviewDto) {
-    return this.reviewsService.reportReview(id, dto.reason);
+  async report(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: ReportReviewDto,
+  ) {
+    return this.reviewsService.reportReview(id, dto.reason, user.sub);
   }
 
   @Get('me')

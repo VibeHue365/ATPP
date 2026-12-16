@@ -102,9 +102,53 @@ describe('ChatService', () => {
       id: roomId,
       otherParticipant: { id: partnerId, fullName: 'Provider' },
     });
+    const expectedPairKey = [userId.toString(), partnerId.toString()]
+      .sort()
+      .join(':');
     expect(roomModel.create).toHaveBeenCalledWith(
-      expect.objectContaining({ participants: [userId, partnerId] }),
+      expect.objectContaining({
+        participants: [userId, partnerId],
+        participantPairKey: expectedPairKey,
+      }),
     );
+  });
+
+  it('recovers cleanly on E11000 duplicate key race when creating a 1v1 room', async () => {
+    const { service, roomModel, userModel } = create();
+    const expectedPairKey = [userId.toString(), partnerId.toString()]
+      .sort()
+      .join(':');
+    const winningRoom = {
+      _id: roomId,
+      lastMessageAt: new Date('2026-09-28T00:00:00Z'),
+      populate: jest.fn().mockResolvedValue({
+        _id: roomId,
+        participants: [
+          { _id: userId, profile: { fullName: 'Customer' } },
+          {
+            _id: partnerId,
+            profile: { fullName: 'Provider' },
+            roles: ['PROVIDER'],
+          },
+        ],
+        lastMessageAt: new Date('2026-09-28T00:00:00Z'),
+      }),
+    };
+    userModel.findById.mockReturnValue(query({ _id: partnerId }));
+    roomModel.findOne
+      .mockReturnValueOnce(query(null))
+      .mockReturnValueOnce(query(winningRoom));
+    roomModel.create.mockRejectedValue({ code: 11000 });
+
+    await expect(
+      service.getOrCreateRoom(userId.toString(), partnerId.toString()),
+    ).resolves.toMatchObject({
+      id: roomId,
+      otherParticipant: { id: partnerId, fullName: 'Provider' },
+    });
+    expect(roomModel.findOne).toHaveBeenLastCalledWith({
+      participantPairKey: expectedPairKey,
+    });
   });
 
   it('creates a message and updates room activity', async () => {

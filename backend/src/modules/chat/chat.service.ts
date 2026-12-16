@@ -1328,19 +1328,36 @@ export class ChatService {
       }
     }
 
-    // Find 1v1 room
+    const participantPairKey = [
+      userObjectId.toString(),
+      partnerObjectId.toString(),
+    ]
+      .sort()
+      .join(':');
+
+    // Find 1v1 room (supports legacy rooms created before participantPairKey)
     let room = await this.chatRoomModel
       .findOne({
-        participants: { $all: [userObjectId, partnerObjectId] },
+        $or: [
+          { participantPairKey },
+          { participants: { $all: [userObjectId, partnerObjectId] } },
+        ],
       })
       .exec();
 
     if (!room) {
-      room = await this.chatRoomModel.create({
-        participants: [userObjectId, partnerObjectId],
-        lastMessage: null,
-        lastMessageAt: new Date(),
-      });
+      try {
+        room = await this.chatRoomModel.create({
+          participants: [userObjectId, partnerObjectId],
+          participantPairKey,
+          lastMessage: null,
+          lastMessageAt: new Date(),
+        });
+      } catch (err: any) {
+        if (err?.code !== 11000) throw err;
+        room = await this.chatRoomModel.findOne({ participantPairKey }).exec();
+        if (!room) throw err;
+      }
     }
 
     // Populate and return mapped room

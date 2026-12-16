@@ -24,8 +24,13 @@ import {
 } from '../../bookings/schemas/booking-item.schema';
 import {
   BookingSchedule,
+  BookingScheduleStatus,
   BookingScheduleType,
 } from '../../bookings/schemas/booking-schedule.schema';
+import {
+  InventoryReservation,
+  ReservationStatus,
+} from '../../products/schemas/inventory-reservation.schema';
 import { Payment, PaymentStatus } from '../../payments/schemas/payment.schema';
 import { RefundRequest } from '../../payments/schemas/refund-request.schema';
 import { OpenMeteoClientService } from './open-meteo-client.service';
@@ -54,6 +59,11 @@ describe('WeatherCancellationsService', () => {
 
   const mockBookingScheduleModel: any = {
     findOne: jest.fn(),
+    updateMany: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+  };
+
+  const mockInventoryReservationModel: any = {
+    updateMany: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
   };
 
   const mockSpotModel: any = {
@@ -139,6 +149,10 @@ describe('WeatherCancellationsService', () => {
         {
           provide: InventorySlotLeaseService,
           useValue: mockSlotLeaseService,
+        },
+        {
+          provide: getModelToken(InventoryReservation.name),
+          useValue: mockInventoryReservationModel,
         },
       ],
     }).compile();
@@ -624,6 +638,8 @@ describe('WeatherCancellationsService', () => {
       expect(mockBooking.activeWeatherCancellationId).toBeNull();
       expect(mockBooking.save).toHaveBeenCalled();
       expect(mockRequest.save).toHaveBeenCalled();
+      expect(mockBookingScheduleModel.updateMany).not.toHaveBeenCalled();
+      expect(mockInventoryReservationModel.updateMany).not.toHaveBeenCalled();
     });
 
     it('should handle APPROVED_FULL_REFUND decision, cancel booking, and enqueue durable refund', async () => {
@@ -671,6 +687,22 @@ describe('WeatherCancellationsService', () => {
       expect(res.status).toBe(CancellationReviewStatus.APPROVED_FULL_REFUND);
       expect(mockBooking.status).toBe(BookingStatus.Cancelled);
       expect(mockBooking.hasPendingWeatherAction).toBe(false);
+      expect(mockBookingScheduleModel.updateMany).toHaveBeenCalledWith(
+        {
+          bookingId,
+          status: { $ne: BookingScheduleStatus.Cancelled },
+        },
+        { $set: { status: BookingScheduleStatus.Cancelled } },
+      );
+      expect(mockInventoryReservationModel.updateMany).toHaveBeenCalledWith(
+        {
+          bookingId,
+          status: {
+            $in: [ReservationStatus.TempReserved, ReservationStatus.Confirmed],
+          },
+        },
+        { $set: { status: ReservationStatus.Cancelled } },
+      );
       expect(mockRefundOutboxService.enqueueRefund).toHaveBeenCalledWith(
         expect.objectContaining({
           bookingId,
@@ -707,6 +739,75 @@ describe('WeatherCancellationsService', () => {
           {
             decision: CancellationReviewStatus.APPROVED_PARTIAL_REFUND,
             approvedRefundAmount: 2000000, // exceeds 1,000,000
+          },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('BUG-LOG-04 does not fall back to grandTotal when maxRefundable is 0', async () => {
+      const mockBooking: any = {
+        _id: bookingId,
+        customerId,
+        status: BookingStatus.PendingPayment,
+        hasPendingWeatherAction: true,
+        activeWeatherCancellationId: requestId,
+        pricingSummary: { grandTotal: 1500000 },
+        paymentSummary: { totalPaid: 0 },
+        save: jest.fn().mockResolvedValue(true),
+      };
+      const mockRequest: any = {
+        _id: requestId,
+        bookingId,
+        status: CancellationReviewStatus.PENDING_ADMIN_REVIEW,
+        save: jest.fn().mockResolvedValue(true),
+      };
+      mockCancellationModel.findById.mockResolvedValue(mockRequest);
+      mockBookingModel.findById.mockResolvedValue(mockBooking);
+      mockPaymentModel.find.mockReturnValue({
+        lean: jest.fn().mockResolvedValue([]),
+      });
+
+      const res = await service.adminReviewCancellation(
+        requestId.toString(),
+        adminId.toString(),
+        {
+          decision: CancellationReviewStatus.APPROVED_FULL_REFUND,
+          notes: 'Hủy đơn chưa thanh toán',
+        },
+      );
+
+      expect(res.status).toBe(CancellationReviewStatus.APPROVED_FULL_REFUND);
+      expect(mockBooking.cancellation.refundAmount).toBe(0);
+      expect(mockRefundRequestModel.create).not.toHaveBeenCalled();
+      expect(mockRefundOutboxService.enqueueRefund).not.toHaveBeenCalled();
+    });
+
+    it('BUG-LOG-04 rejects positive approvedRefundAmount when maxRefundable is 0', async () => {
+      mockCancellationModel.findById.mockResolvedValue({
+        _id: requestId,
+        bookingId,
+        status: CancellationReviewStatus.PENDING_ADMIN_REVIEW,
+      });
+      mockBookingModel.findById.mockResolvedValue({
+        _id: bookingId,
+        customerId,
+        status: BookingStatus.Confirmed,
+        pricingSummary: { grandTotal: 1500000 },
+        paymentSummary: { totalPaid: 1500000 },
+      });
+      mockPaymentModel.find.mockReturnValue({
+        lean: jest
+          .fn()
+          .mockResolvedValue([{ amount: 1500000, refundedAmount: 1500000 }]),
+      });
+
+      await expect(
+        service.adminReviewCancellation(
+          requestId.toString(),
+          adminId.toString(),
+          {
+            decision: CancellationReviewStatus.APPROVED_PARTIAL_REFUND,
+            approvedRefundAmount: 500000,
           },
         ),
       ).rejects.toThrow(BadRequestException);

@@ -87,17 +87,39 @@ describe('mobile audit fixes regression suite', () => {
       expect(units.every((u) => u.type === 'STANDALONE_RENTAL')).toBe(true);
     });
 
-    it('merges rental + photography items into a COMBO unit when schedules are compatible', () => {
-      const units = planMobileCheckoutUnits([
+    it('keeps standalone rental + standalone photography separate unless linked by comboPromotionId', () => {
+      const standaloneUnits = planMobileCheckoutUnits([
         makeProductItem('prov-1', { id: 'a' }),
         makePhotoItem('prov-1', { id: 'p' }),
       ]);
 
-      expect(units).toHaveLength(1);
-      expect(units[0].type).toBe('COMBO');
-      if (units[0].type === 'COMBO') {
-        expect(units[0].rentalItems).toHaveLength(1);
-        expect(units[0].photoItem.id).toBe('p');
+      expect(standaloneUnits).toHaveLength(2);
+      expect(standaloneUnits.map((u) => u.type)).toEqual([
+        'STANDALONE_PHOTO',
+        'STANDALONE_RENTAL',
+      ]);
+
+      const comboId = '64b0f0000000000000009999';
+      const comboUnits = planMobileCheckoutUnits([
+        makeProductItem('prov-1', {
+          id: 'a',
+          comboId,
+          metadata: { providerId: 'prov-1', comboPromotionId: comboId, comboDiscountPercent: 15 },
+        }),
+        makePhotoItem('prov-1', {
+          id: 'p',
+          comboId,
+          metadata: { providerId: 'prov-1', comboPromotionId: comboId, comboDiscountPercent: 15 },
+        }),
+      ]);
+
+      expect(comboUnits).toHaveLength(1);
+      expect(comboUnits[0].type).toBe('COMBO');
+      if (comboUnits[0].type === 'COMBO') {
+        expect(comboUnits[0].comboPromotionId).toBe(comboId);
+        expect(comboUnits[0].comboDiscountPercent).toBe(15);
+        expect(comboUnits[0].rentalItems).toHaveLength(1);
+        expect(comboUnits[0].photoItem.id).toBe('p');
       }
     });
   });

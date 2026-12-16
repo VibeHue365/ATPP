@@ -28,6 +28,7 @@ describe('UC-27 Smart Combo Recommendation - combo management (DaiBLL)', () => {
       product?: Row | null;
       pkg?: Row | null;
       combo?: Row | null;
+      totalStock?: number;
     } = {},
   ) {
     const comboModel = {
@@ -37,7 +38,7 @@ describe('UC-27 Smart Combo Recommendation - combo management (DaiBLL)', () => {
       findById: jest
         .fn()
         .mockResolvedValue(
-          options.combo === undefined ? { providerId } : options.combo,
+          options.combo === undefined ? { providerId, productId } : options.combo,
         ),
       findByIdAndUpdate: jest
         .fn()
@@ -61,12 +62,18 @@ describe('UC-27 Smart Combo Recommendation - combo management (DaiBLL)', () => {
           options.pkg === undefined ? { providerId } : options.pkg,
         ),
     };
+    const inventoryItemModel = {
+      countDocuments: jest
+        .fn()
+        .mockResolvedValue(options.totalStock ?? 0),
+    };
     const service = new ComboPromotionService(
       comboModel as any,
       productModel as any,
       packageModel as any,
+      inventoryItemModel as any,
     );
-    return { service, comboModel };
+    return { service, comboModel, inventoryItemModel };
   }
 
   function createDto(overrides: Row = {}): any {
@@ -203,5 +210,40 @@ describe('UC-27 Smart Combo Recommendation - combo management (DaiBLL)', () => {
       createdAt: -1,
     });
     expect(query.limit).toHaveBeenCalledWith(12);
+  });
+
+  it('BUG-HID-07 rejects aoDaiQuantity > totalStock on create and update when inventory exists', async () => {
+    const { service, comboModel } = createService({ totalStock: 2 });
+
+    await expect(
+      service.create(providerId, createDto({ aoDaiQuantity: 3 })),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Số lượng áo dài trong combo (3) vượt quá tổng hiện vật của sản phẩm (2 bộ).',
+      ),
+    );
+    await expect(
+      service.update(comboId, providerId, { aoDaiQuantity: 99 }),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Số lượng áo dài trong combo (99) vượt quá tổng hiện vật của sản phẩm (2 bộ).',
+      ),
+    );
+    expect(comboModel.create).not.toHaveBeenCalled();
+    expect(comboModel.findByIdAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('BUG-HID-07 allows creating a draft combo when totalStock is 0, and rejects non-positive/non-integer aoDaiQuantity', async () => {
+    const { service, comboModel } = createService({ totalStock: 0 });
+
+    await service.create(providerId, createDto({ aoDaiQuantity: 1 }));
+    expect(comboModel.create).toHaveBeenCalledTimes(1);
+
+    await expect(
+      service.create(providerId, createDto({ aoDaiQuantity: 0 })),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.update(comboId, providerId, { aoDaiQuantity: 1.5 }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

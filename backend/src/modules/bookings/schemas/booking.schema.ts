@@ -143,6 +143,8 @@ export class Booking {
       discountAmount: { type: Number, default: 0, min: 0 },
       comboDiscountTotal: { type: Number, default: 0, min: 0 },
       voucherDiscountTotal: { type: Number, default: 0, min: 0 },
+      platformSubsidyAmount: { type: Number, default: 0, min: 0 },
+      amountDueNow: { type: Number, default: 0, min: 0 },
       travelFee: { type: Number, default: 0, min: 0 },
       overtimeFee: { type: Number, default: 0, min: 0 },
       lateFee: { type: Number, default: 0, min: 0 },

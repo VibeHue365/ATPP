@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AdminReloadButton } from './AdminReloadButton';
 import Swal from 'sweetalert2';
 import { httpClient } from '../../../services/httpClient';
@@ -36,10 +36,26 @@ const actionTitles: Record<RefundAction, string> = {
   retry: 'Thử lại hoàn tiền',
 };
 
+export const validateApproveRefundAmount = (value: unknown): string | undefined => {
+  const raw = String(value ?? '').trim();
+  if (!raw) {
+    return 'Vui lòng nhập số tiền hoàn hợp lệ.';
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return 'Số tiền hoàn phải lớn hơn 0đ.';
+  }
+  if (!Number.isInteger(parsed)) {
+    return 'Số tiền hoàn phải là số nguyên (VNĐ).';
+  }
+  return undefined;
+};
+
 export const RefundManagement: React.FC = () => {
   const [items, setItems] = useState<Refund[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
+  const pendingIdsRef = useRef<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'PROCESSED' | 'REJECTED_FAILED'>('PENDING');
 
@@ -60,12 +76,19 @@ export const RefundManagement: React.FC = () => {
   }, []);
 
   const action = async (item: Refund, name: RefundAction) => {
+    if (pendingIdsRef.current.has(item._id)) return;
+
     const result = await Swal.fire({
       title: actionTitles[name],
       input: name === 'approve' ? 'number' : 'text',
       inputLabel: name === 'approve' ? 'Số tiền hoàn' : name === 'reject' ? 'Lý do từ chối' : 'Mã tham chiếu (nếu có)',
       inputValue: name === 'approve' ? String(item.amount) : '',
-      inputValidator: (value: unknown) => name === 'reject' && !String(value).trim() ? 'Vui lòng nhập lý do từ chối.' : undefined,
+      inputAttributes: name === 'approve' ? { min: '1', step: '1000' } : undefined,
+      inputValidator: (value: unknown) => {
+        if (name === 'approve') return validateApproveRefundAmount(value);
+        if (name === 'reject' && !String(value ?? '').trim()) return 'Vui lòng nhập lý do từ chối.';
+        return undefined;
+      },
       showCancelButton: true,
       confirmButtonText: 'Xác nhận',
       cancelButtonText: 'Hủy',
@@ -73,12 +96,22 @@ export const RefundManagement: React.FC = () => {
     });
     if (!result.isConfirmed) return;
 
+    if (name === 'approve') {
+      const validationError = validateApproveRefundAmount(result.value);
+      if (validationError) {
+        await Swal.fire('Số tiền không hợp lệ', validationError, 'error');
+        return;
+      }
+    }
+
     const body: Record<string, string | number | undefined> = { expectedVersion: item.version };
     if (name === 'approve') body.amount = Number(result.value);
     if (name === 'reject') body.reason = String(result.value).trim();
     if (name === 'process' || name === 'retry') body.reference = String(result.value || '').trim() || undefined;
 
-    setPendingId(item._id);
+    if (pendingIdsRef.current.has(item._id)) return;
+    pendingIdsRef.current.add(item._id);
+    setPendingIds((prev) => ({ ...prev, [item._id]: true }));
     try {
       await httpClient.post(`/refunds/admin/${item._id}/${name}`, body);
       await load();
@@ -87,7 +120,12 @@ export const RefundManagement: React.FC = () => {
       await Swal.fire('Thao tác không thành công', 'Yêu cầu có thể đã thay đổi. Danh sách đã được tải lại.', 'error');
       await load();
     } finally {
-      setPendingId(null);
+      pendingIdsRef.current.delete(item._id);
+      setPendingIds((prev) => {
+        const next = { ...prev };
+        delete next[item._id];
+        return next;
+      });
     }
   };
 
@@ -263,17 +301,17 @@ export const RefundManagement: React.FC = () => {
                         <>
                           <button
                             type="button"
-                            disabled={pendingId === item._id}
+                            disabled={Boolean(pendingIds[item._id])}
                             onClick={() => void action(item, 'approve')}
-                            style={{ padding: '6px 12px', backgroundColor: '#047857', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                            style={{ padding: '6px 12px', backgroundColor: '#047857', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: pendingIds[item._id] ? 'not-allowed' : 'pointer', opacity: pendingIds[item._id] ? 0.6 : 1 }}
                           >
                             Duyệt
                           </button>
                           <button
                             type="button"
-                            disabled={pendingId === item._id}
+                            disabled={Boolean(pendingIds[item._id])}
                             onClick={() => void action(item, 'reject')}
-                            style={{ padding: '6px 12px', backgroundColor: '#B91C1C', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                            style={{ padding: '6px 12px', backgroundColor: '#B91C1C', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: pendingIds[item._id] ? 'not-allowed' : 'pointer', opacity: pendingIds[item._id] ? 0.6 : 1 }}
                           >
                             Từ chối
                           </button>
@@ -282,9 +320,9 @@ export const RefundManagement: React.FC = () => {
                       {item.status === 'APPROVED' && (
                         <button
                           type="button"
-                          disabled={pendingId === item._id}
+                          disabled={Boolean(pendingIds[item._id])}
                           onClick={() => void action(item, 'process')}
-                          style={{ padding: '6px 12px', backgroundColor: '#1D4ED8', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                          style={{ padding: '6px 12px', backgroundColor: '#1D4ED8', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: pendingIds[item._id] ? 'not-allowed' : 'pointer', opacity: pendingIds[item._id] ? 0.6 : 1 }}
                         >
                           Xử lý hoàn
                         </button>
@@ -292,9 +330,9 @@ export const RefundManagement: React.FC = () => {
                       {item.status === 'FAILED' && (
                         <button
                           type="button"
-                          disabled={pendingId === item._id}
+                          disabled={Boolean(pendingIds[item._id])}
                           onClick={() => void action(item, 'retry')}
-                          style={{ padding: '6px 12px', backgroundColor: '#92400E', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                          style={{ padding: '6px 12px', backgroundColor: '#92400E', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: pendingIds[item._id] ? 'not-allowed' : 'pointer', opacity: pendingIds[item._id] ? 0.6 : 1 }}
                         >
                           Thử lại
                         </button>

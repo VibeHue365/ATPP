@@ -489,6 +489,30 @@ describe('UC-45 Cancel Booking (NgocL)', () => {
     );
   });
 
+  it.each([
+    BookingStatus.InProgress,
+    BookingStatus.AwaitingReview,
+    BookingStatus.ComboPhotosApproved,
+    BookingStatus.ReturnPending,
+    BookingStatus.Overdue,
+    BookingStatus.LostItem,
+    BookingStatus.PartiallyRefunded,
+    BookingStatus.Refunded,
+  ])('BUG-006 refuses to cancel a booking in status %s', async (status) => {
+    const { service, bookingsRepository, paymentsService } =
+      createStatusService(bookingDoc({ status }));
+
+    await expect(
+      service.cancelBooking('b1', customerId.toString(), [], 'x'),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Không thể hủy đơn đặt lịch đang thực hiện hoặc đã hoàn thành',
+      ),
+    );
+    expect(bookingsRepository.model.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(paymentsService.getRefundableAmount).not.toHaveBeenCalled();
+  });
+
   it('UT-45 UTCID09 charges a 20% penalty for a late customer cancellation without touching the rental deposit', async () => {
     const items = [
       {

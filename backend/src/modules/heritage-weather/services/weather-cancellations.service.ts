@@ -33,8 +33,14 @@ import {
 import {
   BookingSchedule,
   BookingScheduleDocument,
+  BookingScheduleStatus,
   BookingScheduleType,
 } from '../../bookings/schemas/booking-schedule.schema';
+import {
+  InventoryReservation,
+  InventoryReservationDocument,
+  ReservationStatus,
+} from '../../products/schemas/inventory-reservation.schema';
 import { Payment, PaymentStatus } from '../../payments/schemas/payment.schema';
 import {
   RefundMode,
@@ -48,6 +54,11 @@ import { HeritageScoringService } from './heritage-scoring.service';
 import { RefundOutboxService } from './refund-outbox.service';
 import { WeatherNotificationService } from './weather-notification.service';
 import { InventorySlotLeaseService } from '../../bookings/services/inventory-slot-lease.service';
+import { Provider } from '../../providers/schemas/provider.schema';
+import {
+  assertWeatherAccess,
+  type WeatherRequester,
+} from '../utils/weather-access.util';
 import { SubmitWeatherCancellationDto } from '../dto/submit-weather-cancellation.dto';
 import { AdminReviewWeatherCancellationDto } from '../dto/admin-review-weather-cancellation.dto';
 import { ListWeatherCancellationsQueryDto } from '../dto/list-weather-cancellations-query.dto';
@@ -78,6 +89,12 @@ export class WeatherCancellationsService {
     private readonly weatherNotificationService?: WeatherNotificationService,
     @Optional()
     private readonly slotLeaseService?: InventorySlotLeaseService,
+    @Optional()
+    @InjectModel(Provider.name)
+    private readonly providerModel?: Model<any>,
+    @Optional()
+    @InjectModel(InventoryReservation.name)
+    private readonly inventoryReservationModel?: Model<InventoryReservationDocument>,
   ) {}
 
   /**
@@ -260,6 +277,7 @@ export class WeatherCancellationsService {
   async getBookingCancellationRequest(
     bookingIdStr: string,
     customerIdStr?: string,
+    requesterRoles?: string[],
   ): Promise<WeatherCancellationRequestDocument | null> {
     if (!Types.ObjectId.isValid(bookingIdStr)) {
       throw new BadRequestException('Mã đơn hàng không hợp lệ.');
@@ -270,8 +288,11 @@ export class WeatherCancellationsService {
       throw new NotFoundException('Không tìm thấy đơn đặt lịch.');
     }
 
-    if (customerIdStr && booking.customerId.toString() !== customerIdStr) {
-      throw new ForbiddenException(
+    if (customerIdStr) {
+      await assertWeatherAccess(
+        booking,
+        { sub: customerIdStr, roles: requesterRoles },
+        this.providerModel,
         'Bạn không có quyền xem thông tin đơn hàng này.',
       );
     }
@@ -287,6 +308,7 @@ export class WeatherCancellationsService {
    */
   async getCancellationRequestById(
     id: string,
+    requester?: WeatherRequester,
   ): Promise<WeatherCancellationRequestDocument> {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('Mã yêu cầu hủy không hợp lệ.');
@@ -294,12 +316,30 @@ export class WeatherCancellationsService {
 
     const request = await this.cancellationModel
       .findById(id)
-      .populate('bookingId', 'bookingCode status pricingSummary paymentSummary')
+      .populate(
+        'bookingId',
+        'bookingCode status pricingSummary paymentSummary providerIds',
+      )
       .populate('customerId', 'profile.fullName auth.email phone')
       .exec();
 
     if (!request) {
       throw new NotFoundException('Không tìm thấy yêu cầu hủy thời tiết.');
+    }
+
+    if (requester) {
+      const bookingRef = request.bookingId as any;
+      await assertWeatherAccess(
+        {
+          customerId: request.customerId,
+          providerIds: Array.isArray(bookingRef?.providerIds)
+            ? bookingRef.providerIds
+            : [],
+        },
+        requester,
+        this.providerModel,
+        'Bạn không có quyền xem yêu cầu hủy thời tiết này.',
+      );
     }
 
     return request;
@@ -435,11 +475,7 @@ export class WeatherCancellationsService {
       capturedAmount - completedRefund - reservedRefund,
       0,
     );
-    const fallbackAmount =
-      booking.paymentSummary?.totalPaid ||
-      booking.pricingSummary?.grandTotal ||
-      0;
-    const baseAmount = maxRefundable > 0 ? maxRefundable : fallbackAmount;
+    const baseAmount = maxRefundable;
 
     let approvedRefundAmount = dto.approvedRefundAmount;
     if (approvedRefundAmount === undefined || approvedRefundAmount === null) {
@@ -456,7 +492,7 @@ export class WeatherCancellationsService {
       throw new BadRequestException('Số tiền hoàn không được nhỏ hơn 0.');
     }
 
-    if (baseAmount > 0 && approvedRefundAmount > baseAmount) {
+    if (approvedRefundAmount > baseAmount) {
       throw new BadRequestException(
         `Số tiền hoàn (${approvedRefundAmount.toLocaleString()}đ) vượt quá hạn mức có thể hoàn (${baseAmount.toLocaleString()}đ).`,
       );
@@ -483,6 +519,26 @@ export class WeatherCancellationsService {
       await this.slotLeaseService.releaseBookingLeases(
         booking._id,
         'CANCELLED',
+      );
+    }
+
+    await this.bookingScheduleModel.updateMany(
+      {
+        bookingId: booking._id,
+        status: { $ne: BookingScheduleStatus.Cancelled },
+      },
+      { $set: { status: BookingScheduleStatus.Cancelled } },
+    );
+
+    if (this.inventoryReservationModel) {
+      await this.inventoryReservationModel.updateMany(
+        {
+          bookingId: booking._id,
+          status: {
+            $in: [ReservationStatus.TempReserved, ReservationStatus.Confirmed],
+          },
+        },
+        { $set: { status: ReservationStatus.Cancelled } },
       );
     }
 

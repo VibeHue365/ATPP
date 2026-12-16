@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -29,6 +30,7 @@ import {
 import {
   BookingSchedule,
   BookingScheduleDocument,
+  BookingScheduleStatus,
   BookingScheduleType,
 } from '../../bookings/schemas/booking-schedule.schema';
 import { HeritageSpotsService } from './heritage-spots.service';
@@ -36,6 +38,11 @@ import { RefundOutboxService } from './refund-outbox.service';
 import { RedisService } from '../../../common/redis/redis.service';
 import { ComboRescheduleCoordinatorService } from './combo-reschedule-coordinator.service';
 import { WeatherNotificationService } from './weather-notification.service';
+import { Provider } from '../../providers/schemas/provider.schema';
+import {
+  assertWeatherAccess,
+  type WeatherRequester,
+} from '../utils/weather-access.util';
 import { CreateWeatherProposalDto } from '../dto/create-weather-proposal.dto';
 import { RespondWeatherProposalDto } from '../dto/respond-weather-proposal.dto';
 
@@ -59,6 +66,9 @@ export class WeatherProposalsService {
     private readonly comboCoordinator: ComboRescheduleCoordinatorService,
     @Optional()
     private readonly weatherNotificationService?: WeatherNotificationService,
+    @Optional()
+    @InjectModel(Provider.name)
+    private readonly providerModel?: Model<any>,
   ) {}
 
   /**
@@ -207,7 +217,17 @@ export class WeatherProposalsService {
       proposedSpotIdStr,
     );
 
-    // Acquire temporary Redis slot hold
+    // Check DB BookingSchedule overlap before acquiring Redis hold when date/slot changes
+    if (dto.changeType !== ProposalChangeType.LOCATION_ONLY) {
+      await this.assertNoScheduleOverlap(
+        booking._id,
+        booking.providerIds || [],
+        targetDate,
+        targetTimeSlot,
+      );
+    }
+
+    // Acquire temporary Redis slot hold atomically without overwriting another booking's hold
     const photographerId = booking.providerIds[0];
     const holdKey = `hold:photographer:${photographerId}:${targetDate}:${targetTimeSlot}`;
     const ttlSeconds = Math.max(
@@ -215,11 +235,33 @@ export class WeatherProposalsService {
       Math.floor((proposalExpiresAt.getTime() - now.getTime()) / 1000),
     );
 
-    await this.redisService.set(
-      holdKey,
-      { bookingId: booking._id.toString(), customerId: customerIdStr },
-      ttlSeconds,
-    );
+    const holdPayload = {
+      bookingId: booking._id.toString(),
+      customerId: customerIdStr,
+    };
+    const lockResult =
+      typeof this.redisService.setIfNotExists === 'function'
+        ? await this.redisService.setIfNotExists(
+            holdKey,
+            holdPayload,
+            ttlSeconds,
+          )
+        : (await this.redisService.set(holdKey, holdPayload, ttlSeconds))
+          ? 'OK'
+          : 'UNAVAILABLE';
+    if (lockResult === 'EXISTS') {
+      const existingHold =
+        await this.redisService.get<{ bookingId?: string }>(holdKey);
+      if (
+        existingHold?.bookingId &&
+        existingHold.bookingId !== booking._id.toString()
+      ) {
+        throw new ConflictException(
+          'Khung giờ này đang được giữ tạm bởi một đề xuất khác. Vui lòng chọn khung giờ khác.',
+        );
+      }
+      await this.redisService.set(holdKey, holdPayload, ttlSeconds);
+    }
 
     // Create WeatherProposal
     const proposal = await this.proposalModel.create({
@@ -304,10 +346,29 @@ export class WeatherProposalsService {
       );
     }
 
-    // Verify provider authorization
-    const isAuthorized = proposal.providerIds.some(
-      (pId) => pId.toString() === providerIdStr,
+    // Verify provider authorization (controller passes User._id; resolve Provider._id when needed)
+    let resolvedProviderIdStr = providerIdStr;
+    let isAuthorized = proposal.providerIds.some(
+      (pId) => pId.toString() === resolvedProviderIdStr,
     );
+    if (
+      !isAuthorized &&
+      this.providerModel &&
+      Types.ObjectId.isValid(providerIdStr)
+    ) {
+      const provider = await this.providerModel
+        .findOne({ userId: new Types.ObjectId(providerIdStr) })
+        .select('_id')
+        .lean()
+        .exec();
+      if (provider?._id) {
+        const candidateId = provider._id.toString();
+        if (proposal.providerIds.some((pId) => pId.toString() === candidateId)) {
+          resolvedProviderIdStr = candidateId;
+          isAuthorized = true;
+        }
+      }
+    }
     if (!isAuthorized) {
       throw new ForbiddenException(
         'Bạn không phải đối tác của đơn đặt lịch này.',
@@ -327,7 +388,7 @@ export class WeatherProposalsService {
       const result =
         await this.comboCoordinator.coordinateComboProposalResponse(
           proposalIdStr,
-          providerIdStr,
+          resolvedProviderIdStr,
           dto.decision,
           dto.rejectionReason,
         );
@@ -339,7 +400,7 @@ export class WeatherProposalsService {
     // 1. If REJECTED
     if (dto.decision === 'REJECTED') {
       proposal.status = ProposalStatus.REJECTED;
-      proposal.providerResponses.set(providerIdStr, {
+      proposal.providerResponses.set(resolvedProviderIdStr, {
         decision: 'REJECTED',
         respondedAt: now,
         rejectionReason: dto.rejectionReason,
@@ -364,13 +425,13 @@ export class WeatherProposalsService {
 
       await proposal.save();
       this.logger.log(
-        `Proposal ${proposal._id} REJECTED by provider ${providerIdStr}`,
+        `Proposal ${proposal._id} REJECTED by provider ${resolvedProviderIdStr}`,
       );
       return proposal;
     }
 
     // 2. If APPROVED
-    proposal.providerResponses.set(providerIdStr, {
+    proposal.providerResponses.set(resolvedProviderIdStr, {
       decision: 'APPROVED',
       respondedAt: now,
     });
@@ -448,11 +509,14 @@ export class WeatherProposalsService {
     const orderCode = Number(
       String(Date.now()).slice(-6) + Math.floor(Math.random() * 1000),
     );
-    const frontendBase = this.configService.get<string>(
+    const rawFrontend = this.configService.get<string>(
       'FRONTEND_URL',
       'https://vibe-hue.vn',
     );
-    const checkoutUrl = `${frontendBase}/checkout/payment?orderCode=${orderCode}&amount=${proposal.additionalFeeDue}`;
+    const frontendBase = (rawFrontend.split(',')[0] || 'https://vibe-hue.vn')
+      .trim()
+      .replace(/\/+$/, '');
+    const checkoutUrl = `${frontendBase}/dashboard/profile?tab=schedule&proposalId=${proposal._id}&orderCode=${orderCode}&amount=${proposal.additionalFeeDue}`;
 
     proposal.status = ProposalStatus.APPROVED_PENDING_PAYMENT;
     proposal.paymentExpiresAt = paymentExpiresAt;
@@ -514,6 +578,28 @@ export class WeatherProposalsService {
       );
     }
 
+    // Idempotent fast-paths: never let a retried webhook overwrite APPLIED -> EXPIRED_PAYMENT_CAPTURED
+    if (proposal.status === ProposalStatus.APPLIED) {
+      return { success: true, status: ProposalStatus.APPLIED, proposal };
+    }
+    if (proposal.status === ProposalStatus.EXPIRED_PAYMENT_CAPTURED) {
+      return {
+        success: false,
+        status: ProposalStatus.EXPIRED_PAYMENT_CAPTURED,
+        message:
+          'Thanh toán phụ phí quá hạn đã được ghi nhận và đưa vào hàng đợi hoàn tiền.',
+        proposal,
+      };
+    }
+    if (
+      proposal.status !== ProposalStatus.APPROVED_PENDING_PAYMENT &&
+      proposal.status !== ProposalStatus.EXPIRED
+    ) {
+      throw new BadRequestException(
+        `Đề xuất đang ở trạng thái ${proposal.status}, không thể ghi nhận thanh toán.`,
+      );
+    }
+
     const booking = await this.bookingModel.findById(proposal.bookingId);
     if (!booking) {
       throw new NotFoundException('Không tìm thấy đơn hàng tương ứng.');
@@ -527,27 +613,60 @@ export class WeatherProposalsService {
       proposal.paymentExpiresAt &&
       now <= proposal.paymentExpiresAt
     ) {
-      if (
-        this.comboCoordinator.isComboBooking(booking) ||
-        (proposal.providerIds && proposal.providerIds.length > 1)
-      ) {
-        await this.comboCoordinator.applyComboProposalChanges(
-          proposal,
-          booking,
+      const claimed = await this.proposalModel.findOneAndUpdate(
+        {
+          _id: proposal._id,
+          status: ProposalStatus.APPROVED_PENDING_PAYMENT,
+        },
+        {
+          $set: {
+            status: ProposalStatus.APPLIED,
+            appliedAt: now,
+            'additionalPayment.status': 'PAID',
+            'additionalPayment.paidAt': now,
+          },
+        },
+        { new: true },
+      );
+
+      if (!claimed) {
+        const latest = await this.proposalModel.findById(proposal._id);
+        return {
+          success: latest?.status === ProposalStatus.APPLIED,
+          status: latest?.status ?? ProposalStatus.APPLIED,
+          proposal: latest ?? proposal,
+        };
+      }
+
+      try {
+        if (
+          this.comboCoordinator.isComboBooking(booking) ||
+          (claimed.providerIds && claimed.providerIds.length > 1)
+        ) {
+          await this.comboCoordinator.applyComboProposalChanges(
+            claimed,
+            booking,
+          );
+        } else {
+          await this.applyProposalChanges(claimed, booking);
+        }
+      } catch (err) {
+        await this.proposalModel.updateOne(
+          { _id: claimed._id, status: ProposalStatus.APPLIED },
+          {
+            $set: {
+              status: ProposalStatus.APPROVED_PENDING_PAYMENT,
+              appliedAt: null,
+              'additionalPayment.status': 'PENDING',
+              'additionalPayment.paidAt': null,
+            },
+          },
         );
-      } else {
-        await this.applyProposalChanges(proposal, booking);
+        throw err;
       }
 
-      proposal.status = ProposalStatus.APPLIED;
-      proposal.appliedAt = now;
-      if (proposal.additionalPayment) {
-        proposal.additionalPayment.status = 'PAID';
-        proposal.additionalPayment.paidAt = now;
-      }
-
-      if (proposal.temporaryHoldRef) {
-        await this.redisService.del(proposal.temporaryHoldRef);
+      if (claimed.temporaryHoldRef) {
+        await this.redisService.del(claimed.temporaryHoldRef);
       }
 
       await this.bookingModel.updateOne(
@@ -561,26 +680,48 @@ export class WeatherProposalsService {
         },
       );
 
-      await proposal.save();
       this.logger.log(
-        `Proposal ${proposal._id} successfully APPLIED after on-time fee payment.`,
+        `Proposal ${claimed._id} successfully APPLIED after on-time fee payment.`,
       );
-      return { success: true, status: ProposalStatus.APPLIED, proposal };
+      return { success: true, status: ProposalStatus.APPLIED, proposal: claimed };
     }
 
-    // 2. Late Webhook: payment captured after paymentExpiresAt
-    this.logger.warn(
-      `Late payment detected for proposal ${proposal._id} (orderCode: ${orderCode}). Enqueuing auto-refund.`,
+    // 2. Late Webhook: payment captured after paymentExpiresAt (or already marked EXPIRED)
+    const lateClaimed = await this.proposalModel.findOneAndUpdate(
+      {
+        _id: proposal._id,
+        status: {
+          $in: [
+            ProposalStatus.APPROVED_PENDING_PAYMENT,
+            ProposalStatus.EXPIRED,
+          ],
+        },
+      },
+      {
+        $set: {
+          status: ProposalStatus.EXPIRED_PAYMENT_CAPTURED,
+          'additionalPayment.status': 'PAID_LATE',
+          'additionalPayment.paidAt': now,
+        },
+      },
+      { new: true },
     );
 
-    proposal.status = ProposalStatus.EXPIRED_PAYMENT_CAPTURED;
-    if (proposal.additionalPayment) {
-      proposal.additionalPayment.status = 'PAID_LATE';
-      proposal.additionalPayment.paidAt = now;
+    if (!lateClaimed) {
+      const latest = await this.proposalModel.findById(proposal._id);
+      return {
+        success: latest?.status === ProposalStatus.APPLIED,
+        status: latest?.status ?? ProposalStatus.EXPIRED_PAYMENT_CAPTURED,
+        proposal: latest ?? proposal,
+      };
     }
 
-    if (proposal.temporaryHoldRef) {
-      await this.redisService.del(proposal.temporaryHoldRef);
+    this.logger.warn(
+      `Late payment detected for proposal ${lateClaimed._id} (orderCode: ${orderCode}). Enqueuing auto-refund.`,
+    );
+
+    if (lateClaimed.temporaryHoldRef) {
+      await this.redisService.del(lateClaimed.temporaryHoldRef);
     }
 
     await this.bookingModel.updateOne(
@@ -594,15 +735,13 @@ export class WeatherProposalsService {
       },
     );
 
-    await proposal.save();
-
     // Enqueue automatic refund into Transactional Outbox
     await this.refundOutboxService.enqueueRefund({
-      bookingId: proposal.bookingId,
+      bookingId: lateClaimed.bookingId,
       amount: amountPaid,
       reason:
         'Hoàn trả phụ phí do thanh toán sau khi đề xuất đổi lịch đã hết hạn',
-      sourceEventId: `refund:late_fee:${proposal._id}`,
+      sourceEventId: `refund:late_fee:${lateClaimed._id}`,
     });
 
     return {
@@ -610,8 +749,53 @@ export class WeatherProposalsService {
       status: ProposalStatus.EXPIRED_PAYMENT_CAPTURED,
       message:
         'Thanh toán phụ phí quá hạn. Hệ thống đã đưa giao dịch vào hàng đợi hoàn tiền tự động.',
-      proposal,
+      proposal: lateClaimed,
     };
+  }
+
+  private parseProposalWindow(dateStr: string, timeSlot: string) {
+    const [sH, sM] = timeSlot.split('-')[0].trim().split(':').map(Number);
+    const [eH, eM] = timeSlot.split('-')[1].trim().split(':').map(Number);
+    const startsAt = new Date(
+      `${dateStr}T${String(sH || 9).padStart(2, '0')}:${String(sM || 0).padStart(2, '0')}:00+07:00`,
+    );
+    const endsAt = new Date(
+      `${dateStr}T${String(eH || 11).padStart(2, '0')}:${String(eM || 0).padStart(2, '0')}:00+07:00`,
+    );
+    return { startsAt, endsAt };
+  }
+
+  private async assertNoScheduleOverlap(
+    bookingId: Types.ObjectId,
+    providerIds: Types.ObjectId[],
+    targetDate: string,
+    targetTimeSlot: string,
+  ): Promise<void> {
+    if (!providerIds || providerIds.length === 0) return;
+    if (!targetDate || !targetTimeSlot?.includes('-')) return;
+    const { startsAt, endsAt } = this.parseProposalWindow(
+      targetDate,
+      targetTimeSlot,
+    );
+    const conflict = await this.bookingScheduleModel.findOne({
+      bookingId: { $ne: bookingId },
+      providerId: { $in: providerIds },
+      scheduleType: BookingScheduleType.Photoshoot,
+      status: {
+        $in: [
+          BookingScheduleStatus.Held,
+          BookingScheduleStatus.Confirmed,
+          BookingScheduleStatus.Scheduled,
+        ],
+      },
+      startsAt: { $lt: endsAt },
+      endsAt: { $gt: startsAt },
+    });
+    if (conflict) {
+      throw new ConflictException(
+        'Khung giờ mới đã có lịch chụp khác. Vui lòng chọn khung giờ khác.',
+      );
+    }
   }
 
   /**
@@ -623,6 +807,16 @@ export class WeatherProposalsService {
     booking: BookingDocument,
   ): Promise<void> {
     const proposed = proposal.proposedSchedule;
+
+    // Guard again at apply time to prevent TOCTOU double-booking
+    if (proposal.changeType !== ProposalChangeType.LOCATION_ONLY) {
+      await this.assertNoScheduleOverlap(
+        booking._id,
+        proposal.providerIds || booking.providerIds || [],
+        proposed.date,
+        proposed.timeSlot,
+      );
+    }
 
     // 1. Update BookingItem
     await this.bookingItemModel.updateOne(
@@ -641,21 +835,9 @@ export class WeatherProposalsService {
     );
 
     // 2. Update BookingSchedule
-    const [sH, sM] = proposed.timeSlot
-      .split('-')[0]
-      .trim()
-      .split(':')
-      .map(Number);
-    const [eH, eM] = proposed.timeSlot
-      .split('-')[1]
-      .trim()
-      .split(':')
-      .map(Number);
-    const startsAt = new Date(
-      `${proposed.date}T${String(sH || 9).padStart(2, '0')}:${String(sM || 0).padStart(2, '0')}:00+07:00`,
-    );
-    const endsAt = new Date(
-      `${proposed.date}T${String(eH || 11).padStart(2, '0')}:${String(eM || 0).padStart(2, '0')}:00+07:00`,
+    const { startsAt, endsAt } = this.parseProposalWindow(
+      proposed.date,
+      proposed.timeSlot,
     );
 
     await this.bookingScheduleModel.updateOne(
@@ -741,15 +923,41 @@ export class WeatherProposalsService {
     return proposal;
   }
 
-  async getProposal(id: string): Promise<WeatherProposalDocument | null> {
+  async getProposal(
+    id: string,
+    requester?: WeatherRequester,
+  ): Promise<WeatherProposalDocument | null> {
     if (!Types.ObjectId.isValid(id)) return null;
-    return this.proposalModel.findById(id).exec();
+    const proposal = await this.proposalModel.findById(id).exec();
+    if (!proposal) return null;
+    if (requester) {
+      await assertWeatherAccess(
+        proposal,
+        requester,
+        this.providerModel,
+        'Bạn không có quyền xem đề xuất đổi lịch này.',
+      );
+    }
+    return proposal;
   }
 
   async listProposalsByBooking(
     bookingId: string,
+    requester?: WeatherRequester,
   ): Promise<WeatherProposalDocument[]> {
     if (!Types.ObjectId.isValid(bookingId)) return [];
+    if (requester) {
+      const booking = await this.bookingModel.findById(bookingId);
+      if (!booking) {
+        throw new NotFoundException('Không tìm thấy đơn đặt lịch.');
+      }
+      await assertWeatherAccess(
+        booking,
+        requester,
+        this.providerModel,
+        'Bạn không có quyền xem đề xuất của đơn hàng này.',
+      );
+    }
     return this.proposalModel
       .find({ bookingId })
       .sort({ createdAt: -1 })

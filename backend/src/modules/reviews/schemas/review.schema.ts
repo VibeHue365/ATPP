@@ -102,6 +102,7 @@ export class Review {
 }
 
 export const ReviewSchema = SchemaFactory.createForClass(Review);
+ReviewSchema.index({ bookingItemId: 1 }, { unique: true, sparse: true });
 ReviewSchema.index({ providerId: 1, rating: -1 });
 ReviewSchema.index({ isReported: 1, reportedAt: -1 });
 ReviewSchema.index({ isReported: 1, reportStatus: 1 });
