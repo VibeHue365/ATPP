@@ -54,16 +54,19 @@ describe('WeatherProposalsController', () => {
       { _id: 'prop-1' },
     ]);
 
-    const result = await controller.listProposalsForBooking('bk-1');
-    expect(mockService.listProposalsByBooking).toHaveBeenCalledWith('bk-1');
+    const result = await controller.listProposalsForBooking('bk-1', mockUser);
+    expect(mockService.listProposalsByBooking).toHaveBeenCalledWith(
+      'bk-1',
+      mockUser,
+    );
     expect(result).toHaveLength(1);
   });
 
   it('should call getProposal', async () => {
     mockService.getProposal.mockResolvedValueOnce({ _id: 'prop-1' });
 
-    const result = await controller.getProposal('prop-1');
-    expect(mockService.getProposal).toHaveBeenCalledWith('prop-1');
+    const result = await controller.getProposal('prop-1', mockUser);
+    expect(mockService.getProposal).toHaveBeenCalledWith('prop-1', mockUser);
     expect(result).toEqual({ _id: 'prop-1' });
   });
 

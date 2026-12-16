@@ -32,6 +32,7 @@ describe('WeatherProposalsService', () => {
     findOne: jest.fn(),
     find: jest.fn(),
     updateOne: jest.fn(),
+    findOneAndUpdate: jest.fn(),
   };
 
   const mockBookingModel: any = {
@@ -59,7 +60,9 @@ describe('WeatherProposalsService', () => {
   };
 
   const mockRedisService: any = {
+    get: jest.fn(),
     set: jest.fn(),
+    setIfNotExists: jest.fn().mockResolvedValue('OK'),
     del: jest.fn(),
   };
 
@@ -182,7 +185,7 @@ describe('WeatherProposalsService', () => {
       );
 
       expect(result.additionalFeeDue).toBe(0);
-      expect(mockRedisService.set).toHaveBeenCalled();
+      expect(mockRedisService.setIfNotExists).toHaveBeenCalled();
       expect(mockBookingModel.updateOne).toHaveBeenCalledWith(
         { _id: bookingId },
         expect.objectContaining({
@@ -371,6 +374,14 @@ describe('WeatherProposalsService', () => {
         save: jest.fn().mockResolvedValue(true),
       };
       mockProposalModel.findOne.mockResolvedValueOnce(mockProposal);
+      mockProposalModel.findOneAndUpdate.mockImplementationOnce(
+        async (_filter: any, update: any) => {
+          mockProposal.status = update.$set.status;
+          mockProposal.additionalPayment.status =
+            update.$set['additionalPayment.status'];
+          return mockProposal;
+        },
+      );
       mockBookingModel.findById.mockResolvedValueOnce(createMockBooking());
 
       const res = await service.captureProposalPayment(888999, 100000);
@@ -394,6 +405,14 @@ describe('WeatherProposalsService', () => {
         save: jest.fn().mockResolvedValue(true),
       };
       mockProposalModel.findOne.mockResolvedValueOnce(mockProposal);
+      mockProposalModel.findOneAndUpdate.mockImplementationOnce(
+        async (_filter: any, update: any) => {
+          mockProposal.status = update.$set.status;
+          mockProposal.additionalPayment.status =
+            update.$set['additionalPayment.status'];
+          return mockProposal;
+        },
+      );
       mockBookingModel.findById.mockResolvedValueOnce(createMockBooking());
 
       const res = await service.captureProposalPayment(888999, 100000);
@@ -408,6 +427,40 @@ describe('WeatherProposalsService', () => {
           sourceEventId: `refund:late_fee:${mockProposal._id}`,
         }),
       );
+    });
+
+    it('BUG-DBL-03 returns APPLIED idempotently when webhook retries after APPLIED', async () => {
+      const mockProposal: any = {
+        _id: new Types.ObjectId(),
+        bookingId,
+        status: ProposalStatus.APPLIED,
+        additionalPayment: { orderCode: 888999, status: 'PAID' },
+      };
+      mockProposalModel.findOne.mockResolvedValueOnce(mockProposal);
+
+      const res = await service.captureProposalPayment(888999, 100000);
+
+      expect(res.success).toBe(true);
+      expect(res.status).toBe(ProposalStatus.APPLIED);
+      expect(mockProposalModel.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(mockRefundOutboxService.enqueueRefund).not.toHaveBeenCalled();
+    });
+
+    it('BUG-DBL-03 does not enqueue duplicate refund when webhook retries after EXPIRED_PAYMENT_CAPTURED', async () => {
+      const mockProposal: any = {
+        _id: new Types.ObjectId(),
+        bookingId,
+        status: ProposalStatus.EXPIRED_PAYMENT_CAPTURED,
+        additionalPayment: { orderCode: 888999, status: 'PAID_LATE' },
+      };
+      mockProposalModel.findOne.mockResolvedValueOnce(mockProposal);
+
+      const res = await service.captureProposalPayment(888999, 100000);
+
+      expect(res.success).toBe(false);
+      expect(res.status).toBe(ProposalStatus.EXPIRED_PAYMENT_CAPTURED);
+      expect(mockProposalModel.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(mockRefundOutboxService.enqueueRefund).not.toHaveBeenCalled();
     });
   });
 
@@ -483,6 +536,74 @@ describe('WeatherProposalsService', () => {
 
       const res = await service.listProposalsByBooking(bId.toString());
       expect(res).toHaveLength(1);
+    });
+  });
+
+  describe('BUG-HID-04 schedule overlap, Redis NX hold & safe redirect URL', () => {
+    it('rejects SLOT_ONLY proposal when photographer already has an overlapping photoshoot', async () => {
+      const futureDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+      const dateStr = futureDate.toISOString().slice(0, 10);
+      mockBookingModel.findById.mockResolvedValueOnce(createMockBooking());
+      mockBookingItemModel.findOne.mockResolvedValueOnce({
+        itemType: 'PHOTOGRAPHY_PACKAGE',
+        shootLocation: 'Đại Nội Huế',
+      });
+      mockBookingScheduleModel.findOne
+        .mockResolvedValueOnce({
+          providerLocalDate: dateStr,
+          timeSlot: '08:00-10:00',
+        })
+        .mockResolvedValueOnce({ _id: new Types.ObjectId() });
+      mockHeritageSpotsService.calculateTravelFeeDelta.mockResolvedValueOnce({
+        oldTravelFee: 0,
+        newTravelFee: 0,
+        rawFeeDelta: 0,
+        additionalFeeDue: 0,
+      });
+
+      await expect(
+        service.createProposal(bookingId.toString(), customerId.toString(), {
+          changeType: ProposalChangeType.SLOT_ONLY,
+          proposedTimeSlot: '10:00-12:00',
+        }),
+      ).rejects.toThrow('Khung giờ mới đã có lịch chụp khác');
+    });
+
+    it('uses the first origin of comma-separated FRONTEND_URL and avoids dead /checkout/payment', async () => {
+      const futureDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const mockProposal: any = {
+        _id: new Types.ObjectId(),
+        bookingId,
+        providerIds: [providerId],
+        status: ProposalStatus.PENDING,
+        additionalFeeDue: 50000,
+        originalSchedule: { date: futureDate, timeSlot: '09:00-11:00' },
+        providerResponses: new Map(),
+        temporaryHoldRef: 'hold:photographer:123',
+        save: jest.fn().mockResolvedValue(true),
+      };
+      mockProposalModel.findById.mockResolvedValueOnce(mockProposal);
+      mockBookingModel.findById.mockResolvedValueOnce(createMockBooking());
+      const configSpy = jest
+        .spyOn((service as any).configService, 'get')
+        .mockReturnValue('http://localhost:5173/, https://tagohue.app');
+
+      await service.respondProposal(
+        mockProposal._id.toString(),
+        providerId.toString(),
+        { decision: 'APPROVED' },
+      );
+      configSpy.mockRestore();
+
+      expect(mockProposal.additionalPayment.checkoutUrl).toContain(
+        'http://localhost:5173/dashboard/profile?tab=schedule',
+      );
+      expect(mockProposal.additionalPayment.checkoutUrl).not.toContain(
+        '/checkout/payment',
+      );
+      expect(mockProposal.additionalPayment.checkoutUrl).not.toContain(',');
     });
   });
 });
