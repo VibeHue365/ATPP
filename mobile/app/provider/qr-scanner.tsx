@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,10 @@ import { useNotifications } from '@/contexts/NotificationContext';
 import { FontFamily } from '@/constants/theme';
 import { TagoAlert } from '@/components/ui/TagoAlertModal';
 import { getRentalItems, resolveBookingDisplayState } from '@/utils/rentalState';
+import {
+  fetchInventoryPages,
+  matchesInventoryCode,
+} from '@/utils/inventoryLookup';
 
 type ScanTab = 'ORDER' | 'RFID';
 
@@ -44,15 +48,19 @@ export default function ProviderQrScannerScreen() {
   const [manualCode, setManualCode] = useState('');
   const [bookings, setBookings] = useState<any[]>([]);
   const [rfidChips, setRfidChips] = useState<any[]>([]);
+  const [rfidTotal, setRfidTotal] = useState(0);
   const [capturedUri, setCapturedUri] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
+  const lookingUpRef = useRef(false);
 
   useEffect(() => {
     (async () => {
       try {
         const [bookingRes, chipRes] = await Promise.all([
           providerApi.getBookings().catch(() => []),
-          providerApi.getInventoryItems({ limit: 100 }).catch(() => ({ items: [] })),
+          fetchInventoryPages((params) =>
+            providerApi.getInventoryItems(params),
+          ).catch(() => ({ items: [], total: 0 })),
         ]);
         if (Array.isArray(bookingRes)) {
           setBookings(
@@ -64,9 +72,8 @@ export default function ProviderQrScannerScreen() {
             ),
           );
         }
-        if (Array.isArray(chipRes?.items)) {
-          setRfidChips(chipRes.items);
-        }
+        setRfidChips(chipRes.items);
+        setRfidTotal(chipRes.total);
       } catch {
         // Ignore
       }
@@ -115,7 +122,8 @@ export default function ProviderQrScannerScreen() {
     } as any);
   };
 
-  const handleProcessCode = (rawInput: string) => {
+  const handleProcessCode = async (rawInput: string) => {
+    if (lookingUpRef.current || processing) return;
     const parsed = parseQrPayload(rawInput);
     const clean = parsed.replace(/^#/, '').toUpperCase();
     if (!clean) {
@@ -123,16 +131,39 @@ export default function ProviderQrScannerScreen() {
       return;
     }
 
-    // 1. Check if it matches an RFID Chip first
-    const matchedChip = rfidChips.find(
-      (c) => (c.sku || '').toUpperCase() === clean || (c._id || '').toUpperCase() === clean,
+    // 1. Check cached RFID chips first; fall back to backend search when shop exceeds cached items.
+    let matchedChip = rfidChips.find((c) => matchesInventoryCode(c, clean));
+    const hasMatchingBooking = bookings.some((b) =>
+      (b.bookingCode || '').toUpperCase().includes(clean),
     );
+    if (!matchedChip && (scanTab === 'RFID' || !hasMatchingBooking) && rfidTotal > rfidChips.length) {
+      lookingUpRef.current = true;
+      setProcessing(true);
+      try {
+        const remote = await providerApi.getInventoryItems({
+          search: parsed,
+          limit: 20,
+        });
+        const found = Array.isArray(remote?.items)
+          ? remote.items.find((c) => matchesInventoryCode(c, clean))
+          : undefined;
+        if (found) {
+          matchedChip = found;
+          setRfidChips((prev) =>
+            prev.some((c) => String(c._id || '') === String(found._id || ''))
+              ? prev
+              : [...prev, found],
+          );
+        }
+      } catch {
+        // Ignore remote search failure and proceed to order lookup
+      } finally {
+        lookingUpRef.current = false;
+        setProcessing(false);
+      }
+    }
 
-    if (
-      matchedChip &&
-      (scanTab === 'RFID' ||
-        !bookings.some((b) => (b.bookingCode || '').toUpperCase().includes(clean)))
-    ) {
+    if (matchedChip && (scanTab === 'RFID' || !hasMatchingBooking)) {
       TagoAlert.alert(
         'Quét Tag Chip RFID Hiện vật',
         `Mã SKU: ${matchedChip.sku}\nBiến thể: Size ${matchedChip.size} • ${matchedChip.color}\nTrạng thái hiện tại: ${getInventoryStatusLabel(matchedChip.status)}`,
@@ -450,7 +481,7 @@ export default function ProviderQrScannerScreen() {
             color={scanTab === 'RFID' ? '#FFFFFF' : '#CBD5E1'}
           />
           <Text style={[styles.modePillText, scanTab === 'RFID' && styles.modePillTextActive]}>
-            Chip RFID Kho ({rfidChips.length})
+            Chip RFID Kho ({rfidTotal || rfidChips.length})
           </Text>
         </Pressable>
       </View>
@@ -513,7 +544,7 @@ export default function ProviderQrScannerScreen() {
           <Pressable
             style={styles.submitBtn}
             disabled={processing}
-            onPress={() => handleProcessCode(manualCode)}
+            onPress={() => void handleProcessCode(manualCode)}
           >
             {processing ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
@@ -539,7 +570,7 @@ export default function ProviderQrScannerScreen() {
                   style={styles.quickTag}
                   onPress={() => {
                     setManualCode(item.code);
-                    handleProcessCode(item.code);
+                    void handleProcessCode(item.code);
                   }}
                 >
                   <Text style={styles.quickTagText}>#{String(item.code).replace(/^#/, '')}</Text>

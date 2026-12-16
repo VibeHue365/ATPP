@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -34,7 +34,12 @@ import { useToast } from '@/contexts/ToastContext';
 import { pendingCheckoutStorage } from '@/services/pendingCheckout';
 import type { CartItem } from '@/types/cart';
 import { getApiErrorMessage } from '@/utils/apiError';
-import { planMobileCheckoutUnits } from '@/utils/cartBookingUnits';
+import {
+  calculateMobileComboDiscount,
+  getUnitProviderIds,
+  getUnitServiceSubtotal,
+  planMobileCheckoutUnits,
+} from '@/utils/cartBookingUnits';
 import { getMediaUrl } from '@/utils/media';
 
 const money = (value = 0) => new Intl.NumberFormat('vi-VN').format(value) + 'đ';
@@ -85,6 +90,8 @@ function CheckoutScreen() {
   const [availableVouchers, setAvailableVouchers] = useState<PublicPromotion[]>([]);
   const [agreed, setAgreed] = useState(true);
   const [loading, setLoading] = useState(false);
+  const submitLockRef = useRef(false);
+  const checkoutAttemptRef = useRef<{ signature: string; id: string } | null>(null);
   const [eligibility, setEligibility] = useState<ContractEligibilityResponse | null>(null);
   const [pendingContractOrder, setPendingContractOrder] = useState<{
     bookings: Array<{
@@ -110,9 +117,18 @@ function CheckoutScreen() {
           (item) =>
             `${item.id}:${item.quantity}:${item.rentalFrom || ''}:${item.rentalTo || ''}`,
         )
-        .join('|')}::${appliedPromo?.code || ''}::${note.trim()}`,
-    [selected, appliedPromo?.code, note],
+        .join('|')}::${appliedPromo?.code || ''}::${appliedPromo?.targetUnitKey || ''}::${note.trim()}`,
+    [selected, appliedPromo?.code, appliedPromo?.targetUnitKey, note],
   );
+
+  useEffect(() => {
+    if (
+      appliedPromo?.targetUnitKey &&
+      !plannedUnits.some((unit) => unit.unitKey === appliedPromo.targetUnitKey)
+    ) {
+      setAppliedPromo(null);
+    }
+  }, [appliedPromo?.targetUnitKey, plannedUnits]);
 
   useEffect(() => {
     if (
@@ -182,23 +198,21 @@ function CheckoutScreen() {
   const deposit = rentals.reduce((sum, item) => sum + (item.depositAmount ?? 0) * item.quantity, 0);
   const photoFee = photos.reduce((sum, item) => sum + (item.basePrice ?? 0) * item.quantity, 0);
   const serviceSubtotal = rentalFee + photoFee;
-  const hasComboUnit = plannedUnits.some((u) => u.type === 'COMBO');
-  const comboDiscount = hasComboUnit
-    ? Math.round(
-        plannedUnits
-          .filter((u) => u.type === 'COMBO')
-          .reduce(
-            (sum, u) =>
-              sum +
-              (u.photoItem.basePrice ?? 0) * u.photoItem.quantity +
-              u.rentalItems.reduce((s, r) => s + (r.basePrice ?? 0) * r.quantity, 0),
-            0,
-          ) * 0.1,
-      )
-    : 0;
+  const { total: comboDiscount, percents: comboPercents } = useMemo(
+    () => calculateMobileComboDiscount(plannedUnits),
+    [plannedUnits],
+  );
+  const comboPercentLabel =
+    comboPercents.length === 1 ? `${comboPercents[0]}%` : 'Combo';
   const beforeDiscount = rentalFee + deposit + photoFee;
-  // Discount calculated by the backend for this cart (same check as the web cart).
-  const promotionDiscount = Math.min(appliedPromo?.discountAmount ?? 0, serviceSubtotal);
+  const targetPromoUnit = appliedPromo?.targetUnitKey
+    ? plannedUnits.find((unit) => unit.unitKey === appliedPromo.targetUnitKey)
+    : undefined;
+  const promoUnitSubtotal = targetPromoUnit
+    ? getUnitServiceSubtotal(targetPromoUnit)
+    : Math.max(0, serviceSubtotal - comboDiscount);
+  // Discount calculated by the backend for the matched booking unit (same rule as the web cart).
+  const promotionDiscount = Math.min(appliedPromo?.discountAmount ?? 0, promoUnitSubtotal);
   const discount = comboDiscount + promotionDiscount;
   const total = Math.max(0, beforeDiscount - discount);
 
@@ -269,11 +283,16 @@ function CheckoutScreen() {
     if (!code) return;
     setPromoLoading(true);
     try {
-      const result = await promotionApi.apply(code, selected);
+      const result = await promotionApi.applyToUnits(code, plannedUnits);
       setAppliedPromo(result);
       setPromoCode(result.code);
       setVoucherModalOpen(false);
-      show(`Đã áp dụng mã ưu đãi ${result.code}`, 'success');
+      show(
+        plannedUnits.length > 1 && result.targetUnitLabel
+          ? `Đã áp dụng ${result.code} cho ${result.targetUnitLabel}`
+          : `Đã áp dụng mã ưu đãi ${result.code}`,
+        'success',
+      );
     } catch (error) {
       setAppliedPromo(null);
       show(getApiErrorMessage(error, 'Mã ưu đãi chưa đủ điều kiện áp dụng'), 'error');
@@ -283,15 +302,16 @@ function CheckoutScreen() {
   };
 
   const submit = async () => {
+    if (submitLockRef.current || loading) return;
     const issue = validate();
     if (issue) {
       show(issue, 'error');
       return;
     }
+    submitLockRef.current = true;
     setLoading(true);
     try {
       if (await resume()) {
-        setLoading(false);
         return;
       }
       await Promise.all(
@@ -344,9 +364,27 @@ function CheckoutScreen() {
           }
         }
 
+        if (
+          !checkoutAttemptRef.current ||
+          checkoutAttemptRef.current.signature !== cartSignature
+        ) {
+          checkoutAttemptRef.current = {
+            signature: cartSignature,
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+          };
+        }
+        const attemptId = checkoutAttemptRef.current.id;
+
         for (let idx = 0; idx < plannedUnits.length; idx += 1) {
           const unit = plannedUnits[idx];
-          const unitPromo = idx === 0 ? appliedPromo?.code : undefined;
+          const unitPromo =
+            appliedPromo &&
+            (appliedPromo.targetUnitKey
+              ? appliedPromo.targetUnitKey === unit.unitKey
+              : idx === 0)
+              ? appliedPromo.code
+              : undefined;
+          const unitIdempotencyKey = `${attemptId}-u${idx}`;
 
           if (unit.type === 'COMBO' || unit.type === 'STANDALONE_PHOTO') {
             const rawPhoto = unit.photoItem;
@@ -366,6 +404,7 @@ function CheckoutScreen() {
               photo,
               unit.rentalItems,
               unitPromo,
+              unitIdempotencyKey,
             );
             const holdMeta = hold as unknown as { holdExpiresAt?: unknown };
             createdBookings.push({
@@ -382,6 +421,7 @@ function CheckoutScreen() {
               unit.rentalItems,
               unitPromo,
               note.trim() || undefined,
+              unitIdempotencyKey,
             );
             const bookingMeta = booking as unknown as { holdExpiresAt?: unknown };
             createdBookings.push({
@@ -416,7 +456,6 @@ function CheckoutScreen() {
             signature: cartSignature,
           });
           setContractModalOpen(true);
-          setLoading(false);
           return;
         }
       }
@@ -446,6 +485,7 @@ function CheckoutScreen() {
         checkoutUrl,
         createdAt: new Date().toISOString(),
       });
+      checkoutAttemptRef.current = null;
       show('Đã khóa lịch giữ chỗ, đang mở cổng thanh toán', 'success');
       if (checkoutUrl && !checkoutUrl.includes('/checkout/result')) {
         if (Platform.OS === 'web') {
@@ -460,16 +500,16 @@ function CheckoutScreen() {
             params: { code: payment.paymentCode, url: checkoutUrl },
           } as unknown as Href);
         }
-        setLoading(false);
         return;
       }
       router.replace({
         pathname: '/payment/result',
         params: { code: payment.paymentCode },
       } as unknown as Href);
-      setLoading(false);
     } catch (error) {
       show(getApiErrorMessage(error, 'Không thể tạo giao dịch thanh toán'), 'error');
+    } finally {
+      submitLockRef.current = false;
       setLoading(false);
     }
   };
@@ -646,8 +686,11 @@ function CheckoutScreen() {
             <View style={styles.promoSuccessBox}>
               <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
               <Text style={styles.promoSuccess}>
-                Đã áp dụng {appliedPromo.code} ({appliedPromo.name}) · Giảm{' '}
-                {money(promotionDiscount)}
+                Đã áp dụng {appliedPromo.code} ({appliedPromo.name})
+                {plannedUnits.length > 1 && appliedPromo.targetUnitLabel
+                  ? ` · ${appliedPromo.targetUnitLabel}`
+                  : ''}{' '}
+                · Giảm {money(promotionDiscount)}
               </Text>
               <Pressable
                 onPress={() => {
@@ -707,7 +750,15 @@ function CheckoutScreen() {
           <Summary label="Phí thuê cổ phục" value={rentalFee} />
           <Summary label="Gói chụp ảnh & phụ phí" value={photoFee} />
           {comboDiscount > 0 && (
-            <Summary label="Ưu đãi đặt kèm Combo (10%)" value={-comboDiscount} accent />
+            <Summary
+              label={
+                comboPercents.length === 1
+                  ? `Ưu đãi gói Combo (${comboPercentLabel})`
+                  : 'Ưu đãi gói Combo'
+              }
+              value={-comboDiscount}
+              accent
+            />
           )}
           <Summary label="Tiền cọc giữ đồ (Hoàn 100%)" value={deposit} accent />
           <Summary label="Phí dịch vụ nền tảng" value={0} />
@@ -768,7 +819,17 @@ function CheckoutScreen() {
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
               {availableVouchers.map((v) => {
-                const eligible = !v.minOrderValue || serviceSubtotal >= v.minOrderValue;
+                const matchingUnits = v.providerId
+                  ? plannedUnits.filter((unit) =>
+                      getUnitProviderIds(unit).includes(String(v.providerId)),
+                    )
+                  : plannedUnits;
+                const eligible =
+                  matchingUnits.length > 0 &&
+                  (!v.minOrderValue ||
+                    matchingUnits.some(
+                      (unit) => getUnitServiceSubtotal(unit) >= v.minOrderValue!,
+                    ));
                 return (
                   <View
                     key={v._id}

@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { productApi } from '@/apis/productApi';
 import { DateSelector } from '@/components/product/DateSelector';
 import { AppButton } from '@/components/ui/AppButton';
 import { EmptyState, LoadingState } from '@/components/ui/ScreenState';
@@ -23,6 +24,15 @@ import { useCart } from '@/contexts/CartContext';
 import { useDestination } from '@/contexts/DestinationContext';
 import { useToast } from '@/contexts/ToastContext';
 import type { CartItem } from '@/types/cart';
+import {
+  calculateDailyRentalTotal,
+  calculateHourlyRentalTotal,
+  type PricingCampaign,
+} from '@/utils/campaignPricing';
+import {
+  calculateMobileComboDiscount,
+  planMobileCheckoutUnits,
+} from '@/utils/cartBookingUnits';
 import { VIETNAM_CITIES } from '@/utils/geo';
 import { getMediaUrl } from '@/utils/media';
 
@@ -98,6 +108,7 @@ export default function CartScreen() {
   const [editFrom, setEditFrom] = useState('');
   const [editTo, setEditTo] = useState('');
   const [editLocation, setEditLocation] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     setSelectedIds((current) =>
@@ -112,6 +123,13 @@ export default function CartScreen() {
 
   const rentalItems = selected.filter((item) => item.itemType === 'PRODUCT');
   const photoItems = selected.filter((item) => item.itemType === 'PHOTOGRAPHY_PACKAGE');
+  const plannedUnits = useMemo(() => planMobileCheckoutUnits(selected), [selected]);
+  const { total: comboDiscount, percents: comboPercents } = useMemo(
+    () => calculateMobileComboDiscount(plannedUnits),
+    [plannedUnits],
+  );
+  const comboPercentLabel =
+    comboPercents.length === 1 ? `${comboPercents[0]}%` : 'Combo';
 
   const rentalFee = rentalItems.reduce(
     (sum, item) => sum + (item.basePrice ?? 0) * item.quantity,
@@ -126,9 +144,7 @@ export default function CartScreen() {
     0
   );
 
-  const comboDiscount =
-    photographyFee > 0 && rentalFee > 0 ? Math.round((rentalFee + photographyFee) * 0.1) : 0;
-  const total = rentalFee + refundableDeposit + photographyFee - comboDiscount;
+  const total = Math.max(0, rentalFee + refundableDeposit + photographyFee - comboDiscount);
   const allSelected = items.length > 0 && selectedIds.length === items.length;
 
   const linkedIds = (item: CartItem) =>
@@ -219,42 +235,96 @@ export default function CartScreen() {
     setEditLocation(item.shootLocation ?? suggestedShootLocations[0] ?? destination.heroSpot);
   };
 
-  const saveEditItem = () => {
-    if (!editingItem) return;
+  const saveEditItem = async () => {
+    if (!editingItem || savingEdit) return;
     if (editingItem.itemType === 'PRODUCT') {
-      if (!editFrom || !editTo) {
+      const targetTo = editingItem.rentalType === 'HOURLY' ? editFrom : editTo;
+      if (!editFrom || !targetTo) {
         show('Vui lòng chọn ngày nhận và trả áo', 'error');
         return;
       }
-      const days = Math.max(
-        1,
-        Math.round(
-          (new Date(`${editTo}T00:00:00`).getTime() - new Date(`${editFrom}T00:00:00`).getTime()) /
-            86400000
-        ) + 1
-      );
-      const unitPrice = Number(editingItem.metadata?.unitPrice ?? editingItem.basePrice ?? 0);
-      const nextBasePrice =
-        editingItem.rentalType === 'HOURLY' ? editingItem.basePrice : unitPrice * days;
+      setSavingEdit(true);
+      try {
+        let rawBasePrice = Number(
+          editingItem.metadata?.rawBasePrice ??
+            editingItem.metadata?.unitPrice ??
+            editingItem.basePrice ??
+            0,
+        );
+        let rawHourlyPrice: number | null | undefined =
+          typeof editingItem.metadata?.rawHourlyPrice === 'number'
+            ? editingItem.metadata.rawHourlyPrice
+            : undefined;
+        let campaign = (editingItem.metadata?.activeCampaign ?? null) as PricingCampaign | null;
 
-      updateItem(editingItem.id, {
-        size: editSize,
-        color: editColor,
-        rentalFrom: editFrom,
-        rentalTo: editTo,
-        basePrice: nextBasePrice,
-        metadata: {
-          ...editingItem.metadata,
-          rentalDays: days,
-        },
-      });
-      show('Đã cập nhật tùy chọn thuê cổ phục', 'success');
-    } else {
-      updateItem(editingItem.id, {
-        shootLocation: editLocation.trim() || editingItem.shootLocation,
-      });
-      show('Đã cập nhật địa điểm chụp ảnh', 'success');
+        if (editingItem.productId) {
+          try {
+            const product = await productApi.detail(editingItem.productId);
+            if (typeof product.basePrice === 'number' && product.basePrice > 0) {
+              rawBasePrice = product.basePrice;
+            }
+            rawHourlyPrice = product.hourlyPrice ?? null;
+            campaign = product.activeCampaign ?? null;
+          } catch {
+            // Keep cached metadata if refreshing product details fails offline.
+          }
+        }
+
+        if (editingItem.rentalType === 'HOURLY') {
+          const rentalHours = Math.max(2, Number(editingItem.metadata?.rentalHours ?? 2));
+          const hourlyQuote = calculateHourlyRentalTotal(
+            rawBasePrice,
+            rawHourlyPrice,
+            campaign,
+            editFrom,
+            rentalHours,
+          );
+          updateItem(editingItem.id, {
+            size: editSize,
+            color: editColor,
+            rentalFrom: editFrom,
+            rentalTo: editFrom,
+            basePrice: hourlyQuote.total,
+            metadata: {
+              ...editingItem.metadata,
+              rawBasePrice,
+              rawHourlyPrice: rawHourlyPrice ?? null,
+              activeCampaign: campaign,
+              unitPrice: hourlyQuote.hourlyRate,
+              rentalDays: 1,
+              rentalHours: hourlyQuote.hours,
+            },
+          });
+        } else {
+          const daily = calculateDailyRentalTotal(rawBasePrice, campaign, editFrom, targetTo);
+          updateItem(editingItem.id, {
+            size: editSize,
+            color: editColor,
+            rentalFrom: editFrom,
+            rentalTo: targetTo,
+            basePrice: daily.total,
+            metadata: {
+              ...editingItem.metadata,
+              rawBasePrice,
+              rawHourlyPrice: rawHourlyPrice ?? null,
+              activeCampaign: campaign,
+              unitPrice: Math.round(daily.total / daily.days),
+              rentalDays: daily.days,
+            },
+          });
+        }
+        show('Đã cập nhật tùy chọn thuê cổ phục', 'success');
+        setEditingItem(null);
+      } finally {
+        setSavingEdit(false);
+      }
+      return;
     }
+
+    updateItem(editingItem.id, {
+      shootLocation: editLocation.trim() || editingItem.shootLocation,
+    });
+    show('Đã cập nhật địa điểm chụp ảnh', 'success');
     setEditingItem(null);
   };
 
@@ -343,7 +413,7 @@ export default function CartScreen() {
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}>
             {/* Promo / Combo Callout Banner */}
-            {photographyFee > 0 && rentalFee > 0 ? (
+            {comboDiscount > 0 ? (
               <View style={styles.comboBanner}>
                 <View style={styles.comboBannerLeft}>
                   <View style={styles.comboIconBox}>
@@ -352,12 +422,14 @@ export default function CartScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.comboBannerTitle}>ƯU ĐÃI COMBO ĐÃ KÍCH HOẠT</Text>
                     <Text style={styles.comboBannerDesc}>
-                      Tự động giảm ngay 10% khi đặt Cổ phục kèm Gói chụp ảnh di sản (-{money(comboDiscount)})
+                      Giảm {comboPercentLabel} cho gói Combo Cổ phục & Chụp ảnh (-{money(comboDiscount)})
                     </Text>
                   </View>
                 </View>
                 <View style={styles.comboTag}>
-                  <Text style={styles.comboTagText}>-10%</Text>
+                  <Text style={styles.comboTagText}>
+                    {comboPercents.length === 1 ? `-${comboPercents[0]}%` : 'Combo'}
+                  </Text>
                 </View>
               </View>
             ) : hasOnlyAoDai ? (
@@ -368,9 +440,9 @@ export default function CartScreen() {
                   <Ionicons name="camera" size={18} color="#D97706" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.upsellTitle}>Mẹo tiết kiệm 10% đơn hàng</Text>
+                  <Text style={styles.upsellTitle}>Khám phá gói Combo tiết kiệm</Text>
                   <Text style={styles.upsellDesc}>
-                    Đặt thêm Thợ ảnh tại {destination.shortName} để lưu trọn khoảnh khắc và nhận giảm 10% toàn bộ dịch vụ.
+                    Chọn gói Combo Cổ phục & Chụp ảnh chính thức từ đối tác tại {destination.shortName} để nhận ưu đãi theo từng gói.
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color="#D97706" />
@@ -415,8 +487,8 @@ export default function CartScreen() {
                   <Text style={styles.voucherTitle}>Mã ưu đãi TàGo</Text>
                   <Text style={styles.voucherSub}>
                     {comboDiscount > 0
-                      ? 'Đã áp dụng giảm 10% Combo Cổ Đô'
-                      : 'Ưu đãi và voucher tự động áp dụng'}
+                      ? `Đã áp dụng ưu đãi Combo (${comboPercentLabel})`
+                      : 'Chọn và áp dụng voucher ở bước thanh toán'}
                   </Text>
                 </View>
               </View>
@@ -425,8 +497,8 @@ export default function CartScreen() {
                 onPress={() =>
                   show(
                     comboDiscount > 0
-                      ? 'Ưu đãi Combo -10% tốt nhất đã được kích hoạt!'
-                      : 'Hệ thống đã tự động tính mức giá ưu đãi nhất cho bạn.',
+                      ? `Ưu đãi Combo (${comboPercentLabel}) đã được tính vào tổng tiền.`
+                      : 'Bạn có thể nhập hoặc chọn mã voucher ở màn Xác nhận thanh toán.',
                     'info'
                   )
                 }>
@@ -457,7 +529,11 @@ export default function CartScreen() {
                 )}
                 {comboDiscount > 0 && (
                   <SummaryRow
-                    label="Chiết khấu đặt Combo (10%)"
+                    label={
+                      comboPercents.length === 1
+                        ? `Chiết khấu gói Combo (${comboPercents[0]}%)`
+                        : 'Chiết khấu gói Combo'
+                    }
                     value={`-${money(comboDiscount)}`}
                     accent
                   />
@@ -630,7 +706,11 @@ export default function CartScreen() {
                   />
                 </View>
 
-                <AppButton title="Lưu thay đổi tùy chọn" onPress={saveEditItem} />
+                <AppButton
+                  title="Lưu thay đổi tùy chọn"
+                  loading={savingEdit}
+                  onPress={() => void saveEditItem()}
+                />
               </ScrollView>
             ) : (
               <View style={{ gap: 16, paddingBottom: 24 }}>

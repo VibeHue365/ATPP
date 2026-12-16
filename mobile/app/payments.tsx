@@ -18,19 +18,14 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/ScreenStat
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Colors, FontFamily, Shadow } from '@/constants/theme';
 import { getApiErrorMessage } from '@/utils/apiError';
+import {
+  computeMobilePaymentTotals,
+  isRefundPurpose,
+  isSuccessfulPayment,
+} from '@/utils/paymentTotals';
 
 const PAGE_SIZE = 8;
 type Filter = 'ALL' | 'PAYMENT' | 'REFUND';
-
-const isRefundPurpose = (value?: string) => {
-  const normalized = String(value || '').toUpperCase();
-  return normalized.includes('REFUND');
-};
-
-const isSuccessfulPayment = (status?: string) => {
-  const normalized = String(status || '').toUpperCase();
-  return normalized === 'SUCCESS' || normalized === 'PAID';
-};
 
 export default function Screen() {
   return (
@@ -68,26 +63,7 @@ function Payments() {
     void load();
   }, []);
 
-  const totals = useMemo(() => {
-    let totalPaid = 0;
-    let totalRefunded = 0;
-    for (const item of items) {
-      if (!isSuccessfulPayment(item.status)) continue;
-      if (isRefundPurpose(item.purpose)) {
-        totalRefunded += Number(item.amount || 0);
-      } else {
-        totalPaid += Number(item.amount || 0);
-        if (item.refundedAmount) {
-          totalRefunded += Number(item.refundedAmount || 0);
-        }
-      }
-    }
-    return {
-      totalPaid,
-      totalRefunded,
-      netSpent: Math.max(0, totalPaid - totalRefunded),
-    };
-  }, [items]);
+  const totals = useMemo(() => computeMobilePaymentTotals(items), [items]);
 
   const filtered = useMemo(
     () =>
