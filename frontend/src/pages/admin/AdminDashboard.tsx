@@ -497,10 +497,12 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
+    if (!user || !isAdmin) return;
     void loadAttention();
-  }, [loadAttention]);
+  }, [isAdmin, loadAttention, user]);
 
   useEffect(() => {
+    if (!user || !isAdmin) return;
     const handleSync = (event: Event) => {
       const source = (event as CustomEvent<{ source?: string }>).detail?.source;
       if (source === "bell") return;
@@ -510,7 +512,7 @@ export default function AdminDashboard() {
     return () => {
       window.removeEventListener(ADMIN_NOTIFICATIONS_UPDATED_EVENT, handleSync);
     };
-  }, [loadAttention]);
+  }, [isAdmin, loadAttention, user]);
 
   // Back on the dashboard: customer pages redirect this admin here again until they choose
   // "Trở về trang chủ" once more.

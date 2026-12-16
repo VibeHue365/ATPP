@@ -3245,7 +3245,9 @@ export class AdminStatsService {
 
     const matchStage: any = {
       bookingType: { $in: ['AODAI_RENTAL', 'RENTAL'] },
-      status: { $ne: 'CANCELLED' },
+      status: {
+        $nin: ['CANCELLED', 'DRAFT', 'PENDING_PAYMENT', 'REFUNDED'],
+      },
       createdAt: { $gte: start, $lte: end },
     };
 
@@ -3256,6 +3258,18 @@ export class AdminStatsService {
       ];
     }
 
+    const netServiceRevenueExpr = {
+      $max: [
+        0,
+        {
+          $subtract: [
+            { $ifNull: ['$pricingSummary.grandTotal', 0] },
+            { $ifNull: ['$pricingSummary.depositTotal', 0] },
+          ],
+        },
+      ],
+    };
+
     const [summaryResult, dailyPoints] = await Promise.all([
       this.bookingModel.aggregate([
         { $match: matchStage },
@@ -3264,9 +3278,7 @@ export class AdminStatsService {
             _id: null,
             orderCount: { $sum: 1 },
             totalRevenue: {
-              $sum: {
-                $ifNull: ['$pricingSummary.grandTotal', 0],
-              },
+              $sum: netServiceRevenueExpr,
             },
           },
         },
@@ -3284,9 +3296,7 @@ export class AdminStatsService {
             },
             count: { $sum: 1 },
             revenue: {
-              $sum: {
-                $ifNull: ['$pricingSummary.grandTotal', 0],
-              },
+              $sum: netServiceRevenueExpr,
             },
           },
         },

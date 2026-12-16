@@ -74,6 +74,7 @@ import { WebhookEventRepository } from '../repositories/webhook-event.repository
 
 interface PaymentAccountDoc {
   bankName?: string;
+  accountNumber?: string;
   accountNumberMasked?: string;
   accountHolder?: string;
   isDefault?: boolean;
@@ -2623,20 +2624,81 @@ export class PaymentsService {
     bookingIdStr: string,
     refundToCustomer: number,
     payToProvider: number,
+    providerIdStr?: string,
   ): Promise<{
     message: string;
     refundResult: unknown;
     transferResult: unknown;
   }> {
+    if (!Types.ObjectId.isValid(bookingIdStr)) {
+      throw new BadRequestException('Invalid bookingId');
+    }
+    if (
+      !Number.isFinite(refundToCustomer) ||
+      refundToCustomer < 0 ||
+      !Number.isFinite(payToProvider) ||
+      payToProvider < 0
+    ) {
+      throw new BadRequestException(
+        'Số tiền hoàn trả và chi trả phải là số không âm hợp lệ.',
+      );
+    }
+
     const bookingId = new Types.ObjectId(bookingIdStr);
     const booking = await this.bookingModel.findById(bookingId);
     if (!booking) {
       throw new NotFoundException('Booking not found');
     }
 
+    let targetProviderId: Types.ObjectId | null = null;
+    if (payToProvider > 0) {
+      const providerIds = booking.providerIds || [];
+      if (providerIds.length === 0) {
+        throw new BadRequestException(
+          'Đơn hàng không có đối tác để chi trả.',
+        );
+      }
+      if (providerIds.length > 1) {
+        if (!providerIdStr || !Types.ObjectId.isValid(providerIdStr)) {
+          throw new BadRequestException(
+            'Đơn hàng có nhiều đối tác, vui lòng chỉ định providerId nhận tiền.',
+          );
+        }
+        const belongsToBooking = providerIds.some(
+          (id) => id.toString() === providerIdStr,
+        );
+        if (!belongsToBooking) {
+          throw new BadRequestException(
+            'providerId không thuộc đơn hàng này.',
+          );
+        }
+        targetProviderId = new Types.ObjectId(providerIdStr);
+      } else {
+        if (
+          providerIdStr &&
+          (!Types.ObjectId.isValid(providerIdStr) ||
+            providerIds[0].toString() !== providerIdStr)
+        ) {
+          throw new BadRequestException(
+            'providerId không thuộc đơn hàng này.',
+          );
+        }
+        targetProviderId = providerIds[0];
+      }
+    }
+
     const escrow = await this.escrowRepository.findByBookingId(bookingId);
     if (!escrow) {
       throw new NotFoundException('Booking escrow not found');
+    }
+
+    if (
+      escrow.status !== EscrowStatus.Held &&
+      escrow.status !== EscrowStatus.Disputed
+    ) {
+      throw new ConflictException(
+        'Tranh chấp cho đơn hàng này đã được giải quyết hoặc ký quỹ không còn khả dụng.',
+      );
     }
 
     if (refundToCustomer + payToProvider > escrow.damageDepositAmount) {
@@ -2645,69 +2707,85 @@ export class PaymentsService {
       );
     }
 
-    let refundResult: RefundResult | { message: string } | null = null;
-    if (refundToCustomer > 0) {
-      refundResult = await this.refundDeposit(bookingIdStr, refundToCustomer);
+    const lockedPrevEscrow =
+      await this.escrowRepository.tryLockDisputeResolution(bookingId);
+    if (!lockedPrevEscrow) {
+      throw new ConflictException(
+        'Tranh chấp cho đơn hàng này đang được xử lý hoặc đã giải quyết.',
+      );
     }
 
+    let refundResult: RefundResult | { message: string } | null = null;
     let transferResult: TransferResult | null = null;
-    if (payToProvider > 0 && booking.providerIds.length > 0) {
-      const providerDoc2 = await this.bookingModel.db
-        .model('Provider')
-        .findById(booking.providerIds[0])
-        .lean()
-        .exec();
 
-      const provider2 = providerDoc2 as ProviderDoc | null;
-      let bankName = 'VietinBank';
-      let accountNumber = '1029384756';
-      let accountHolder = 'PROVIDER STUDIO';
-
-      if (provider2?.paymentAccounts && provider2.paymentAccounts.length > 0) {
-        const activeAccount: PaymentAccountDoc =
-          provider2.paymentAccounts.find((a) => a.isDefault) ??
-          provider2.paymentAccounts[0];
-        bankName = activeAccount.bankName ?? bankName;
-        accountNumber = activeAccount.accountNumberMasked
-          ? activeAccount.accountNumberMasked.replace(/\*/g, '8')
-          : accountNumber;
-        accountHolder = activeAccount.accountHolder ?? accountHolder;
+    try {
+      if (refundToCustomer > 0) {
+        refundResult = await this.refundDeposit(bookingIdStr, refundToCustomer);
       }
 
-      const transactionReference = `DISPUTE_${booking.bookingCode}`;
-      transferResult = await this.bankingService.executeAutoTransfer(
-        bankName,
-        accountNumber,
-        accountHolder,
-        payToProvider,
-        transactionReference,
-      );
+      if (payToProvider > 0 && targetProviderId) {
+        const providerDoc2 = await this.bookingModel.db
+          .model('Provider')
+          .findById(targetProviderId)
+          .select('+paymentAccounts')
+          .lean()
+          .exec();
 
-      await this.transferRepository.createTransfer({
-        bookingId,
-        providerId: booking.providerIds[0],
-        amountSent: payToProvider,
-        destinationBankAccount: {
+        const provider2 = providerDoc2 as ProviderDoc | null;
+        let bankName = 'VietinBank';
+        let accountNumber = '1029384756';
+        let accountHolder = 'PROVIDER STUDIO';
+
+        if (provider2?.paymentAccounts && provider2.paymentAccounts.length > 0) {
+          const activeAccount: PaymentAccountDoc =
+            provider2.paymentAccounts.find((a) => a.isDefault) ??
+            provider2.paymentAccounts[0];
+          bankName = activeAccount.bankName ?? bankName;
+          accountNumber =
+            activeAccount.accountNumber ||
+            activeAccount.accountNumberMasked ||
+            accountNumber;
+          accountHolder = activeAccount.accountHolder ?? accountHolder;
+        }
+
+        const transactionReference = `DISPUTE_${booking.bookingCode}`;
+        transferResult = await this.bankingService.executeAutoTransfer(
           bankName,
           accountNumber,
           accountHolder,
-        },
-        status: transferResult.success
-          ? SettlementTransferStatus.Success
-          : SettlementTransferStatus.Failed,
-        transactionReference,
-        errorMessage: transferResult.error || null,
-      });
-
-      if (!transferResult.success) {
-        throw new BadRequestException(
-          `Bank transfer to provider failed: ${transferResult.error}`,
+          payToProvider,
+          transactionReference,
         );
-      }
-    }
 
-    escrow.status = EscrowStatus.DisputedResolved;
-    await escrow.save();
+        await this.transferRepository.createTransfer({
+          bookingId,
+          providerId: targetProviderId,
+          amountSent: payToProvider,
+          destinationBankAccount: {
+            bankName,
+            accountNumber,
+            accountHolder,
+          },
+          status: transferResult.success
+            ? SettlementTransferStatus.Success
+            : SettlementTransferStatus.Failed,
+          transactionReference,
+          errorMessage: transferResult.error || null,
+        });
+
+        if (!transferResult.success) {
+          throw new BadRequestException(
+            `Bank transfer to provider failed: ${transferResult.error}`,
+          );
+        }
+      }
+    } catch (err) {
+      await this.escrowRepository.updateEscrowStatus(
+        bookingId,
+        lockedPrevEscrow.status,
+      );
+      throw err;
+    }
 
     booking.status = BookingStatus.Completed;
     booking.statusTimeline.push({

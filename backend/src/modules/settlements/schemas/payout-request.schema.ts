@@ -70,4 +70,11 @@ export class PayoutRequest {
 
 export const PayoutRequestSchema = SchemaFactory.createForClass(PayoutRequest);
 PayoutRequestSchema.index({ providerId: 1, status: 1, createdAt: -1 });
+PayoutRequestSchema.index(
+  { providerId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: PayoutRequestStatus.Pending },
+  },
+);
 PayoutRequestSchema.index({ status: 1, createdAt: -1 });

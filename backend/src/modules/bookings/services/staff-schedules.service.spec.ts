@@ -422,7 +422,7 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
       blockedSlots: [
         {
           _id: existingBlockId,
-          date: '2026-12-15',
+          date: '2099-12-15',
           startTime: '08:00',
           endTime: '11:00',
           reason: 'Khám răng',
@@ -441,14 +441,14 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
     // 2. Reject invalid time range / mismatched pair
     await expect(
       service.addMyBlockedSlot(staffUserId.toString(), {
-        date: '2026-12-16',
+        date: '2099-12-16',
         startTime: '09:00',
       }),
     ).rejects.toThrow(BadRequestException);
 
     await expect(
       service.addMyBlockedSlot(staffUserId.toString(), {
-        date: '2026-12-16',
+        date: '2099-12-16',
         startTime: '14:00',
         endTime: '12:00',
       }),
@@ -457,7 +457,7 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
     // 3. Reject overlapping existing blocked slot on same date
     await expect(
       service.addMyBlockedSlot(staffUserId.toString(), {
-        date: '2026-12-15',
+        date: '2099-12-15',
         startTime: '10:00',
         endTime: '12:00',
       }),
@@ -468,15 +468,15 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
       schedulesList: [
         {
           bookingId,
-          startsAt: new Date('2026-12-18T09:00:00+07:00'),
-          endsAt: new Date('2026-12-18T11:00:00+07:00'),
+          startsAt: new Date('2099-12-18T09:00:00+07:00'),
+          endsAt: new Date('2099-12-18T11:00:00+07:00'),
         },
       ],
       bookingsList: [{ _id: bookingId, bookingCode: 'BK-CONFLICT-01' }],
     });
     await expect(
       conflictFixture.service.addMyBlockedSlot(staffUserId.toString(), {
-        date: '2026-12-18',
+        date: '2099-12-18',
         startTime: '10:00',
         endTime: '13:00',
       }),
@@ -484,13 +484,13 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
 
     // 5. Succeed on free afternoon window and notify Studio Owner
     const created = await service.addMyBlockedSlot(staffUserId.toString(), {
-      date: '2026-12-15',
+      date: '2099-12-15',
       startTime: '14:00',
       endTime: '17:00',
       reason: 'Bận việc gia đình',
     });
     expect(created).toMatchObject({
-      date: '2026-12-15',
+      date: '2099-12-15',
       startTime: '14:00',
       endTime: '17:00',
       reason: 'Bận việc gia đình',
@@ -500,7 +500,7 @@ describe('StaffSchedulesService & STAFF Role Isolation (Phase 2)', () => {
       expect.stringContaining('lịch bận'),
       expect.stringContaining('Minh Khoa'),
       expect.anything(),
-      expect.objectContaining({ date: '2026-12-15' }),
+      expect.objectContaining({ date: '2099-12-15' }),
     );
 
     // 6. Reject removing unknown blockId

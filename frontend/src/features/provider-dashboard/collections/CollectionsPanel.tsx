@@ -180,24 +180,18 @@ export function CollectionsPanel({
     const active = prodSummary.active;
     const hidden = prodSummary.hidden;
 
-    // Calculate total inventory items count from inventorySummary
-    const totalStock = inventorySummary.reduce((acc, row: any) => {
-      return acc + (Number(row.totalCount) || Number(row.quantity) || 1);
-    }, 0);
-
     const activePercent = totalProd > 0 ? ((active / totalProd) * 100).toFixed(1) : '0.0';
     const hiddenPercent = totalProd > 0 ? ((hidden / totalProd) * 100).toFixed(1) : '0.0';
 
     return {
       totalProd,
-      totalStock,
       activeProd: active,
       hiddenProd: hidden,
       pendingProd: prodSummary.pending,
       activePercent,
       hiddenPercent,
     };
-  }, [prodSummary, inventorySummary]);
+  }, [prodSummary]);
 
   // Filter products by category locally if selected
   const displayProducts = useMemo(() => {

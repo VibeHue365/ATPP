@@ -78,6 +78,9 @@ export class InventoryItem {
 
   @Prop({ type: Types.ObjectId, ref: 'BookingItem', default: null })
   activeTurnaroundBookingItemId?: Types.ObjectId | null;
+
+  @Prop({ type: Number, default: 0 })
+  reservationLockVersion?: number;
 }
 
 export const InventoryItemSchema = SchemaFactory.createForClass(InventoryItem);

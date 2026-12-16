@@ -1,4 +1,4 @@
-import { IsNumber, Min } from 'class-validator';
+import { IsMongoId, IsNumber, IsOptional, Min } from 'class-validator';
 
 export class ResolveDisputeDto {
   @IsNumber()
@@ -8,4 +8,8 @@ export class ResolveDisputeDto {
   @IsNumber()
   @Min(0)
   payToProvider: number;
+
+  @IsOptional()
+  @IsMongoId()
+  providerId?: string;
 }
