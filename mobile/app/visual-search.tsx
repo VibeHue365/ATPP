@@ -19,7 +19,7 @@ type SearchState =
   | { status: 'done'; result: VisualSearchResult }
   | { status: 'error'; message: string };
 
-const NO_MATCH_MESSAGE = 'Không tìm thấy áo dài phù hợp trong ảnh.';
+const NO_MATCH_MESSAGE = 'Chưa tìm thấy mẫu tương tự đang cho thuê.';
 
 /** VIB-93: find catalog Ao Dai that look like a photo the customer takes or picks. */
 export default function VisualSearchScreen() {

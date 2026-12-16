@@ -101,11 +101,11 @@ describe('VisualSearchModal (VIB-93)', () => {
   });
 
   it('shows the no-match message when the photo has no Ao Dai', async () => {
-    searchImpl = async () => ({ items: [], message: 'Không tìm thấy áo dài phù hợp trong ảnh.' });
+    searchImpl = async () => ({ items: [], message: 'Chưa tìm thấy mẫu tương tự đang cho thuê.' });
 
     openModalAndUpload(photo());
 
-    expect(await screen.findByText('Không tìm thấy áo dài phù hợp trong ảnh.')).toBeTruthy();
+    expect(await screen.findByText('Chưa tìm thấy mẫu tương tự đang cho thuê.')).toBeTruthy();
   });
 
   it('rejects unsupported files without calling the server', () => {

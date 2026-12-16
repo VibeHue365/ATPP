@@ -78,7 +78,7 @@ export class VisualSearchController {
     );
     return {
       items,
-      message: items.length ? null : 'Không tìm thấy áo dài phù hợp trong ảnh.',
+      message: items.length ? null : 'Chưa tìm thấy mẫu tương tự đang cho thuê.',
     };
   }
 

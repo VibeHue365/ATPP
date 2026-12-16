@@ -28,7 +28,7 @@ type SearchState =
   | { status: 'done'; result: VisualSearchResult }
   | { status: 'error'; message: string };
 
-const NO_MATCH_MESSAGE = 'Không tìm thấy áo dài phù hợp trong ảnh.';
+const NO_MATCH_MESSAGE = 'Chưa tìm thấy mẫu tương tự đang cho thuê.';
 
 export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, onClose }) => {
   const inputRef = useRef<HTMLInputElement>(null);

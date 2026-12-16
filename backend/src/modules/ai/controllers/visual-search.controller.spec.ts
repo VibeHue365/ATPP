@@ -79,7 +79,7 @@ describe('VisualSearchController (VIB-93 visual search)', () => {
 
     await expect(controller.visualMatch(null, image)).resolves.toEqual({
       items: [],
-      message: 'Không tìm thấy áo dài phù hợp trong ảnh.',
+      message: 'Chưa tìm thấy mẫu tương tự đang cho thuê.',
     });
     expect(productsService.getActiveProductsPage).not.toHaveBeenCalled();
   });

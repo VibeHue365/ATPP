@@ -60,7 +60,7 @@ describe('visual search on mobile (VIB-93)', () => {
   });
 
   it('sends the image in the backend contract', async () => {
-    mockPost.mockResolvedValue({ items: [], message: 'Không tìm thấy áo dài phù hợp trong ảnh.' });
+    mockPost.mockResolvedValue({ items: [], message: 'Chưa tìm thấy mẫu tương tự đang cho thuê.' });
 
     await aiApi.visualSearch('small-jpeg', 'image/jpeg');
 
