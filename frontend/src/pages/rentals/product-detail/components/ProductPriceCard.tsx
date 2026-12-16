@@ -48,6 +48,15 @@ export const ProductPriceCard: React.FC<ProductPriceCardProps> = ({
           <span className="vh-pd-price-display font-header">
             {displayPrice}
           </span>
+          <span
+            style={{
+              fontSize: '13px',
+              color: 'var(--color-text-secondary)',
+              fontWeight: 500,
+            }}
+          >
+            / bộ
+          </span>
         </div>
         <p
           style={{

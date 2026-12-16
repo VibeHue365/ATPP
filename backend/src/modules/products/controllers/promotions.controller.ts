@@ -73,18 +73,18 @@ export class PromotionsController {
     dto: Partial<CreatePromotionDto>,
     isAdmin: boolean,
   ) {
+    if (dto.discountValue != null && dto.discountValue <= 0) {
+      throw new BadRequestException('Mức chiết khấu phải lớn hơn 0.');
+    }
+    if (dto.maxDiscountAmount != null && dto.maxDiscountAmount <= 0) {
+      throw new BadRequestException(
+        'Mức giảm tối đa (maxDiscountAmount) phải lớn hơn 0.',
+      );
+    }
     if (dto.discountType === DiscountType.Percentage) {
       if (dto.discountValue != null && dto.discountValue > 70 && !isAdmin) {
         throw new BadRequestException(
           'Mức chiết khấu theo phần trăm tối đa là 70%.',
-        );
-      }
-      if (dto.discountValue != null && dto.discountValue <= 0) {
-        throw new BadRequestException('Mức chiết khấu phải lớn hơn 0.');
-      }
-      if (dto.maxDiscountAmount != null && dto.maxDiscountAmount <= 0) {
-        throw new BadRequestException(
-          'Mức giảm tối đa (maxDiscountAmount) phải lớn hơn 0.',
         );
       }
     }

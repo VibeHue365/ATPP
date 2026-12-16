@@ -54,4 +54,17 @@ export class EscrowRepository {
       { new: false },
     );
   }
+
+  async tryLockDisputeResolution(
+    bookingId: Types.ObjectId,
+  ): Promise<BookingEscrowDocument | null> {
+    return this.escrowModel.findOneAndUpdate(
+      {
+        bookingId,
+        status: { $in: [EscrowStatus.Held, EscrowStatus.Disputed] },
+      },
+      { $set: { status: EscrowStatus.DisputedResolved } },
+      { new: false },
+    );
+  }
 }

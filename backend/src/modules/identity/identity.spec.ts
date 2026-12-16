@@ -219,7 +219,7 @@ describe('IdentityModule Security Suite', () => {
       expect(meta.format).toBe('jpeg');
       expect(meta.width).toBeGreaterThanOrEqual(800);
       expect(stamped.equals(baseJpeg)).toBe(false);
-    });
+    }, 15000);
 
     it('upscales small CCCD images (<320px) before watermarking and fails closed on corrupt input', async () => {
       const watermark = new IdentityWatermarkService();

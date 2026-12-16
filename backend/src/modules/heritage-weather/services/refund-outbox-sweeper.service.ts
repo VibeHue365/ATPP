@@ -12,12 +12,19 @@ import {
   PayOSRefundRejectedError,
   PayOSRefundService,
 } from '../../payments/services/payos-refund.service';
-import { Payment, PaymentStatus } from '../../payments/schemas/payment.schema';
+import {
+  Payment,
+  PaymentPurpose,
+  PaymentStatus,
+} from '../../payments/schemas/payment.schema';
 import {
   RefundRequest,
   RefundStatus,
 } from '../../payments/schemas/refund-request.schema';
-import { Booking } from '../../bookings/schemas/booking.schema';
+import {
+  Booking,
+  PaymentStatus as BookingPaymentStatus,
+} from '../../bookings/schemas/booking.schema';
 import { WeatherNotificationService } from './weather-notification.service';
 
 @Injectable()
@@ -126,18 +133,21 @@ export class RefundOutboxSweeperService {
         .findOne({
           bookingId: locked.bookingId,
           status: PaymentStatus.Success,
+          purpose: { $ne: PaymentPurpose.DepositRefund },
           'payos.orderCode': { $exists: true, $ne: null },
         })
         .lean()
         .exec();
 
       let orderCode: number | null = payment?.payos?.orderCode ?? null;
+      let childPayment: any = null;
 
       if (!orderCode) {
-        const childPayment = await this.paymentModel
+        childPayment = await this.paymentModel
           .findOne({
             bookingId: locked.bookingId,
             status: PaymentStatus.Success,
+            purpose: { $ne: PaymentPurpose.DepositRefund },
             $or: [
               { payosAnchorPaymentId: { $ne: null } },
               { checkoutSessionId: { $ne: null } },
@@ -163,6 +173,7 @@ export class RefundOutboxSweeperService {
           orderCode = anchor?.payos?.orderCode ?? null;
         }
       }
+      const sourcePayment = payment ?? childPayment;
 
       if (!orderCode) {
         const nodeEnv = this.configService.get<string>(
@@ -216,13 +227,80 @@ export class RefundOutboxSweeperService {
         );
       }
 
-      // Update Booking totalRefunded
-      await this.bookingModel.updateOne(
-        { _id: locked.bookingId },
-        {
-          $inc: { 'paymentSummary.totalRefunded': locked.amount },
-        },
-      );
+      // Synchronize source Payment refundedAmount / refundReservedAmount
+      if (sourcePayment?._id && typeof this.paymentModel.updateOne === 'function') {
+        const currentReserved = Math.max(
+          0,
+          Number(sourcePayment.refundReservedAmount || 0),
+        );
+        const decrementReserved = Math.min(currentReserved, locked.amount);
+        const incPayload: Record<string, number> = {
+          refundedAmount: locked.amount,
+        };
+        if (decrementReserved > 0) {
+          incPayload.refundReservedAmount = -decrementReserved;
+        }
+        await this.paymentModel.updateOne(
+          { _id: sourcePayment._id },
+          { $inc: incPayload },
+        );
+      }
+
+      // Create idempotent DEPOSIT_REFUND ledger row for payment history
+      if (typeof this.paymentModel.create === 'function') {
+        const refundPaymentCode = `REF-OUTBOX-${locked._id.toString().toUpperCase()}`;
+        try {
+          await this.paymentModel.create({
+            bookingId: locked.bookingId,
+            originalPaymentId: sourcePayment?._id ?? null,
+            paymentCode: refundPaymentCode,
+            amount: locked.amount,
+            purpose: PaymentPurpose.DepositRefund,
+            paymentMethod: sourcePayment?.paymentMethod || 'PAYOS',
+            status: PaymentStatus.Success,
+            refundReason:
+              locked.reason || 'Hoàn tiền tự động (Weather Outbox)',
+            paidAt: new Date(),
+          });
+        } catch (createErr: any) {
+          if (createErr?.code !== 11000) {
+            throw createErr;
+          }
+        }
+      }
+
+      // Update Booking totalRefunded and paymentStatus = REFUNDED when fully refunded
+      if (typeof this.bookingModel.findOneAndUpdate === 'function') {
+        const updatedBooking = await this.bookingModel
+          .findOneAndUpdate(
+            { _id: locked.bookingId },
+            { $inc: { 'paymentSummary.totalRefunded': locked.amount } },
+            { new: true },
+          )
+          .lean()
+          .exec();
+        const totalPaid = Number(updatedBooking?.paymentSummary?.totalPaid || 0);
+        const totalRefunded = Number(
+          updatedBooking?.paymentSummary?.totalRefunded || 0,
+        );
+        if (totalPaid > 0 && totalRefunded >= totalPaid) {
+          await this.bookingModel.updateOne(
+            { _id: locked.bookingId },
+            {
+              $set: {
+                'paymentSummary.paymentStatus': BookingPaymentStatus.Refunded,
+              },
+            },
+          );
+        }
+      } else {
+        await this.bookingModel.updateOne(
+          { _id: locked.bookingId },
+          {
+            $inc: { 'paymentSummary.totalRefunded': locked.amount },
+          },
+        );
+      }
 
       if (this.weatherNotificationService) {
         const booking = await this.bookingModel

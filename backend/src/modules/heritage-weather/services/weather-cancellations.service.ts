@@ -41,7 +41,11 @@ import {
   InventoryReservationDocument,
   ReservationStatus,
 } from '../../products/schemas/inventory-reservation.schema';
-import { Payment, PaymentStatus } from '../../payments/schemas/payment.schema';
+import {
+  Payment,
+  PaymentPurpose,
+  PaymentStatus,
+} from '../../payments/schemas/payment.schema';
 import {
   RefundMode,
   RefundRequest,
@@ -459,7 +463,11 @@ export class WeatherCancellationsService {
 
     // 2. APPROVAL BRANCH (FULL or PARTIAL REFUND)
     const payments = await this.paymentModel
-      .find({ bookingId: booking._id, status: PaymentStatus.Success })
+      .find({
+        bookingId: booking._id,
+        status: PaymentStatus.Success,
+        purpose: { $ne: PaymentPurpose.DepositRefund },
+      })
       .lean();
 
     const capturedAmount = payments.reduce((sum, p) => sum + p.amount, 0);

@@ -1201,6 +1201,14 @@ export class BookingCreationService {
             const itemReservations: InventoryReservationDocument[] = [];
 
             for (const availableItem of selectedItems) {
+              if (typeof this.inventoryItemModel.updateOne === 'function') {
+                await this.inventoryItemModel.updateOne(
+                  { _id: availableItem._id },
+                  { $inc: { reservationLockVersion: 1 } },
+                  { session },
+                );
+              }
+
               const itemReservation = new this.inventoryReservationModel({
                 inventoryItemId: availableItem._id,
                 bookingId: new Types.ObjectId(),
@@ -1783,9 +1791,13 @@ export class BookingCreationService {
   async createProductBooking(
     customerId: string,
     dto: CreateProductBookingDto,
+    idempotencyKey?: string,
   ): Promise<BookingDocument> {
-    const session = await this.bookingsRepository.startSession();
-    session.startTransaction();
+    const normalizedIdempotencyKey = idempotencyKey?.trim() || undefined;
+    if (normalizedIdempotencyKey && normalizedIdempotencyKey.length > 160) {
+      throw new BadRequestException('Idempotency-Key tối đa 160 ký tự.');
+    }
+
     await this.assertCustomerNotRestricted(customerId);
 
     const {
@@ -1804,7 +1816,21 @@ export class BookingCreationService {
       throw new BadRequestException('Mã sản phẩm không hợp lệ');
     }
 
+    if (normalizedIdempotencyKey) {
+      const existing = await this.bookingModel
+        .findOne({
+          customerId: new Types.ObjectId(customerId),
+          rentalCheckoutIdempotencyKey: normalizedIdempotencyKey,
+        })
+        .exec();
+      if (existing) {
+        return existing;
+      }
+    }
+
+    const session = await this.bookingsRepository.startSession();
     try {
+      session.startTransaction();
       const product = await this.productsService.getProductById(productId);
       if (!product) {
         throw new NotFoundException(
@@ -1895,12 +1921,7 @@ export class BookingCreationService {
         const dailyQuote = campaign
           ? calculateDailyRentalTotal(product.basePrice, campaign, start, end)
           : {
-              total:
-                product.basePrice *
-                (Math.ceil(
-                  (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
-                ) +
-                  1),
+              total: product.basePrice * countRentalDays(start, end),
             };
 
         unitPrice = dailyQuote.total;
@@ -2163,6 +2184,14 @@ export class BookingCreationService {
       const reservations: InventoryReservationDocument[] = [];
 
       for (const availableItem of selectedItems) {
+        if (typeof this.inventoryItemModel.updateOne === 'function') {
+          await this.inventoryItemModel.updateOne(
+            { _id: availableItem._id },
+            { $inc: { reservationLockVersion: 1 } },
+            { session },
+          );
+        }
+
         const reservation = new this.inventoryReservationModel({
           inventoryItemId: availableItem._id,
           bookingId: new Types.ObjectId(),
@@ -2230,6 +2259,9 @@ export class BookingCreationService {
         {
           bookingCode,
           customerId: new Types.ObjectId(customerId),
+          ...(normalizedIdempotencyKey
+            ? { rentalCheckoutIdempotencyKey: normalizedIdempotencyKey }
+            : {}),
           providerIds: [product.providerId],
           bookingType: BookingType.AoDaiRental,
           status: BookingStatus.PendingPayment,
@@ -2387,8 +2419,19 @@ export class BookingCreationService {
         this.productBusyCacheService?.invalidate(dto.productId.toString());
       }
       return savedBooking;
-    } catch (error) {
+    } catch (error: any) {
       await session.abortTransaction();
+      if (normalizedIdempotencyKey && error?.code === 11000) {
+        const existing = await this.bookingModel
+          .findOne({
+            customerId: new Types.ObjectId(customerId),
+            rentalCheckoutIdempotencyKey: normalizedIdempotencyKey,
+          })
+          .exec();
+        if (existing) {
+          return existing;
+        }
+      }
       throw error;
     } finally {
       await session.endSession();

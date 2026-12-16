@@ -2759,9 +2759,14 @@ export class BookingsService implements OnApplicationBootstrap {
   async createProductBooking(
     customerId: string,
     dto: CreateProductBookingDto,
+    idempotencyKey?: string,
   ): Promise<BookingDocument> {
     if (this.bookingCreationService) {
-      return this.bookingCreationService.createProductBooking(customerId, dto);
+      return this.bookingCreationService.createProductBooking(
+        customerId,
+        dto,
+        idempotencyKey,
+      );
     }
     const {
       productId,

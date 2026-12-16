@@ -130,7 +130,13 @@ export class BookingsController {
       if (errors.length > 0) {
         throw new BadRequestException(this.collectValidationMessages(errors));
       }
-      return this.bookingsService.createProductBooking(user.sub, dto);
+      const key = idempotencyKey?.trim() || undefined;
+      if (key && key.length > 160) {
+        throw new BadRequestException('Idempotency-Key tối đa 160 ký tự.');
+      }
+      return key
+        ? this.bookingsService.createProductBooking(user.sub, dto, key)
+        : this.bookingsService.createProductBooking(user.sub, dto);
     }
   }
 
@@ -139,8 +145,15 @@ export class BookingsController {
   async createProduct(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateProductBookingDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.bookingsService.createProductBooking(user.sub, dto);
+    const key = idempotencyKey?.trim() || undefined;
+    if (key && key.length > 160) {
+      throw new BadRequestException('Idempotency-Key tối đa 160 ký tự.');
+    }
+    return key
+      ? this.bookingsService.createProductBooking(user.sub, dto, key)
+      : this.bookingsService.createProductBooking(user.sub, dto);
   }
 
   /** POST /bookings/photography hoặc POST /api/bookings/photography */

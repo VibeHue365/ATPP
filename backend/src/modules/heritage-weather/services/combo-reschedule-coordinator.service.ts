@@ -542,11 +542,14 @@ export class ComboRescheduleCoordinatorService {
     const orderCode = Number(
       String(Date.now()).slice(-6) + Math.floor(Math.random() * 1000),
     );
-    const frontendBase = this.configService.get<string>(
+    const rawFrontend = this.configService.get<string>(
       'FRONTEND_URL',
       'https://vibe-hue.vn',
     );
-    const checkoutUrl = `${frontendBase}/checkout/payment?orderCode=${orderCode}&amount=${proposal.additionalFeeDue}`;
+    const frontendBase = (rawFrontend.split(',')[0] || 'https://vibe-hue.vn')
+      .trim()
+      .replace(/\/+$/, '');
+    const checkoutUrl = `${frontendBase}/dashboard/profile?tab=schedule&proposalId=${proposal._id}&orderCode=${orderCode}&amount=${proposal.additionalFeeDue}`;
 
     proposal.status = ProposalStatus.APPROVED_PENDING_PAYMENT;
     proposal.paymentExpiresAt = paymentExpiresAt;

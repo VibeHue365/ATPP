@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
+  Headers,
   Param,
   Post,
   Res,
@@ -60,6 +62,60 @@ export class PaymentsController {
     ) {
       throw new NotFoundException(
         'Cổng thanh toán giả lập không khả dụng trên môi trường này.',
+      );
+    }
+  }
+
+  private getSimulatorSecret(): string {
+    return (
+      this.configService.get<string>('PAYMENT_SIMULATOR_SECRET') ||
+      this.configService.get<string>('JWT_SECRET') ||
+      'vibehue-sim-local-secret'
+    );
+  }
+
+  private signSimulatorToken(paymentCode: string): string {
+    const normalizedCode = paymentCode.trim().toUpperCase();
+    const exp = Date.now() + 15 * 60 * 1000;
+    const payload = `sim:${normalizedCode}:${exp}`;
+    const sig = crypto
+      .createHmac('sha256', this.getSimulatorSecret())
+      .update(payload)
+      .digest('hex');
+    return `${exp}.${sig}`;
+  }
+
+  private verifySimulatorToken(paymentCode: string, token?: string): void {
+    const raw = (token || '').trim();
+    const dotIdx = raw.indexOf('.');
+    if (dotIdx <= 0) {
+      throw new ForbiddenException(
+        'Thiếu hoặc sai token xác thực cổng giả lập.',
+      );
+    }
+    const expStr = raw.slice(0, dotIdx);
+    const providedSig = raw.slice(dotIdx + 1);
+    const exp = Number(expStr);
+    if (!Number.isFinite(exp) || Date.now() > exp) {
+      throw new ForbiddenException(
+        'Token xác thực cổng giả lập đã hết hạn. Vui lòng tải lại trang thanh toán.',
+      );
+    }
+    const normalizedCode = paymentCode.trim().toUpperCase();
+    const payload = `sim:${normalizedCode}:${expStr}`;
+    const expectedSig = crypto
+      .createHmac('sha256', this.getSimulatorSecret())
+      .update(payload)
+      .digest('hex');
+
+    const providedBuf = Buffer.from(providedSig, 'utf-8');
+    const expectedBuf = Buffer.from(expectedSig, 'utf-8');
+    if (
+      providedBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(providedBuf, expectedBuf)
+    ) {
+      throw new ForbiddenException(
+        'Token xác thực cổng giả lập không hợp lệ.',
       );
     }
   }
@@ -150,6 +206,7 @@ export class PaymentsController {
       bookingId,
       dto.refundToCustomer,
       dto.payToProvider,
+      dto.providerId,
     );
   }
 
@@ -304,15 +361,23 @@ export class PaymentsController {
 
   @Post('checkout/:code/confirm')
   @SkipThrottle()
-  async confirmSimulation(@Param('code') code: string) {
+  async confirmSimulation(
+    @Param('code') code: string,
+    @Headers('x-simulator-token') simToken?: string,
+  ) {
     this.ensureSimulatorEnabled();
+    this.verifySimulatorToken(code, simToken);
     return this.paymentsService.confirmPayment(code, { source: 'SIMULATOR' });
   }
 
   @Post('checkout/:code/cancel')
   @SkipThrottle()
-  async cancelSimulation(@Param('code') code: string) {
+  async cancelSimulation(
+    @Param('code') code: string,
+    @Headers('x-simulator-token') simToken?: string,
+  ) {
     this.ensureSimulatorEnabled();
+    this.verifySimulatorToken(code, simToken);
     return this.paymentsService.cancelPayment(code);
   }
 
@@ -333,6 +398,7 @@ export class PaymentsController {
       const amount = payment.amount;
       const memo = `TAGO PAY ${payment.paymentCode}`;
       const frontendUrl = getPrimaryFrontendUrl(process.env.FRONTEND_URL);
+      const simToken = this.signSimulatorToken(payment.paymentCode);
 
       const html = `
         <!DOCTYPE html>
@@ -484,6 +550,7 @@ export class PaymentsController {
             const memo = ${JSON.stringify(memo)};
             const code = ${JSON.stringify(payment.paymentCode)};
             const frontendUrl = ${JSON.stringify(frontendUrl)};
+            const simToken = ${JSON.stringify(simToken)};
 
             const bankSelect = document.getElementById('bank-select');
             const accInput = document.getElementById('acc-input');
@@ -560,7 +627,10 @@ export class PaymentsController {
               try {
                 await fetch('/payments/checkout/' + code + '/cancel', {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json' }
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-simulator-token': simToken
+                  }
                 });
               } catch (err) {
                 console.error('Failed to cancel payment:', err);
@@ -593,7 +663,10 @@ export class PaymentsController {
               try {
                 const response = await fetch('/payments/checkout/' + code + '/confirm', {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json' }
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-simulator-token': simToken
+                  }
                 });
 
                 if (response.ok) {

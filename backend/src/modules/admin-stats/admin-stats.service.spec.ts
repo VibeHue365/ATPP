@@ -146,7 +146,9 @@ describe('AdminStatsService (VS-103, VS-104, VS-105)', () => {
           expect.objectContaining({
             $match: expect.objectContaining({
               bookingType: { $in: ['AODAI_RENTAL', 'RENTAL'] },
-              status: { $ne: 'CANCELLED' },
+              status: {
+                $nin: ['CANCELLED', 'DRAFT', 'PENDING_PAYMENT', 'REFUNDED'],
+              },
               createdAt: {
                 $gte: expect.any(Date),
                 $lte: expect.any(Date),

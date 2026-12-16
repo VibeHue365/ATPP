@@ -625,24 +625,33 @@ export class SettlementsService {
     const rand = Math.floor(100000 + Math.random() * 900000);
     const requestCode = `REQ-${ymd}-${rand}`;
 
-    const created = await this.payoutRequestModel.create({
-      requestCode,
-      providerId,
-      settlementIds: readySettlements.map((s) => s._id),
-      settlementCount: readySettlements.length,
-      totalAmount,
-      bankSnapshot: {
-        bankName: activeAccount.bankName,
-        bankCode: activeAccount.bankCode || null,
-        accountNumber: activeAccount.accountNumber || null,
-        accountNumberMasked: activeAccount.accountNumberMasked,
-        accountHolder: activeAccount.accountHolder,
-      },
-      status: PayoutRequestStatus.Pending,
-      note: note?.trim() || null,
-    });
+    try {
+      const created = await this.payoutRequestModel.create({
+        requestCode,
+        providerId,
+        settlementIds: readySettlements.map((s) => s._id),
+        settlementCount: readySettlements.length,
+        totalAmount,
+        bankSnapshot: {
+          bankName: activeAccount.bankName,
+          bankCode: activeAccount.bankCode || null,
+          accountNumber: activeAccount.accountNumber || null,
+          accountNumberMasked: activeAccount.accountNumberMasked,
+          accountHolder: activeAccount.accountHolder,
+        },
+        status: PayoutRequestStatus.Pending,
+        note: note?.trim() || null,
+      });
 
-    return created;
+      return created;
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        throw new BadRequestException(
+          'Bạn đã có yêu cầu quyết toán đang chờ Admin duyệt.',
+        );
+      }
+      throw err;
+    }
   }
 
   async getProviderPayoutRequests(providerId: Types.ObjectId) {
