@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react';
 import type { useProviderInventoryState } from './useProviderInventoryState';
+import { colorLabels } from '../constants';
 
 type EditInventoryModalProps = Pick<ReturnType<typeof useProviderInventoryState>,
   'editInvItem' | 'setIsEditInventoryOpen' | 'editInvStatus' | 'setEditInvStatus' | 'editInvCondition' | 'setEditInvCondition' | 'editInvNotes' | 'setEditInvNotes'
@@ -24,7 +25,7 @@ export function EditInventoryModal({
           {/* Thông tin cố định */}
           <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', backgroundColor: 'var(--color-light-bg)', padding: '12px', borderRadius: '8px', border: '1px solid var(--color-light-border)' }}>
             <strong>Sản phẩm:</strong> {editInvItem.productId?.name} <br />
-            <strong>Kích cỡ / Màu sắc:</strong> {editInvItem.size} / {editInvItem.color}
+            <strong>Kích cỡ / Màu sắc:</strong> {editInvItem.size} / {colorLabels[editInvItem.color] || editInvItem.color}
           </div>
 
           {/* Chọn trạng thái (AVAILABLE, CLEANING, MAINTENANCE) */}

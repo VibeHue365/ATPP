@@ -33,7 +33,7 @@ export function createInventoryActions({
   addInvNotes, myProductsList, setIsAddInventoryOpen, setAddInvProductId, setAddInvSize, setAddInvColor,
   setAddInvMaterial, setAddInvQuantity, setAddInvCondition, setAddInvNotes, editingProduct,
   loadEditInvSummary, editInvItem, editInvStatus, editInvCondition, editInvNotes,
-  setIsEditInventoryOpen, setEditInvItem, setInvSummaryPage, setInvPage, isModalOpen, variantEditRow,
+  setIsEditInventoryOpen, setEditInvItem, isModalOpen, variantEditRow,
   variantBusy, variantEditQty, setVariantBusy, setVariantEditRow,
 }: Dependencies) {
   const fetchInventoryData = async (options?: { silent?: boolean; itemsOnly?: boolean; page?: number }) => {
@@ -203,10 +203,9 @@ export function createInventoryActions({
     }
   };
 
+  // Keep the provider on the page they were editing; both tables clamp the page if it no longer exists.
   const refreshAfterVariantChange = async () => {
-    setInvSummaryPage(1);
-    setInvPage(1);
-    await fetchInventoryData({ silent: true, page: 1 });
+    await fetchInventoryData({ silent: true });
     if (isModalOpen && editingProduct) {
       void loadEditInvSummary(editingProduct._id);
     }
