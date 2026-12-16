@@ -481,9 +481,17 @@ export class BookingStatusService {
 
       const nonCancellableStatuses = [
         BookingStatus.PickedUp,
+        BookingStatus.ReturnPending,
         BookingStatus.Returned,
+        BookingStatus.Overdue,
+        BookingStatus.LostItem,
+        BookingStatus.InProgress,
+        BookingStatus.AwaitingReview,
+        BookingStatus.ComboPhotosApproved,
         BookingStatus.Completed,
         BookingStatus.Disputed,
+        BookingStatus.PartiallyRefunded,
+        BookingStatus.Refunded,
       ];
       if (nonCancellableStatuses.includes(booking.status)) {
         throw new BadRequestException(
