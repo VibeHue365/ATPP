@@ -23,8 +23,25 @@ type Dependencies = Pick<ReturnType<typeof useProviderInventoryState>,
 /**
  * The "Sản phẩm chi tiết" tab groups items by variant on the client, so it needs every item at once
  * (a server page of 10 would split a variant). Search, filters and sorting run client-side.
+ * The API caps one page at 100 items, so the list is read page by page, ordered by the unique SKU
+ * (createdAt ties between bulk-created items would make pages overlap).
  */
-const INVENTORY_FETCH_LIMIT = 2000;
+const INVENTORY_PAGE_SIZE = 100;
+const INVENTORY_MAX_PAGES = 50;
+
+async function fetchAllInventoryItems() {
+  const byId = new Map<string, InventoryItem>();
+  let total = 0;
+  for (let page = 1; page <= INVENTORY_MAX_PAGES; page += 1) {
+    const res: any = await inventoryApi.listFiltered('', '', '', 'sku_asc', page, INVENTORY_PAGE_SIZE);
+    const batch: InventoryItem[] = res?.items || [];
+    total = Number(res?.total) || 0;
+    for (const item of batch) byId.set(String(item._id), item);
+    if (batch.length < INVENTORY_PAGE_SIZE || byId.size >= total) break;
+  }
+  const items = [...byId.values()];
+  return { items, total: Math.max(total, items.length) };
+}
 
 /** Recreated each render so handlers retain the dashboard's existing closure semantics. */
 export function createInventoryActions({
@@ -39,9 +56,9 @@ export function createInventoryActions({
   const fetchInventoryData = async (options?: { silent?: boolean; itemsOnly?: boolean; page?: number }) => {
     if (!options?.silent) setIsLoadingInventory(true);
     try {
-      const res: any = await inventoryApi.listFiltered('', '', '', 'newest', 1, INVENTORY_FETCH_LIMIT);
-      setInventoryItems(res?.items || []);
-      setInvTotal(res?.total || 0);
+      const { items, total } = await fetchAllInventoryItems();
+      setInventoryItems(items);
+      setInvTotal(total);
 
       if (!options?.itemsOnly) {
         const summary: any = await inventoryApi.getSummary();

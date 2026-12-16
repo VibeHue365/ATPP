@@ -160,7 +160,8 @@ describe('Provider dashboard behavior', () => {
         const listRequests = mocks.requests.filter(r => r.path.startsWith('/inventory?'));
         const query = new URLSearchParams(listRequests.at(-1)!.path.split('?')[1]);
         expect(query.get('page')).toBe('1');
-        expect(Number(query.get('limit'))).toBeGreaterThanOrEqual(1000);
+        // The API caps a page at 100; with 2 items one page holds everything.
+        expect(Number(query.get('limit'))).toBe(100);
         expect(query.get('status')).toBe('');
 
         const summaryRequests = mocks.requests.filter(r => r.path === '/inventory/summary').length;
