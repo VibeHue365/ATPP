@@ -158,3 +158,65 @@ describe('SmartTaggingService generation run ownership', () => {
     );
   });
 });
+
+describe('SmartTaggingService manual tag selection', () => {
+  it('reuses a tag row suggested for an older revision instead of inserting a duplicate', async () => {
+    const productId = new Types.ObjectId();
+    const userId = new Types.ObjectId().toString();
+    const oldSuggestion = {
+      _id: new Types.ObjectId(),
+      tagCode: 'TRUYEN_THONG',
+      entityRevision: 1,
+      status: SmartTagAssignmentStatus.Suggested,
+    };
+    const assignmentModel = {
+      find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([oldSuggestion]) }),
+      updateOne: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({}),
+      create: jest.fn(),
+    };
+    const decisionModel = { create: jest.fn().mockResolvedValue({}) };
+    const taxonomyService = {
+      listActiveDefinitions: jest.fn().mockResolvedValue([{ code: 'TRUYEN_THONG' }]),
+      getActiveTaxonomy: jest.fn().mockResolvedValue({ revision: 3 }),
+    };
+    const service = new SmartTaggingService(
+      {} as never,
+      {} as never,
+      {} as never,
+      assignmentModel as never,
+      {} as never,
+      decisionModel as never,
+      taxonomyService as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const product = { _id: productId, taggingRevision: 2 };
+    jest.spyOn(service as any, 'requireOwnedProduct').mockResolvedValue(product);
+    jest.spyOn(service as any, 'reserveDecisionVersion').mockResolvedValue(undefined);
+    jest.spyOn(service as any, 'createProductFingerprint').mockReturnValue('fp');
+    jest.spyOn(service as any, 'getEntityTagState').mockResolvedValue({});
+
+    await service.selectOwnedProductTags(userId, productId.toString(), {
+      activeTagCodes: ['TRUYEN_THONG'],
+      expectedDecisionVersion: 0,
+    } as never);
+
+    expect(assignmentModel.find).toHaveBeenCalledWith({
+      entityType: SmartTagEntityType.Product,
+      entityId: productId,
+    });
+    expect(assignmentModel.create).not.toHaveBeenCalled();
+    expect(assignmentModel.updateOne).toHaveBeenCalledWith(
+      { _id: oldSuggestion._id },
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          entityRevision: 2,
+          taxonomyRevision: 3,
+          status: SmartTagAssignmentStatus.Active,
+        }),
+      }),
+    );
+  });
+});

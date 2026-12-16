@@ -567,16 +567,19 @@ export class SmartTaggingService {
       product,
       taxonomy.revision,
     );
-    const existingAssignments = await this.assignmentModel
+    // The unique index is (entityType, entityId, tagCode) without the revision, so a tag
+    // suggested for an older revision must be reused (like upsertSuggestion does);
+    // creating a second row for it fails with E11000.
+    const allAssignments = await this.assignmentModel
       .find({
         entityType: SmartTagEntityType.Product,
         entityId: product._id,
-        entityRevision: product.taggingRevision,
       })
       .exec();
-    const byCode = new Map(
-      existingAssignments.map((item) => [item.tagCode, item]),
+    const existingAssignments = allAssignments.filter(
+      (item) => item.entityRevision === product.taggingRevision,
     );
+    const byCode = new Map(allAssignments.map((item) => [item.tagCode, item]));
 
     for (const code of requestedCodes) {
       const existing = byCode.get(code);
@@ -585,6 +588,9 @@ export class SmartTaggingService {
           { _id: existing._id },
           {
             $set: {
+              entityRevision: product.taggingRevision,
+              taxonomyRevision: taxonomy.revision,
+              lastInputFingerprint: fingerprint,
               status: SmartTagAssignmentStatus.Active,
               decidedBy: new Types.ObjectId(userId),
               decidedByRole: SmartTagActorRole.Provider,
