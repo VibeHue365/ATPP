@@ -46,7 +46,7 @@ import {
   DisputeStatus,
 } from '../disputes/schemas/dispute.schema';
 import { Review, ReviewDocument } from '../reviews/schemas/review.schema';
-import { ProductModerationStatus } from '../products/schemas/product.schema';
+import { ProductModerationStatus, ProductStatus } from '../products/schemas/product.schema';
 import {
   ComboPromotion,
   ComboPromotionDocument,
@@ -1126,6 +1126,8 @@ export class AdminStatsService {
   private async countPendingProductsAndPackages(): Promise<number> {
     const products = await this.productModel.countDocuments({
       moderationStatus: ProductModerationStatus.PendingReview,
+      // Wizard drafts (DRAFT + default PENDING_REVIEW) have not been submitted for review yet.
+      status: { $ne: ProductStatus.Draft },
     });
     let packages = 0;
     try {

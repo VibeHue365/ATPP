@@ -18,6 +18,21 @@ import { buildVietnameseRegexPattern } from '../../../common/utils/vietnamese.ut
 import { createSafeRegex, escapeRegex } from '../../../common/utils/regex.util';
 import { clampPagination } from '../../../common/utils/pagination.util';
 
+/**
+ * Wizard drafts carry the schema default moderationStatus PENDING_REVIEW but have not been
+ * submitted yet, so they stay out of the admin review queue and the "pending" counts.
+ * Only that pair is excluded: rejected / changes-requested / hidden products stay listed.
+ * (Legacy/script drafts are turned ACTIVE by moveLegacyProductsToPendingReview first.)
+ */
+const NOT_DRAFT = {
+  $nor: [
+    {
+      status: ProductStatus.Draft,
+      moderationStatus: ProductModerationStatus.PendingReview,
+    },
+  ],
+};
+
 @Injectable()
 export class ProductsRepository {
   private activeProviderIdsCache: {
@@ -554,6 +569,7 @@ export class ProductsRepository {
       this.productModel.countDocuments({
         providerId,
         moderationStatus: ProductModerationStatus.PendingReview,
+        ...NOT_DRAFT,
       }),
     ]);
 
@@ -606,7 +622,7 @@ export class ProductsRepository {
     status: ProductModerationStatus,
   ): Promise<ProductDocument[]> {
     return this.productModel
-      .find({ moderationStatus: status })
+      .find({ moderationStatus: status, ...NOT_DRAFT })
       .select(
         'name description images basePrice hourlyPrice depositAmount replacementValue status moderationStatus moderationReason updatedAt categoryId providerId taggingRevision',
       )
@@ -628,9 +644,20 @@ export class ProductsRepository {
         },
       },
     );
-    // Tự động chuyển tất cả sản phẩm đang ở bản nháp DỰ THẢO (DRAFT) sang ĐANG BÁN (ACTIVE)
+    // Drafts used to be activated here wholesale. Wizard drafts (created through the API, so
+    // they carry sizeChartPolicyVersion 1, still PENDING_REVIEW) are now left alone: they stay
+    // hidden until the provider publishes them with a smart tag, and NOT_DRAFT keeps them out
+    // of the review queue. Everything else keeps the old behaviour and becomes ACTIVE:
+    // - products inserted by seed/import scripts without a status (no policy marker),
+    // - products the old moderation code moved to DRAFT when rejecting / requesting changes.
     await this.productModel.updateMany(
-      { status: ProductStatus.Draft },
+      {
+        status: ProductStatus.Draft,
+        $or: [
+          { sizeChartPolicyVersion: { $exists: false } },
+          { moderationStatus: { $ne: ProductModerationStatus.PendingReview } },
+        ],
+      },
       { $set: { status: ProductStatus.Active } },
     );
   }
@@ -661,20 +688,28 @@ export class ProductsRepository {
       this.productModel
         .countDocuments({
           moderationStatus: ProductModerationStatus.PendingReview,
+          ...NOT_DRAFT,
         })
         .exec(),
       this.productModel
-        .countDocuments({ moderationStatus: ProductModerationStatus.Approved })
+        .countDocuments({
+          moderationStatus: ProductModerationStatus.Approved,
+          ...NOT_DRAFT,
+        })
         .exec(),
       this.productModel
-        .countDocuments({ moderationStatus: ProductModerationStatus.Rejected })
+        .countDocuments({
+          moderationStatus: ProductModerationStatus.Rejected,
+          ...NOT_DRAFT,
+        })
         .exec(),
       this.productModel
         .countDocuments({
           moderationStatus: ProductModerationStatus.ChangesRequested,
+          ...NOT_DRAFT,
         })
         .exec(),
-      this.productModel.countDocuments().exec(),
+      this.productModel.countDocuments(NOT_DRAFT).exec(),
 
       this.packageModel
         .countDocuments({
@@ -751,7 +786,7 @@ export class ProductsRepository {
     const [aodaiItems, photoItems, aodaiCount, photoCount] = await Promise.all([
       includeAodai
         ? this.productModel
-            .find(filter)
+            .find({ ...filter, ...NOT_DRAFT })
             .sort({ updatedAt: -1, createdAt: -1 })
             .populate('categoryId', 'name slug')
             .populate('providerId', 'businessName contact userId address media')
@@ -768,7 +803,7 @@ export class ProductsRepository {
             .exec()
         : Promise.resolve([]),
       includeAodai
-        ? this.productModel.countDocuments(filter).exec()
+        ? this.productModel.countDocuments({ ...filter, ...NOT_DRAFT }).exec()
         : Promise.resolve(0),
       includePhoto
         ? this.packageModel.countDocuments(filter).exec()

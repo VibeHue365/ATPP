@@ -146,6 +146,45 @@ describe('ProductsService moderation', () => {
     );
   });
 
+  it('keeps the product status when rejecting, so a rejected product is not mistaken for a draft', async () => {
+    const product = {
+      _id: productId,
+      sizes: ['M'],
+      status: 'ACTIVE',
+      moderationStatus: ProductModerationStatus.PendingReview,
+    };
+    const { service, productsRepository } = createService({
+      findModerationItemById: jest.fn().mockResolvedValue(product),
+      moderate: jest.fn().mockResolvedValue(product),
+    });
+    await service.moderateProduct(userId, productId.toString(), {
+      action: ProductModerationStatus.Rejected,
+      reason: 'Ảnh mờ',
+    } as any);
+    const update = (productsRepository.moderate as jest.Mock).mock.calls[0][1];
+    expect(update.$set.moderationStatus).toBe(ProductModerationStatus.Rejected);
+    expect(update.$set).not.toHaveProperty('status');
+  });
+
+  it('refuses to moderate a wizard draft that was never submitted', async () => {
+    const { service, productsRepository } = createService({
+      findModerationItemById: jest.fn().mockResolvedValue({
+        _id: productId,
+        sizes: ['M'],
+        status: 'DRAFT',
+        moderationStatus: ProductModerationStatus.PendingReview,
+      }),
+      moderate: jest.fn(),
+    });
+    await expect(
+      service.moderateProduct(userId, productId.toString(), {
+        action: ProductModerationStatus.Rejected,
+        reason: 'x',
+      } as any),
+    ).rejects.toThrow(ConflictException);
+    expect(productsRepository.moderate).not.toHaveBeenCalled();
+  });
+
   it('creates every provider product in pending review', async () => {
     const product = {
       _id: productId,

@@ -61,7 +61,7 @@ export class ProductsService implements OnModuleInit {
     try {
       await this.productsRepository.moveLegacyProductsToPendingReview();
     } catch (e) {
-      console.error('Failed to auto-activate draft products on startup:', e);
+      console.error('Failed to move legacy products to pending review on startup:', e);
     }
     try {
       // Complete the first public page warm-up before the app starts serving
@@ -1485,6 +1485,10 @@ export class ProductsService implements OnModuleInit {
         'Product moderation state was already changed',
       );
     }
+    // A wizard draft carries the default PENDING_REVIEW but was never submitted.
+    if (product.status === ProductStatus.Draft) {
+      throw new ConflictException('Sản phẩm vẫn là bản nháp, chưa được gửi duyệt');
+    }
 
     const updateData: any = {
       $set: {
@@ -1497,10 +1501,12 @@ export class ProductsService implements OnModuleInit {
             : null,
         moderatedBy: new Types.ObjectId(adminId),
         moderatedAt: new Date(),
-        status:
-          dto.action === ProductModerationStatus.Approved
-            ? ProductStatus.Active
-            : ProductStatus.Draft,
+        // Reject / request changes / hide keep the current status. They used to set DRAFT,
+        // which the startup "activate all drafts" step immediately turned back into ACTIVE;
+        // now that wizard drafts stay hidden, DRAFT must only mean "never submitted".
+        ...(dto.action === ProductModerationStatus.Approved
+          ? { status: ProductStatus.Active }
+          : {}),
       },
       $push: {
         moderationHistory: {

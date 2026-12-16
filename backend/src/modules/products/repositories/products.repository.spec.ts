@@ -97,9 +97,56 @@ describe('ProductsRepository provider catalogue', () => {
       status: ProductStatus.Active,
       moderationStatus: ProductModerationStatus.Approved,
     });
+    // Wizard drafts carry PENDING_REVIEW by default but were never submitted.
     expect(productModel.countDocuments).toHaveBeenNthCalledWith(4, {
       providerId,
       moderationStatus: ProductModerationStatus.PendingReview,
+      $nor: [
+        {
+          status: ProductStatus.Draft,
+          moderationStatus: ProductModerationStatus.PendingReview,
+        },
+      ],
+    });
+  });
+
+  it('never activates wizard drafts and keeps them out of the review queue', async () => {
+    const exec = jest.fn().mockResolvedValue([]);
+    const chain: any = { select: () => chain, sort: () => chain, populate: () => chain, exec };
+    const productModel = {
+      updateMany: jest.fn().mockResolvedValue({}),
+      find: jest.fn().mockReturnValue(chain),
+    };
+    const repository = new ProductsRepository(productModel as any, {} as any, {} as any);
+
+    await repository.moveLegacyProductsToPendingReview();
+    expect(productModel.updateMany).toHaveBeenCalledTimes(2);
+    expect(productModel.updateMany).not.toHaveBeenCalledWith(
+      { status: ProductStatus.Draft },
+      expect.anything(),
+    );
+    // Only script/legacy drafts (no policy marker) and products the old moderation code moved
+    // to DRAFT are activated; a wizard draft (marker + PENDING_REVIEW) matches neither branch.
+    expect(productModel.updateMany).toHaveBeenLastCalledWith(
+      {
+        status: ProductStatus.Draft,
+        $or: [
+          { sizeChartPolicyVersion: { $exists: false } },
+          { moderationStatus: { $ne: ProductModerationStatus.PendingReview } },
+        ],
+      },
+      { $set: { status: ProductStatus.Active } },
+    );
+
+    await repository.findModerationQueue(ProductModerationStatus.PendingReview);
+    expect(productModel.find).toHaveBeenCalledWith({
+      moderationStatus: ProductModerationStatus.PendingReview,
+      $nor: [
+        {
+          status: ProductStatus.Draft,
+          moderationStatus: ProductModerationStatus.PendingReview,
+        },
+      ],
     });
   });
 });
