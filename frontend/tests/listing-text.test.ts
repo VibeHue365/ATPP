@@ -43,6 +43,12 @@ describe('UC-C10 listing text (mirror of the AI service)', () => {
     expect(buildListingDescription(clip).endsWith('Phù hợp dạo phố và chụp ảnh.')).toBe(true);
   });
 
+  it('does not repeat "họa tiết" when the motif label already starts with it', () => {
+    const text = buildListingDescription([attr('color', 'GOLD', 'vàng'), attr('motif', 'HOA_LA', 'họa tiết lá')]);
+    expect(text).toContain('họa tiết lá');
+    expect(text).not.toContain('họa tiết họa tiết');
+  });
+
   it('replaces the AI style and occasions with what the provider chose', () => {
     const chosen = withSelection(GEMINI_SAMPLE, { style: 'TRUYEN_THONG', occasions: ['LE_HOI_TRUYEN_THONG'] });
     expect(selectionFrom(chosen)).toEqual({ style: 'TRUYEN_THONG', occasions: ['LE_HOI_TRUYEN_THONG'] });

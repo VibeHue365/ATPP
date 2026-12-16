@@ -251,7 +251,7 @@ def build_description(attributes: list[DetectedAttribute]) -> str:
     if cover_colors:
         details.append(f"màu {' phối '.join(a.label for a in cover_colors)}")
     if motif:
-        details.append(PATTERN_PHRASES["PLAIN"] if motif.key == PLAIN_MOTIF else f"họa tiết {motif.label}")
+        details.append(PATTERN_PHRASES["PLAIN"] if motif.key == PLAIN_MOTIF else _motif_phrase(motif.label))
     elif pattern and not (material and pattern.key == "BROCADE"):
         details.append(PATTERN_PHRASES[pattern.key])
     subject = "Mẫu áo dài"
@@ -267,6 +267,11 @@ def build_description(attributes: list[DetectedAttribute]) -> str:
     occasions = [OCCASION_PHRASES[a.key] for a in found.get("occasion", []) if a.key in OCCASION_PHRASES]
     sentences.append(f"Phù hợp {' và '.join(occasions)}." if occasions else NO_OCCASION_SENTENCE)
     return " ".join(sentences)
+
+
+def _motif_phrase(label: str) -> str:
+    """Some motif labels already start with "họa tiết" (HOA_LA = "họa tiết lá"); don't repeat it."""
+    return label if label.startswith("họa tiết") else f"họa tiết {label}"
 
 
 def _first(found: dict[str, list[DetectedAttribute]], group: str) -> DetectedAttribute | None:

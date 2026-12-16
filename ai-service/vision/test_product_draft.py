@@ -91,6 +91,12 @@ class ListingTextTests(unittest.TestCase):
             "Gam hồng nhẹ nhàng, tôn nét dịu dàng, nữ tính. Phù hợp lễ cưới và chụp ảnh kỷ yếu.",
         )
 
+    def test_a_motif_label_that_already_says_hoa_tiet_is_not_repeated(self):
+        attributes = [color("GOLD", "vàng"), DetectedAttribute("motif", "HOA_LA", "họa tiết lá", 0.9)]
+        text = build_description(attributes)
+        self.assertIn("họa tiết lá", text)
+        self.assertNotIn("họa tiết họa tiết", text)
+
     def test_a_plain_motif_or_style_alone_keeps_the_colour_in_the_name(self):
         attributes = [
             color("RED", "đỏ"),

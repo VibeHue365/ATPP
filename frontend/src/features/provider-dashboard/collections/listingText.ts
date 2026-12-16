@@ -109,7 +109,9 @@ export function buildListingDescription(attributes: DraftAttribute[]): string {
   if (material) details.push(`chất liệu ${material.label}`);
   if (cover.length) details.push(`màu ${cover.map((a) => a.label).join(' phối ')}`);
   if (motif) {
-    details.push(motif.key === PLAIN_MOTIF ? PATTERN_PHRASES.PLAIN : `họa tiết ${motif.label}`);
+    // Some motif labels already start with "họa tiết" (HOA_LA = "họa tiết lá"); don't repeat it.
+    const motifPhrase = motif.label.startsWith('họa tiết') ? motif.label : `họa tiết ${motif.label}`;
+    details.push(motif.key === PLAIN_MOTIF ? PATTERN_PHRASES.PLAIN : motifPhrase);
   } else if (pattern && !(material && pattern.key === 'BROCADE') && PATTERN_PHRASES[pattern.key]) {
     details.push(PATTERN_PHRASES[pattern.key]);
   }
