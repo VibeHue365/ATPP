@@ -4,6 +4,23 @@ import { translateError } from '../utils/errorTranslator';
 
 type RequestOptions = RequestInit & { timeoutMs?: number };
 
+const AUTH_SKIP_REFRESH_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh-token',
+  '/auth/change-password',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+  '/auth/oauth/exchange',
+]);
+
+function shouldSkipRefresh(path: string): boolean {
+  const normalized = path.split('?')[0].split('#')[0].replace(/\/+$/, '');
+  return AUTH_SKIP_REFRESH_PATHS.has(normalized);
+}
+
 class HttpClient {
   private isRefreshing = false;
   private refreshSubscribers: ((token: string | null) => void)[] = [];
@@ -51,7 +68,7 @@ class HttpClient {
     try {
       const response = await fetch(url, config);
 
-      if (response.status === 401) {
+      if (response.status === 401 && !shouldSkipRefresh(path)) {
         // Try refreshing token
         const newAccessToken = await this.handleTokenRefresh();
         if (newAccessToken) {
@@ -175,7 +192,7 @@ class HttpClient {
   }
 
   private clearSessionAndRedirect() {
-    tokenStorage.clearTokens();
+    tokenStorage.clearActiveSession();
     window.dispatchEvent(new Event('auth-logout'));
   }
 

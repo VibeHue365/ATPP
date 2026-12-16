@@ -9,6 +9,110 @@ import { includesVietnamese } from '../../../../utils/vietnameseUtils';
 import { getBookingStatusMeta } from '../../../../utils/bookingStatus';
 import '../ProfilePage.css';
 
+export type ScheduleSortBy = 'NEAR_DUE' | 'NEWEST' | 'OLDEST';
+
+const TERMINAL_SCHEDULE_STATUSES = new Set([
+  'COMPLETED',
+  'RETURNED',
+  'CANCELLED',
+  'REFUNDED',
+  'PARTIALLY_REFUNDED',
+]);
+
+const toValidTimestamp = (value: unknown): number | null => {
+  if (!value) return null;
+  const ts = new Date(value as string | number | Date).getTime();
+  return Number.isNaN(ts) ? null : ts;
+};
+
+const getRowCreatedTimestamp = (row: ScheduleRowItem): number | null =>
+  toValidTimestamp(
+    row.booking?.createdAt ||
+      row.booking?.updatedAt ||
+      row.item?.createdAt ||
+      row.item?.rentalFrom ||
+      row.item?.startDate ||
+      row.item?.shootDate ||
+      row.booking?.startDate,
+  );
+
+const getRowDueTimestamp = (row: ScheduleRowItem): number | null => {
+  const isPhoto =
+    row.booking?.bookingType === 'PHOTOGRAPHY' ||
+    (row.item?.itemType === 'PHOTOGRAPHY_PACKAGE' && row.booking?.bookingType !== 'COMBO');
+
+  if (isPhoto) {
+    return toValidTimestamp(
+      row.item?.shootDate ||
+        row.item?.startDate ||
+        row.booking?.startDate ||
+        row.item?.endDate ||
+        row.booking?.endDate,
+    );
+  }
+
+  return toValidTimestamp(
+    row.item?.rentalTo ||
+      row.item?.endDate ||
+      row.booking?.endDate ||
+      row.item?.rentalFrom ||
+      row.item?.startDate ||
+      row.item?.shootDate ||
+      row.booking?.startDate,
+  );
+};
+
+export const sortScheduleRows = (
+  rows: ScheduleRowItem[],
+  sortBy: ScheduleSortBy,
+): ScheduleRowItem[] => {
+  const sorted = [...rows];
+
+  sorted.sort((a, b) => {
+    const aCreated = getRowCreatedTimestamp(a);
+    const bCreated = getRowCreatedTimestamp(b);
+
+    if (sortBy === 'NEWEST') {
+      if (aCreated === null && bCreated === null) return 0;
+      if (aCreated === null) return 1;
+      if (bCreated === null) return -1;
+      return bCreated - aCreated;
+    }
+
+    if (sortBy === 'OLDEST') {
+      if (aCreated === null && bCreated === null) return 0;
+      if (aCreated === null) return 1;
+      if (bCreated === null) return -1;
+      return aCreated - bCreated;
+    }
+
+    // NEAR_DUE: active/open bookings first (soonest due or overdue first),
+    // followed by completed/cancelled bookings ordered newest-first.
+    const aTerminal = TERMINAL_SCHEDULE_STATUSES.has(String(a.status || '').toUpperCase());
+    const bTerminal = TERMINAL_SCHEDULE_STATUSES.has(String(b.status || '').toUpperCase());
+    if (aTerminal !== bTerminal) {
+      return aTerminal ? 1 : -1;
+    }
+
+    if (!aTerminal) {
+      const aDue = getRowDueTimestamp(a);
+      const bDue = getRowDueTimestamp(b);
+      if (aDue !== null && bDue !== null && aDue !== bDue) {
+        return aDue - bDue;
+      }
+      if (aDue === null && bDue !== null) return 1;
+      if (aDue !== null && bDue === null) return -1;
+    }
+
+    if (aCreated === null && bCreated === null) return 0;
+    if (aCreated === null) return 1;
+    if (bCreated === null) return -1;
+    return bCreated - aCreated;
+  });
+
+  return sorted;
+};
+
 interface ProfileScheduleTabProps {
   bookings: any[];
   isLoading?: boolean;
@@ -425,8 +529,8 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
       });
     }
 
-    return list;
-  }, [tableItems, activeStatus, searchQuery]);
+    return sortScheduleRows(list, sortBy);
+  }, [tableItems, activeCategory, activeStatus, searchQuery, sortBy]);
 
   // Dynamic Urgent Items (Overdue or Due Soon within 48h, Grouped by Booking)
   const urgentItems = useMemo(() => {
@@ -759,6 +863,7 @@ export const ProfileScheduleTab: React.FC<ProfileScheduleTabProps> = ({
 
       {/* 4. "Tất cả lịch thuê (10)" Data Table */}
       <ScheduleDataTable
+        key={`${activeCategory}-${activeStatus}-${sortBy}`}
         items={filteredItems}
         totalCount={filteredItems.length}
         categoryLabel={activeCategory === 'PHOTOSHOOT' ? 'lịch chụp' : activeCategory === 'COMBO' ? 'combo' : 'lịch thuê'}

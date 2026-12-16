@@ -89,8 +89,17 @@ export const AppRouter: React.FC = () => {
       <PageViewTracker />
       <Suspense fallback={<PageFallbackLoader />}>
         <Routes>
-        {/* Provider Dashboard */}
-        <Route path={ROUTES.PROVIDER_DASHBOARD} element={<ProviderDashboard />} />
+        {/* Provider Dashboard (No MainLayout header/footer, requires PROVIDER role) */}
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={['PROVIDER']}
+              deniedMessage="Bạn không có quyền truy cập trang quản trị của Đối tác!"
+            />
+          }
+        >
+          <Route path={ROUTES.PROVIDER_DASHBOARD} element={<ProviderDashboard />} />
+        </Route>
 
         {/* Landing Page with Scoped LandingLayout */}
         <Route element={<LandingLayout />}>

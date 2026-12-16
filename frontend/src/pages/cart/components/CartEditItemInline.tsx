@@ -17,8 +17,8 @@ interface CartEditItemInlineProps {
   bookedSlotsOnSelectedDate: string[];
   startSlotIndex: number;
   endSlotIndex: number;
-  onSizeChange: (size: string) => Promise<void>;
-  onColorChange: (color: string) => Promise<void>;
+  onSizeChange: (size: string) => void | Promise<void>;
+  onColorChange: (color: string) => void | Promise<void>;
   onCalendarDayClick: (dateStr: string) => void;
   onSlotClick: (slotIndex: number) => void;
   onClose: () => void;

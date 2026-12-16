@@ -362,6 +362,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   const [loadingPartners, setLoadingPartners] = useState(false);
   const [openingStudioChat, setOpeningStudioChat] = useState(false);
   const [openingSupportChat, setOpeningSupportChat] = useState(false);
+  const [startingPartnerId, setStartingPartnerId] = useState<string | null>(null);
 
   const messagesRequestIdRef = useRef(0);
   const hasOpenedInitialSupportRef = useRef(false);
@@ -369,6 +370,9 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messageEndRef = useRef<HTMLDivElement>(null);
+  const startingRoomLockRef = useRef(false);
+  const quickStudioLockRef = useRef(false);
+  const supportChatLockRef = useRef(false);
 
   useEffect(() => {
     activeRoomRef.current = activeRoom;
@@ -630,6 +634,9 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
   };
 
   const handleStartRoomWithPartner = async (partnerUserId: string) => {
+    if (startingRoomLockRef.current) return;
+    startingRoomLockRef.current = true;
+    setStartingPartnerId(partnerUserId);
     try {
       const room = await chatService.getOrCreateRoom(partnerUserId);
       setIsPartnerModalOpen(false);
@@ -637,11 +644,15 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
       await fetchRooms(room.id, true);
     } catch (err: any) {
       toast.error(err?.message || 'Không thể mở cuộc trò chuyện');
+    } finally {
+      startingRoomLockRef.current = false;
+      setStartingPartnerId(null);
     }
   };
 
   const handleQuickChatStudioOwner = async () => {
-    if (!studioOwnerUserId) return;
+    if (!studioOwnerUserId || quickStudioLockRef.current) return;
+    quickStudioLockRef.current = true;
     try {
       setOpeningStudioChat(true);
       const room = await chatService.getOrCreateRoom(studioOwnerUserId);
@@ -650,11 +661,14 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
     } catch (err: any) {
       toast.error(err?.message || 'Không thể mở kênh chat Chủ Studio');
     } finally {
+      quickStudioLockRef.current = false;
       setOpeningStudioChat(false);
     }
   };
 
   const handleOpenSupportChat = async () => {
+    if (supportChatLockRef.current) return;
+    supportChatLockRef.current = true;
     try {
       setOpeningSupportChat(true);
       const room = await chatService.getOrCreateSupportRoom();
@@ -663,6 +677,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
     } catch (err: any) {
       toast.error(err?.message || 'Không thể mở kênh hỗ trợ TàGo');
     } finally {
+      supportChatLockRef.current = false;
       setOpeningSupportChat(false);
     }
   };
@@ -1191,6 +1206,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
                       key={partner.userId}
                       type="button"
                       className="rcw-partner-card"
+                      disabled={Boolean(startingPartnerId)}
                       onClick={() => void handleStartRoomWithPartner(partner.userId)}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1221,7 +1237,7 @@ export const RoleChatWorkspace: React.FC<RoleChatWorkspaceProps> = ({
                           color: '#8e1b2e',
                         }}
                       >
-                        Nhắn tin
+                        {startingPartnerId === partner.userId ? 'Đang mở...' : 'Nhắn tin'}
                       </span>
                     </button>
                   );

@@ -166,54 +166,30 @@ export const calculateCartTotals = (
 ): CartTotals => {
   const selectedItems = enrichedCart.filter((item) => selectedItemIds.includes(item.id));
 
-  const selectedComboIds = new Set(
-    selectedItems.filter((i) => i.comboPromotionId).map((i) => i.comboPromotionId!),
-  );
-
-  let totalComboPrice = 0;
-  let totalComboDeposit = 0;
-
-  selectedComboIds.forEach((cId) => {
-    const cItems = enrichedCart.filter((i) => i.comboPromotionId === cId);
-    const origTotal = cItems.reduce((sum, i) => sum + (i.basePrice || 0) * (i.quantity || 1), 0);
-    const pct = cItems[0]?.comboDiscountPercent || 50;
-    const cPrice = Math.round(origTotal * (1 - pct / 100));
-    const cDeposit = cItems
-      .filter((i) => i.itemType === 'PRODUCT')
-      .reduce((sum, i) => sum + (i.depositAmount || 0) * (i.quantity || 1), 0);
-
-    totalComboPrice += cPrice;
-    totalComboDeposit += cDeposit;
-  });
-
-  const nonComboSelected = selectedItems.filter((i) => !i.comboPromotionId);
-  const totalNonComboRental = nonComboSelected
+  const totalProductRental = selectedItems
     .filter((item) => item.itemType === 'PRODUCT')
     .reduce((sum, item) => sum + (item.basePrice || 0) * (item.quantity || 1), 0);
-  const totalNonComboDeposit = nonComboSelected
+  const totalProductDeposit = selectedItems
     .filter((item) => item.itemType === 'PRODUCT')
     .reduce((sum, item) => sum + (item.depositAmount || 0) * (item.quantity || 1), 0);
-  const totalNonComboPhoto = nonComboSelected
+  const totalPhotographerFee = selectedItems
     .filter((item) => item.itemType === 'PHOTOGRAPHY_PACKAGE')
     .reduce((sum, item) => sum + (item.basePrice || 0) * (item.quantity || 1), 0);
+  const comboDiscountTotal = selectedItems
+    .filter((item) => Boolean(item.comboPromotionId))
+    .reduce((sum, item) => {
+      const pct = Math.max(0, Math.min(100, item.comboDiscountPercent ?? 0));
+      return (
+        sum +
+        Math.round((item.basePrice || 0) * (item.quantity || 1) * (pct / 100))
+      );
+    }, 0);
 
-  const totalProductRental = totalNonComboRental;
-  const totalProductDeposit = totalComboDeposit + totalNonComboDeposit;
-  const totalPhotographerFee = totalNonComboPhoto;
-  const comboDiscountTotal = Array.from(selectedComboIds).reduce((sum, cId) => {
-    const cItems = enrichedCart.filter((i) => i.comboPromotionId === cId);
-    const origTotal = cItems.reduce((s, i) => s + (i.basePrice || 0) * (i.quantity || 1), 0);
-    const pct = cItems[0]?.comboDiscountPercent || 50;
-    return sum + Math.round(origTotal * (pct / 100));
-  }, 0);
-
-  const grandTotal = totalComboPrice + totalNonComboRental + totalNonComboPhoto;
-  const depositToPayNow =
-    totalComboPrice +
-    totalComboDeposit +
-    totalNonComboRental +
-    totalNonComboDeposit +
-    totalNonComboPhoto;
+  const grandTotal = totalProductRental + totalPhotographerFee;
+  const depositToPayNow = Math.max(
+    0,
+    grandTotal + totalProductDeposit - comboDiscountTotal,
+  );
   const remainingToPayLater = 0;
 
   return {

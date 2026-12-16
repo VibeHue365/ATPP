@@ -29,6 +29,7 @@ import {
   planCartBookingUnits,
   aggregateUnitVoucherResults,
 } from './utils/cartBookingUnits';
+import { resolvePendingCheckout } from './utils/pendingCheckout';
 import { CartEmptyState } from './components/CartEmptyState';
 import { CartComboCard } from './components/CartComboCard';
 import { CartItemCard } from './components/CartItemCard';
@@ -596,8 +597,12 @@ export const CartPage: React.FC = () => {
           (sum, i) => sum + (i.basePrice || 0) * (i.quantity || 1),
           0,
         );
-        const discountPct = items[0]?.comboDiscountPercent || 50;
-        const comboPrice = Math.round(origTotal * (1 - discountPct / 100));
+        const comboDiscount = items.reduce((sum, i) => {
+          const pct = Math.max(0, Math.min(100, i.comboDiscountPercent ?? 0));
+          return sum + Math.round((i.basePrice || 0) * (i.quantity || 1) * (pct / 100));
+        }, 0);
+        const discountPct = items[0]?.comboDiscountPercent ?? 0;
+        const comboPrice = Math.max(0, origTotal - comboDiscount);
         const depositAmt = items
           .filter((i) => i.itemType === 'PRODUCT')
           .reduce((sum, i) => sum + (i.depositAmount || 0) * (i.quantity || 1), 0);
@@ -628,6 +633,21 @@ export const CartPage: React.FC = () => {
         ]
       : [];
   }, [normalCartItems]);
+
+  const selectedComboGroups: CartItemGroup[] = useMemo(() => {
+    return comboGroupEntries
+      .map((entry) => ({
+        comboId: entry.comboId,
+        selectedEntryItems: entry.items.filter((i) => selectedItemIds.includes(i.id)),
+      }))
+      .filter((entry) => entry.selectedEntryItems.length > 0)
+      .map((entry) => ({
+        id: `combo-${entry.comboId}`,
+        title: 'GÓI COMBO TRỌN GÓI',
+        type: 'SUCCESS' as const,
+        items: entry.selectedEntryItems,
+      }));
+  }, [comboGroupEntries, selectedItemIds]);
 
   // Selection handlers
   const isAllSelected =
@@ -675,38 +695,26 @@ export const CartPage: React.FC = () => {
     }
   };
 
-  const handleSizeChange = async (sz: string) => {
-    if (!editingItem) return;
-    updateCartItemSize(editingItem.id, sz);
-    try {
-      const res = await httpClient.get<{ stock: number }>(
-        `/bookings/stock/product/${editingItem.productId}?size=${encodeURIComponent(sz)}&color=${encodeURIComponent(editingItem.color || '')}`,
-      );
-      const newStock = res.stock || 0;
-      setItemStocks((prev) => ({ ...prev, [editingItem.id]: newStock }));
-      if (editingItem.quantity > newStock && newStock > 0) {
-        updateCartItemQuantity(editingItem.id, newStock);
-      }
-    } catch (e) {
-      console.error('Lỗi tải tồn kho:', e);
-    }
+  const clearItemStockSnapshot = (itemId: string) => {
+    setItemStocks((prev) => {
+      if (!(itemId in prev)) return prev;
+      const next = { ...prev };
+      delete next[itemId];
+      return next;
+    });
+    setUnverifiedStockItems((prev) => ({ ...prev, [itemId]: true }));
   };
 
-  const handleColorChange = async (cl: string) => {
-    if (!editingItem) return;
+  const handleSizeChange = (sz: string) => {
+    if (!editingItem || (editingItem.size || '') === sz) return;
+    clearItemStockSnapshot(editingItem.id);
+    updateCartItemSize(editingItem.id, sz);
+  };
+
+  const handleColorChange = (cl: string) => {
+    if (!editingItem || (editingItem.color || '') === cl) return;
+    clearItemStockSnapshot(editingItem.id);
     updateCartItemColor(editingItem.id, cl);
-    try {
-      const res = await httpClient.get<{ stock: number }>(
-        `/bookings/stock/product/${editingItem.productId}?size=${encodeURIComponent(editingItem.size || '')}&color=${encodeURIComponent(cl)}`,
-      );
-      const newStock = res.stock || 0;
-      setItemStocks((prev) => ({ ...prev, [editingItem.id]: newStock }));
-      if (editingItem.quantity > newStock && newStock > 0) {
-        updateCartItemQuantity(editingItem.id, newStock);
-      }
-    } catch (e) {
-      console.error('Lỗi tải tồn kho:', e);
-    }
   };
 
   // Calculations for checkout
@@ -806,56 +814,11 @@ export const CartPage: React.FC = () => {
     };
   }, [selectedItemIds, enrichedCart, realProductList]);
 
-  const resumePendingCheckout = async (): Promise<boolean> => {
-    const selectedIds = selectedItems.map((item) => item.id).sort().join('|');
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (!key?.startsWith('vh_pending_checkout_')) continue;
-      try {
-        const pending = JSON.parse(localStorage.getItem(key) || '{}') as {
-          cartItemIds?: string[];
-        };
-        if ((pending.cartItemIds || []).slice().sort().join('|') !== selectedIds) continue;
-        const paymentCode = key.replace('vh_pending_checkout_', '');
-        const status = await httpClient.get<{
-          paymentStatus: string;
-          bookingStatus: string;
-          checkoutUrl?: string | null;
-        }>(`/payments/${encodeURIComponent(paymentCode)}/status`);
-        if (
-          status.paymentStatus === 'PENDING' &&
-          status.bookingStatus === 'PENDING_PAYMENT' &&
-          status.checkoutUrl
-        ) {
-          toast.info('Bạn đang có một đơn giữ chỗ chờ thanh toán. Đang mở lại cổng thanh toán…');
-          window.location.href = status.checkoutUrl;
-          return true;
-        }
-        if (
-          ['FAILED', 'CANCELLED'].includes(status.paymentStatus) ||
-          status.bookingStatus === 'CANCELLED'
-        ) {
-          localStorage.removeItem(key);
-        }
-      } catch {
-        // A stale local record must not block checkout of a new order.
-      }
-    }
-
-    try {
-      const pending = await httpClient.get<
-        Array<{ paymentCode: string; checkoutUrl?: string | null }>
-      >('/payments/pending-checkouts');
-      if (pending.length === 1 && pending[0].checkoutUrl) {
-        toast.info('Bạn đang có một đơn chờ thanh toán. Đang mở lại cổng thanh toán…');
-        window.location.href = pending[0].checkoutUrl;
-        return true;
-      }
-    } catch {
-      // Do not prevent a new checkout if pending-payment lookup is unavailable.
-    }
-    return false;
-  };
+  const resumePendingCheckout = () =>
+    resolvePendingCheckout({
+      selectedItemIds: selectedItems.map((item) => item.id),
+      onInfo: (message) => toast.info(message),
+    });
 
   const handleCheckout = async () => {
     if (selectedItems.length === 0 || checkoutInFlightRef.current || isLoading) return;
@@ -885,7 +848,12 @@ export const CartPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      if (await resumePendingCheckout()) return;
+      const resumeOutcome = await resumePendingCheckout();
+      if (resumeOutcome === 'redirected') return;
+      if (resumeOutcome === 'cancelled') {
+        releaseCheckout();
+        return;
+      }
 
       const invalidProduct = selectedItems.find(
         (item) => item.itemType === 'PRODUCT' && getProductValidationIssues(item).length > 0,
@@ -1664,7 +1632,7 @@ export const CartPage: React.FC = () => {
               <CartOrderSummary
                 selectedItemsCount={selectedItems.length}
                 totals={totals}
-                checkedGroups={[]}
+                checkedGroups={selectedComboGroups}
                 hasRentalProduct={selectedItems.some((item) => item.itemType === 'PRODUCT')}
                 hasCityMismatch={false}
                 hasUnavailableItem={hasCheckoutAvailabilityIssue}

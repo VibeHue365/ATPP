@@ -47,6 +47,7 @@ interface ProductVariantsBookingProps {
   onChangeBookingQty: React.Dispatch<React.SetStateAction<number>>;
   onAddToCart: () => void;
   onRentNow: () => void;
+  pendingAction?: 'add' | 'rent' | null;
 }
 
 export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
@@ -80,8 +81,11 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
   onChangeBookingQty,
   onAddToCart,
   onRentNow,
+  pendingAction = null,
 }) => {
+  const isActionPending = Boolean(pendingAction);
   const isActionDisabled =
+    isActionPending ||
     !selectedColor ||
     !selectedSize ||
     !Number.isInteger(bookingQty) ||
@@ -673,9 +677,10 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
               ? '#8C827A'
               : 'var(--color-primary-dark)',
             cursor: isActionDisabled ? 'not-allowed' : 'pointer',
+            opacity: isActionPending ? 0.7 : 1,
           }}
         >
-          THÊM VÀO GIỎ HÀNG
+          {pendingAction === 'add' ? 'ĐANG KIỂM TRA LỊCH...' : 'THÊM VÀO GIỎ HÀNG'}
         </button>
 
         <button
@@ -695,9 +700,10 @@ export const ProductVariantsBooking: React.FC<ProductVariantsBookingProps> = ({
             color: '#FFFFFF',
             border: 'none',
             cursor: isActionDisabled ? 'not-allowed' : 'pointer',
+            opacity: isActionPending ? 0.7 : 1,
           }}
         >
-          <span>THUÊ NGAY</span>
+          <span>{pendingAction === 'rent' ? 'ĐANG XỬ LÝ...' : 'THUÊ NGAY'}</span>
           <ArrowRight size={18} />
         </button>
       </div>
