@@ -2,10 +2,12 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
+  IsInt,
   IsString,
   IsOptional,
   IsNumber,
@@ -24,6 +26,10 @@ import {
 } from '../schemas/combo-promotion.schema';
 import { Product } from '../schemas/product.schema';
 import { PhotographyPackage } from '../schemas/photography-package.schema';
+import {
+  ConditionStatus,
+  InventoryItem,
+} from '../schemas/inventory-item.schema';
 import { createSafeRegex } from '../../../common/utils/regex.util';
 
 export class CreateComboPromotionDto {
@@ -76,7 +82,8 @@ export class CreateComboPromotionDto {
   @Type(() => Number)
   maxUsage: number;
 
-  @IsNumber()
+  @IsInt({ message: 'Số lượng áo dài phải là số nguyên' })
+  @Min(1, { message: 'Số lượng áo dài tối thiểu là 1 bộ' })
   @Type(() => Number)
   aoDaiQuantity: number;
 
@@ -141,7 +148,8 @@ export class UpdateComboPromotionDto {
   @Type(() => Number)
   maxUsage?: number;
 
-  @IsNumber()
+  @IsInt({ message: 'Số lượng áo dài phải là số nguyên' })
+  @Min(1, { message: 'Số lượng áo dài tối thiểu là 1 bộ' })
   @IsOptional()
   @Type(() => Number)
   aoDaiQuantity?: number;
@@ -169,7 +177,44 @@ export class ComboPromotionService {
     private readonly productModel: Model<Product>,
     @InjectModel(PhotographyPackage.name)
     private readonly packageModel: Model<PhotographyPackage>,
+    @Optional()
+    @InjectModel(InventoryItem.name)
+    private readonly inventoryItemModel?: Model<InventoryItem>,
   ) {}
+
+  private async assertAoDaiQuantityWithinStock(
+    productId: string | Types.ObjectId,
+    aoDaiQuantity: number,
+  ): Promise<void> {
+    if (!Number.isInteger(aoDaiQuantity) || aoDaiQuantity < 1) {
+      throw new BadRequestException(
+        'Số lượng áo dài thuê phải là số nguyên dương (tối thiểu 1 bộ).',
+      );
+    }
+
+    if (!this.inventoryItemModel || !productId) return;
+
+    const productObjectId =
+      productId instanceof Types.ObjectId
+        ? productId
+        : Types.ObjectId.isValid(String(productId))
+          ? new Types.ObjectId(String(productId))
+          : null;
+    if (!productObjectId) return;
+
+    const totalStock = await this.inventoryItemModel.countDocuments({
+      productId: productObjectId,
+      conditionStatus: { $ne: ConditionStatus.Retired },
+    });
+
+    // Only block when the product already has active inventory records;
+    // missing/0-stock products warn on the form so drafts can be prepared before restock.
+    if (totalStock > 0 && aoDaiQuantity > totalStock) {
+      throw new BadRequestException(
+        `Số lượng áo dài trong combo (${aoDaiQuantity}) vượt quá tổng hiện vật của sản phẩm (${totalStock} bộ).`,
+      );
+    }
+  }
 
   async create(
     providerIdStr: string,
@@ -210,6 +255,12 @@ export class ComboPromotionService {
       );
     }
 
+    const normalizedAoDaiQuantity = dto.aoDaiQuantity ?? 1;
+    await this.assertAoDaiQuantityWithinStock(
+      dto.productId,
+      normalizedAoDaiQuantity,
+    );
+
     const validFromDate = new Date(dto.validFrom);
     const validToDate = new Date(dto.validTo);
     const shootDateObj = dto.shootDate ? new Date(dto.shootDate) : null;
@@ -227,7 +278,7 @@ export class ComboPromotionService {
       shootDate: shootDateObj,
       shootTimeSlot: dto.shootTimeSlot || null,
       maxUsage: dto.maxUsage,
-      aoDaiQuantity: dto.aoDaiQuantity || 1,
+      aoDaiQuantity: normalizedAoDaiQuantity,
       shootPeopleCount: dto.shootPeopleCount || 1,
       usedCount: 0,
       status: ComboPromotionStatus.PendingReview,
@@ -598,8 +649,13 @@ export class ComboPromotionService {
     if (dto.shootTimeSlot !== undefined)
       updateData.shootTimeSlot = dto.shootTimeSlot;
     if (dto.maxUsage !== undefined) updateData.maxUsage = dto.maxUsage;
-    if (dto.aoDaiQuantity !== undefined)
+    if (dto.aoDaiQuantity !== undefined) {
+      await this.assertAoDaiQuantityWithinStock(
+        combo.productId,
+        dto.aoDaiQuantity,
+      );
       updateData.aoDaiQuantity = dto.aoDaiQuantity;
+    }
     if (dto.shootPeopleCount !== undefined)
       updateData.shootPeopleCount = dto.shootPeopleCount;
     if (
