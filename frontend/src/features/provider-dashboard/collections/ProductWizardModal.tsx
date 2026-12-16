@@ -2439,7 +2439,8 @@ export function ProductWizardModal({
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
                   <Check size={15} />
-                  <span>Lưu thay đổi</span>
+                  {/* A draft opened again is published by this button (it needs a smart tag). */}
+                  <span>{editingProduct.status === 'DRAFT' ? 'Đăng áo dài' : 'Lưu thay đổi'}</span>
                 </button>
               </>
             ) : (

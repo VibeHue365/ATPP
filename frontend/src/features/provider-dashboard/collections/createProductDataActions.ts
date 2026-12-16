@@ -89,7 +89,9 @@ export function createProductDataActions({
       setProdSummary((current) => {
         const wasActive = deletedProduct?.status === 'ACTIVE'
           && deletedProduct?.moderationStatus === 'APPROVED';
-        const wasPending = deletedProduct?.moderationStatus === 'PENDING_REVIEW';
+        // Drafts are not counted as pending review (see the backend summary).
+        const wasPending = deletedProduct?.moderationStatus === 'PENDING_REVIEW'
+          && deletedProduct?.status !== 'DRAFT';
         return {
           total: Math.max(0, current.total - 1),
           active: Math.max(0, current.active - (wasActive ? 1 : 0)),

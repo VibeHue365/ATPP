@@ -25,7 +25,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../src/features/auth/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user, isAuthenticated: mocks.authenticated, logout: mocks.logout }) }));
 vi.mock('../src/components/feedback/Toast', () => ({ useToast: () => mocks.toast }));
 vi.mock('../src/context/SocketContext', () => ({ useSocket: () => ({ socket: mocks.socket }) }));
-vi.mock('sweetalert2', () => ({ default: { fire: mocks.confirm } }));
+vi.mock('sweetalert2', () => ({ default: { fire: mocks.confirm, DismissReason: { cancel: 'cancel', close: 'close', backdrop: 'backdrop', esc: 'esc' } } }));
 vi.mock('../src/components/common/BookingDetailModal', () => ({ BookingDetailModal: ({ isOpen, bookingId }: { isOpen: boolean; bookingId: string }) => isOpen ? <div data-testid="booking-detail">{bookingId}</div> : null }));
 vi.mock('../src/features/photography-packages/components/PhotographyPackageManager', () => ({ PhotographyPackageManager: () => <div>Photography package manager</div> }));
 vi.mock('../src/features/photographers/components/PhotographyLocationPicker', () => ({ PhotographyLocationPicker: () => <div>Location picker</div> }));
@@ -270,10 +270,32 @@ describe('Provider dashboard behavior', () => {
         await settle();
         expect(mocks.requests.filter(r => r.method === 'POST' && r.path === '/products')).toHaveLength(1);
         expect(draftPatches()).toHaveLength(2);
+        // The close dialog: confirm = "Lưu nháp và đóng", cancel = "Hủy và xóa nháp", × = keep creating.
+        mocks.confirm.mockResolvedValueOnce({ isConfirmed: false, dismiss: 'cancel' } as any);
         fireEvent.click(query.getByRole('button', { name: 'Hủy', exact: true }));
         await settle();
         expect(mocks.confirm).toHaveBeenCalled();
         expect(mocks.requests.some(r => r.method === 'DELETE' && r.path === '/products/created-test')).toBe(true);
+      });
+
+      it('keeps the wizard open when the close dialog is dismissed with ×', async () => {
+        const { query } = await openProductWizard();
+        await goToTagStep(query);
+        mocks.confirm.mockResolvedValueOnce({ isConfirmed: false, dismiss: 'close' } as any);
+        fireEvent.click(query.getByRole('button', { name: 'Hủy', exact: true }));
+        await settle();
+        expect(mocks.requests.some(r => r.method === 'DELETE' && r.path === '/products/created-test')).toBe(false);
+        expect(query.getByRole('button', { name: 'Hủy', exact: true })).toBeTruthy();
+      });
+
+      it('keeps the draft hidden when the provider saves it and closes', async () => {
+        const { query } = await openProductWizard();
+        await goToTagStep(query);
+        mocks.confirm.mockResolvedValueOnce({ isConfirmed: true } as any);
+        fireEvent.click(query.getByRole('button', { name: 'Hủy', exact: true }));
+        await settle();
+        expect(mocks.requests.some(r => r.method === 'DELETE' && r.path === '/products/created-test')).toBe(false);
+        expect(draftPatches().at(-1)?.body).toMatchObject({ name: 'Áo dài kiểm thử', status: 'DRAFT' });
       });
 
       it('requires a tag before publishing the draft and preserves the publish payload', async () => {

@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 import type { useToast } from '../../../components/feedback/Toast';
 import { inventoryApi, productsApi } from '../api/providerDashboardApi';
 import { sizeChartApi } from '../size-chart/sizeChartApi';
+import { smartTagService } from '../../smart-tagging/services/smartTagService';
 import { ConfirmModal } from '../../../utils/confirmModal';
 import { colorLabels, DEFAULT_PRODUCT_IMAGE, TAG_TO_EVENT_SLUG, TAG_TO_OCCASION, TAG_TO_STYLE, TAG_TO_STYLE_SLUG } from '../constants';
 import type { Product, VariantRow } from '../types';
@@ -447,8 +448,9 @@ export function createProductWizardActions({
           toast.error('Hãy lưu và xác nhận bảng size ở bước 2 trước khi tiếp tục.');
           return;
         }
-        // Keep images and product details current for the existing AI tagging step.
-        await productsApi.update(createdDraftId, buildBasePayload());
+        // Keep images and product details current for the existing AI tagging step. The draft stays
+        // DRAFT whatever the step-1 status select says; only "Đăng áo dài" submits it for review.
+        await productsApi.update(createdDraftId, { ...buildBasePayload(), status: 'DRAFT' });
         setWizardStep(3);
       } catch (err: any) {
         toast.error(err.message || 'Không kiểm tra được bảng size. Vui lòng thử lại.');
@@ -466,8 +468,22 @@ export function createProductWizardActions({
   };
 
   const handleWizardFinish = async () => {
-    if (!editingProduct && activeTagCodes.length < 1) {
-      toast.error('Hãy tạo và chọn ít nhất 1 thẻ thông minh trước khi đăng.');
+    // A draft opened again from the list is in edit mode, but publishing it still needs a smart tag.
+    const publishingDraft = !editingProduct || editingProduct.status === 'DRAFT';
+    let tagCodes = activeTagCodes;
+    if (editingProduct?.status === 'DRAFT' && tagCodes.length < 1) {
+      // Step 3 was not opened this time: use the tags already saved on the draft.
+      try {
+        tagCodes = (await smartTagService.list(editingProduct._id))
+          .filter((assignment) => assignment.status === 'ACTIVE')
+          .map((assignment) => assignment.tagCode);
+      } catch {
+        tagCodes = [];
+      }
+    }
+    if (publishingDraft && tagCodes.length < 1) {
+      toast.error('Hãy tạo và chọn ít nhất 1 thẻ thông minh ở bước 3 trước khi đăng.');
+      if (editingProduct) await handleWizardGoTo(3);
       return;
     }
     if (!validateWizardStep1()) return;
@@ -485,25 +501,25 @@ export function createProductWizardActions({
       }
       // Trường phái & dịp lễ suy ngược từ thẻ đã chọn (thẻ là nguồn sự thật);
       // nếu chưa mở bước thẻ (edit nhanh giá/mô tả) thì giữ nguyên giá trị cũ.
-      const styleFromTags = activeTagCodes.map(code => TAG_TO_STYLE[code]).find(Boolean);
-      const occasionsFromTags = activeTagCodes.map(code => TAG_TO_OCCASION[code]).filter(Boolean);
+      const styleFromTags = tagCodes.map(code => TAG_TO_STYLE[code]).find(Boolean);
+      const occasionsFromTags = tagCodes.map(code => TAG_TO_OCCASION[code]).filter(Boolean);
       // Danh mục lọc cũng suy từ thẻ; nếu chưa có thẻ nào thì giữ nguyên giá trị cũ.
       const styleIdsFromTags = styleCategories
-        .filter(category => activeTagCodes.some(code => TAG_TO_STYLE_SLUG[code] === category.slug))
+        .filter(category => tagCodes.some(code => TAG_TO_STYLE_SLUG[code] === category.slug))
         .map(category => category.id);
       const eventIdsFromTags = eventCategories
-        .filter(category => activeTagCodes.some(code => TAG_TO_EVENT_SLUG[code] === category.slug))
+        .filter(category => tagCodes.some(code => TAG_TO_EVENT_SLUG[code] === category.slug))
         .map(category => category.id);
       await productsApi.update(targetId, {
         ...buildBasePayload(),
         status: 'ACTIVE',
-        style: activeTagCodes.length ? (styleFromTags || prodStyle) : prodStyle,
-        occasions: activeTagCodes.length ? occasionsFromTags : prodOccasions,
-        styleCategoryIds: activeTagCodes.length ? styleIdsFromTags : prodStyleCategoryIds,
-        eventCategoryIds: activeTagCodes.length ? eventIdsFromTags : prodEventCategoryIds,
+        style: tagCodes.length ? (styleFromTags || prodStyle) : prodStyle,
+        occasions: tagCodes.length ? occasionsFromTags : prodOccasions,
+        styleCategoryIds: tagCodes.length ? styleIdsFromTags : prodStyleCategoryIds,
+        eventCategoryIds: tagCodes.length ? eventIdsFromTags : prodEventCategoryIds,
       });
       toast.success(
-        editingProduct
+        editingProduct && !publishingDraft
           ? `Cập nhật áo dài "${prodName}" thành công! Sản phẩm đang chờ kiểm duyệt.`
           : `Đăng áo dài "${prodName}" thành công! Sản phẩm đang chờ kiểm duyệt.`
       );
@@ -530,20 +546,44 @@ export function createProductWizardActions({
   };
 
   const handleWizardCancel = async () => {
-    // Bỏ dở một bản nháp vừa tạo -> xóa nó (kèm tồn kho) cho sạch.
+    // Bỏ dở một bản nháp vừa tạo -> lưu lại để làm tiếp sau, hoặc xóa nó (kèm tồn kho) cho sạch.
     if (createdDraftId && !editingProduct) {
       const result = await Swal.fire({
-        title: 'Hủy tạo áo dài?',
-        html: 'Bản nháp vừa tạo sẽ bị xóa, kèm theo toàn bộ biến thể và số lượng đã nhập.<br/><br/>Thao tác này không thể hoàn tác.',
-        icon: 'warning',
+        title: 'Đóng khi chưa đăng áo dài?',
+        html: 'Lưu nháp để lần sau mở lại từ danh sách sản phẩm (nhãn <b>Dự thảo</b>) và làm tiếp, hoặc xóa bản nháp kèm toàn bộ biến thể và số lượng đã nhập.<br/><br/>Bấm <b>×</b> để quay lại tiếp tục tạo.',
+        icon: 'question',
+        // The app stylesheet hides SweetAlert's deny button, so "delete" uses the cancel button
+        // and the close button (×), Esc or a click outside means "keep creating".
         showCancelButton: true,
-        confirmButtonText: 'Hủy và xóa nháp',
-        cancelButtonText: 'Tiếp tục tạo',
-        confirmButtonColor: '#DC2626',
-        cancelButtonColor: '#71717A',
+        showCloseButton: true,
+        confirmButtonText: 'Lưu nháp và đóng',
+        cancelButtonText: 'Hủy và xóa nháp',
+        confirmButtonColor: 'var(--color-primary)',
+        cancelButtonColor: '#DC2626',
       });
-      if (!result.isConfirmed) return;
+      if (result.isConfirmed) {
+        // Keep what was typed after the draft was created; the draft stays hidden from customers.
+        try {
+          await productsApi.update(createdDraftId, { ...buildBasePayload(), status: 'DRAFT' });
+          toast.success('Đã lưu nháp. Mở lại áo có nhãn "Dự thảo" để làm tiếp và đăng.');
+        } catch {
+          toast.warning('Đã giữ bản nháp, nhưng chưa lưu được các thay đổi mới nhất.');
+        }
+        resetProductForm();
+        setIsModalOpen(false);
+        await fetchProducts();
+        return;
+      }
+      if (result.dismiss !== Swal.DismissReason.cancel) return;
       try { await productsApi.remove(createdDraftId); } catch { /* ignore */ }
+    } else if (!editingProduct && (prodName.trim() || mergedImages().length > 0)) {
+      // Nothing is saved before the variants are stored in step 2, so closing here loses the input.
+      const result = await ConfirmModal.delete(
+        'Bỏ thông tin đang nhập?',
+        'Áo dài chưa được lưu. Đóng lúc này sẽ mất các thông tin và ảnh vừa nhập.',
+        { confirmButtonText: 'Bỏ và đóng', cancelButtonText: 'Tiếp tục nhập' },
+      );
+      if (!result.isConfirmed) return;
     }
     resetProductForm();
     setIsModalOpen(false);
