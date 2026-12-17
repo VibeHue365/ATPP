@@ -70,6 +70,7 @@ import {
   toScheduleDateKey,
   validateRentalAgainstSchedule,
 } from '../../products/services/aodai-schedule-resolver.service';
+import { PolicyResolverService } from '../../system-policies/services/policy-resolver.service';
 import { PromotionDocument } from '../../products/schemas/promotion.schema';
 import {
   StaffAvailabilityService,
@@ -78,7 +79,6 @@ import {
 } from './staff-availability.service';
 import { bumpProviderAvailabilityVersion } from './provider-availability-version';
 
-const HOLD_DURATION_MS = 10 * 60 * 1000;
 const BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 const MAX_TRANSACTION_RETRIES = 3;
 
@@ -148,7 +148,16 @@ export class PhotographyHoldService {
     @Optional()
     @InjectModel(ComboPromotion.name)
     private readonly comboPromotionModel?: Model<ComboPromotion>,
+    @Optional()
+    private readonly policyResolverService?: PolicyResolverService,
   ) {}
+
+  private async getHoldDurationMs(): Promise<number> {
+    const policy = this.policyResolverService
+      ? await this.policyResolverService.getBookingHoldPolicy().catch(() => null)
+      : null;
+    return (policy?.holdMinutes ?? 15) * 60 * 1000;
+  }
 
   async createHold(
     customerIdValue: string,
@@ -307,7 +316,7 @@ export class PhotographyHoldService {
     );
 
     const quote = this.calculateQuote(photographyPackage, sessions);
-    const holdExpiresAt = new Date(Date.now() + HOLD_DURATION_MS);
+    const holdExpiresAt = new Date(Date.now() + (await this.getHoldDurationMs()));
     const aodaiReservations: ComboAoDaiReservation[] = [];
     for (const item of dto.aodaiItems) {
       aodaiReservations.push(
@@ -1420,7 +1429,7 @@ export class PhotographyHoldService {
     );
 
     const quote = this.calculateQuote(photographyPackage, sessions);
-    const holdExpiresAt = new Date(Date.now() + HOLD_DURATION_MS);
+    const holdExpiresAt = new Date(Date.now() + (await this.getHoldDurationMs()));
     const priceVersion = await this.findOrCreatePriceVersion(
       photographyPackage,
       quote.totalAmount,

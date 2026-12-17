@@ -47,6 +47,24 @@ import { translateError } from '../../utils/errorTranslator';
 import { CheckoutContractsReviewModal } from '../../components/contracts/CheckoutContractsReviewModal';
 import './CartPage.css';
 
+type CheckoutBooking = {
+  bookingId: string;
+  bookingCode?: string;
+  contractFlowVersion?: number | null;
+  holdExpiresAt?: string | null;
+  paymentPurpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT';
+};
+
+type CheckoutIntent = {
+  fingerprint: string;
+  attemptId: string;
+  keys: Record<string, string>;
+  createdAt: number;
+};
+
+const CHECKOUT_INTENT_STORAGE_KEY = 'vh_checkout_intent_v1';
+const CHECKOUT_INTENT_MAX_AGE_MS = 20 * 60 * 1000;
+
 export const CartPage: React.FC = () => {
   const {
     cart,
@@ -58,7 +76,7 @@ export const CartPage: React.FC = () => {
     updateCartItemColor,
     updateCartItemDates,
   } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -723,6 +741,88 @@ export const CartPage: React.FC = () => {
     [enrichedCart, selectedItemIds],
   );
 
+  const getCheckoutFingerprint = () =>
+    JSON.stringify({
+      customerId: user?.id || null,
+      items: selectedItems
+        .map((item) => ({
+          id: item.id,
+          productId: item.productId || null,
+          photographyPackageId: item.photographyPackageId || null,
+          comboPromotionId: item.comboPromotionId || null,
+          quantity: item.quantity || 1,
+          size: item.size || null,
+          color: item.color || null,
+          rentalType: item.rentalType || 'DAILY',
+          rentalFrom: item.rentalFrom || item.startDate || null,
+          rentalTo: item.rentalTo || item.endDate || null,
+          shootDate: item.shootDate || null,
+          shootTimeSlot: item.shootTimeSlot || null,
+          location: item.shootLocation || null,
+          latitude: item.shootLocationLatitude || null,
+          longitude: item.shootLocationLongitude || null,
+        }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+      voucherCode: selectedVoucher?.promotion.code || null,
+    });
+
+  const clearCheckoutIntent = () => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(CHECKOUT_INTENT_STORAGE_KEY);
+    }
+  };
+
+  const getOrCreateCheckoutIntent = (): CheckoutIntent => {
+    const fingerprint = getCheckoutFingerprint();
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = JSON.parse(
+          window.sessionStorage.getItem(CHECKOUT_INTENT_STORAGE_KEY) || 'null',
+        ) as CheckoutIntent | null;
+        if (
+          stored &&
+          stored.fingerprint === fingerprint &&
+          Date.now() - stored.createdAt < CHECKOUT_INTENT_MAX_AGE_MS &&
+          stored.attemptId &&
+          stored.keys
+        ) {
+          return stored;
+        }
+      } catch {
+        // Invalid browser state is safe to discard and recreate.
+      }
+    }
+
+    const intent: CheckoutIntent = {
+      fingerprint,
+      attemptId: `${Date.now()}-${crypto.randomUUID?.() || Math.random().toString(36).slice(2)}`,
+      keys: {},
+      createdAt: Date.now(),
+    };
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(CHECKOUT_INTENT_STORAGE_KEY, JSON.stringify(intent));
+    }
+    return intent;
+  };
+
+  const getIntentKey = (intent: CheckoutIntent, unitKey: string, prefix: string) => {
+    if (!intent.keys[unitKey]) {
+      intent.keys[unitKey] = `${prefix}-${intent.attemptId}-${unitKey}`;
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(CHECKOUT_INTENT_STORAGE_KEY, JSON.stringify(intent));
+      }
+    }
+    return intent.keys[unitKey];
+  };
+
+  const assertActiveCheckoutHold = (response: any) => {
+    const expired = response?.holdExpiresAt && new Date(response.holdExpiresAt).getTime() <= Date.now();
+    if (response?.status === 'CANCELLED' || response?.status === 'EXPIRED' || expired) {
+      clearCheckoutIntent();
+      throw new Error('Giữ chỗ trước đó đã hết hạn hoặc đã bị hủy. Vui lòng đặt lại để kiểm tra lịch trống mới nhất.');
+    }
+  };
+
   const hasUnavailableSelectedItem = selectedItems.some(
     (item) => item.itemType === 'PRODUCT' &&
       itemStocks[item.id] !== undefined &&
@@ -814,6 +914,21 @@ export const CartPage: React.FC = () => {
     };
   }, [selectedItemIds, enrichedCart, realProductList]);
 
+  const cancelCreatedBookings = async (
+    bookings: CheckoutBooking[],
+    reason: string,
+  ): Promise<{ cancelled: number; failed: number }> => {
+    if (bookings.length === 0) return { cancelled: 0, failed: 0 };
+    const results = await Promise.allSettled(
+      bookings.map((booking) =>
+        httpClient.post(`/bookings/${booking.bookingId}/cancel`, { reason }),
+      ),
+    );
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed === 0) clearCheckoutIntent();
+    return { cancelled: bookings.length - failed, failed };
+  };
+
   const resumePendingCheckout = () =>
     resolvePendingCheckout({
       selectedItemIds: selectedItems.map((item) => item.id),
@@ -839,7 +954,9 @@ export const CartPage: React.FC = () => {
     }
 
     checkoutInFlightRef.current = true;
-    checkoutAttemptIdRef.current = `${Date.now()}-${crypto.randomUUID?.() || Math.random().toString(36).slice(2)}`;
+    const checkoutIntent = getOrCreateCheckoutIntent();
+    checkoutAttemptIdRef.current = checkoutIntent.attemptId;
+    let createdBookings: CheckoutBooking[] = [];
     const releaseCheckout = () => {
       checkoutInFlightRef.current = false;
       checkoutAttemptIdRef.current = null;
@@ -1116,14 +1233,6 @@ export const CartPage: React.FC = () => {
 
       setIsLoading(true);
 
-      const createdBookings: Array<{
-        bookingId: string;
-        bookingCode?: string;
-        contractFlowVersion?: number | null;
-        holdExpiresAt?: string | null;
-        paymentPurpose: 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT';
-      }> = [];
-
       for (let uIdx = 0; uIdx < bookingUnits.length; uIdx++) {
         const unit = bookingUnits[uIdx];
         const unitPromoCode =
@@ -1181,10 +1290,11 @@ export const CartPage: React.FC = () => {
               : {}),
           };
 
-          const idempotencyKey = `cart-combo-${Date.now()}-${uIdx}-${Math.random().toString(36).slice(2)}`;
+          const idempotencyKey = getIntentKey(checkoutIntent, `combo-${uIdx}`, 'cart-combo');
           const holdRes: any = await httpClient.post('/api/bookings/combo/photography-hold', holdPayload, {
             headers: { 'Idempotency-Key': idempotencyKey },
           });
+          assertActiveCheckoutHold(holdRes);
 
           createdBookings.push({
             bookingId: holdRes.bookingId,
@@ -1230,10 +1340,11 @@ export const CartPage: React.FC = () => {
             referenceImage: photo.referenceImage || undefined,
           };
 
-          const idempotencyKey = `cart-photo-${Date.now()}-${uIdx}-${Math.random().toString(36).slice(2)}`;
+          const idempotencyKey = getIntentKey(checkoutIntent, `photo-${uIdx}`, 'cart-photo');
           const holdRes: any = await httpClient.post('/api/bookings/photography/hold', holdPayload, {
             headers: { 'Idempotency-Key': idempotencyKey },
           });
+          assertActiveCheckoutHold(holdRes);
 
           createdBookings.push({
             bookingId: holdRes.bookingId,
@@ -1245,7 +1356,7 @@ export const CartPage: React.FC = () => {
         } else if (unit.type === 'STANDALONE_RENTAL' && unit.rentalBatch) {
           const batchPayload = unit.rentalBatch.items.map(mapItemToRentalPayload);
 
-          const idempotencyKey = `cart-rental-${checkoutAttemptIdRef.current}-${uIdx}`;
+          const idempotencyKey = getIntentKey(checkoutIntent, `rental-${uIdx}`, 'cart-rental');
           const bRes: any = await httpClient.post('/bookings', {
             bookingType: 'AODAI_RENTAL',
             items: batchPayload,
@@ -1253,6 +1364,7 @@ export const CartPage: React.FC = () => {
             serviceFee: 0,
             promoCode: unitPromoCode,
           }, { headers: { 'Idempotency-Key': idempotencyKey } });
+          assertActiveCheckoutHold(bRes);
 
           createdBookings.push({
             bookingId: bRes._id,
@@ -1301,9 +1413,10 @@ export const CartPage: React.FC = () => {
             return;
           }
         } catch (readinessErr: any) {
-          toast.error(translateError(readinessErr?.message) || 'Không thể kiểm tra trạng thái hợp đồng điện tử');
-          releaseCheckout();
-          return;
+          throw new Error(
+            translateError(readinessErr?.message) ||
+              'Không thể kiểm tra trạng thái hợp đồng điện tử',
+          );
         }
       }
 
@@ -1313,6 +1426,13 @@ export const CartPage: React.FC = () => {
       );
       return;
     } catch (err: any) {
+      const cleanup = await cancelCreatedBookings(
+        createdBookings,
+        'Checkout không hoàn tất nên hệ thống tự động giải phóng giữ chỗ',
+      );
+      setPendingContractBookingId(null);
+      setPendingCheckoutBookings([]);
+      setIsContractModalOpen(false);
       const errMsg = err?.message || err?.response?.data?.message || '';
       if (errMsg.includes('MIXED_CONTRACT_FLOW_UNSUPPORTED')) {
         toast.error(
@@ -1325,6 +1445,11 @@ export const CartPage: React.FC = () => {
       } else {
         toast.error(translateError(errMsg) || 'Thao tác thanh toán thất bại');
       }
+      if (cleanup.failed > 0) {
+        toast.info(
+          `Đã giải phóng ${cleanup.cancelled}/${createdBookings.length} giữ chỗ. Các giữ chỗ còn lại sẽ tự hết hạn trong ít phút; vui lòng không tạo lại đơn ngay.`,
+        );
+      }
       releaseCheckout();
     }
   };
@@ -1334,17 +1459,20 @@ export const CartPage: React.FC = () => {
     purpose: string,
   ) => {
     setIsLoading(true);
+    let allocations: Array<{ bookingId: string; purpose: string }> = [];
+    let allIds: string[] = [];
+    let primaryId = '';
     try {
       toast.info('Đang chuyển đến cổng thanh toán…');
-      const allocations = Array.isArray(targetBookingInput)
+      allocations = Array.isArray(targetBookingInput)
         ? targetBookingInput.map((item) =>
             typeof item === 'string'
               ? { bookingId: item, purpose }
               : { bookingId: item.bookingId, purpose: item.purpose },
           )
         : [{ bookingId: targetBookingInput, purpose }];
-      const allIds = allocations.map((a) => a.bookingId);
-      const primaryId = allIds[0];
+      allIds = allocations.map((a) => a.bookingId);
+      primaryId = allIds[0];
 
       const paymentRes: any = await httpClient.post('/payments/create-link', {
         bookingId: primaryId,
@@ -1364,6 +1492,10 @@ export const CartPage: React.FC = () => {
             cartItemIds: checkedOutIds,
           }),
         );
+        // Payment recovery now owns this checkout through the payment code.
+        // Keeping the creation intent would make a later cart retry reuse an
+        // already-paid/cancelled hold.
+        clearCheckoutIntent();
         setTimeout(() => {
           window.location.href = paymentRes.payos.checkoutUrl;
         }, 500);
@@ -1371,10 +1503,35 @@ export const CartPage: React.FC = () => {
         throw new Error('Không thể khởi tạo liên kết thanh toán');
       }
     } catch (err: any) {
-      toast.error(translateError(err?.message) || 'Thao tác thanh toán thất bại');
-      checkoutInFlightRef.current = false;
-      checkoutAttemptIdRef.current = null;
-      setIsLoading(false);
+      // The network may fail after the server has already created the payment
+      // session. Recover that authoritative session before callers release
+      // holds, otherwise a valid payment link could be cancelled accidentally.
+      try {
+        const pending = await httpClient.get<
+          Array<{ paymentCode: string; bookingId: string; checkoutUrl?: string | null }>
+        >('/payments/pending-checkouts');
+        const recovered = pending.find(
+          (item) => allIds.includes(item.bookingId) && item.checkoutUrl,
+        );
+        if (recovered?.checkoutUrl) {
+          localStorage.setItem(
+            `vh_pending_checkout_${recovered.paymentCode}`,
+            JSON.stringify({
+              bookingId: primaryId,
+              bookingIds: allIds,
+              allocations,
+              cartItemIds: selectedItems.map((item) => item.id),
+            }),
+          );
+          clearCheckoutIntent();
+          toast.info('Đã khôi phục cổng thanh toán đang chờ của bạn.');
+          window.location.href = recovered.checkoutUrl;
+          return;
+        }
+      } catch {
+        // There is no safe recovery record; let the caller release holds.
+      }
+      throw err;
     }
   };
 
@@ -1416,20 +1573,26 @@ export const CartPage: React.FC = () => {
     checkoutInFlightRef.current = false;
     checkoutAttemptIdRef.current = null;
     try {
-      await Promise.allSettled(
-        toCancel.map((bId) =>
-          httpClient.post(`/bookings/${bId}/cancel`, {
-            reason: expired
-              ? 'Hết thời hạn giữ chỗ trước khi chấp thuận hợp đồng'
-              : 'Khách hàng đóng giao diện chấp thuận hợp đồng',
-          }),
-        ),
-      );
-      toast.info(
+      const result = await cancelCreatedBookings(
+        toCancel.map((bookingId) => ({
+          bookingId,
+          paymentPurpose: pendingPaymentPurpose as 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT',
+        })),
         expired
-          ? 'Giữ chỗ đã hết hạn. Vui lòng kiểm tra lại lịch thuê trước khi đặt lại.'
-          : 'Đã hủy giữ chỗ. Số lượng sản phẩm đã được mở lại cho giỏ hàng.',
+          ? 'Hết thời hạn giữ chỗ trước khi chấp thuận hợp đồng'
+          : 'Khách hàng đóng giao diện chấp thuận hợp đồng',
       );
+      if (result.failed > 0) {
+        toast.info(
+          `Đã giải phóng ${result.cancelled}/${toCancel.length} giữ chỗ. Các giữ chỗ còn lại sẽ tự hết hạn; vui lòng thử lại sau ít phút.`,
+        );
+      } else {
+        toast.info(
+          expired
+            ? 'Giữ chỗ đã hết hạn. Vui lòng kiểm tra lại lịch thuê trước khi đặt lại.'
+            : 'Đã hủy giữ chỗ. Số lượng sản phẩm đã được mở lại cho giỏ hàng.',
+        );
+      }
     } catch (e) {
       console.warn('Failed to cancel unaccepted contract booking:', e);
     }
@@ -1711,7 +1874,24 @@ export const CartPage: React.FC = () => {
             setIsContractModalOpen(false);
             setPendingContractBookingId(null);
             setPendingCheckoutBookings([]);
-            void proceedToPayment(checkoutTargets, purpose);
+            try {
+              await proceedToPayment(checkoutTargets, purpose);
+            } catch (error: any) {
+              const cleanup = await cancelCreatedBookings(
+                checkoutTargets.map((target) => ({
+                  bookingId: target.bookingId,
+                  paymentPurpose: target.purpose as 'FULL_PAYMENT' | 'DEPOSIT_PAYMENT',
+                })),
+                'Không thể khởi tạo thanh toán sau khi chấp thuận hợp đồng',
+              );
+              toast.error(translateError(error?.message) || 'Không thể khởi tạo thanh toán. Giữ chỗ đã được giải phóng.');
+              if (cleanup.failed > 0) {
+                toast.info(`Đã giải phóng ${cleanup.cancelled}/${checkoutTargets.length} giữ chỗ; phần còn lại sẽ tự hết hạn.`);
+              }
+              checkoutInFlightRef.current = false;
+              checkoutAttemptIdRef.current = null;
+              setIsLoading(false);
+            }
           }}
         />
       )}

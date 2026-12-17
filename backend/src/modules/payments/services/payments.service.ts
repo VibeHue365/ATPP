@@ -273,6 +273,15 @@ export class PaymentsService {
           `Đơn ${b.bookingCode || b._id} không còn ở trạng thái chờ thanh toán.`,
         );
       }
+      if (
+        itemPurpose !== PaymentPurpose.RemainingPayment &&
+        b.holdExpiresAt &&
+        b.holdExpiresAt <= new Date()
+      ) {
+        throw new ConflictException(
+          `Giữ chỗ của đơn ${b.bookingCode || b._id} đã hết hạn. Vui lòng tạo đơn mới trước khi thanh toán.`,
+        );
+      }
     }
 
     if (bookings.length > 1) {

@@ -112,6 +112,12 @@ export async function resolvePendingCheckout({
       }
       return 'continue';
     }
+    if (Array.isArray(pending) && pending.length > 1) {
+      onInfo?.(
+        'Bạn đang có nhiều đơn chờ thanh toán. Vui lòng vào “Đơn thuê của tôi” để tiếp tục hoặc hủy đơn cũ trước khi tạo đơn mới.',
+      );
+      return 'cancelled';
+    }
   } catch {
     // Do not prevent a new checkout if pending-payment lookup is unavailable.
   }

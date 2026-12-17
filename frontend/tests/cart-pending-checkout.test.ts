@@ -103,6 +103,31 @@ describe('BUG-LOG-11 resolvePendingCheckout', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
+  it('blocks new checkout with an info message when multiple pending checkouts exist', async () => {
+    const get = vi.fn().mockResolvedValue([
+      { paymentCode: 'PAYV2_OLD_1', checkoutUrl: 'https://pay.test/PAYV2_OLD_1' },
+      { paymentCode: 'PAYV2_OLD_2', checkoutUrl: 'https://pay.test/PAYV2_OLD_2' },
+    ]);
+    const confirm = vi.fn();
+    const redirect = vi.fn();
+    const onInfo = vi.fn();
+
+    const outcome = await resolvePendingCheckout({
+      selectedItemIds: ['item-new'],
+      get: get as any,
+      confirm: confirm as any,
+      redirect,
+      onInfo,
+    });
+
+    expect(outcome).toBe('cancelled');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(onInfo).toHaveBeenCalledWith(
+      'Bạn đang có nhiều đơn chờ thanh toán. Vui lòng vào “Đơn thuê của tôi” để tiếp tục hoặc hủy đơn cũ trước khi tạo đơn mới.',
+    );
+  });
+
   it('cleans up stale localStorage entry when old checkout was cancelled and continues normally', async () => {
     window.localStorage.setItem(
       'vh_pending_checkout_PAY_STALE',
