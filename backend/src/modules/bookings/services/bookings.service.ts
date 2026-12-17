@@ -454,18 +454,6 @@ export class BookingsService implements OnApplicationBootstrap {
       }
     }
 
-    // Run cleanup background task every 5 minutes
-    setInterval(
-      async () => {
-        try {
-          await this.cleanupExpiredPendingBookings();
-        } catch (err) {
-          console.error('Error running expired bookings cleanup:', err);
-        }
-      },
-      5 * 60 * 1000,
-    );
-
     // Self-healing: Revert any AoDai rental bookings mistakenly put into COMBO_PHOTOS_APPROVED back to RETURNED
     try {
       await this.bookingModel.updateMany(

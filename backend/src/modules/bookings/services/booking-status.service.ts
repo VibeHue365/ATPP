@@ -218,6 +218,19 @@ export class BookingStatusService {
               .session(session);
           }
           await this.promotionsService.releaseVoucher(booking._id, session);
+          // A pending gateway link must not remain payable after its booking
+          // has expired.  This also keeps payment history consistent with the
+          // cancellation that won the expiry race.
+          const paymentModel = this.bookingsRepository.model?.db?.model?.(
+            'Payment',
+          );
+          if (paymentModel) {
+            await paymentModel.updateMany(
+              { bookingId: booking._id, status: 'PENDING' },
+              { $set: { status: 'FAILED' } },
+              { session },
+            );
+          }
         }
       }
 
